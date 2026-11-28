@@ -204,11 +204,16 @@ module.exports = async (req, res) => {
                        : okl.filter((x) => x.kind !== 'pilot' || req.query.pilot === '1').map((x) => String(x.governor_id));
       if (!ids.length) return res.json({ ok: true, empty: true });
       const since = new Date((+req.query.since || 0) * 1000).toISOString();
+      // Entlastung: gleiche Anfrage höchstens alle 60 s wirklich rechnen (die App fragt alle 15 s) – sonst Antwort aus dem Zwischenspeicher
+      const SC = globalThis.__wfcStats || (globalThis.__wfcStats = new Map()), ck = [u.id, ids.join(','), since.slice(0, 16), req.query.pvp].join('|'), hit = SC.get(ck);
+      if (hit && Date.now() - hit.t < 60000) return res.json({ ok: true, stats: hit.d, cached: true });
+      if (SC.size > 500) SC.clear();
       const r = await fetch(`${SB_URL}/rest/v1/rpc/app_stats`, { method: 'POST',
         headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_ids: ids, p_since: since, p_pvp: req.query.pvp !== '0' }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) return res.status(400).json({ error: (d && d.message) || 'SQL-Funktion app_stats fehlt – SQL aus dem Chat ausführen.' });
+      SC.set(ck, { t: Date.now(), d });
       return res.json({ ok: true, stats: d });
     }
     if (action === 'upload') {
