@@ -100,16 +100,36 @@ window.RokMods.battles = (R) => {
       <div class="text-xs text-slate-400 mt-1"><span>Lade Kampfberichte</span> <span id="kbProg" class="tabular-nums">${fmt(kbProg)}${kbTotal ? ' / ' + fmt(kbTotal) : ''}</span></div>
       <div class="max-w-xs mx-auto mt-3 h-2 rounded-full bg-ink-800 overflow-hidden"><div id="kbLoadBar" class="h-2 rounded-full bg-gradient-to-r from-gold-500 to-red-400 transition-all" style="width:${kbTotal ? Math.min(100, kbProg / kbTotal * 100) : 8}%"></div></div></div>`;
   }
+  // 💾 Browser-Speicher (IndexedDB): einmal geladene Kämpfe bleiben im Browser – beim nächsten Öffnen kommen nur die neuen der letzten Tage nach
+  var kbIdbP = null;
+  function kbIdb() { if (kbIdbP) return kbIdbP; kbIdbP = new Promise((ok) => { try { const r = indexedDB.open('wfc_battles', 1); r.onupgradeneeded = () => r.result.createObjectStore('acc'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } }); return kbIdbP; }
+  async function kbIdbGet(id) { const d = await kbIdb(); if (!d) return null; return new Promise((ok) => { try { const q = d.transaction('acc').objectStore('acc').get(String(id)); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch { ok(null); } }); }
+  async function kbIdbPut(id, v) { const d = await kbIdb(); if (!d) return; try { d.transaction('acc', 'readwrite').objectStore('acc').put(v, String(id)); } catch {} }
+  async function kbIdbDel(id) { const d = await kbIdb(); if (!d) return; try { d.transaction('acc', 'readwrite').objectStore('acc').delete(String(id)); } catch {} }
+  const KB_IDB_DAYS = 15, KB_IDB_MAXAGE = 3 * 864e5;   // die letzten 15 Tage immer frisch holen (Nachlieferungen, Pilot-Freigaben) · alle 3 Tage einmal komplett
+
   async function loadBattles(force) {
     if (kbLoading) return;
     const ids = kbScopeIds();
-    if (force) { if (ids) ids.forEach(i => kbCache.delete(i)); else kbAllRows = null; kbCurKey = null; }
+    if (force) { if (ids) ids.forEach(i => { kbCache.delete(i); kbIdbDel(i); }); else kbAllRows = null; kbCurKey = null; }
     if (kbApply()) return;
-    const need = kbNeedFrom(), miss = ids ? ids.filter(i => !kbCache.has(i) || !kbCovers(kbCacheFrom.get(i))) : null;
+    const need = kbNeedFrom(); let miss = ids ? ids.filter(i => !kbCache.has(i) || !kbCovers(kbCacheFrom.get(i))) : null;
     if (miss) miss.forEach(i => kbCache.delete(i)); else kbAllRows = null;
     kbLoading = true; kbProg = 0; kbTotal = 0; kbErr = ''; if (R.view === 'battles') renderKampf();
+    // aus dem Browser-Speicher: was dort liegt und den Zeitraum abdeckt, nur noch ab (neuester Kampf − 15 Tage) nachladen
+    const fromIdb = new Map();
+    if (miss && miss.length && !force) { const sel = kbSel(); for (const i of miss) { const c = await kbIdbGet(i); if (c && c.sel === sel && Array.isArray(c.rows) && Date.now() - (c.full || 0) < KB_IDB_MAXAGE && (c.from == null || (need && c.from <= need))) fromIdb.set(i, c); } }
+    if (fromIdb.size) { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
+        const top = Math.max(...[...fromIdb.values()].map(c => Date.parse(c.rows[0]?.battle_start || 0) || 0)), since = new Date(Math.max(0, top - KB_IDB_DAYS * 864e5)).toISOString();
+        let got = [], hi = null, strict = false; for (let g = 0; g < 400; g++) { let q = db.from('rok_battles').select(kbSel()).in('player_id', [...fromIdb.keys()]).gte('battle_start', since); if (hi) q = strict ? q.lt('battle_start', hi) : q.lte('battle_start', hi); q = await q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').limit(1000); if (q.error) throw q.error; const d = q.data || []; got = got.concat(d); kbProg = got.length; kbProgUI(); if (d.length < 1000) break; const last = d[d.length - 1].battle_start; strict = last === hi; hi = last; }
+        { const sn = new Set(); got = got.filter(r => { const k = r.mail_id + '|' + r.opponent_id; if (sn.has(k)) return false; sn.add(k); return true; }); }
+        for (const [i, c] of fromIdb) { const fresh = got.filter(r => String(r.player_id) === i), old = c.rows.filter(r => r.battle_start < since), rows = fresh.concat(old).filter(r => !kbPilotHidden(r));
+          kbCache.set(i, rows); kbCacheFrom.set(i, c.from ?? null); kbIdbPut(i, { ...c, rows: fresh.concat(old), t: Date.now() }); }
+        miss = miss.filter(i => !fromIdb.has(i));
+      } catch { fromIdb.clear(); } }
+    if (miss && !miss.length) { kbLoading = false; kbCurKey = null; kbFreshT = Date.now(); kbApply(); if (R.view === 'battles') renderKampf(); return; }
     try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
-      const q0 = (cnt) => { let q = db.from('rok_battles').select(kbSel(), cnt ? { count: 'exact' } : undefined); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); return q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); };
+      const q0 = (cnt) => { let q = db.from('rok_battles').select(kbSel(), cnt ? { count: 'planned' } : undefined); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); return q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); };
       let first = null;
       for (let t = 0; t < 8; t++) {
         first = await q0(true).range(0, 999); const m = first.error?.message || ''; if (!first.error) break;
@@ -126,17 +146,22 @@ window.RokMods.battles = (R) => {
       }
       if (first.error) throw first.error;
       let all = first.data || []; kbTotal = +first.count || 0; kbProg = all.length; kbProgUI();
-      if (all.length >= 1000) {
-        if (kbTotal) {   // restliche Seiten parallel (6 gleichzeitig)
-          const n = Math.ceil(kbTotal / 1000), res = new Array(n); let next = 1;
-          await Promise.all(Array.from({ length: 6 }, async () => { while (next < n) { const p = next++; const q = await q0(false).range(p * 1000, p * 1000 + 999); if (q.error) throw q.error; res[p] = q.data || []; kbProg += res[p].length; kbProgUI(); } }));
-          for (let p = 1; p < n; p++) all = all.concat(res[p] || []);
-        } else for (let from = 1000; from < 300000; from += 1000) { const q = await q0(false).range(from, from + 999); if (q.error) throw q.error; all = all.concat(q.data || []); kbProg = all.length; kbProgUI(); if (!q.data || q.data.length < 1000) break; }
+      if (all.length >= 1000) {   // Rest per „Keyset“ statt Seitenzahl: jede Abfrage springt direkt an die Stelle (Index), statt 50.000 Zeilen zu überspringen → keine Timeouts mehr
+        const top = all[all.length - 1].battle_start; let lo = null;
+        { let q = db.from('rok_battles').select('battle_start'); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); const o = await q.order('battle_start', { ascending: true }).limit(1); if (o.error) throw o.error; lo = o.data?.[0]?.battle_start || top; }
+        const t0 = Date.parse(lo), t1 = Date.parse(top), K = t1 - t0 > 864e5 * 10 ? 4 : 1, cut = Array.from({ length: K + 1 }, (_, i) => new Date(t0 + (t1 - t0) * i / K).toISOString()); cut[K] = top; cut[0] = lo;
+        const part = async (i) => { let hi = cut[i + 1], strict = false, out = []; for (let g = 0; g < 400; g++) {
+            let q = db.from('rok_battles').select(kbSel()); if (miss) q = q.in('player_id', miss); q = strict ? q.lt('battle_start', hi) : q.lte('battle_start', hi); q = i === 0 ? q.gte('battle_start', cut[0]) : q.gt('battle_start', cut[i]);
+            const r = await q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').limit(1000); if (r.error) throw r.error; const d = r.data || []; out = out.concat(d); kbProg += d.length; kbProgUI();
+            if (d.length < 1000) break; const last = d[d.length - 1].battle_start; strict = last === hi; hi = last; } return out; };
+        const parts = await Promise.all(Array.from({ length: K }, (_, i) => part(i))); parts.forEach(x => { all = all.concat(x); });
+        if (kbTotal < kbProg) kbTotal = kbProg;
         const seen = new Set(); all = all.filter(r => { const k = r.mail_id + '|' + r.opponent_id; if (seen.has(k)) return false; seen.add(k); return true; });
       }
       all = all.filter(r => !kbPilotHidden(r));   // Pilot-Kämpfe ohne Freigabe sieht nur der Pilot selbst
       if (miss) miss.forEach(i => kbCacheFrom.set(i, need)); else kbAllFrom = need;
-      if (miss) { miss.forEach(i => kbCache.set(i, [])); all.forEach(r => { const k = String(r.player_id); (kbCache.get(k) || kbCache.set(k, []).get(k)).push(r); }); } else kbAllRows = all;
+      if (miss) { miss.forEach(i => kbCache.set(i, [])); all.forEach(r => { const k = String(r.player_id); (kbCache.get(k) || kbCache.set(k, []).get(k)).push(r); });
+        const sel = kbSel(); miss.forEach(i => kbIdbPut(i, { sel, from: need || null, full: Date.now(), t: Date.now(), rows: kbCache.get(i) || [] })); } else kbAllRows = all;
     } catch (e) { if (miss) miss.forEach(i => { if (!kbCache.has(i)) kbCache.set(i, []); }); else kbAllRows = kbAllRows || []; kbErr = /rok_battles|relation|schema cache/i.test(e?.message || '') ? 'missing' : (e?.message || String(e)); }
     kbLoading = false; kbCurKey = null; kbFreshT = Date.now(); kbApply(); if (R.view === 'battles') renderKampf();
   }
@@ -894,7 +919,9 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-kbapp]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbAppModal(); });
     el.querySelectorAll('[data-kblive]').forEach(b => b.onclick = () => { st.acc = b.dataset.kblive; st.page = 'heat'; const h = hmCfg(st); h.mode = 'my'; re(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     el.querySelectorAll('[data-kbadm]').forEach(b => b.onclick = (e) => { e.stopPropagation(); st.admOpen = !st.admOpen; renderKampf(); });
-    el.querySelectorAll('[data-kbadmq]').forEach(i => { i.oninput = () => { const q = i.value.toLowerCase(); i.nextElementSibling.querySelectorAll('[data-kbadmpick]').forEach(b => b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none'); }; setTimeout(() => i.focus(), 0); });
+    el.querySelectorAll('[data-kbadmq]').forEach(i => { i.oninput = () => { const q = i.value.toLowerCase(); i.nextElementSibling.querySelectorAll('[data-kbadmpick]').forEach(b => b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none'); };
+      i.onkeydown = (e) => { const id = i.value.replace(/\D/g, ''); if (e.key === 'Enter' && id.length >= 5) { kbAdmIds.add(id); st.admOpen = false; st.acc = id; re(); } };   // Admin: beliebige ID eintippen + Enter (auch nicht verknüpfte)
+      setTimeout(() => i.focus(), 0); });
     el.querySelectorAll('[data-kbseeacc]').forEach(b => b.onclick = () => { const id = b.dataset.kbseeacc; kbAdmIds.add(id); st.acc = id; st.accV2 = 1; savePassive(); re(); });
     el.querySelectorAll('[data-kbseetog]').forEach(b => b.onclick = () => { st.seeOpen = !st.seeOpen; re(); });
     el.querySelectorAll('[data-kbadmpick]').forEach(b => b.onclick = () => { const id = b.dataset.kbadmpick; kbAdmIds.add(id); st.admOpen = false; st.acc = id; re(); });
@@ -1339,7 +1366,7 @@ window.RokMods.battles = (R) => {
   function kbAdmHtml(st) { if (!kbIsAdm) return ''; if (st.admOpen) kbAdmLoad();
     return `<span class="relative inline-block"><button type="button" data-kbadm class="inline-flex items-center gap-1.5 rounded-xl border ${st.admOpen ? 'border-fuchsia-400 text-fuchsia-100' : 'border-fuchsia-500/50 text-fuchsia-200'} bg-fuchsia-500/10 px-3 py-1.5 text-sm font-semibold">👑 <span>Admin</span> ▾</button>
       ${st.admOpen ? `<div class="absolute z-40 left-1/2 -translate-x-1/2 mt-2 w-[min(92vw,560px)] rounded-2xl border border-fuchsia-500/50 bg-ink-900 shadow-2xl p-3"><div class="text-[11px] text-slate-400 mb-1.5">Statistiken jedes Spielers ansehen (Name oder ID) – nur für dich als Admin sichtbar.</div>
-        <input data-kbadmq placeholder="🔍 Name oder ID …" class="w-full mb-2 bg-ink-950 border border-ink-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-fuchsia-400">
+        <input data-kbadmq placeholder="🔍 Name oder ID … (ID + Enter)" class="w-full mb-2 bg-ink-950 border border-ink-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-fuchsia-400">
         <div class="max-h-72 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 pr-1">${(kbAdmList || []).map(x => `<button type="button" data-kbadmpick="${esc(x.id)}" class="text-left rounded-lg border border-ink-700 bg-ink-950/60 hover:border-fuchsia-400 px-2 py-1 text-xs" translate="no"><div class="font-semibold truncate">${esc(x.n || x.id)}</div><div class="text-[10px] text-slate-500 tabular-nums">${esc(x.id)}</div></button>`).join('') || '<div class="text-xs text-slate-500">Lädt …</div>'}</div></div>` : ''}</span>`; }
   // ===== 📲 App-Download mit Erklär-Fenster =====
   function kbAppModal() { document.getElementById('kbAppDlg')?.remove();
@@ -1805,7 +1832,8 @@ window.RokMods.battles = (R) => {
     if (!['pvp', 'barb', 'fort', 'all', 'rally'].includes(h.src) || hmSpect()) h.src = 'pvp';   // Barbaren/Forts bleiben privat
     if (!h.map) h.map = hmCalc()?.layout === 'lk2' ? 'mighty_assembly' : 'heroic_anthem';
     h.t = h.t || 'kvk'; h.rad = +h.rad || 3; h.zn2 = h.zn2 || {}; h.fn = h.fn || {}; h.ak = h.ak || {}; if (h.tlOpen == null) h.tlOpen = true; if (h.liveV !== 1) { h.live = true; h.liveV = 1; } h.speed = +h.speed || 4;
-    if (h.zm == null) h.zm = true; if (h.fr == null) h.fr = false; { const ak = hmAk(h), wi = hmSpect() ? hmWInfoCur(h) : null; if (wi?.map && HM_MAPS.some(x => x.k === wi.map)) h.map = wi.map; else if (kbKvkMap(ak.kvk)) h.map = kbKvkMap(ak.kvk); else if (ak.map && HM_MAPS.some(x => x.k === ak.map)) h.map = ak.map; else ak.map = h.map; } if (h.trail == null) h.trail = 6 * 3600e3; if (h.pngMk == null) h.pngMk = true; return h; }
+    if (h.zm == null) h.zm = true; if (h.fr == null) h.fr = false; { const ak = hmAk(h), sp = hmSpect(), wi = sp ? hmWInfoCur(h) : null, pk = h.mapPick, code = String((sp ? h.wkvk : ak.kvk) || '').toUpperCase();   // von Hand gewählte Karte gewinnt (für dieses KvK)
+      if (pk && pk.c === code && HM_MAPS.some(x => x.k === pk.m)) { h.map = pk.m; if (!sp) ak.map = pk.m; } else if (wi?.map && HM_MAPS.some(x => x.k === wi.map)) h.map = wi.map; else if (kbKvkMap(ak.kvk)) h.map = kbKvkMap(ak.kvk); else if (ak.map && HM_MAPS.some(x => x.k === ak.map)) h.map = ak.map; else ak.map = h.map; } if (h.trail == null) h.trail = 6 * 3600e3; if (h.pngMk == null) h.pngMk = true; return h; }
   function hmMap(h) { return HM_MAPS.find(m => m.k === h.map) || HM_MAPS[0]; }
   function hmCalc() { try { const s = window.KvKCalc?.getState?.(); return s ? { start: s.startDate || '', end: s.endDate || '', days: +s.mid?.days || 0, layout: s.mid?.layout || '', passAt: s.passAt || {} } : null; } catch { return null; } }
   // ---------- Account + KvK (C-Nummer) – jede ID hat ihr eigenes KvK ----------
@@ -2560,7 +2588,7 @@ window.RokMods.battles = (R) => {
     el.querySelector('[data-hmfr]')?.addEventListener('change', (ev) => { h.fr = ev.target.checked; re(); });
     el.querySelectorAll('[data-hmzsel]').forEach(x => x.addEventListener('change', (ev) => { const v = ev.target.value; if (v.startsWith('b:')) { h.zb = v.slice(2); h.iso = null; h.tl = null; h.pop = null; re(); } else { h.zb = ''; hmIso(st, v === '' ? null : +v); } }));   // ein Zonen-Filter: Bereich ODER einzelne Zone
     el.querySelector('[data-hmpngmk]')?.addEventListener('change', (ev) => { h.pngMk = ev.target.checked; savePassive(); });
-    el.querySelectorAll('[data-hmmap]').forEach(b => b.onclick = () => { h.map = b.dataset.hmmap; hmAk(h).map = h.map; kbKvkMapSave(hmAk(h).kvk, h.map); h.pop = null; h.iso = null; h.fight = null; hmView = { s: 1, x: 0, y: 0 }; re(); });
+    el.querySelectorAll('[data-hmmap]').forEach(b => b.onclick = () => { h.map = b.dataset.hmmap; h.mapPick = { c: String((hmSpect() ? h.wkvk : hmAk(h).kvk) || '').toUpperCase(), m: h.map }; if (!hmSpect()) { hmAk(h).map = h.map; kbKvkMapSave(hmAk(h).kvk, h.map); } h.pop = null; h.iso = null; h.fight = null; hmView = { s: 1, x: 0, y: 0 }; re(); });
     el.querySelectorAll('#hmWrap > div > [data-hmiso]').forEach(b => b.onclick = () => hmIso(st, null));
     el.querySelectorAll('[data-hmzone]:not([data-hmmark])').forEach(b => b.onclick = () => hmPickZone(st, +b.dataset.hmzone, true));
     el.querySelector('[data-hmshare]')?.addEventListener('click', () => { if (hmShare != null) hmSetShare(!hmShare); });
