@@ -204,11 +204,16 @@ module.exports = async (req, res) => {
                        : okl.filter((x) => x.kind !== 'pilot' || req.query.pilot === '1').map((x) => String(x.governor_id));
       if (!ids.length) return res.json({ ok: true, empty: true });
       const since = new Date((+req.query.since || 0) * 1000).toISOString();
+      // Entlastung: gleiche Anfrage höchstens alle 60 s wirklich rechnen (die App fragt alle 15 s) – sonst Antwort aus dem Zwischenspeicher
+      const SC = globalThis.__wfcStats || (globalThis.__wfcStats = new Map()), ck = [u.id, ids.join(','), since.slice(0, 16), req.query.pvp].join('|'), hit = SC.get(ck);
+      if (hit && Date.now() - hit.t < 60000) return res.json({ ok: true, stats: hit.d, cached: true });
+      if (SC.size > 500) SC.clear();
       const r = await fetch(`${SB_URL}/rest/v1/rpc/app_stats`, { method: 'POST',
         headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_ids: ids, p_since: since, p_pvp: req.query.pvp !== '0' }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) return res.status(400).json({ error: (d && d.message) || 'SQL-Funktion app_stats fehlt – SQL aus dem Chat ausführen.' });
+      SC.set(ck, { t: Date.now(), d });
       return res.json({ ok: true, stats: d });
     }
     if (action === 'upload') {
@@ -218,8 +223,10 @@ module.exports = async (req, res) => {
       const LK = (await links(u.id)) || [];
       const mine = new Map(LK.filter((x) => x.status === 'ok' || x.kind === 'pilot').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
       const pend = new Set(LK.filter((x) => x.kind === 'pilot' && x.status !== 'ok').map((x) => String(x.governor_id)));
-      const ok = rows.filter((r) => r && r.mail_id && r.opponent_id != null && mine.has(String(r.player_id)))
-        .map((r) => ({ ...r, account: mine.get(String(r.player_id)) }));
+      // vorerst: ALLE IDs speichern, egal wer spielt / ob verknüpft (nur nach ID). Zurück auf „nur eigene“: OPEN_UPLOAD = false
+      const OPEN_UPLOAD = true;
+      const ok = rows.filter((r) => r && r.mail_id && r.opponent_id != null && +r.player_id > 0 && (OPEN_UPLOAD || mine.has(String(r.player_id))))
+        .map((r) => ({ ...r, account: mine.get(String(r.player_id)) || String(r.account || r.self_name || r.player_id).slice(0, 60) }));
       // 🕹️ Pilot: Kämpfe eines als „pilot“ gebundenen Accounts bekommen den Piloten (Profil-ID + Name) dazu.
       // Die Kämpfe zählen beim gesteuerten Account (player_id); pilot_gov zeigt, wer gesteuert hat.
       const pl = LK.filter((x) => x.kind === 'pilot').map((x) => String(x.governor_id));
@@ -231,7 +238,9 @@ module.exports = async (req, res) => {
       // fehlt in Supabase eine neue Spalte (SQL noch nicht ausgeführt), wird sie weggelassen statt dass der Upload scheitert
       const put = async (arr) => { let cur = arr; for (let i = 0; i < 6; i++) { try { await rest('POST', 'rok_battles?on_conflict=mail_id,opponent_id', cur, 'resolution=ignore-duplicates,return=minimal'); return; }
         catch (e) { const m = /'([a-z0-9_]+)' column/.exec(e.message || ''); if (!m || i === 5) throw e; const col = m[1]; cur = cur.map((x) => { const y = { ...x }; delete y[col]; return y; }); } } };
-      if (rowsP.length) await put(rowsP);
+      // PostgREST verlangt bei einem Sammel-Insert in jeder Zeile dieselben Spalten („All object keys must match“ → 400).
+      // Pilot-Zeilen haben 4 Spalten mehr, ältere Uploader weniger → nach Spalten-Satz getrennt speichern.
+      if (rowsP.length) { const G = new Map(); rowsP.forEach((r) => { const k = Object.keys(r).sort().join(','); (G.get(k) || G.set(k, []).get(k)).push(r); }); for (const arr of G.values()) await put(arr); }
       // schon vorhandene Zeilen (z. B. vom Uploader des Besitzers) nachträglich als gepilotet markieren
       const byAcc = new Map(); rowsP.filter((r) => r.pilot_user).forEach((r) => { const k = String(r.player_id); if (!byAcc.has(k)) byAcc.set(k, new Set()); byAcc.get(k).add(String(r.mail_id)); });
       for (const [pid, ms] of byAcc) { if (pend.has(pid)) continue; const ids = [...ms].filter((m) => /^[\w-]+$/.test(m)).slice(0, 150);
