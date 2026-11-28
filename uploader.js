@@ -238,7 +238,9 @@ module.exports = async (req, res) => {
       // fehlt in Supabase eine neue Spalte (SQL noch nicht ausgeführt), wird sie weggelassen statt dass der Upload scheitert
       const put = async (arr) => { let cur = arr; for (let i = 0; i < 6; i++) { try { await rest('POST', 'rok_battles?on_conflict=mail_id,opponent_id', cur, 'resolution=ignore-duplicates,return=minimal'); return; }
         catch (e) { const m = /'([a-z0-9_]+)' column/.exec(e.message || ''); if (!m || i === 5) throw e; const col = m[1]; cur = cur.map((x) => { const y = { ...x }; delete y[col]; return y; }); } } };
-      if (rowsP.length) await put(rowsP);
+      // PostgREST verlangt bei einem Sammel-Insert in jeder Zeile dieselben Spalten („All object keys must match“ → 400).
+      // Pilot-Zeilen haben 4 Spalten mehr, ältere Uploader weniger → nach Spalten-Satz getrennt speichern.
+      if (rowsP.length) { const G = new Map(); rowsP.forEach((r) => { const k = Object.keys(r).sort().join(','); (G.get(k) || G.set(k, []).get(k)).push(r); }); for (const arr of G.values()) await put(arr); }
       // schon vorhandene Zeilen (z. B. vom Uploader des Besitzers) nachträglich als gepilotet markieren
       const byAcc = new Map(); rowsP.filter((r) => r.pilot_user).forEach((r) => { const k = String(r.player_id); if (!byAcc.has(k)) byAcc.set(k, new Set()); byAcc.get(k).add(String(r.mail_id)); });
       for (const [pid, ms] of byAcc) { if (pend.has(pid)) continue; const ids = [...ms].filter((m) => /^[\w-]+$/.test(m)).slice(0, 150);
