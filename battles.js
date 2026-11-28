@@ -121,14 +121,15 @@ window.RokMods.battles = (R) => {
     if (miss && miss.length && !force) { const sel = kbSel(); for (const i of miss) { const c = await kbIdbGet(i); if (c && c.sel === sel && Array.isArray(c.rows) && Date.now() - (c.full || 0) < KB_IDB_MAXAGE && (c.from == null || (need && c.from <= need))) fromIdb.set(i, c); } }
     if (fromIdb.size) { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
         const top = Math.max(...[...fromIdb.values()].map(c => Date.parse(c.rows[0]?.battle_start || 0) || 0)), since = new Date(Math.max(0, top - KB_IDB_DAYS * 864e5)).toISOString();
-        let got = [], from = 0; for (;;) { const q = await db.from('rok_battles').select(kbSel()).in('player_id', [...fromIdb.keys()]).gte('battle_start', since).order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').range(from, from + 999); if (q.error) throw q.error; got = got.concat(q.data || []); kbProg = got.length; kbProgUI(); if (!q.data || q.data.length < 1000) break; from += 1000; }
+        let got = [], hi = null, strict = false; for (let g = 0; g < 400; g++) { let q = db.from('rok_battles').select(kbSel()).in('player_id', [...fromIdb.keys()]).gte('battle_start', since); if (hi) q = strict ? q.lt('battle_start', hi) : q.lte('battle_start', hi); q = await q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').limit(1000); if (q.error) throw q.error; const d = q.data || []; got = got.concat(d); kbProg = got.length; kbProgUI(); if (d.length < 1000) break; const last = d[d.length - 1].battle_start; strict = last === hi; hi = last; }
+        { const sn = new Set(); got = got.filter(r => { const k = r.mail_id + '|' + r.opponent_id; if (sn.has(k)) return false; sn.add(k); return true; }); }
         for (const [i, c] of fromIdb) { const fresh = got.filter(r => String(r.player_id) === i), old = c.rows.filter(r => r.battle_start < since), rows = fresh.concat(old).filter(r => !kbPilotHidden(r));
           kbCache.set(i, rows); kbCacheFrom.set(i, c.from ?? null); kbIdbPut(i, { ...c, rows: fresh.concat(old), t: Date.now() }); }
         miss = miss.filter(i => !fromIdb.has(i));
       } catch { fromIdb.clear(); } }
     if (miss && !miss.length) { kbLoading = false; kbCurKey = null; kbFreshT = Date.now(); kbApply(); if (R.view === 'battles') renderKampf(); return; }
     try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
-      const q0 = (cnt) => { let q = db.from('rok_battles').select(kbSel(), cnt ? { count: 'exact' } : undefined); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); return q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); };
+      const q0 = (cnt) => { let q = db.from('rok_battles').select(kbSel(), cnt ? { count: 'planned' } : undefined); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); return q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); };
       let first = null;
       for (let t = 0; t < 8; t++) {
         first = await q0(true).range(0, 999); const m = first.error?.message || ''; if (!first.error) break;
@@ -145,12 +146,16 @@ window.RokMods.battles = (R) => {
       }
       if (first.error) throw first.error;
       let all = first.data || []; kbTotal = +first.count || 0; kbProg = all.length; kbProgUI();
-      if (all.length >= 1000) {
-        if (kbTotal) {   // restliche Seiten parallel (6 gleichzeitig)
-          const n = Math.ceil(kbTotal / 1000), res = new Array(n); let next = 1;
-          await Promise.all(Array.from({ length: 6 }, async () => { while (next < n) { const p = next++; const q = await q0(false).range(p * 1000, p * 1000 + 999); if (q.error) throw q.error; res[p] = q.data || []; kbProg += res[p].length; kbProgUI(); } }));
-          for (let p = 1; p < n; p++) all = all.concat(res[p] || []);
-        } else for (let from = 1000; from < 300000; from += 1000) { const q = await q0(false).range(from, from + 999); if (q.error) throw q.error; all = all.concat(q.data || []); kbProg = all.length; kbProgUI(); if (!q.data || q.data.length < 1000) break; }
+      if (all.length >= 1000) {   // Rest per „Keyset“ statt Seitenzahl: jede Abfrage springt direkt an die Stelle (Index), statt 50.000 Zeilen zu überspringen → keine Timeouts mehr
+        const top = all[all.length - 1].battle_start; let lo = null;
+        { let q = db.from('rok_battles').select('battle_start'); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); const o = await q.order('battle_start', { ascending: true }).limit(1); if (o.error) throw o.error; lo = o.data?.[0]?.battle_start || top; }
+        const t0 = Date.parse(lo), t1 = Date.parse(top), K = t1 - t0 > 864e5 * 10 ? 4 : 1, cut = Array.from({ length: K + 1 }, (_, i) => new Date(t0 + (t1 - t0) * i / K).toISOString()); cut[K] = top; cut[0] = lo;
+        const part = async (i) => { let hi = cut[i + 1], strict = false, out = []; for (let g = 0; g < 400; g++) {
+            let q = db.from('rok_battles').select(kbSel()); if (miss) q = q.in('player_id', miss); q = strict ? q.lt('battle_start', hi) : q.lte('battle_start', hi); q = i === 0 ? q.gte('battle_start', cut[0]) : q.gt('battle_start', cut[i]);
+            const r = await q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').limit(1000); if (r.error) throw r.error; const d = r.data || []; out = out.concat(d); kbProg += d.length; kbProgUI();
+            if (d.length < 1000) break; const last = d[d.length - 1].battle_start; strict = last === hi; hi = last; } return out; };
+        const parts = await Promise.all(Array.from({ length: K }, (_, i) => part(i))); parts.forEach(x => { all = all.concat(x); });
+        if (kbTotal < kbProg) kbTotal = kbProg;
         const seen = new Set(); all = all.filter(r => { const k = r.mail_id + '|' + r.opponent_id; if (seen.has(k)) return false; seen.add(k); return true; });
       }
       all = all.filter(r => !kbPilotHidden(r));   // Pilot-Kämpfe ohne Freigabe sieht nur der Pilot selbst
