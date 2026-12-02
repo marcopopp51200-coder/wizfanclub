@@ -417,10 +417,10 @@ window.RokMods.battles = (R) => {
     { k: 'sHeal', l: 'Heilung', icon: '💚', c: '#38bdf8', v: a => a.sHeal }];
   var kbCharts = [];
   function kbSecs(rows) { return kbSecsN(rows).t; }
-  function kbSecsN(rows) {   // Kampfdauer: jeder Mini-Kampf (jeder Gegner im Bericht) zählt einzeln – doppelt hochgeladene Zeilen nur einmal
-    const seen = new Set(); let t = 0, n = 0; rows.forEach(r => { const k = r.player_id + '|' + r.battle_start + '|' + r.battle_end + '|' + kbMarchOf(r) + '|' + r.opponent_id; if (seen.has(k) || seen.has(r.mail_id + '#' + r.opponent_id)) return; seen.add(k); seen.add(r.mail_id + '#' + r.opponent_id);
-      const s = Date.parse(r.battle_start || 0), e = Date.parse(r.battle_end || 0); t += s && e && e >= s ? (e - s) / 1000 : 0; n++; });
-    return { t, n }; }
+  function kbSecsN(rows) {   // Kampfdauer: ein Bericht = ein Kampf (alle Gegner darin teilen sich Start/Ende) – gleiche Mail ODER gleicher Account + Marsch + Start + Ende nur einmal
+    const m = new Map(), seen = new Set(); rows.forEach(r => { const s = Date.parse(r.battle_start || 0), e = Date.parse(r.battle_end || 0), k2 = r.player_id + '|' + r.battle_start + '|' + r.battle_end + '|' + kbMarchOf(r);
+      if (m.has(r.mail_id) || (r.battle_end && seen.has(k2))) return; seen.add(k2); m.set(r.mail_id, s && e && e >= s ? (e - s) / 1000 : 0); });
+    let t = 0; m.forEach(v => t += v); return { t, n: m.size }; }
   function kbDur(sec) { if (!(sec > 0)) return '–'; if (sec < 60) return dec(sec, sec < 10 ? 1 : 0) + ' s'; const m = Math.floor(sec / 60), s = Math.round(sec % 60); return m < 60 ? `${m} min ${s} s` : `${Math.floor(m / 60)} h ${m % 60} min`; }
   function kbRange(rows) {   // Tage im Filter (für "/ Tag" und die Diagramm-Achse)
     const st = kbSt(), today = new Date(); today.setHours(0, 0, 0, 0);
