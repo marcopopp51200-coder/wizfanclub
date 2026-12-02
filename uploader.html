@@ -203,10 +203,10 @@ tailwind.config = { theme: { extend: {
       const kindCls = { main: 'bg-gold-500/20 text-gold-300', alt: 'bg-sky-900/40 text-sky-300', pilot: 'bg-violet-900/40 text-violet-300' };
       const lks = d.links || [];
       $('links').innerHTML = lks.length ? lks.map((x) => `<li class="py-2 flex items-center gap-2 flex-wrap">
-        <span class="text-[11px] px-1.5 rounded ${kindCls[x.kind] || kindCls.alt}">${t('k_' + (x.kind || 'alt'))}</span>
+        <span class="text-[11px] px-1.5 rounded ${kindCls[x.kind] || kindCls.alt}">${({ main: '⭐', alt: '🔗', pilot: '🕹️' })[x.kind] || '🔗'} ${t('k_' + (x.kind || 'alt'))}</span>
         <span class="font-mono" translate="no">${esc(x.governor_id)}</span><span class="text-slate-300">${esc(x.gov_name || '')}</span>
         ${x.status === 'pending' ? `<span class="text-[11px] px-1.5 rounded bg-amber-900/40 text-amber-300">${t('pending')}</span>`
-          : `<span class="text-[11px] px-1.5 rounded ${x.verified ? 'bg-emerald-900/50 text-emerald-300' : 'bg-ink-700 text-slate-400'}">${t(x.verified ? 'verified' : 'unverified')}</span>`}
+          : ''}
         <button data-gid="${esc(x.governor_id)}" class="ml-auto text-xs text-red-300 hover:text-red-200">${t('remove')}</button></li>`).join('')
         : `<li class="py-2 text-slate-500">${t('noIds')}</li>`;
       $('profHint').textContent = d.profile_gov ? t('profIs', { id: d.profile_gov }) : t('noProf');

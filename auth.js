@@ -379,6 +379,9 @@ window.RokAuth = (() => {
     const { error } = await sb.from('leaderboard').upsert(row);
     if (error) { console.warn(`${col} nicht in der Rangliste gespeichert (Spalte in Supabase anlegen)`, error); if (/column|schema/i.test(error.message || '')) missingCols.add(col); return cur; }
     if (lbLast == null) lbLast = 0;
+    if (col === 'kill_points' && !missingCols.has('kp_base')) {   // neuer Scan = neue Basis für die automatischen KP aus der App
+      const nowIso = new Date().toISOString(), { error: e2 } = await sb.from('leaderboard').upsert({ user_id: user.id, username: profile.name.slice(0, 40), kp_base: v, kp_base_at: nowIso, kp_auto_at: nowIso });
+      if (e2 && /kp_base|column|schema/i.test(e2.message || '')) missingCols.add('kp_base'); }
     return v;
   }
   const govCur = () => ({ kill_points: lbKills, highest_merit: lbMerit, energy: lbEnergy, ark_wins: lbArk, lk_autarch: lbLk });   // Deads bleiben privat (nur im eigenen Verlauf)

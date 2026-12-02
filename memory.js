@@ -405,6 +405,10 @@
     if (!R || R.__memoryInit) return; R.__memoryInit = true;
     const view = document.getElementById('memoryView'); if (!view) return;
     hookI18n(); css();
+    { // vorerst nur für Admins sichtbar
+      const tab = document.querySelector('.main-tab[data-view="memory"]'); if (tab) tab.classList.add('hidden');
+      Promise.resolve(window.RokAuth?.isAdmin?.()).then(a => { if (a) { tab?.classList.remove('hidden'); return; } if (R.view === 'memory') { R.view = 'battles'; R.applyView?.(); } }).catch(() => {});
+    }
     R.VIEW_EL.memory = 'memoryView';
     if (!R.MAIN_VIEWS.includes('memory')) R.MAIN_VIEWS.push('memory');
     const RokAuth = window.RokAuth;
