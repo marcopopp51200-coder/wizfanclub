@@ -405,7 +405,7 @@ window.RokMods.battles = (R) => {
     const shown = limit ? sorted.slice(0, limit) : sorted;
     const th = (c) => `<th class="py-2 px-2 font-medium ${c.left ? 'text-left' : 'text-right'} whitespace-nowrap"><button type="button" data-kbsort="${tab}|${c.k}" class="hover:text-gold-300 ${c.k === col.k ? 'text-gold-300' : ''}">${c.l}${c.k === col.k ? `<span> ${so.dir === 'asc' ? '▲' : '▼'}</span>` : ''}</button></th>`;
     return { n: sorted.length, html: `<div class="overflow-x-auto rounded-lg border border-ink-700"><table class="w-full text-xs"><thead class="text-[10px] uppercase tracking-wider text-slate-400"><tr class="border-b border-ink-700">${cols.map(th).join('')}</tr></thead>
-      <tbody>${shown.map(r => `<tr class="border-b border-ink-800/60 hover:bg-ink-800/40">${cols.map(c => `<td class="py-1.5 px-2 ${c.left ? 'text-left' : 'text-right tabular-nums'} whitespace-nowrap ${c.c || ''}">${c.f ? c.f(r) : esc(c.v(r))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="py-6 text-center text-slate-500">Keine Kämpfe in diesem Filter.</td></tr>`}</tbody></table></div>` };
+      <tbody>${shown.map(r => `<tr class="border-b border-ink-800/60 hover:bg-ink-800/40">${cols.map(c => `<td class="py-1.5 px-2 ${c.left ? 'text-left' : 'text-right tabular-nums'} whitespace-nowrap ${c.c || ''}">${c.f ? c.f(r) : esc(c.v(r))}</td>`).join('')}</tr>` + (r._open && r._subs ? r._subs.map(q => `<tr class="border-b border-ink-800/40 bg-ink-950/60 text-slate-400">${cols.map((c, i) => `<td class="py-1 px-2 ${i === 0 ? 'pl-6' : ''} ${c.left ? 'text-left' : 'text-right tabular-nums'} whitespace-nowrap ${c.c || ''} opacity-80">${c.k === 't' ? '↳' : c.k === 'march' || c.k === 'dur' ? '' : c.f ? c.f(q) : esc(c.v(q))}</td>`).join('')}</tr>`).join('') : '')).join('') || `<tr><td colspan="${cols.length}" class="py-6 text-center text-slate-500">Keine Kämpfe in diesem Filter.</td></tr>`}</tbody></table></div>` };
   }
   // Kennzahlen-Karten (oben, an-/abwählbar → Diagramme)
   var KB_METRICS = [
@@ -707,16 +707,20 @@ window.RokMods.battles = (R) => {
         { k: 'kp', l: 'Kill Points', v: a => a.kp, f: a => short(a.kp), c: gold }, tradeCol, ...lossCols], group(r => pvp ? kbEnemyOf(r) : `${kbCatLabel(kbCatOf(r.npc_btype, r.group_size))}${r.npc_level ? ' Lv ' + r.npc_level : ''}`), { k: 'rows', dir: 'desc' }, lim);
       hint = pvp ? '' : 'Gegner nach Art und Level.';
     } else {
-      const one = rows.map(r => ({ ...r, ...kbAgg([r]), t: Date.parse(r.battle_start || 0) || 0, march: marchOf(r), sec: kbSecs([r]) }));
+      const one0 = rows.map(r => ({ ...r, ...kbAgg([r]), t: Date.parse(r.battle_start || 0) || 0, march: marchOf(r), sec: kbSecs([r]) }));
+      let one = one0; if (pvp) {   // ein Kampfbericht = eine Zeile – die einzelnen Gegner klappen darunter auf
+        const G = new Map(), open = new Set(st.listOpen || []); one0.forEach(o => { const k = o.player_id + '|' + o.battle_start + '|' + (o.battle_end || o.mail_id) + '|' + o.march; (G.get(k) || G.set(k, []).get(k)).push(o); });
+        one = [...G.entries()].map(([k, L]) => { if (L.length === 1) return L[0]; const rs = L, f = L.slice().sort((a, b) => (b.kp || 0) - (a.kp || 0))[0];
+          return { ...f, ...kbAgg(rs), t: f.t, march: f.march, sec: kbSecs(rs), sTroops: Math.max(...L.map(x => x.sTroops || 0)), _grp: k, _n: L.length, _open: open.has(k), _subs: L.slice().sort((a, b) => (b.kp || 0) - (a.kp || 0)), enemy_alliance: '', enemy_name: '' }; }); }
       T = kbTable('list', [{ k: 't', l: 'Datum', v: a => a.t, left: true, f: a => a.t ? new Date(a.t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–' },
         pvp ? null : { k: 'cat', l: 'Art', v: a => kbCatOf(a.npc_btype, a.group_size), left: true, f: a => { const c = kbCatOf(a.npc_btype, a.group_size); return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold" style="background:${KB_CAT_COL[c]}33;color:${KB_CAT_COL[c]}">${kbCatLabel(c)}</span>`; } },
         pvp ? null : { k: 'lvl', l: 'Level', v: a => +a.npc_level || 0, f: a => a.npc_level ? fmt(a.npc_level) : '–' },
         { k: 'march', l: 'Marsch', v: a => a.march, left: true, c: 'text-slate-200' },
-        !pvp ? null : { k: 'enemy', l: 'Gegner', v: a => (a.enemy_alliance ? `[${a.enemy_alliance}] ` : '') + (a.enemy_name || ''), left: true, f: a => `${a.enemy_alliance ? `[${esc(a.enemy_alliance)}] ` : ''}${esc(a.enemy_name || '–')}` },
+        !pvp ? null : { k: 'enemy', l: 'Gegner', v: a => a._n ? '~' + String(1e4 + a._n) : (a.enemy_alliance ? `[${a.enemy_alliance}] ` : '') + (a.enemy_name || ''), left: true, f: a => a._n ? `<button type="button" data-kblistopen="${esc(a._grp)}" class="inline-flex items-center gap-1 rounded-lg border border-ink-600 hover:border-gold-500/60 px-2 py-0.5 text-slate-200">👥 ${fmt(a._n)} <span>Gegner</span> ${a._open ? '▴' : '▾'}</button>` : `${a.enemy_alliance ? `[${esc(a.enemy_alliance)}] ` : ''}${esc(a.enemy_name || '–')}` },
         pvp ? { k: 'kp', l: 'Kill Points', v: a => a.kp, f: a => a.kp ? fmt(a.kp) : '–', c: gold } : null, { k: 'dur', l: 'Dauer', v: a => a.sec, f: a => kbDur(a.sec) }, { k: 'troops', l: 'Truppen', v: a => a.sTroops, f: a => short(a.sTroops) },
         pvp ? tradeCol : null, ...lossCols,
-        pvp ? { k: 'det', l: '🔍', v: a => a.t, f: a => `<button type="button" data-kbdetail="${esc(a.mail_id)}|${esc(a.opponent_id)}" title="Details: Ausrüstung, Skills, Rüstung" class="px-2 py-0.5 rounded-lg border border-gold-500/40 text-gold-200 hover:bg-gold-500/10">Details</button>` } : null].filter(Boolean), one, { k: 't', dir: 'desc' }, lim);
-      hint = pvp ? 'Auf „Details“ klicken → Ausrüstung, Skills und Rüstung von dir und dem Gegner.' : hint;
+        pvp ? { k: 'det', l: '🔍', v: a => a.t, f: a => a._n ? '' : `<button type="button" data-kbdetail="${esc(a.mail_id)}|${esc(a.opponent_id)}" title="Details: Ausrüstung, Skills, Rüstung" class="px-2 py-0.5 rounded-lg border border-gold-500/40 text-gold-200 hover:bg-gold-500/10">Details</button>` } : null].filter(Boolean), one, { k: 't', dir: 'desc' }, lim);
+      hint = pvp ? 'Ein Kampfbericht = eine Zeile. „👥 Gegner“ klappt die einzelnen Gegner auf · „Details“ → Ausrüstung, Skills und Rüstung.' : hint;
     }
     const tabs = !pvp ? '<h2 class="font-display text-lg text-gold-300 mb-2">📜 Alle Kämpfe</h2>' : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 mb-3 max-w-2xl">${[['march', '🛡️ Märsche'], ['day', '📅 Pro Tag'], ['enemy', pvp ? '🎯 Gegner' : '🪓 Ziele'], ['list', '📜 Alle Kämpfe']].map(([k, l]) => segBtn('data-kbtab', k, l, tab === k, 'py-1.5')).join('')}</div>`;
     const more = lim && T.n > lim && tab !== 'march' ? `<button type="button" id="kbMore" class="mt-3 px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">Mehr anzeigen (${fmt(T.n - lim)} weitere)</button>` : '';
@@ -1026,6 +1030,7 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-kbdays]').forEach(b => b.onclick = () => { const v = b.dataset.kbdays; st.days = v === 'custom' ? 'custom' : +v; re(); });
     el.querySelectorAll('[data-kbdate]').forEach(i => i.addEventListener('change', () => { st[i.dataset.kbdate] = i.value; re(); }));
     el.querySelectorAll('[data-kbtab]').forEach(b => b.onclick = () => { st.tab = b.dataset.kbtab; re(); });
+    el.querySelectorAll('[data-kblistopen]').forEach(b => b.onclick = () => { const k = b.dataset.kblistopen, o = new Set(st.listOpen || []); o.has(k) ? o.delete(k) : o.add(k); st.listOpen = [...o].slice(-30); renderKampf(); });
     el.querySelectorAll('[data-kbsort]').forEach(b => b.onclick = () => { const [t, k] = b.dataset.kbsort.split('|'), S = (st.sort = st.sort || {}), cur = S[t];
       S[t] = { k, dir: cur && cur.k === k ? (cur.dir === 'desc' ? 'asc' : 'desc') : (['k', 'march', 'enemy', 'pvp'].includes(k) ? 'asc' : 'desc') }; savePassive(); renderKampf(); });
     $('kbMore')?.addEventListener('click', () => { kbShow += 50; renderKampf(); });
