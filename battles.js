@@ -335,11 +335,15 @@ window.RokMods.battles = (R) => {
   var KX_ITEMS = {
     '1_9': ['crystal', 'Kristalle'],
     '2_26': ['gem', '10 Edelsteine'],
+    // aus den Baulur-Belohnungen (vom Spieler im Spiel nachgesehen, 03.12.2026)
+    '2_60': ['speed', '30-Min. Universal-Beschleuniger'], '2_65': ['speed', '30-Min. Baubeschleuniger'], '2_85': ['speed', '30-Min. Forschungsbeschleuniger'],
+    '2_47': ['other', 'Silberschlüssel'], '2_48': ['other', 'Goldschlüssel'], '2_7051': ['mat', 'Material-Truhe (grau)'], '2_7052': ['mat', 'Material-Truhe (grün)'], '2_7053': ['mat', 'Material-Truhe (blau)'], '2_9998': ['other', 'Silberstern'], '2_124': ['other', '100 Aktionspunkte'],
+    '2_113': ['other', '12-Std. Holz-Bonus'], '2_115': ['other', '12-Std. Bonus (Schild)'],
     '2_34': ['speed', '1-Min. Beschleuniger'], '2_71': ['speed', '1-Min. Trainingsbeschleuniger'], '2_72': ['speed', '5-Min. Trainingsbeschleuniger'], '2_92': ['speed', '5-Min. Heilbeschleuniger'],
     '2_412': ['mat', 'Leder (normal)'], '2_413': ['mat', 'Eisenerz (normal)'], '2_414': ['mat', 'Tierknochen (normal)'], '2_417': ['mat', 'Ebenholz (normal)'],
     '2_141': ['res', '1.000 Nahrung'], '2_142': ['res', '1.000 Holz'], '2_143': ['res', '750 Stein'], '2_144': ['res', '500 Gold'], '2_7005': ['res', 'Ressourcenpaket C Stufe 1'],
     '2_130': ['other', 'Wissensbuch Stufe 3'] };
-  var KX_ICON = { '1_9': 'ressourcen/crystal.webp', '2_26': 'ressourcen/gems.png', '2_34': 'sonstiges/SpeedUniversal.png', '2_71': 'sonstiges/SpeedTraining.png', '2_72': 'sonstiges/SpeedTraining.png', '2_92': 'sonstiges/SpeedHealing.png',
+  var KX_ICON = { '1_9': 'ressourcen/crystal.webp', '2_26': 'ressourcen/gems.png', '2_60': 'sonstiges/SpeedUniversal.png', '2_65': 'sonstiges/SpeedBuilding.png', '2_85': 'sonstiges/SpeedResearch.png', '2_47': 'sonstiges/silverkey.png', '2_48': 'sonstiges/goldkey.png', '2_34': 'sonstiges/SpeedUniversal.png', '2_71': 'sonstiges/SpeedTraining.png', '2_72': 'sonstiges/SpeedTraining.png', '2_92': 'sonstiges/SpeedHealing.png',
     '2_412': 'mats/matleathergrey.png', '2_413': 'mats/matstonegrey.png', '2_414': 'mats/matbonesgrey.png', '2_417': 'mats/matwoodgrey.png', '2_141': 'ressourcen/corn.png', '2_142': 'ressourcen/wood.png', '2_143': 'ressourcen/stone.png', '2_144': 'ressourcen/gold.png', '2_7005': 'ressourcen/cornmore.png' };
   var KX_GICON = { crystal: 'ressourcen/crystal.webp', gem: 'ressourcen/gems.png', speed: 'sonstiges/SpeedUniversal.png', mat: 'mats/randommats.png', res: 'ressourcen/cornmore.png' };
   function kxIcon(t, id) { const f = KX_ICON[t + '_' + id] || KX_GICON[kxGroupOf(t, id)]; return f ? `<img src="icons/${f}" alt="" class="inline-block w-5 h-5 object-contain mr-1.5 align-middle" loading="lazy">` : '<span class="inline-block w-5 mr-1.5 text-center">📦</span>'; }
