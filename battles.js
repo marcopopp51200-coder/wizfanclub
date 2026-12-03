@@ -53,7 +53,7 @@ window.RokMods.battles = (R) => {
   })();
 
   var kbRows = null, kbErr = '', kbLoading = false, kbProg = 0, kbShow = 50, kbNpcCols = true, kbPosCols = true, kbAccCols = true, kbParCols = true, kbKdCols = true, kbFmCols = true;
-  function kbSel() { return KB_COLS + (kbNpcCols ? ',npc_btype,npc_level,group_size' : '') + (kbPosCols ? ',pos_x,pos_y,city_x,city_y,map_role,room_id' : '') + (kbPosCols && kbAccCols ? ',acclaim' : '') + (kbParCols ? ',parent_id' : '') + (kbKdCols ? ',enemy_kingdom' : '') + (kbFmCols ? ',self_formation,enemy_formation' : '') + (kbSkCols ? ',enemy_skills,enemy_hero_lv' : '') + (kbPlCols ? ',pilot_gov,pilot_name,pilot_user,pilot_ok' : '') + (kbGrCols ? ',self_gear,enemy_gear' : ''); }
+  function kbSel() { return KB_COLS + (kbNpcCols ? ',npc_btype,npc_type,npc_level,group_size' : '') + (kbPosCols ? ',pos_x,pos_y,city_x,city_y,map_role,room_id' : '') + (kbPosCols && kbAccCols ? ',acclaim' : '') + (kbParCols ? ',parent_id' : '') + (kbKdCols ? ',enemy_kingdom' : '') + (kbFmCols ? ',self_formation,enemy_formation' : '') + (kbSkCols ? ',enemy_skills,enemy_hero_lv' : '') + (kbPlCols ? ',pilot_gov,pilot_name,pilot_user,pilot_ok' : '') + (kbGrCols ? ',self_gear,enemy_gear' : ''); }
   var kbSkCols = true, kbPlCols = true, kbGrCols = true;
   function kbPilotRow(r) { return r.pilot_gov != null && r.pilot_gov !== ''; }   // von einem Piloten gesteuert → zählt beim Account, aber nicht für Ziele/Erfolge
   function kbPilotHidden(r) { return r.pilot_ok === false && String(r.pilot_user || '') !== String(RokAuth.userId?.() || ''); }   // Pilot noch nicht freigegeben
@@ -182,19 +182,22 @@ window.RokMods.battles = (R) => {
   }
   function kbSt() { const s = (S.kampf = S.kampf || { acc: '', type: 'pvp', days: 30, from: '', to: '' }); if (s.type !== 'pvp' && s.type !== 'pve') s.type = 'pvp'; return s; }
   // PvE-Arten: NpcBType aus dem Bericht → Kategorie (1 = Barbar sicher, Rest einstellbar unter „PvE-Gegnerarten“)
-  var KB_CATS = [['barb', '🪓 Barbaren'], ['fort', '🏯 Forts'], ['baulur', '🐗 Baulurs'], ['raid', '👑 Raid-Boss'], ['ckaruak', '💎 Kristall-Karuak'], ['maraud', '🐎 Marodeure']];
+  var KB_CATS = [['barb', '🪓 Barbaren'], ['fort', '🏯 Forts'], ['baulur', '🐗 Baulurs'], ['kahar', '👹 Kahar'], ['raid', '👑 Raid-Boss'], ['ckaruak', '💎 Kristall-Karuak'], ['maraud', '🐎 Marodeure']];
   // NpcBType aus den Berichten: 1 = Barbar (Kdt. 273) · 41 = Fort (Kdt. 272, viele Wellen) · 47 / 28–30 = Baulurs (KvK)
   // 2 = Raid-Boss (Kdt. 204, 2,1 Mio. Truppen, Belohnung per Mail „KillRaidBossReport“) · 13 = Kristall-Karuak? (Kdt. 77, Beute im Bericht)
   // 9 = Karuak ohne Belohnung und alles Unbekannte (z. B. Offseason-Event) → wird nicht gezählt
-  var KB_NPC = { 1: 'barb', 41: 'fort', 47: 'baulur', 28: 'baulur', 29: 'baulur', 30: 'baulur', 2: 'raid', 13: 'ckaruak' };
-  var KB_REWARD_MAIL = { KillRaidBossReport: 'raid' };   // Belohnungen, die als eigene Mail kommen → Kategorie
+  // geprüft im Mailcache (12/2026): 2 = Barbarenfestung (NpcType 101–110 = Level 1–10, Kdt. 202) · 2 mit NpcType 124 (Kdt. 204) = Raid-Boss · 41 = Kahar der Verborgene (NpcType 115, Kdt. 272, nur KvK)
+  var KB_NPC = { 1: 'barb', 2: 'fort', 902: 'raid', 41: 'kahar', 47: 'baulur', 28: 'baulur', 29: 'baulur', 30: 'baulur', 13: 'ckaruak' };
+  var KB_KAHAR_CRY = 45000;   // jeder Kahar bringt 45.000 Kristalle (Belohnungs-Mail „Kahars Schatz“)
+  var KB_REWARD_MAIL = { KillRaidBossReport: 'raid', FortReward: 'fort', KaharReward: 'kahar', BarCanyonKillBoss: 'baulur' };   // BarCanyonKillBoss = Beute von „Ironhand Baulur“ / „Miser Khaolak“   // Belohnungen, die als eigene Mail kommen → Kategorie
   // Ein Ziel zählt als besiegt, wenn alle Gegner-Truppen weg sind – ein Fort zählt einmal pro Bericht
   function kbDefeated(r) { const t = kbN(r.enemy_troops_start); return t > 0 && kbN(r.enemy_dead) + kbN(r.enemy_severe) + kbN(r.enemy_wounded) >= t * 0.999; }
   function kbTargets(rows, cat) {
-    const s = new Set(); rows.forEach(r => { const c = kbCatOf(r.npc_btype, r.group_size); if (cat && c !== cat) return;
+    const s = new Set(); rows.forEach(r => { kbNpcFix(r); const c = kbCatOf(r.npc_btype, r.group_size); if (cat && c !== cat) return;
       if (c === 'fort') s.add('f|' + r.mail_id); else if (kbDefeated(r)) s.add(r.mail_id + '|' + r.opponent_id); });
     return s.size;
   }
+  function kbNpcFix(r) { if (r && r.npc_btype === 2 && r.npc_type != null && !(+r.npc_type >= 101 && +r.npc_type <= 110)) r.npc_btype = 902; return r; }   // Typ 2: Festung oder Raid-Boss
   function kbCatOf(bt, group) {
     if (bt != null) return KB_NPC[bt] || 'skip';
     return group > 1 ? 'fort' : 'skip';   // alte Berichte ohne Art: Rally = Fort
@@ -284,7 +287,7 @@ window.RokMods.battles = (R) => {
   // Kommandanten-Namen vereinheitlichen: der Spiel-Client schreibt sie in seiner Sprache (DE „Iwan IV.“ / EN „Ivan IV“) → immer der englische Name
   var KB_HERO_CANON = {"Achilleus": "Achilles", "Iwan IV.": "Ivan IV", "Iwan III.": "Ivan IV", "Friedrich I.": "Frederick I", "Yi Seong-gye": "Yi Seong-Gye", "Richard I.": "Richard I", "Zenturio": "Centurion", "Kleopatra VII.": "Cleopatra VII", "Osman I.": "Osman I", "Mehmed II.": "Mehmed II", "Dschingis Khan": "Genghis Khan", "Karl der Große": "Charlemagne", "Alexander der Große": "Alexander the Great", "Leonidas": "Leonidas I", "Artemisia I.": "Artemisia I", "Wilhelm I.": "William I", "Mathilde von Flandern": "Matilda of Flanders", "Lü Bu": "Lu Bu", "Kyros der Große": "Cyrus the Great", "Nebukadnezar II.": "Nebuchadnezzar II", "Moctezuma I.": "Moctezuma I", "Gilgamesch": "Gilgamesh", "Alexander Newski": "Alexander Nevsky", "Thutmosis III.": "Thutmose III", "Heinrich V.": "Henry V", "Herakleios": "Heraclius", "Perikles": "Pericles", "Justinian I.": "Justinian I", "Assurbanipal": "Ashurbanipal", "Lapu-Lapu": "Lapulapu", "Eleonore von Aquitanien": "Eleanor of Aquitaine", "Philipp II.": "Philip II", "Stephan I.": "Stephen III", "Johann Hunyadi": "John Hunyadi", "Artus Pendragon": "Arthur Pendragon", "Shapur I.": "Shapur I", "Hektor": "Hector", "Kasimir III.": "Casimir III", "David IV.": "David IV", "Gang Gam-chan": "Gang Gamchan", "Elisabeth I.": "Elizabeth I", "Karl Martell": "Charles Martel", "Konstantin der Große": "Constantine the Great", "Jeanne d’Arc": "Joan of Arc", "Pakal der Große": "Pakal the Great", "Kʼinich Janaabʼ Pakal": "Pakal the Great", "Ramses II.": "Ramesses II", "Sargon der Große": "Sargon the Great", "Süleyman I.": "Suleiman I", "Edward von Woodstock": "Edward of Woodstock", "Harald Hardrada": "Harald Sigurdsson", "Björn Eisenseite": "Björn Ironside", "Afonso I.": "Afonso I", "Pippin der Jüngere": "Pepin the Short", "Maria I.": "Mary I", "Margarete I.": "Margaret I", "Queen Tamar of Georgia": "Tamar", "Katharina": "Catherine I", "Selim I.": "Selim I", "Yi To": "Yi Do", "YiTo": "Yi Do"};
   function kbHeroN(n) { if (!n) return n; const t = String(n).trim(); return KB_HERO_CANON[t] || KB_HERO_CANON[t.replace(/\.$/, '')] || t; }
-  function kbHeroNorm(rows, keys) { if (!rows) return; keys = keys || ['self_hero1', 'self_hero2', 'enemy_hero1', 'enemy_hero2']; for (const r of rows) { if (!r || r._hn) continue; r._hn = 1; for (const k of keys) if (r[k]) r[k] = kbHeroN(r[k]); } }
+  function kbHeroNorm(rows, keys) { if (!rows) return; keys = keys || ['self_hero1', 'self_hero2', 'enemy_hero1', 'enemy_hero2']; for (const r of rows) { if (!r || r._hn) continue; r._hn = 1; kbNpcFix(r); for (const k of keys) if (r[k]) r[k] = kbHeroN(r[k]); } }
   function kbMarchOf(r) { return [r.self_hero1, r.self_hero2].filter(Boolean).join(' / ') || '–'; }
   function kbEnemyOf(r) { return r.enemy_name ? (r.enemy_alliance ? `[${r.enemy_alliance}] ` : '') + r.enemy_name : null; }
   function kbN(v) { return +v || 0; }
@@ -750,7 +753,7 @@ window.RokMods.battles = (R) => {
     mk('kbChartTr', KB_METRICS.filter(m => m.k !== 'kp' && cards[m.k]));
   }
   // PvE-Verlauf: besiegte Ziele pro Tag, gestapelt nach Art
-  var KB_CAT_COL = { barb: '#34d399', fort: '#f5c542', baulur: '#fb923c', raid: '#f87171', ckaruak: '#38bdf8', maraud: '#a78bfa', skip: '#64748b' };
+  var KB_CAT_COL = { barb: '#34d399', fort: '#f5c542', baulur: '#fb923c', raid: '#f87171', kahar: '#a855f7', ckaruak: '#38bdf8', maraud: '#a78bfa', skip: '#64748b' };
   function kbDrawPve(rows, R0, cum) {
     const c = $('kbChartPve'); if (!c) return;
     const n = Math.min(R0.n, 400), from = new Date(R0.from.getTime() + (R0.n - n) * 86400000), keys = [], labels = [];
@@ -1341,7 +1344,7 @@ window.RokMods.battles = (R) => {
     if (ALL) {   // PvE-Ziele fürs KvK, Teleports, Einzel-Erfolge
       const A2 = ALL.filter(r => !kbPilotRow(r) && !kbIsAoo(r)).map(r => [Date.parse(r.battle_start || ''), r]).filter(x => x[0]).sort((a, b) => a[0] - b[0]), cat = (r) => r.is_pvp ? '' : kbCatOf(r.npc_btype, r.group_size);
       const pids = new Set(ALL.map(r => String(r.player_id))), barb = (() => { const sn = new Set(); return A2.filter(([, r]) => { if (cat(r) !== 'barb' || +r.group_size > 1 || !kbDefeated(r)) return false; const k = r.mail_id + '|' + r.opponent_id; if (sn.has(k)) return false; sn.add(k); return true; }); })();   // nur echte Barbaren (Typ 1), nur besiegte, jeder nur einmal
-      const kar = A2.filter(([, r]) => cat(r) === 'fort' && !(+r.group_size > 1)).length;   // Kahar = Typ 41, allein angegriffen
+      const kar = A2.filter(([, r]) => cat(r) === 'kahar').length;   // Kahar = Typ 41
       const fort = A2.filter(([, r]) => !r.is_pvp && +r.group_size > 1).length + (kxRally || []).filter(r => !r.is_pvp && pids.has(String(r.player_id))).length;   // Forts = PvE-Rallys
       let chain = 0; { const last = new Map(); barb.filter(([, r]) => !(+r.group_size > 1)).forEach(([t, r]) => { const k = kbMarchOf(r), c = last.get(k); if (c && t - c.t <= 5 * 6e4) { c.n++; c.t = t; } else last.set(k, { n: 1, t }); chain = Math.max(chain, last.get(k).n); }); }
       let tp = 0, far = 0, lc = null; A2.forEach(([, r]) => { if (r.city_x == null) return; const x = +r.city_x / 6, y = +r.city_y / 6; if (lc) { const d = Math.hypot(x - lc[0], y - lc[1]); if (d > 10) { tp++; far = Math.max(far, d); } } lc = [x, y]; });
@@ -1350,7 +1353,7 @@ window.RokMods.battles = (R) => {
         ['🪓', 'barb', 'Barbarenjäger', 'Besiege Barbaren (nur normale Barbaren, keine Forts/Kahar)', barb.length, [500, 1000, 5000, 10000, 20000], fmt],
         ['⛓️', 'chain', 'Kettenmeister', 'Längste Kette besiegter Barbaren mit demselben Marsch, höchstens 5 min Pause (keine Forts/Kahar)', chain, [3, 5, 7, 10, 15], v => v + '×'],
         ['🏯', 'fort', 'Fortbrecher', 'Zerstöre Barbaren-Forts (Rallys auf Forts zählen)', fort, [50, 100, 150, 200, 500], fmt],
-        ['👹', 'kar', 'Kahar-Jäger', 'Besiege Kahar (allein angegriffen)', kar, [10, 20, 50, 100, 200], fmt],
+        ['👹', 'kar', 'Kahar-Jäger', 'Besiege Kahar den Verborgenen (nur im KvK)', kar, [10, 20, 50, 100, 200], fmt],
         ['🏰', 'city', 'Belagert', 'Einzel-Erfolg: Deine Stadt wird angegriffen', cityHit ? 1 : 0, [1], v => v ? '✔' : '–', null, true],
         ['🚀', 'far', 'Fernreise', 'Einzel-Erfolg: Teleportiere deine Stadt über 300 Felder weit', far, [300], v => fmt(Math.round(v)) + ' <span>Felder</span>', null, true]);
     }
@@ -1423,20 +1426,20 @@ window.RokMods.battles = (R) => {
     const inR = (ts) => { const t = Date.parse(ts || ''); return t >= a && t <= b; };
     const rows = (kbRows || []).filter(r => !r.is_pvp && String(r.player_id) === acc && inR(r.battle_start));
     const loot = (kxLoot || []).filter(r => String(r.player_id) === acc && inR(r.got_at));
-    const C = [['barb', '🪓', 'Barbaren', '#34d399'], ['ckaruak', '💎', 'Kristall-Karuak', '#38bdf8']].map(([c, i, l, col]) => { const n = kbTargets(rows, c), cry = loot.filter(r => kxLootCat(r) === c).reduce((s, r) => s + kbCrystal(r), 0); return { c, i, l, col, n, cry }; });
+    const C = [['barb', '🪓', 'Barbaren', '#34d399'], ['kahar', '👹', 'Kahar', '#a855f7'], ['ckaruak', '💎', 'Kristall-Karuak', '#38bdf8']].map(([c, i, l, col]) => { const n = kbTargets(rows, c), lc = loot.filter(r => kxLootCat(r) === c).reduce((s, r) => s + kbCrystal(r), 0), cry = c === 'kahar' ? Math.max(lc, n * KB_KAHAR_CRY) : lc; return { c, i, l, col, n, cry }; });   // Kahar: immer 45.000 Kristalle je Kahar (Mails sind oft schon weg)
     const tot = C.reduce((s, x) => s + x.cry, 0), D = new Map(), day = (ts) => new Date(ts).toLocaleDateString('sv-SE');
-    rows.forEach(r => { const c = kbCatOf(r.npc_btype, r.group_size); if (c !== 'barb' && c !== 'ckaruak') return; if (!kbDefeated(r)) return; const d = day(r.battle_start), o = D.get(d) || D.set(d, { d, barb: 0, ckaruak: 0, cry: 0 }).get(d); o[c]++; });
-    loot.forEach(r => { const c = kxLootCat(r); if (c !== 'barb' && c !== 'ckaruak') return; const v = kbCrystal(r); if (!v) return; const d = day(r.got_at), o = D.get(d) || D.set(d, { d, barb: 0, ckaruak: 0, cry: 0 }).get(d); o.cry += v; });
+    rows.forEach(r => { const c = kbCatOf(r.npc_btype, r.group_size); if (c !== 'barb' && c !== 'ckaruak' && c !== 'kahar') return; if (!kbDefeated(r)) return; const d = day(r.battle_start), o = D.get(d) || D.set(d, { d, barb: 0, ckaruak: 0, kahar: 0, cry: 0 }).get(d); o[c]++; if (c === 'kahar') o.cry += KB_KAHAR_CRY; });
+    loot.forEach(r => { const c = kxLootCat(r); if (c !== 'barb' && c !== 'ckaruak') return; const v = kbCrystal(r); if (!v) return; const d = day(r.got_at), o = D.get(d) || D.set(d, { d, barb: 0, ckaruak: 0, kahar: 0, cry: 0 }).get(d); o.cry += v; });   // Kahar-Kristalle oben fest mit 45.000 je Kahar
     const L = [...D.values()].sort((x, y) => y.d.localeCompare(x.d)), mx = Math.max(1, ...L.map(x => x.cry));
     return `<section class="panel rounded-2xl p-4 sm:p-5 mt-4"><div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">💎 <span>KvK-PvE</span></h2>
         <span class="text-xs text-slate-400" translate="no">${k ? `🏁 ${esc(k.n || k.c)} · ${k.from.slice(8, 10)}.${k.from.slice(5, 7)}. – ${k.live ? '<span>läuft</span>' : k.to.slice(8, 10) + '.' + k.to.slice(5, 7) + '.'}` : '<span>Kein laufendes KvK – letzte 30 Tage</span>'}</span></div>
-      <p class="text-xs text-slate-400 mb-3">Barbaren und Kristall-Karuak im KvK und wie viele Kristalle sie gebracht haben (aus den Beute-Mails).</p>
-      ${!kxLoot ? `<div class="text-xs text-slate-500">Lädt …</div>` : `<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <p class="text-xs text-slate-400 mb-3">Barbaren, Kahar und Kristall-Karuak im KvK und wie viele Kristalle sie gebracht haben (Barbaren aus der Beute, jeder Kahar = 45.000 Kristalle).</p>
+      ${!kxLoot ? `<div class="text-xs text-slate-500">Lädt …</div>` : `<div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
         ${kbPveTile('💎', 'Kristalle gesamt', fmt(tot), `Ø ${fmt(Math.round(tot / days))} <span>pro Tag</span>`, '#38bdf8')}
         ${C.map(x => kbPveTile(x.i, x.l, fmt(x.n), `${fmt(x.cry)} <span>Kristalle</span>${x.n ? ` · Ø ${fmt(Math.round(x.cry / x.n))} <span>je Kill</span>` : ''}`, x.col)).join('')}
         ${kbPveTile('📅', k ? 'KvK-Tage' : 'Tage', fmt(days), `Ø ${fmt(Math.round(C[0].n / days))} <span>Barbaren pro Tag</span>`)}</div>
-      ${L.length ? `<div class="mt-4 overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-[11px] text-slate-400"><th class="py-1.5 pr-3 text-left font-medium">Tag</th><th class="py-1.5 pr-3 text-right font-medium">🪓 <span>Barbaren</span></th><th class="py-1.5 pr-3 text-right font-medium">💎 <span>Karuak</span></th><th class="py-1.5 pr-3 text-right font-medium">💎 <span>Kristalle</span></th><th class="py-1.5 w-1/3"></th></tr></thead><tbody>
-        ${L.map(x => `<tr class="border-t border-ink-800/60"><td class="py-1.5 pr-3 tabular-nums">${x.d.slice(8, 10)}.${x.d.slice(5, 7)}.</td><td class="py-1.5 pr-3 text-right tabular-nums">${fmt(x.barb)}</td><td class="py-1.5 pr-3 text-right tabular-nums">${fmt(x.ckaruak)}</td><td class="py-1.5 pr-3 text-right tabular-nums text-sky-200 font-semibold">${fmt(x.cry)}</td><td class="py-1.5"><div class="h-2 rounded-full bg-ink-800"><div class="h-2 rounded-full bg-sky-400" style="width:${x.cry / mx * 100}%"></div></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="text-sm text-slate-500 mt-3">Noch keine Barbaren oder Karuak im KvK.</div>'}`}</section>`;
+      ${L.length ? `<div class="mt-4 overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-[11px] text-slate-400"><th class="py-1.5 pr-3 text-left font-medium">Tag</th><th class="py-1.5 pr-3 text-right font-medium">🪓 <span>Barbaren</span></th><th class="py-1.5 pr-3 text-right font-medium">👹 <span>Kahar</span></th><th class="py-1.5 pr-3 text-right font-medium">💎 <span>Karuak</span></th><th class="py-1.5 pr-3 text-right font-medium">💎 <span>Kristalle</span></th><th class="py-1.5 w-1/3"></th></tr></thead><tbody>
+        ${L.map(x => `<tr class="border-t border-ink-800/60"><td class="py-1.5 pr-3 tabular-nums">${x.d.slice(8, 10)}.${x.d.slice(5, 7)}.</td><td class="py-1.5 pr-3 text-right tabular-nums">${fmt(x.barb)}</td><td class="py-1.5 pr-3 text-right tabular-nums">${fmt(x.kahar)}</td><td class="py-1.5 pr-3 text-right tabular-nums">${fmt(x.ckaruak)}</td><td class="py-1.5 pr-3 text-right tabular-nums text-sky-200 font-semibold">${fmt(x.cry)}</td><td class="py-1.5"><div class="h-2 rounded-full bg-ink-800"><div class="h-2 rounded-full bg-sky-400" style="width:${x.cry / mx * 100}%"></div></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="text-sm text-slate-500 mt-3">Noch keine Barbaren, Kahar oder Karuak im KvK.</div>'}`}</section>`;
   }
   // ================= 📈 PvE-Übersicht: Barbaren, Forts, Baulurs … + Dashboard „wie viel du machst“ =================
   function kbPveoHtml(st, timeRowHtml) {
@@ -1447,10 +1450,22 @@ window.RokMods.battles = (R) => {
     const ts = rows.map(r => Date.parse(r.battle_start)).concat(loot.map(r => Date.parse(r.got_at))).filter(Boolean);
     const days = (() => { if (+st.days > 0) return +st.days; if (!ts.length) return 1; return Math.max(1, Math.ceil((Date.now() - Math.min(...ts)) / 864e5)); })();
     const gsum = (L, g) => L.filter(r => kxGroupOf(+r.item_type, +r.item_id) === g).reduce((s, r) => s + (g === 'gem' && +r.item_type === 2 && +r.item_id === 26 ? 10 * (+r.amount || 0) : +r.amount || 0), 0);
-    const cats = KB_CATS.map(([c, l]) => { const n = kbTargets(rows, c), Lc = loot.filter(r => kxLootCat(r) === c); return { c, l, n, cry: gsum(Lc, 'crystal'), gem: gsum(Lc, 'gem'), spd: gsum(Lc, 'speed'), col: KB_CAT_COL[c] }; }).filter(x => x.n || x.cry || x.gem);
-    const gem = gsum(loot, 'gem'), cry = gsum(loot, 'crystal'), spd = gsum(loot, 'speed'), kills = cats.reduce((s, x) => s + x.n, 0);
+    const cats = KB_CATS.map(([c, l]) => { const n = kbTargets(rows, c), Lc = loot.filter(r => kxLootCat(r) === c); return { c, l, n, cry: c === 'kahar' ? Math.max(gsum(Lc, 'crystal'), n * KB_KAHAR_CRY) : gsum(Lc, 'crystal'), gem: gsum(Lc, 'gem'), spd: gsum(Lc, 'speed'), col: KB_CAT_COL[c] }; }).filter(x => x.n || x.cry || x.gem);
+    const gem = gsum(loot, 'gem'), cry = cats.reduce((s, x) => s + x.cry, 0) + gsum(loot.filter(r => !KB_CATS.some(([c]) => c === kxLootCat(r))), 'crystal'), spd = gsum(loot, 'speed'), kills = cats.reduce((s, x) => s + x.n, 0);
     const rs = (rsRows || []).filter(r => String(r.pid) === acc && kxInRange(r.t)), rsv = rs.reduce((s, r) => s + (+r.val || 0), 0);
     const per = (v) => v / days, proj = (v) => `${short(per(v) * 7)} / <span>Woche</span> · ${short(per(v) * 30)} / <span>Monat</span>`;
+    // 📊 Verlauf pro Tag: Kills je Kategorie (gestapelt) + Edelsteine / Kristalle
+    const DY = new Map(), dk = (ts) => new Date(ts).toLocaleDateString('sv-SE'), dget = (d) => DY.get(d) || DY.set(d, { d, n: {}, gem: 0, cry: 0 }).get(d), seenT = new Set();
+    rows.forEach(r => { const c = kbCatOf(r.npc_btype, r.group_size); if (!KB_CATS.some(x => x[0] === c)) return; const key = c === 'fort' ? 'f|' + r.mail_id : r.mail_id + '|' + r.opponent_id; if (seenT.has(key) || (c !== 'fort' && !kbDefeated(r))) return; seenT.add(key);
+      const o = dget(dk(r.battle_start)); o.n[c] = (o.n[c] || 0) + 1; if (c === 'kahar') o.cry += KB_KAHAR_CRY; });
+    loot.forEach(r => { const c = kxLootCat(r), g = kxGroupOf(+r.item_type, +r.item_id), o = dget(dk(r.got_at)); if (g === 'gem') o.gem += +r.item_type === 2 && +r.item_id === 26 ? 10 * (+r.amount || 0) : +r.amount || 0; if (g === 'crystal' && c !== 'kahar') o.cry += +r.amount || 0; });
+    const DL = [...DY.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-30);
+    const chart = DL.length < 2 ? '' : (() => { const W = 760, H = 160, P = 24, bw = (W - P) / DL.length, mx = Math.max(1, ...DL.map(o => Object.values(o.n).reduce((a, b) => a + b, 0))), mg = Math.max(1, ...DL.map(o => o.gem)), mc = Math.max(1, ...DL.map(o => o.cry));
+      const bars = DL.map((o, i) => { let y = H - 18; return KB_CATS.map(([c]) => { const v = o.n[c] || 0; if (!v) return ''; const h = v / mx * (H - 40); y -= h; const ww = Math.min(36, Math.max(2, bw - 4)); return `<rect x="${P + i * bw + (bw - ww) / 2}" y="${y}" width="${ww}" height="${h}" fill="${KB_CAT_COL[c]}" opacity=".85"><title>${o.d.slice(8, 10)}.${o.d.slice(5, 7)}. · ${esc(kbCatLabel(c))}: ${fmt(v)}</title></rect>`; }).join(''); }).join('');
+      const line = (k, m, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${DL.map((o, i) => `${P + i * bw + bw / 2},${H - 18 - o[k] / m * (H - 40)}`).join(' ')}"/>`;
+      const lab = DL.map((o, i) => i % Math.ceil(DL.length / 10) ? '' : `<text x="${P + i * bw + bw / 2}" y="${H - 4}" font-size="10" fill="#64748b" text-anchor="middle">${o.d.slice(8, 10)}.${o.d.slice(5, 7)}.</text>`).join('');
+      return `<div class="mt-4"><div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 mb-1"><b class="text-slate-200">📊 <span>Verlauf pro Tag</span></b>${KB_CATS.filter(([c]) => DL.some(o => o.n[c])).map(([c, l]) => `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background:${KB_CAT_COL[c]}"></span>${esc(l)}</span>`).join('')}<span class="inline-flex items-center gap-1"><span class="inline-block w-4 h-0.5" style="background:#f472b6"></span><span>Edelsteine</span></span><span class="inline-flex items-center gap-1"><span class="inline-block w-4 h-0.5" style="background:#38bdf8"></span><span>Kristalle</span></span></div>
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">${bars}${line('gem', mg, '#f472b6')}${line('cry', mc, '#38bdf8')}${lab}</svg></div>`; })();
     return `${timeRowHtml}<section class="panel rounded-2xl p-4 sm:p-5 mt-2"><h2 class="font-display text-lg text-gold-300 mb-1">📈 <span>Wie viel du machst</span></h2>
       <p class="text-xs text-slate-400 mb-3">Im gewählten Zeitraum (${fmt(days)} <span>Tage</span>) – Ø pro Tag und hochgerechnet, wenn du so weitermachst.</p>
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
@@ -1458,7 +1473,7 @@ window.RokMods.battles = (R) => {
         ${kbPveTile('💠', 'Edelsteine', fmt(gem), `Ø ${fmt(Math.round(per(gem)))} <span>pro Tag</span> · ${proj(gem)}`, '#f472b6')}
         ${kbPveTile('💎', 'Kristalle', fmt(cry), `Ø ${fmt(Math.round(per(cry)))} <span>pro Tag</span> · ${proj(cry)}`, '#38bdf8')}
         ${kbPveTile('⏱️', 'Beschleuniger', fmt(spd), `Ø ${fmt(Math.round(per(spd)))} <span>pro Tag</span>`, '#a78bfa')}
-        ${kbPveTile('🌾', 'Ressourcen gesammelt', rsRows ? short(rsv) : '…', rsRows ? `Ø ${short(per(rsv))} <span>pro Tag</span> · ${proj(rsv)}` : '<span>lädt …</span>', '#f5c542')}</div></section>
+        ${kbPveTile('🌾', 'Ressourcen gesammelt', rsRows ? short(rsv) : '…', rsRows ? `Ø ${short(per(rsv))} <span>pro Tag</span> · ${proj(rsv)}` : '<span>lädt …</span>', '#f5c542')}</div>${chart}</section>
       <section class="panel rounded-2xl p-4 sm:p-5 mt-3"><h2 class="font-display text-lg text-gold-300 mb-3">🪓 <span>Hauptstatistiken</span></h2>
       ${!kxLoot ? '<div class="text-xs text-slate-500">Lädt …</div>' : cats.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${cats.map(x => `<button type="button" data-kbpveocat="${x.c}" class="text-left rounded-xl border border-ink-700 bg-ink-950/60 hover:border-gold-500/60 px-3 py-2.5"><div class="flex items-center justify-between"><span class="font-semibold" style="color:${x.col}">${esc(x.l)}</span><span class="text-xl font-bold tabular-nums text-slate-100">${fmt(x.n)}</span></div>
         <div class="text-[11px] text-slate-400 mt-1 tabular-nums">Ø ${fmt(Math.round(per(x.n)))} <span>pro Tag</span>${x.gem ? ` · 💠 ${fmt(x.gem)}` : ''}${x.cry ? ` · 💎 ${fmt(x.cry)}` : ''}${x.spd ? ` · ⏱️ ${fmt(x.spd)}` : ''}</div></button>`).join('')}</div>` : '<div class="text-sm text-slate-500">Keine PvE-Kämpfe im Zeitraum.</div>'}</section>`;
@@ -1524,7 +1539,7 @@ window.RokMods.battles = (R) => {
     const phK = (((kbSt().kvkEdit || {})[k.c] || {}).ph || {}).kl, tKl = phK ? Date.parse(phK) : null;
     pvp.forEach(r => { const g = tKl && Date.parse(r.battle_start) >= tKl ? 'kl' : kbZoneGrp(kbZoneOf(r, hh, mm)); if (g) ZK[g] += +r.kill_points || 0;
       if (r.pos_x != null && mm.zones) { const [u, v] = hmXY(+r.pos_x, +r.pos_y, hh, mm), key = Math.round(u * 400) + ',' + Math.round(v * 400), o = PT.get(key) || [Math.round(u * 400), Math.round(v * 400), 0, 0]; o[2]++; o[3] += +r.kill_points || 0; PT.set(key, o); } });
-    const hc = kbHealCost(pvp.filter(r => !kbPilotRow(r))), kahar = pve.filter(r => kbCatOf(r.npc_btype, r.group_size) === 'fort' && !(+r.group_size > 1)).length;
+    const hc = kbHealCost(pvp.filter(r => !kbPilotRow(r))), kahar = new Set(pve.filter(r => kbCatOf(r.npc_btype, r.group_size) === 'kahar' && kbDefeated(r)).map(r => r.mail_id + '|' + r.opponent_id)).size;
     const kdsC = [...KD.values()].sort((x, y) => y.n - x.n).slice(0, 12).map(q => ({ ...q, camp: anaCampOf(q.kd).c || 0 }));
     return { acc: String(acc), name: (rows.find(r => r.self_name) || {}).self_name || String(acc), map: mm.k, zk: ZK, heal: { f: hc.f, w: hc.w, s: hc.s, g: hc.g, tot: hc.tot, n: hc.n }, kahar, kdsC, pts: [...PT.values()].sort((a, b) => b[3] - a[3]).slice(0, 4000), tot: { n: w.n, kp: w.kp, ekp: w.ekp, my: w.my, en: w.en, dead: w.dead, acclaim: acc2, pve: pve.length, barb: pve.filter(r => kbCatOf(r.npc_btype, r.group_size) === 'barb').length,
         sDead: sum('self_dead'), sSev: sum('self_severe'), eDead: sum('enemy_dead'), eSev: sum('enemy_severe'), ftMs: ft.ms, ftN: ft.n, daysOn: D.size, bestDay: dl ? [dl.d, dl.kp] : null, foes: EN.size, pilotN: pvp.length - own.length },
@@ -1665,6 +1680,13 @@ window.RokMods.battles = (R) => {
     const R0 = (kbRows || []).filter(r => !r.is_pvp && kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc) && kxInRange(r.battle_start) && kbCatOf(r.npc_btype, r.group_size) === cat && (!isB || !(+r.group_size > 1)))
       .map(r => ({ r, t: Date.parse(r.battle_start), mk: kbMarchOf(r) })).filter(x => x.t).sort((a, b) => a.t - b.t);
     if (!R0.length) return '';
+    if (!isB) {   // Baulurs / Forts / Kahar …: nur wie viele (+ Beute darunter) – keine Ketten, Märsche, Level
+      const sub = cat === 'baulur' ? [[29, '🐗 Baulur'], [30, '💪 Ironhand Baulur'], [28, '💰 Miser Khaolak'], [47, '🐗 Baulur (Event)']] : [];
+      const n = kbTargets(R0.map(x => x.r), cat), days = new Set(R0.map(x => new Date(x.t).toDateString())).size;
+      const tile = (i, l, v, sb) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-2.5"><div class="text-[11px] text-slate-400">${i} <span>${l}</span></div><div class="text-2xl font-bold tabular-nums text-slate-100">${v}</div>${sb ? `<div class="text-[10px] text-slate-500">${sb}</div>` : ''}</div>`;
+      return `<section class="panel rounded-2xl p-5 mt-4"><h2 class="font-display text-lg text-gold-300 mb-3">${lab}</h2><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${tile('🎯', 'Anzahl', fmt(n), `${fmt(days)} <span>Tage</span> · Ø ${fmt(Math.round(n / Math.max(1, days)))} <span>pro Tag</span>`)}
+        ${sub.map(([bt, l]) => { const k = kbTargets(R0.filter(x => +x.r.npc_btype === bt).map(x => x.r), cat); return k ? tile('', l, fmt(k)) : ''; }).join('')}</div></section>`;
+    }
     const C = [], last = new Map(); R0.forEach(x => { const c = last.get(x.mk); if (c && x.t - c.end <= 5 * 6e4) { c.n++; c.end = x.t; c.lv.push(+x.r.npc_level || 0); } else { const n = { mk: x.mk, n: 1, a: x.t, end: x.t, lv: [+x.r.npc_level || 0] }; C.push(n); last.set(x.mk, n); } });
     const avg = R0.length / C.length, best = C.reduce((a, c) => c.n > a.n ? c : a, C[0]), multi = C.filter(c => c.n > 1);
     const days = new Set(R0.map(x => new Date(x.t).toDateString())).size, lvC = new Map(); R0.forEach(x => { const l = +x.r.npc_level || 0; if (l) lvC.set(l, (lvC.get(l) || 0) + 1); });
@@ -2118,7 +2140,7 @@ window.RokMods.battles = (R) => {
       const j = z.d.charCodeAt(yy * z.w + xx) - 97; if (!/^Pass/.test(z.n[j] || '')) return j; }   // nächste echte Zone
     return k; }
   function hmZName(h, m, z) { const n = m.zones.n[z] || '–'; return (h.zn2[m.k] || {})[z] || (/^Pass 7/.test(n) ? 'Pass 7' : n.replace(/\s+(N|NO|NE|O|E|SO|SE|S|SW|W|NW)$/, '')); }   // Himmelsrichtung weglassen: „Zone 5 SO“ → „Zone 5“
-  function hmKind(r) { if (r.is_pvp) return kbIsPvp(r) && !kbIsAoo(r) ? 'pvp' : null; const c = kbCatOf(r.npc_btype, r.group_size); return c === 'barb' ? 'barb' : c === 'fort' ? 'fort' : null; }
+  function hmKind(r) { if (r.is_pvp) return kbIsPvp(r) && !kbIsAoo(r) ? 'pvp' : null; const c = kbCatOf(r.npc_btype, r.group_size); return c === 'barb' ? 'barb' : c === 'kahar' ? 'fort' : null; }   // Heatmap-Quelle „fort“ = 👹 Kahar
   function hmKP(r) { return +r.kill_points || +r.group_kill_points || 0; }
   // Lost-Kingdom-Kill-Punkte: T4 = 1, T5 = 5 je schwer verwundeter/getöteter Gegner-Einheit – aus Profil-KP (T4 = 10, T5 = 20) zurückgerechnet
   function hmLK(r) { const n = (+r.enemy_severe || 0) + (+r.enemy_dead || 0), kp = +r.kill_points || 0; if (!n) return 0; const t5 = Math.min(n, Math.max(0, (kp - 10 * n) / 10)); return Math.round((n - t5) + 5 * t5); }
@@ -2594,7 +2616,7 @@ window.RokMods.battles = (R) => {
     (kbRows || []).forEach(r => { const k = String(r.player_id); if (acc ? k !== acc : sp ? ((ws && !ws.has(k)) || (h.watch && k !== h.watch)) : !kbMine(k)) return;
       if (r.map_role !== 'gsmp' || !r.battle_start) return; const i = Math.floor((Date.parse(r.battle_start) - a) / 864e5); if (i < 0 || i >= N) return;
       if (r.is_pvp) { if (kbIsPvp(r) && !kbIsAoo(r)) { kp[i] += hmKP(r); if (hmIn(r.pos_x, r.pos_y, r.map_role)) { const [u, v] = hmXY(+r.pos_x, +r.pos_y, h, mp), z = hmZoneAt(u, v, mp, false, Date.parse(r.battle_start)), n = z >= 0 ? hmBaseName(mp.zones.n[z]) : ''; if (n) (zk[i] = zk[i] || {})[n] = (zk[i][n] || 0) + hmKP(r); } } }
-      else if (!sp && (h.src === 'fort' ? kbCatOf(r.npc_btype, r.group_size) === 'fort' : kbCatOf(r.npc_btype, r.group_size) === 'barb')) bb[i]++; });
+      else if (!sp && (h.src === 'fort' ? kbCatOf(r.npc_btype, r.group_size) === 'kahar' : kbCatOf(r.npc_btype, r.group_size) === 'barb')) bb[i]++; });
     const mk = Math.max(1, ...kp), mb = Math.max(1, ...bb), pvpM = h.src === 'pvp', dm = pvpM ? 'fight' : 'all', mode = h.src === 'all' ? 'both' : pvpM ? 'r' : 'b';
     const btn = (i) => { const onlyRed = mode === 'r', onlyBlue = mode === 'b'; const d = new Date(a + i * 864e5), k = d.toISOString().slice(0, 10), on = !h.fight && h.t === 'day' && h.day === k, fut = i > today;
       const ar = !onlyBlue && kp[i] ? (.35 + .6 * Math.sqrt(kp[i] / mk)).toFixed(2) : 0, ab = !onlyRed && bb[i] ? (.35 + .6 * Math.sqrt(bb[i] / mb)).toFixed(2) : 0, bl = h.src === 'fort' ? '147,51,234' : '37,99,235';
