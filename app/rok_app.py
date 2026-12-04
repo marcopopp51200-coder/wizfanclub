@@ -13,12 +13,12 @@ Braucht nur Python 3 (tkinter ist dabei). Start ohne Konsolenfenster: pythonw ro
 import glob, json, os, re, struct, sys, threading, time, traceback
 import copy, shutil
 import urllib.request, urllib.error
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.0"
+APP_VERSION = "1.5"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -88,7 +88,7 @@ TXT = {
     "t_rank": "Lost Kingdom S+", "t_hosp70": "Lazarett 70 %", "t_hosp85": "Lazarett 85 %", "t_hospdead": "Truppen gestorben", "t_all": "Alles nacheinander testen",
     "al_msgs": "Nachrichten", "al_msgs_info": "Gespäht = rot blinkend wie ein Buff · Lost Kingdom A+/S/S+ = Pop-up wie nach einem Kampf · Lazarett 70 % = rot blinkend · 85 % = zusätzlich Warnung oben am Bildschirm · Truppen gestorben = alles + lila Rahmen um den Bildschirm.",
     "msg_scout": "Gespäht worden", "msg_rank": "Lost Kingdom Rang", "msg_hosp70": "Lazarett 70 %", "msg_hosp85": "Lazarett 85 %", "msg_hospdead": "Truppen gestorben",
-    "ms_hosp_s": "Lazarett", "chain_avg": "Ø Kette", "chain": "Kette", "today_s": "heute", "goal_acc": "Acclaim-Ziel heute", "goal_barb": "Barbaren-Ziel heute", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Ø Kette", "pv_last": "🔗 Letzte Kette", "pv_today": "🪓 Heute getötet", "pv_ap": "🧪 AP heute", "pv_run": "🧪 AP seit Start", "pv_waste": "🗑 AP-Waste", "pv_last_s": "Letzte", "march_pve_vals": "PvE-Werte", "march_idle": "Automatisch ausblenden nach", "feed_fields": "Mehr Daten", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ Trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ Acclaim", "pos_s": "Platz", "mk_vol": "Lautstärke", "mk_dur": "Dauer", "mk_once": "1×", "pop_dur": "Pop-up sichtbar", "t_info": "Klick = Test (Ton kommt immer, der gewählte Knopf wird orange)", "t_kbuff": "Heal-Buff", "kb_heal": "Heal Buff aktiv", "goal_gems": "Edelstein-Ziel heute", "m_gems": "Edelsteine gesammelt", "m_gems_all": "Edelsteine gesamt", "m_rss": "Ressourcen gesammelt", "al_tab_snd": "Sounds", "snd_title": "Sounds für jeden Alarm", "snd_info": "Für jeden Alarm eigener Ton, Lautstärke und Dauer (wie lange er wiederholt wird). Eigene Töne (.wav/.mp3): „📁 Neu …“ – danach haben sie einen festen Knopf. Mitgelieferte Töne liegen im Build-Ordner app/sounds.", "snd_folder": "Eigene Töne liegen in: {p}", "snd_play": "Anhören", "snd_new": "Neu …", "snd_goto": "Ton einstellen (Reiter Sounds)", "snd_g_marker": "📍 Marker", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Nachrichten", "snd_g_bld": "🏰 Gebäude", "snd_g_battle": "⚔ Kampf", "snd_i_mention": "Dein Name im Marker", "snd_i_other": "Andere Marker", "snd_i_bld_won": "Gebäude erobert", "snd_i_bld_lost": "Gebäude verloren", "snd_i_bld_other": "Gebäude sonst", "snd_i_battle": "Kampf-Pop-up (Sieg)", "snd_i_dead_march": "Marsch tot", "mumu_title": "MuMu-Farmen (Android-Emulator)", "mumu_info": "Liest die Mails deiner Farmen aus jeder laufenden MuMu-Instanz (über ADB, ohne Root – ändert in MuMu nichts). Damit zählen Sammeln/Edelsteine, Barbaren usw. der Farmen mit. Beim ersten Mal werden alle Mails kopiert (ein paar Minuten), danach nur neue.", "mumu_on": "MuMu-Farmen einlesen", "mumu_every": "Alle", "mumu_now": "Jetzt holen", "mumu_busy": "Hole Mails aus MuMu …", "mumu_ok": "✔ {n} Instanzen · {m} Mails · zuletzt {t}", "mumu_off": "MuMu läuft gerade nicht – sobald es läuft, holt die App die Mails.", "mumu_noadb": "adb.exe nicht gefunden (MuMu-Ordner unter Programme\\Netease).", "mumu_err": "Fehler beim Holen – siehe app_log.txt.", "mumu_idle": "Noch nicht geholt.", "snd_ownlist": "Eigene Töne ({n})", "snd_master": "Ton (alle Alarme)", "snd_on": "Ton an", "snd_mvol": "Gesamt-Lautstärke", "mods_title": "Im {m}-Overlay anzeigen", "mods_info": "Für diesen Modus getrennt gespeichert – z. B. Ball-Marker und Army Expansion nur in PvP, in PvE aus. Aus = keine Anzeige, kein Pop-up, kein Ton.", "mod_markers_s": "Ball-Marker", "mod_exp_s": "Army Expansion", "mod_buffs_s": "Buffs abgelaufen", "mod_kbuff_s": "Heal Buff", "mod_hosp_s": "Lazarett", "mod_scout_s": "Gespäht", "mod_bld_s": "Gebäude", "show_clock": "Datum + Uhrzeit (PC) unter dem Namen", "size_title": "Größe & Durchsichtigkeit – {w}", "mode_edit": "Overlay für:", "npc_1": "Barbar", "npc_41": "Kahar", "kb_title": "Kingdom-Buff (Heilung)", "kb_info": "Kommt die Mail „Kingdom Buff Activated“ (z. B. Healing First, +30 % Heilung, 8 Std.), steht im Overlay unter „50 % aktiv“: HEAL-BUFF AKTIV mit Restzeit. Falls die Mail nicht erkannt wird: hier von Hand starten.", "kb_show": "Im Overlay anzeigen (mit Timer)", "kb_manual": "Von Hand:", "kb_stop": "Stopp", "kb_none": "kein Buff aktiv", "kb_active": "{n} aktiv", "kb_until": "noch {t}", "waste_s": "Waste", "snd_own": "Eigener Ton …", "snd_files": "Töne", "ov_width": "Breite (+/−)", "mode_badge": "Modus-Zeichen ⚔ / 🪓 im Overlay-Kopf", "feed_gap": "Abstand Feed-Karten", "mode_title": "Modus & Charakter", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Automatisch umschalten", "mode_auto_sw": "Modus gewechselt: {m}", "mode_info": "Jeder Modus hat sein eigenes, festes Overlay (Werte, Farben, Positionen, Märsche, Feed). Einfach umschalten und das Overlay für diesen Modus einstellen. Automatisch: 5 Barbaren-Angriffe hintereinander → PvE · Kampf mit Kill Points → Fight.", "ap_title": "AP-Kosten (PvE)", "ap_info": "1 Bericht = 1 Angriff. Barbar: Start-AP, jeder Folgeangriff desselben Marsches (ohne Heimkehr) kostet weniger, bis zum Minimum. AP-Waste = AP für Barbaren, die nicht gestorben sind.",
+    "ms_hosp_s": "Lazarett", "chain_avg": "Ø Kette", "chain": "Kette", "today_s": "heute", "goal_acc": "Acclaim-Ziel heute", "goal_barb": "Barbaren-Ziel heute", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Ø Kette", "pv_last": "🔗 Letzte Kette", "pv_today": "🪓 Heute getötet", "pv_ap": "🧪 AP heute", "pv_run": "🧪 AP seit Start", "pv_waste": "🗑 AP-Waste", "pv_last_s": "Letzte", "march_pve_vals": "PvE-Werte", "march_idle": "Automatisch ausblenden nach", "feed_fields": "Mehr Daten", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ Trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ Acclaim", "pos_s": "Platz", "mk_vol": "Lautstärke", "mk_dur": "Dauer", "mk_once": "1×", "pop_dur": "Pop-up sichtbar", "t_info": "Klick = Test (Ton kommt immer, der gewählte Knopf wird orange)", "t_kbuff": "Heal-Buff", "kb_heal": "Heal Buff aktiv", "goal_gems": "Edelstein-Ziel heute", "m_gems": "Edelsteine gesammelt", "m_gems_all": "Edelsteine gesamt", "m_rss": "Ressourcen gesammelt", "al_tab_snd": "Sounds", "snd_title": "Sounds für jeden Alarm", "snd_info": "Für jeden Alarm eigener Ton, Lautstärke und Dauer (wie lange er wiederholt wird). Eigene Töne (.wav/.mp3): „📁 Neu …“ – danach haben sie einen festen Knopf. Mitgelieferte Töne liegen im Build-Ordner app/sounds.", "snd_folder": "Eigene Töne liegen in: {p}", "snd_play": "Anhören", "snd_new": "Neu …", "snd_goto": "Ton einstellen (Reiter Sounds)", "snd_g_marker": "📍 Marker", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Nachrichten", "snd_g_bld": "🏰 Gebäude", "snd_g_battle": "⚔ Kampf", "snd_i_mention": "Dein Name im Marker", "snd_i_other": "Andere Marker", "snd_i_bld_won": "Gebäude erobert", "snd_i_bld_lost": "Gebäude verloren", "snd_i_bld_other": "Gebäude sonst", "snd_i_battle": "Kampf-Pop-up (Sieg)", "snd_i_dead_march": "Marsch tot", "mumu_title": "MuMu-Farmen (Android-Emulator)", "mumu_info": "Liest die Mails deiner Farmen aus jeder laufenden MuMu-Instanz (über ADB, ohne Root – ändert in MuMu nichts). Damit zählen Sammeln/Edelsteine, Barbaren usw. der Farmen mit. Beim ersten Mal werden alle Mails kopiert (ein paar Minuten), danach nur neue.", "mumu_on": "MuMu-Farmen einlesen", "mumu_every": "Alle", "mumu_now": "Jetzt holen", "mumu_busy": "Hole Mails aus MuMu …", "mumu_ok": "✔ {n} Instanzen · {m} Mails · zuletzt {t}", "mumu_off": "MuMu läuft gerade nicht – sobald es läuft, holt die App die Mails.", "mumu_noadb": "adb.exe nicht gefunden (MuMu-Ordner unter Programme\\Netease).", "mumu_err": "Fehler beim Holen – siehe app_log.txt.", "mumu_idle": "Noch nicht geholt.", "snd_ownlist": "Eigene Töne ({n})", "snd_master": "Ton (alle Alarme)", "snd_on": "Ton an", "snd_mvol": "Gesamt-Lautstärke", "mods_title": "Im {m}-Overlay anzeigen", "mods_info": "Für diesen Modus getrennt gespeichert – z. B. Ball-Marker und Army Expansion nur in PvP, in PvE aus. Aus = keine Anzeige, kein Pop-up, kein Ton.", "mod_markers_s": "Ball-Marker", "mod_exp_s": "Army Expansion", "mod_buffs_s": "Buffs abgelaufen", "mod_kbuff_s": "Heal Buff", "mod_hosp_s": "Lazarett", "mod_scout_s": "Gespäht", "mod_bld_s": "Gebäude", "show_clock": "Datum + Uhrzeit (PC) unter dem Namen", "size_title": "Größe & Durchsichtigkeit – {w}", "tm_title": "Timer", "tm_info": "▶ drücken, Taste (nochmal = Stopp) oder Rechtsklick aufs Overlay → Timer. Bei 0: Ton + Pop-up. Zeichen, Name und Minuten kannst du hier ändern (Enter).", "tm_start_s": "Timer {n}", "tm_done": "FERTIG", "tm_fin": "{n} fertig!", "tm_fin_s": "Timer ist abgelaufen", "tm_stop_all": "Alle Timer stoppen", "snd_i_timer": "Timer fertig", "pp_timer": "Timer fertig", "show_timers": "Timer im Overlay", "hk_t0_l": "Timer 1", "hk_t1_l": "Timer 2", "hk_t2_l": "Timer 3", "tab_tm": "Timer", "sub_tm": "7 Timer, 7 Gems-Timer, Flagge/Festung und das Timer-Overlay.", "tab_snd": "Sounds", "sub_snd": "Ton, Lautstärke und Dauer für jeden Alarm.", "tab_hk": "Hotkeys", "sub_hk": "Tastenkürzel – je Aktion bis zu 3, auch im Spiel.", "hk_set_info2": "Ins Feld klicken und die Taste drücken. Mit Strg/Alt/Shift oder einzeln F1–F12 / Ziffernblock. Entf oder Rücktaste = Feld leeren.", "hk_g_app": "App", "hk_g_tm": "Timer", "hk_compact_l": "Kompakt-Modus", "hk_t3_l": "Timer 4", "hk_t4_l": "Timer 5", "hk_t5_l": "Timer 6", "hk_t6_l": "Timer 7", "compact_on": "Kompakt-Modus an", "compact_off": "Kompakt-Modus aus", "tm_nodes": "Edelstein-Minen", "tm_nodes_info": "Wie lange dein Sammeln je Mine dauert (mit deinen Buffs). Timer mit „💎 Mine L…“ nehmen diese Zeit.", "tm_nonode": "eigene Zeit", "tm_ov": "Timer-Overlay", "tm_ov_on": "Eigenes Timer-Fenster (erscheint, sobald ein Timer läuft)", "tm_style": "Anzeige", "tms_num": "Zahl", "tms_bar": "Balken", "tms_both": "beides", "tm_move_info": "Zum Verschieben das Timer-Fenster mit der Maus ziehen. Rechtsklick = Timer starten/stoppen.", "tm_none": "kein Timer", "grp_mains": "Mains", "grp_farms": "Farms", "grp_pilots": "Piloten", "upd_title": "Neue Version", "upd_text": "Du nutzt eine alte Version (v{old}). Neu: v{new}.", "upd_dl": "Neue Version herunterladen", "upd_new": "Neue Version v{v} verfügbar", "cache_title": "Speicher (Cache)", "cache_size": "{mb} MB · {g} Sammel-Mails · {d} Tagessummen", "cache_info": "Sammel-Mails älter als die eingestellten Tage werden automatisch zu einer Tagessumme je Account zusammengefasst – die Summen bleiben, der Speicher wird klein. Die Mail-Dateien des Spiels werden nie gelöscht.", "cache_keep": "Einzeln behalten", "days_s": "Tage", "cache_clear": "Sammel-Cache leeren", "cache_compact": "Jetzt zusammenfassen", "cache_clear_q": "Alle gespeicherten Sammel-Daten löschen? (Kämpfe bleiben)", "tab_pve": "PvE & Bosse", "sub_pve": "Trial-Bosse, Edelsteine, Speed-ups und War Frenzy.", "pv_7d": "7 Tage", "pv_30d": "30 Tage", "pv_all": "gesamt", "boss_title": "Trial-Bosse", "boss_info": "Aus den Mails „Trial Complete“ (Ironhand Baulur, Miser Khaolak …) – mit Koordinaten und Beute.", "boss_all": "Bosse", "boss_down": "{n} besiegt", "gem_title": "Edelsteine", "gem_gat": "Gesammelt", "gem_boss": "Von Bossen", "gem_sum": "Gesamt", "gem_barb_info": "Barbaren-Beute steht im Spiel in keiner Mail – die kann die App leider nicht zählen.", "spd_title": "Speed-ups", "fr_info": "War Frenzy läuft 15 Min. nach deinem letzten PvP-Kampf (zählt nur den eingeloggten Account). Die App zählt, wie lange du heute insgesamt im War Frenzy warst, und warnt vor der Grenze.", "fr_now": "🔥 aktiv: noch {t} · am Stück {r} h", "fr_none": "gerade kein War Frenzy", "fr_today": "heute {t} h von {l} h", "fr_show": "Im Overlay anzeigen (mit Restzeit)", "fr_show_today": "Auch ohne War Frenzy die Tageszeit zeigen", "fr_warn_on": "Warnen (Ton + Pop-up)", "fr_lim": "Grenze pro Tag", "fr_pre": "Vorwarnung", "fr_on": "War Frenzy", "fr_off": "War Frenzy heute", "fr_warn_lim": "War Frenzy: {t} h – Grenze {l} h erreicht!", "fr_warn_pre": "War Frenzy: {t} h – bald {l} h", "fr_warn_s": "Zeit heute im War Frenzy", "pl_line": "Pilot {n} heute", "burn_title": "Flagge / Festung brennt", "burn_info": "Wenn die Haltbarkeit einer gegnerischen Flagge auf 0 ist, Knopf oder Taste drücken: Countdown mit den Koordinaten deines letzten PvP-Kampfes (Rechtsklick → 📋 kopiert sie). Flagge brennt 20 Min., die Festung-Zeit stellst du hier ein.", "burn_flag_n": "Flagge brennt", "burn_fort_n": "Festung brennt", "burn_fin": "{n} – Feuer aus!", "burn_fin_s": "Brennen ist vorbei", "hk_flag_l": "Flagge brennt", "hk_fort_l": "Festung brennt", "snd_i_burn": "Flagge/Festung aus", "snd_g_pve": "👹 PvE", "snd_i_frenzy": "War-Frenzy-Grenze", "snd_i_boss": "Boss besiegt", "pp_burn": "Flagge/Festung aus", "pp_frenzy": "War-Frenzy-Grenze", "pp_boss": "Boss besiegt", "mod_frenzy_s": "War Frenzy", "mod_pilot_s": "Pilot-Bilanz", "mod_boss_s": "Bosse", "goals_wm": "Wochen- & 30-Tage-Ziele", "goals_wm_info": "Woche = ab Montag 0 Uhr, 30 Tage = heute und die 29 Tage davor. Erscheinen als Balken im Overlay.", "goal_w": "{w}-Ziel Woche", "goal_m": "{w}-Ziel 30 Tage", "gk_kp": "KP", "gk_acc": "Acclaim", "gk_barb": "Barbaren", "gk_gems": "Edelstein", "m_boss": "Bosse besiegt", "m_boss_all": "Bosse gesamt", "m_gems_boss": "Edelsteine von Bossen", "m_gems_sum": "Edelsteine gesamt (Sammeln + Bosse)", "m_speed": "Speed-ups von Bossen", "m_frenzy": "War Frenzy heute", "tm_stop_one": "Diesen Timer stoppen", "gt_title": "Gems-Timer", "gt_info": "7 eigene Gems-Timer – die Sammelzeit hängt vom Kommandanten ab, trag für jeden deine Zeit ein (z. B. „Sarka L30“ 85 min). Taste festlegen im Reiter Hotkeys. Gleiche Taste nochmal = Timer stoppen.", "tm_split": "Jeder Timer in einem eigenen Fenster (einzeln verschiebbar)", "tm_gems_pos": "Gems-Timer", "tgp_below": "unten drunter", "tgp_top": "oben", "tgp_mix": "gemischt", "tm_colors": "Farben: grün → orange → rot", "tm_orange": "Orange ab", "tm_red": "Rot ab", "pos_tm": "Timer", "hk_g_gems": "Gems-Timer", "ovc_view": "🪟 Anzeige", "ovc_vals": "📊 Werte", "ovc_march": "⚔ Märsche", "ovc_feed": "📰 Feed", "ovc_pos": "📐 Position & Größe", "ovs_gen": "Allgemein", "ovs_range": "Zeitraum", "ovs_mods": "Was anzeigen", "ovs_look": "Aussehen", "ovs_vals": "Werte", "ovs_order": "Reihenfolge", "ovs_goals": "Ziele", "ovs_ap": "AP-Kosten", "ovs_perf": "Leistung", "h_heat": "Heatmap: noch {n} Mails werden nachgeholt", "h_up_err": "Upload-Fehler – nächster Versuch gleich: {e}", "h_heat_arch": "Heatmap: Archiv wird gelesen ({f})", "heat_title": "Heatmap-Punkte", "heat_info": "Jeder Kampf, Barbar und Boss wird mit Ort, Karte und Zeit fest auf der Website gespeichert – auch wenn das Spiel die Mail später löscht. Beim ersten Start dieser Version liest die App einmal alle Mails neu ein. Zusätzlich kannst du Archiv-Ordner angeben (z. B. Uploader-Archiv oder einen entpackten/gezippten mailcache von einem Freund): Jede Zip und jede Mail darin wird einmal gelesen.", "heat_stat": "{n} Punkte gesendet (diese Sitzung) · {m} Mails erledigt", "heat_add": "Archiv-Ordner hinzufügen", "heat_resend": "Alles neu senden", "heat_resend_q": "Alle Mails und Archive noch einmal für die Heatmap lesen? (Doppelte Punkte werden erkannt)", "mode_edit": "Overlay für:", "npc_1": "Barbar", "npc_41": "Kahar", "kb_title": "Kingdom-Buff (Heilung)", "kb_info": "Kommt die Mail „Kingdom Buff Activated“ (z. B. Healing First, +30 % Heilung, 8 Std.), steht im Overlay unter „50 % aktiv“: HEAL-BUFF AKTIV mit Restzeit. Falls die Mail nicht erkannt wird: hier von Hand starten.", "kb_show": "Im Overlay anzeigen (mit Timer)", "kb_manual": "Von Hand:", "kb_stop": "Stopp", "kb_none": "kein Buff aktiv", "kb_active": "{n} aktiv", "kb_until": "noch {t}", "waste_s": "Waste", "snd_own": "Eigener Ton …", "snd_files": "Töne", "ov_width": "Breite (+/−)", "mode_badge": "Modus-Zeichen ⚔ / 🪓 im Overlay-Kopf", "feed_gap": "Abstand Feed-Karten", "mode_title": "Modus & Charakter", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Automatisch umschalten", "mode_auto_sw": "Modus gewechselt: {m}", "mode_info": "Jeder Modus hat sein eigenes, festes Overlay (Werte, Farben, Positionen, Märsche, Feed). Einfach umschalten und das Overlay für diesen Modus einstellen. Automatisch: 5 Barbaren-Angriffe hintereinander → PvE · Kampf mit Kill Points → Fight.", "ap_title": "AP-Kosten (PvE)", "ap_info": "1 Bericht = 1 Angriff. Barbar: Start-AP, jeder Folgeangriff desselben Marsches (ohne Heimkehr) kostet weniger, bis zum Minimum. AP-Waste = AP für Barbaren, die nicht gestorben sind.",
     "ap_barb": "Barbar AP", "ap_step": "− je Folgeangriff", "ap_min": "Minimum", "ap_kahar": "Kahar AP", "show_waste": "AP-Waste in der March-Leiste (neben Kette)",
     "feed_settle": "Feed erst nach", "feed_age": "Marsch ausblenden nach (unbenutzt)", "feed_per_march": "Nur 1 Eintrag je Marsch (neuester Bericht)", "feed_more": "Mehr Daten: Acclaim + rechts Σ ganzer Marsch (KP, Trade, Acclaim im Zeitraum)", "live": "Live (alle 5 s)", "feed_merge": "Gleicher Gegner = eine Schlacht (z. B. 4 Märsche zusammen)",
     "calc_every": "Neu rechnen alle", "calc_info": "Im großen Kampf ändern sich ständig Berichte. Die App liest laufende Berichte und rechnet nur alle X Sekunden neu – Marker kommen trotzdem sofort. Höher = weniger Last.",
@@ -199,7 +199,7 @@ TXT = {
     "t_rank": "Lost Kingdom S+", "t_hosp70": "Hospital 70 %", "t_hosp85": "Hospital 85 %", "t_hospdead": "Troops died", "t_all": "Test everything in a row",
     "al_msgs": "Messages", "al_msgs_info": "Scouted = red blinking like a buff · Lost Kingdom A+/S/S+ = pop-up like after a battle · Hospital 70 % = red blinking · 85 % = plus warning at the top of the screen · Troops died = all + purple border around the screen.",
     "msg_scout": "Scouted", "msg_rank": "Lost Kingdom rank", "msg_hosp70": "Hospital 70 %", "msg_hosp85": "Hospital 85 %", "msg_hospdead": "Troops died",
-    "ms_hosp_s": "Hospital", "chain_avg": "Ø chain", "chain": "Chain", "today_s": "today", "goal_acc": "Acclaim goal today", "goal_barb": "Barbarian goal today", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Avg chain", "pv_last": "🔗 Last chain", "pv_today": "🪓 Killed today", "pv_ap": "🧪 AP today", "pv_run": "🧪 AP since start", "pv_waste": "🗑 AP waste", "pv_last_s": "Last", "march_pve_vals": "PvE values", "march_idle": "Auto-hide after", "feed_fields": "More data", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ acclaim", "pos_s": "Pos.", "mk_vol": "Volume", "mk_dur": "Duration", "mk_once": "1×", "pop_dur": "Pop-up visible", "t_info": "Click = test (sound always plays, the chosen button turns orange)", "t_kbuff": "Heal buff", "kb_heal": "Heal Buff active", "goal_gems": "Gem goal today", "m_gems": "Gems gathered", "m_gems_all": "Gems total", "m_rss": "Resources gathered", "al_tab_snd": "Sounds", "snd_title": "Sounds for every alert", "snd_info": "Own sound, volume and duration (how long it repeats) for every alert. Own sounds (.wav/.mp3): “📁 New …” – then they get a fixed button. Bundled sounds live in the build folder app/sounds.", "snd_folder": "Own sounds are stored in: {p}", "snd_play": "Play", "snd_new": "New …", "snd_goto": "Set sound (Sounds tab)", "snd_g_marker": "📍 Markers", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Messages", "snd_g_bld": "🏰 Buildings", "snd_g_battle": "⚔ Battle", "snd_i_mention": "Your name in a marker", "snd_i_other": "Other markers", "snd_i_bld_won": "Building captured", "snd_i_bld_lost": "Building lost", "snd_i_bld_other": "Building other", "snd_i_battle": "Battle pop-up (victory)", "snd_i_dead_march": "March dead", "mumu_title": "MuMu farms (Android emulator)", "mumu_info": "Reads your farms' mails from every running MuMu instance (via ADB, no root – changes nothing in MuMu). Gathering/gems, barbarians etc. of the farms then count too. The first time all mails are copied (a few minutes), afterwards only new ones.", "mumu_on": "Read MuMu farms", "mumu_every": "Every", "mumu_now": "Fetch now", "mumu_busy": "Fetching mails from MuMu …", "mumu_ok": "✔ {n} instances · {m} mails · last {t}", "mumu_off": "MuMu is not running – the app fetches the mails as soon as it runs.", "mumu_noadb": "adb.exe not found (MuMu folder under Program Files\\Netease).", "mumu_err": "Error while fetching – see app_log.txt.", "mumu_idle": "Not fetched yet.", "snd_ownlist": "Own sounds ({n})", "snd_master": "Sound (all alerts)", "snd_on": "Sound on", "snd_mvol": "Master volume", "mods_title": "Show in the {m} overlay", "mods_info": "Saved separately for this mode – e.g. ball markers and army expansion only in PvP, off in PvE. Off = no display, no pop-up, no sound.", "mod_markers_s": "Ball markers", "mod_exp_s": "Army expansion", "mod_buffs_s": "Buffs expired", "mod_kbuff_s": "Heal buff", "mod_hosp_s": "Hospital", "mod_scout_s": "Scouted", "mod_bld_s": "Buildings", "show_clock": "Date + time (PC) below the name", "size_title": "Size & transparency – {w}", "mode_edit": "Overlay for:", "npc_1": "Barbarian", "npc_41": "Kahar", "kb_title": "Kingdom buff (healing)", "kb_info": "When the mail “Kingdom Buff Activated” arrives (e.g. Healing First, +30 % healing, 8 h), the overlay shows HEAL BUFF ACTIVE with time left below “50 % active”. If the mail is not detected: start it here by hand.", "kb_show": "Show in overlay (with timer)", "kb_manual": "By hand:", "kb_stop": "Stop", "kb_none": "no buff active", "kb_active": "{n} active", "kb_until": "{t} left", "waste_s": "waste", "snd_own": "Own sound …", "snd_files": "Sounds", "ov_width": "Width (+/−)", "mode_badge": "Mode sign ⚔ / 🪓 in overlay header", "feed_gap": "Feed card spacing", "mode_title": "Mode & character", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Switch automatically", "mode_auto_sw": "Mode switched: {m}", "mode_info": "Each mode has its own fixed overlay (values, colors, positions, marches, feed). Just switch and set up the overlay for that mode. Automatic: 5 barbarian attacks in a row → PvE · battle with kill points → fight.", "ap_title": "AP costs (PvE)", "ap_info": "1 report = 1 attack. Barbarian: start AP, each follow-up attack of the same march (without returning) costs less, down to the minimum. AP waste = AP for barbarians that did not die.",
+    "ms_hosp_s": "Hospital", "chain_avg": "Ø chain", "chain": "Chain", "today_s": "today", "goal_acc": "Acclaim goal today", "goal_barb": "Barbarian goal today", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Avg chain", "pv_last": "🔗 Last chain", "pv_today": "🪓 Killed today", "pv_ap": "🧪 AP today", "pv_run": "🧪 AP since start", "pv_waste": "🗑 AP waste", "pv_last_s": "Last", "march_pve_vals": "PvE values", "march_idle": "Auto-hide after", "feed_fields": "More data", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ acclaim", "pos_s": "Pos.", "mk_vol": "Volume", "mk_dur": "Duration", "mk_once": "1×", "pop_dur": "Pop-up visible", "t_info": "Click = test (sound always plays, the chosen button turns orange)", "t_kbuff": "Heal buff", "kb_heal": "Heal Buff active", "goal_gems": "Gem goal today", "m_gems": "Gems gathered", "m_gems_all": "Gems total", "m_rss": "Resources gathered", "al_tab_snd": "Sounds", "snd_title": "Sounds for every alert", "snd_info": "Own sound, volume and duration (how long it repeats) for every alert. Own sounds (.wav/.mp3): “📁 New …” – then they get a fixed button. Bundled sounds live in the build folder app/sounds.", "snd_folder": "Own sounds are stored in: {p}", "snd_play": "Play", "snd_new": "New …", "snd_goto": "Set sound (Sounds tab)", "snd_g_marker": "📍 Markers", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Messages", "snd_g_bld": "🏰 Buildings", "snd_g_battle": "⚔ Battle", "snd_i_mention": "Your name in a marker", "snd_i_other": "Other markers", "snd_i_bld_won": "Building captured", "snd_i_bld_lost": "Building lost", "snd_i_bld_other": "Building other", "snd_i_battle": "Battle pop-up (victory)", "snd_i_dead_march": "March dead", "mumu_title": "MuMu farms (Android emulator)", "mumu_info": "Reads your farms' mails from every running MuMu instance (via ADB, no root – changes nothing in MuMu). Gathering/gems, barbarians etc. of the farms then count too. The first time all mails are copied (a few minutes), afterwards only new ones.", "mumu_on": "Read MuMu farms", "mumu_every": "Every", "mumu_now": "Fetch now", "mumu_busy": "Fetching mails from MuMu …", "mumu_ok": "✔ {n} instances · {m} mails · last {t}", "mumu_off": "MuMu is not running – the app fetches the mails as soon as it runs.", "mumu_noadb": "adb.exe not found (MuMu folder under Program Files\\Netease).", "mumu_err": "Error while fetching – see app_log.txt.", "mumu_idle": "Not fetched yet.", "snd_ownlist": "Own sounds ({n})", "snd_master": "Sound (all alerts)", "snd_on": "Sound on", "snd_mvol": "Master volume", "mods_title": "Show in the {m} overlay", "mods_info": "Saved separately for this mode – e.g. ball markers and army expansion only in PvP, off in PvE. Off = no display, no pop-up, no sound.", "mod_markers_s": "Ball markers", "mod_exp_s": "Army expansion", "mod_buffs_s": "Buffs expired", "mod_kbuff_s": "Heal buff", "mod_hosp_s": "Hospital", "mod_scout_s": "Scouted", "mod_bld_s": "Buildings", "show_clock": "Date + time (PC) below the name", "size_title": "Size & transparency – {w}", "tm_title": "Timer", "tm_info": "Press ▶, the hotkey (again = stop) or right-click the overlay → Timer. At 0: sound + pop-up. Change icon, name and minutes here (Enter).", "tm_start_s": "Timer {n}", "tm_done": "DONE", "tm_fin": "{n} done!", "tm_fin_s": "Timer has finished", "tm_stop_all": "Stop all timers", "snd_i_timer": "Timer done", "pp_timer": "Timer done", "show_timers": "Timers in overlay", "hk_t0_l": "Timer 1", "hk_t1_l": "Timer 2", "hk_t2_l": "Timer 3", "tab_tm": "Timers", "sub_tm": "7 timers, 7 gem timers, flag/fortress and the timer overlay.", "tab_snd": "Sounds", "sub_snd": "Sound, volume and duration for every alert.", "tab_hk": "Hotkeys", "sub_hk": "Hotkeys – up to 3 per action, also in game.", "hk_set_info2": "Click into the field and press the key. With Ctrl/Alt/Shift or alone F1–F12 / numpad. Del or Backspace = clear field.", "hk_g_app": "App", "hk_g_tm": "Timers", "hk_compact_l": "Compact mode", "hk_t3_l": "Timer 4", "hk_t4_l": "Timer 5", "hk_t5_l": "Timer 6", "hk_t6_l": "Timer 7", "compact_on": "Compact mode on", "compact_off": "Compact mode off", "tm_nodes": "Gem nodes", "tm_nodes_info": "How long your gathering takes per node (with your buffs). Timers set to “💎 Node L…” use this time.", "tm_nonode": "own time", "tm_ov": "Timer overlay", "tm_ov_on": "Own timer window (appears as soon as a timer runs)", "tm_style": "Display", "tms_num": "Number", "tms_bar": "Bar", "tms_both": "both", "tm_move_info": "Drag the timer window with the mouse to move it. Right-click = start/stop timers.", "tm_none": "no timer", "grp_mains": "Mains", "grp_farms": "Farms", "grp_pilots": "Pilots", "upd_title": "New version", "upd_text": "You are using an old version (v{old}). New: v{new}.", "upd_dl": "Download new version", "upd_new": "New version v{v} available", "cache_title": "Storage (cache)", "cache_size": "{mb} MB · {g} gathering mails · {d} daily sums", "cache_info": "Gathering mails older than the set days are automatically merged into one daily sum per account – the sums stay, the storage gets small. The game's mail files are never deleted.", "cache_keep": "Keep single", "days_s": "days", "cache_clear": "Clear gathering cache", "cache_compact": "Merge now", "cache_clear_q": "Delete all stored gathering data? (battles stay)", "tab_pve": "PvE & bosses", "sub_pve": "Trial bosses, gems, speedups and War Frenzy.", "pv_7d": "7 days", "pv_30d": "30 days", "pv_all": "total", "boss_title": "Trial bosses", "boss_info": "From the “Trial Complete” mails (Ironhand Baulur, Miser Khaolak …) – with coordinates and loot.", "boss_all": "Bosses", "boss_down": "{n} defeated", "gem_title": "Gems", "gem_gat": "Gathered", "gem_boss": "From bosses", "gem_sum": "Total", "gem_barb_info": "Barbarian loot is not in any mail in the game – the app cannot count it.", "spd_title": "Speedups", "fr_info": "War Frenzy lasts 15 min after your last PvP battle (only the logged-in account). The app counts how long you were in War Frenzy today and warns before the limit.", "fr_now": "🔥 active: {t} left · {r} h in a row", "fr_none": "no War Frenzy right now", "fr_today": "today {t} h of {l} h", "fr_show": "Show in overlay (with time left)", "fr_show_today": "Show today's time even without War Frenzy", "fr_warn_on": "Warn (sound + pop-up)", "fr_lim": "Limit per day", "fr_pre": "Pre-warning", "fr_on": "War Frenzy", "fr_off": "War Frenzy today", "fr_warn_lim": "War Frenzy: {t} h – limit {l} h reached!", "fr_warn_pre": "War Frenzy: {t} h – soon {l} h", "fr_warn_s": "Time in War Frenzy today", "pl_line": "Pilot {n} today", "burn_title": "Flag / fortress burning", "burn_info": "When an enemy flag's durability is at 0, press the button or hotkey: countdown with the coordinates of your last PvP battle (right-click → 📋 copies them). A flag burns 20 min, set the fortress time here.", "burn_flag_n": "Flag burning", "burn_fort_n": "Fortress burning", "burn_fin": "{n} – fire out!", "burn_fin_s": "Burning is over", "hk_flag_l": "Flag burning", "hk_fort_l": "Fortress burning", "snd_i_burn": "Flag/fortress out", "snd_g_pve": "👹 PvE", "snd_i_frenzy": "War Frenzy limit", "snd_i_boss": "Boss defeated", "pp_burn": "Flag/fortress out", "pp_frenzy": "War Frenzy limit", "pp_boss": "Boss defeated", "mod_frenzy_s": "War Frenzy", "mod_pilot_s": "Pilot balance", "mod_boss_s": "Bosses", "goals_wm": "Weekly & 30-day goals", "goals_wm_info": "Week = from Monday 0:00, 30 days = today and the 29 days before. Shown as bars in the overlay.", "goal_w": "{w} goal week", "goal_m": "{w} goal 30 days", "gk_kp": "KP", "gk_acc": "Acclaim", "gk_barb": "Barbarian", "gk_gems": "Gem", "m_boss": "Bosses defeated", "m_boss_all": "Bosses total", "m_gems_boss": "Gems from bosses", "m_gems_sum": "Gems total (gathering + bosses)", "m_speed": "Speedups from bosses", "m_frenzy": "War Frenzy today", "tm_stop_one": "Stop this timer", "gt_title": "Gem timers", "gt_info": "7 own gem timers – gathering time depends on the commander, enter your time for each (e.g. “Sarka L30” 85 min). Set the hotkey in the Hotkeys tab. Same key again = stop the timer.", "tm_split": "Each timer in its own window (move each one)", "tm_gems_pos": "Gem timers", "tgp_below": "below", "tgp_top": "on top", "tgp_mix": "mixed", "tm_colors": "Colors: green → orange → red", "tm_orange": "Orange from", "tm_red": "Red from", "pos_tm": "Timers", "hk_g_gems": "Gem timers", "ovc_view": "🪟 Display", "ovc_vals": "📊 Values", "ovc_march": "⚔ Marches", "ovc_feed": "📰 Feed", "ovc_pos": "📐 Position & size", "ovs_gen": "General", "ovs_range": "Time range", "ovs_mods": "What to show", "ovs_look": "Look", "ovs_vals": "Values", "ovs_order": "Order", "ovs_goals": "Goals", "ovs_ap": "AP costs", "ovs_perf": "Performance", "h_heat": "Heatmap: {n} mails still to catch up", "h_up_err": "Upload error – retrying soon: {e}", "h_heat_arch": "Heatmap: reading archive ({f})", "heat_title": "Heatmap points", "heat_info": "Every battle, barbarian and boss is stored with location, map and time on the website for good – even if the game deletes the mail later. On the first start of this version the app reads all mails once. You can also add archive folders (e.g. the uploader archive or a zipped mailcache from a friend): every zip and mail in it is read once.", "heat_stat": "{n} points sent (this session) · {m} mails done", "heat_add": "Add archive folder", "heat_resend": "Send everything again", "heat_resend_q": "Read all mails and archives again for the heatmap? (duplicate points are detected)", "mode_edit": "Overlay for:", "npc_1": "Barbarian", "npc_41": "Kahar", "kb_title": "Kingdom buff (healing)", "kb_info": "When the mail “Kingdom Buff Activated” arrives (e.g. Healing First, +30 % healing, 8 h), the overlay shows HEAL BUFF ACTIVE with time left below “50 % active”. If the mail is not detected: start it here by hand.", "kb_show": "Show in overlay (with timer)", "kb_manual": "By hand:", "kb_stop": "Stop", "kb_none": "no buff active", "kb_active": "{n} active", "kb_until": "{t} left", "waste_s": "waste", "snd_own": "Own sound …", "snd_files": "Sounds", "ov_width": "Width (+/−)", "mode_badge": "Mode sign ⚔ / 🪓 in overlay header", "feed_gap": "Feed card spacing", "mode_title": "Mode & character", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Switch automatically", "mode_auto_sw": "Mode switched: {m}", "mode_info": "Each mode has its own fixed overlay (values, colors, positions, marches, feed). Just switch and set up the overlay for that mode. Automatic: 5 barbarian attacks in a row → PvE · battle with kill points → fight.", "ap_title": "AP costs (PvE)", "ap_info": "1 report = 1 attack. Barbarian: start AP, each follow-up attack of the same march (without returning) costs less, down to the minimum. AP waste = AP for barbarians that did not die.",
     "ap_barb": "Barbarian AP", "ap_step": "− per follow-up", "ap_min": "Minimum", "ap_kahar": "Kahar AP", "show_waste": "AP waste in march bar (next to chain)",
     "feed_settle": "Feed only after", "feed_age": "Hide march after (unused)", "feed_per_march": "Only 1 entry per march (newest report)", "feed_more": "More data: acclaim + Σ whole march on the right (KP, trade, acclaim in period)", "live": "Live (every 5 s)", "feed_merge": "Same enemy = one battle (e.g. 4 marches together)",
     "calc_every": "Recalculate every", "calc_info": "In big fights reports change all the time. The app re-reads running reports and recalculates only every X seconds – markers still come instantly. Higher = less load.",
@@ -277,10 +277,11 @@ TXT = {
     },
 }
 METRICS = ["m_kp", "m_kp_all", "m_kp_trade", "m_loss_trade", "m_power_trade", "m_dead", "m_severe",
-           "m_enemy_dead", "m_pvp", "m_kph", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_barb", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss"]
+           "m_enemy_dead", "m_pvp", "m_kph", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_barb", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
+           "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy"]
 M_FIGHT = ["m_kp", "m_kp_trade", "m_kp_all", "m_acclaim", "m_acc_all", "m_dead", "m_severe", "m_enemy_dead", "m_loss_trade", "m_power_trade",
            "m_kph", "m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches"]
-M_OFF = ["m_barb", "m_chain_avg", "m_ap_used", "m_ap_waste", "m_forts", "m_gems", "m_gems_all", "m_rss"]
+M_OFF = ["m_barb", "m_chain_avg", "m_ap_used", "m_ap_waste", "m_forts", "m_gems", "m_gems_all", "m_rss", "m_boss", "m_gems_boss", "m_gems_sum", "m_speed"]
 RANGES = ["r_session", "r_today", "r_24h", "r_2d", "r_3d", "r_4d", "r_5d", "r_6d", "r_7d", "r_since", "r_all"]
 
 
@@ -500,6 +501,11 @@ def summarize(mail):
                               _n(own, "Cnt"), _n(opp, "Cnt"),                                            # Resttruppen (Sieg/Niederlage)
                               _n(own, "Contribute") or _n(own, "WarExploits")])                          # Acclaim (Verdienst), wie im Uploader
         out["init"] = max(out.get("init", 0), _n(own, "InitMax"))
+    for a in (c.get("Attacks") or {}).values():          # Ort des Kampfes (fuer „Flagge brennt“ mit Koordinaten)
+        pos = a.get("Pos") if isinstance(a, dict) else None
+        if isinstance(pos, dict) and pos.get("X"):
+            out["xy"] = [int(float(pos.get("X") or 0) / 6), int(float(pos.get("Y") or 0) / 6)]
+            break
     sov = c.get("SOv") if isinstance(c.get("SOv"), dict) else {}
     oov = c.get("OOv") if isinstance(c.get("OOv"), dict) else {}
     out["init"] = max(out.get("init", 0), _n(sov, "InitMax"), _n(sov, "Max"))       # Truppen beim Start (50 % Expansion -> 400K+)
@@ -583,6 +589,8 @@ SND_GROUPS = [
     ("snd_g_bld", [("bld_won", "🏰", "snd_i_bld_won", "glocke", ("a", "bld_sound")), ("bld_lost", "💥", "snd_i_bld_lost", "glocke", ("a", "bld_sound")),
                    ("bld_other", "🏳", "snd_i_bld_other", "glocke", ("a", "bld_sound"))]),
     ("snd_g_battle", [("battle", "⚔", "snd_i_battle", "aus", None), ("dead_march", "☠", "snd_i_dead_march", "aus", None)]),
+    ("tm_title", [("timer", "⏱", "snd_i_timer", "glocke", None), ("burn", "🔥", "snd_i_burn", "glocke", None)]),
+    ("snd_g_pve", [("frenzy", "🔥", "snd_i_frenzy", "sirene", None), ("boss", "👹", "snd_i_boss", "aus", None)]),
 ]
 
 
@@ -983,12 +991,167 @@ def gather_of(m):
     return {"id": str(m.get("id")), "t": t, "res": {tn: val}}
 
 
-GATHER_REF = {"d": {}}
+GATHER_REF = {"d": {}, "boss": {}}
+
+# Trial-Bosse (Mail „BarCanyonKillBoss“, z. B. Ironhand Baulur, Miser Khaolak): Beute je Gegenstand
+BOSS_GEM_ITEMS = {26: 10}                         # Edelstein-Paket = 10 Edelsteine
+BOSS_SPEED_ITEMS = {60: 30, 65: 30, 85: 30}       # Speed-ups je 30 Min.
+
+
+def boss_of(m):
+    """Boss besiegt -> {id, t, pid, n, lvl, x, y, gems, speed (Min.), items} oder None."""
+    if not isinstance(m, dict) or m.get("type") != "BarCanyonKillBoss":
+        return None
+    c = (m.get("body") or {}).get("content") or {}
+    infos = [i for i in (c.get("infos") or {}).values() if isinstance(i, dict)]
+    own = owner_of(m)
+    me = next((i for i in infos if i.get("playerId") == own), infos[0] if infos else {})
+    gems = speed = items = 0
+    for l in (me.get("loots") or {}).values():
+        try:
+            st, v = int(l.get("SubType") or 0), int(l.get("Value") or 0)
+        except (TypeError, ValueError):
+            continue
+        if st in BOSS_GEM_ITEMS:
+            gems += v * BOSS_GEM_ITEMS[st]
+        elif st in BOSS_SPEED_ITEMS:
+            speed += v * BOSS_SPEED_ITEMS[st]
+        else:
+            items += v
+    t = m.get("time") or 0
+    t = int(t / 1e6) if t > 1e14 else (int(t / 1e3) if t > 1e11 else int(t or time.time()))
+    pos = c.get("pos") or {}
+    return {"id": str(m.get("id")), "t": t, "pid": me.get("playerId") or own, "n": c.get("eliteBarName") or "Boss", "lvl": c.get("npcLevel") or 0,
+            "x": int(float(pos.get("x") or 0) / 6), "y": int(float(pos.get("y") or 0) / 6), "gems": gems, "speed": speed, "items": items}
+
+
+HEAT_VER = 1        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Heatmap-Punkte
+
+
+def _iso(ts):
+    try:
+        ts = float(ts or 0)
+    except (TypeError, ValueError):
+        return None
+    if ts > 1e14:
+        ts /= 1e6
+    elif ts > 1e11:
+        ts /= 1e3
+    if ts <= 0:
+        return None
+    return datetime.utcfromtimestamp(ts).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _tile(pos, k):
+    """Bericht rechnet 6 Einheiten pro Feld -> Spiel-Koordinate (Feld)."""
+    try:
+        v = float((pos or {}).get(k))
+    except (TypeError, ValueError):
+        return None
+    return int(round(v / 6))
+
+
+def heat_points(m):
+    """Feste Heatmap-Punkte aus einer Mail: jeder Kampf / Barbar / Boss mit Ort, Karte und Zeit (ein paar Bytes pro Punkt)."""
+    if not isinstance(m, dict):
+        return []
+    c = (m.get("body") or {}).get("content") or {}
+    out = []
+    if m.get("type") == "Battle":
+        me = c.get("SelfChar") or {}
+        pid = me.get("PId")
+        if not (isinstance(pid, int) and pid > 0):
+            return []
+        t = _iso(c.get("Bts")) or _iso(m.get("time"))
+        city = me.get("CastlePos") or {}
+        for opp, a in (c.get("Attacks") or {}).items():
+            if not isinstance(a, dict) or not isinstance(a.get("Pos"), dict):
+                continue
+            en = a.get("CIdt") or {}
+            pvp = isinstance(en.get("PId"), int) and en.get("PId") > 0 and bool(en.get("PName"))
+            x, y = _tile(a["Pos"], "X"), _tile(a["Pos"], "Y")
+            if x is None or y is None or not t:
+                continue
+            kill = a.get("Kill") or {}
+            try:
+                won = 1 if float(kill.get("Cnt", 1) or 0) <= 0 else 0           # Gegner ohne Truppen = besiegt
+            except (TypeError, ValueError):
+                won = 0
+            out.append({"player_id": pid, "mail_id": str(m.get("id")), "opp": str(opp), "t": t,
+                        "server_id": c.get("GsId") or m.get("serverId"), "map_role": c.get("Role"),
+                        "x": x, "y": y, "cx": _tile(city, "X"), "cy": _tile(city, "Y"),
+                        "kind": "pvp" if pvp else "npc",
+                        "npc_btype": None if pvp else (en.get("NpcBType") if isinstance(en.get("NpcBType"), int) else None),
+                        "npc_type": None if pvp else (en.get("NpcType") if isinstance(en.get("NpcType"), int) else None),
+                        "lvl": None if pvp else (en.get("HLv") if isinstance(en.get("HLv"), int) else None), "won": won, "name": None})
+    elif m.get("type") == "BarCanyonKillBoss":                    # Trial-Boss (Baulur, Khaolak)
+        b = boss_of(m)
+        if b and b.get("x") and b.get("pid"):
+            out.append({"player_id": b["pid"], "mail_id": b["id"], "opp": "boss", "t": _iso(b["t"]),
+                        "server_id": c.get("GsId") or m.get("serverId"), "map_role": "gsmp",
+                        "x": b["x"], "y": b["y"], "cx": None, "cy": None, "kind": "boss",
+                        "npc_btype": None, "npc_type": c.get("npcType") if isinstance(c.get("npcType"), int) else None,
+                        "lvl": b.get("lvl") or None, "won": 1, "name": str(b.get("n") or "")[:40]})
+    return out
+
+
+def boss_sum(ids, since_ts):
+    out = {"n": 0, "gems": 0, "speed": 0, "items": 0, "by": {}}
+    for b in list(GATHER_REF.get("boss", {}).values()):
+        if b["t"] >= since_ts and (ids is None or b.get("pid") in ids):
+            out["n"] += 1; out["gems"] += b["gems"]; out["speed"] += b["speed"]; out["items"] += b["items"]
+            out["by"][b["n"]] = out["by"].get(b["n"], 0) + 1
+    return out
+
+
+def fmt_min(m):
+    """Minuten -> '2T 4Std' / '4h 30m'"""
+    m = int(m or 0)
+    if m >= 1440:
+        return "%dd %dh" % (m // 1440, (m % 1440) // 60)
+    return "%dh %02dm" % (m // 60, m % 60) if m >= 60 else "%dm" % m
+
+
+def fmt_hm(sec):
+    sec = max(0, int(sec))
+    return "%d:%02d" % (sec // 3600, (sec % 3600) // 60)
+
+
+FRENZY_SEC = 15 * 60                              # War Frenzy: 15 Min. nach dem letzten PvP-Kampf
+
+
+def frenzy_ivs(battles, ids, since_ts):
+    """Zeitraeume mit War Frenzy (zusammengefasst): [[start, ende], …]"""
+    iv = []
+    for b in battles:
+        if (ids is not None and b["pid"] not in ids) or b["t"] < since_ts or b.get("arch"):
+            continue
+        if not any(f[0] for f in b["fights"]):
+            continue
+        mt = b.get("mt") or 0
+        end = mt if b["t"] <= mt <= b["t"] + 3600 else b["t"]
+        iv.append((b["t"], end + FRENZY_SEC))
+    iv.sort()
+    out = []
+    for a, e in iv:
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], e)
+        else:
+            out.append([a, e])
+    return out
+
+
+def frenzy_state(iv, now, day):
+    """(noch aktiv s, am Stueck s, heute s)"""
+    today = sum(max(0, min(e, now) - max(a, day)) for a, e in iv)
+    if iv and iv[-1][1] > now:
+        return iv[-1][1] - now, now - iv[-1][0], today
+    return 0, 0, today
 
 
 def gather_sum(gather, ids, since_ts):
     out = {}
-    for g in gather.values():
+    for g in list(gather.values()) + list(GATHER_REF.get("days", {}).values()):
         if g["t"] >= since_ts and (ids is None or g.get("pid") in ids):
             for k, v in g["res"].items():
                 out[k] = out.get(k, 0) + v
@@ -1131,12 +1294,16 @@ class Scanner:
         self.active = (None, 0)           # (Governor-ID, Zeit) des gerade gespielten Accounts
         self.events = {}                  # Buff abgelaufen / Gebaeude (letzte 24 h)
         self.gather = {}                  # Sammel-Berichte: mail_id -> {pid, t, res: {typ: menge}}
+        self.gather_days = {}             # aeltere Sammel-Mails als Tagessumme: "pid|tag" -> {pid, t, res}
         self.new_events = []
         self.ver = 0                 # steigt bei jedem neuen/aktualisierten Kampfbericht -> App rechnet neu
         self._bl = (None, [])
         self.parsed_at = {}          # Datei -> wann zuletzt entschluesselt
         self.calc_every = 5          # laufende Berichte hoechstens alle X s neu lesen (grosser Kampf = viele Aenderungen)
         self.owners = {}      # pid -> {"name", "mails", "last"}
+        self.bosses = {}      # Trial-Bosse: id -> boss_of()
+        self.heat_done = set()   # Mails, deren Heatmap-Punkte schon auf der Website sind ("ordner|nr")
+        self.heat_ver = 0
         self.uploaded = set()
         self.status = ""
         self.last_new = None
@@ -1148,10 +1315,21 @@ class Scanner:
                 d = json.load(f)
             if d.get("v") == CACHE_VER:
                 self.seen, self.battles = d.get("seen", {}), d.get("battles", {})
+                if "seen2" in d:                           # v1.2: kompakt gespeichert {ordner: {nr: sig}}
+                    self.seen = {}
+                    for g, names in d["seen2"].items():
+                        for n, sig in names.items():
+                            self.seen[g + "|Persistent.Mail." + n] = sig
+                self.gather_days = d.get("gather_days", {})
                 self.markers = d.get("markers", {})
                 self.deleted = set(d.get("deleted", []))
                 self.events = d.get("events", {})
                 self.gather = d.get("gather", {})
+                self.bosses = d.get("bosses", {})
+                self.heat_ver = int(d.get("heat_ver") or 0)
+                for g, nums in (d.get("heat_done") or {}).items():
+                    for n in nums:
+                        self.heat_done.add(g + "|Persistent.Mail." + n)
                 a = d.get("active") or [None, 0]
                 self.active = (a[0], a[1])
                 for k, m in self.markers.items():
@@ -1252,17 +1430,67 @@ class Scanner:
             self.deleted.add(key)
             self.dirty = True
 
-    def save(self):
-        self.saved_at = time.time(); self.dirty = False
+    def compact_gather(self, days=None):
+        """Sammel-Mails aelter als X Tage -> eine Tagessumme pro Account (Summen bleiben, Cache wird klein)."""
+        days = int(days if days is not None else (self.app.cfg.get("gather_keep", 14) or 14))
+        lim = time.time() - days * 86400
         with self.lock:
-            d = {"v": CACHE_VER, "seen": self.seen, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather, "active": list(self.active), "deleted": sorted(self.deleted)[-500:], "owners": self.owners, "uploaded": sorted(self.uploaded)}
+            old = [k for k, g in self.gather.items() if g["t"] < lim]
+            for k in old:
+                g = self.gather.pop(k)
+                day = int(datetime.fromtimestamp(g["t"]).replace(hour=12, minute=0, second=0, microsecond=0).timestamp())
+                dk = "%s|%d" % (g.get("pid"), day)
+                d = self.gather_days.setdefault(dk, {"id": dk, "pid": g.get("pid"), "t": day, "res": {}})
+                for r, v in g["res"].items():
+                    d["res"][r] = d["res"].get(r, 0) + v
+        return len(old)
+
+    def clear_gather(self):
+        with self.lock:
+            self.gather, self.gather_days = {}, {}
+            self.ver += 1; self.dirty = True
+        self.save(force=True)
+
+    def save(self, force=False):
+        """Cache speichern – kompakt (Ordnerpfad nur einmal je Ordner) und nur wenn sich etwas geaendert hat."""
+        self.saved_at = time.time(); self.dirty = False
         try:
+            self.compact_gather()
+        except Exception as e:
+            log("compact: %s" % e)
+        with self.lock:
+            seen2 = {}
+            for k, sig in self.seen.items():
+                g, _, n = k.partition("|")
+                seen2.setdefault(g, {})[n[16:] if n.startswith("Persistent.Mail.") else n] = sig
+            hd = {}
+            for k in self.heat_done:
+                g, _, n = k.partition("|")
+                hd.setdefault(g, []).append(n[16:] if n.startswith("Persistent.Mail.") else n)
+            d = {"v": CACHE_VER, "seen2": seen2, "heat_done": hd, "heat_ver": self.heat_ver, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather,
+                 "gather_days": self.gather_days, "bosses": self.bosses, "active": list(self.active), "deleted": sorted(self.deleted)[-500:], "owners": self.owners,
+                 "uploaded": sorted(self.uploaded)}
+        try:
+            txt = json.dumps(d, separators=(",", ":"))
             tmp = CACHE_FILE + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(d, f, separators=(",", ":"))
+                f.write(txt)
             os.replace(tmp, CACHE_FILE)
+            self.cache_bytes = len(txt)
         except OSError as e:
             log("cache: %s" % e)
+
+    def prune_seen(self, g, names):
+        """Mails, die das Spiel geloescht hat, aus der Liste werfen (sonst waechst der Cache endlos)."""
+        pre = g + "|"
+        with self.lock:
+            gone = [k for k in self.seen if k.startswith(pre) and k[len(pre):] not in names]
+            for k in gone:
+                del self.seen[k]
+            for k in [k for k in self.heat_done if k.startswith(pre) and k[len(pre):] not in names]:
+                self.heat_done.discard(k)
+        if gone:
+            self.dirty = True
 
     def scan_once(self):
         T = self.app.t
@@ -1276,6 +1504,10 @@ class Scanner:
                 entries = [e for e in os.scandir(mdir) if e.name.startswith("Persistent.Mail.")]
             except OSError:
                 continue
+            pk = "_pruned|" + g
+            if time.time() - getattr(self, "_pr", {}).get(pk, 0) > 600 and entries:      # alle 10 Min: geloeschte Mails vergessen
+                self.__dict__.setdefault("_pr", {})[pk] = time.time()
+                self.prune_seen(g, {e.name for e in entries})
             todo = []
             for e in entries:
                 try:
@@ -1308,7 +1540,17 @@ class Scanner:
                         self.parsed_at.clear()
                 is_mark = not is_battle and _MARK_RE.search(raw) is not None
                 is_ev = not is_battle and (b"Buff" in raw or b"stronghold_pos" in raw or _MSG_RE.search(raw) is not None)
-                is_gat = not is_battle and not is_ev and _GATHER_RE.search(raw) is not None and b"Carriage" not in raw
+                is_boss = not is_battle and b"BarCanyonKillBoss" in raw
+                is_gat = not is_battle and not is_ev and not is_boss and _GATHER_RE.search(raw) is not None and b"Carriage" not in raw
+                if is_boss:
+                    try:
+                        bo = boss_of(read_mail_bytes(raw))
+                        if bo:
+                            with self.lock:
+                                self.bosses[bo["id"]] = bo
+                                self.ver += 1
+                    except Exception as e:
+                        log("boss: %s" % e)
                 if is_ev and not is_mark:
                     try:
                         m = read_mail_bytes(raw)
@@ -1352,6 +1594,8 @@ class Scanner:
                     if own:
                         o = self.owners.setdefault(own, {"name": "", "mails": 0, "last": 0})
                         o["mails"] += 1
+                        if os.path.normcase(os.path.abspath(g)).startswith(os.path.normcase(os.path.join(DATA, "mumu"))):
+                            o["farm"] = 1                       # kommt aus MuMu -> Farm
                         if s and s["pid"] == own and s.get("name"):
                             o["name"] = s["name"]
                         if s:
@@ -1396,11 +1640,144 @@ class Scanner:
                 n = self.scan_once()
                 if (n or self.dirty) and time.time() - self.saved_at > 120:    # hoechstens alle 2 Min auf die Platte (Rest beim Beenden)
                     self.save()
-                if self.app.cfg.get("upload") and self.app.cfg.get("token"):
-                    self.upload_new()
+                if self.app.cfg.get("upload") and self.app.cfg.get("token") and time.time() >= getattr(self, "_up_wait", 0):
+                    try:
+                        if time.time() - getattr(self, "_up_last", 0) >= 60:     # gesammelt hochladen: hoechstens 1x pro Minute
+                            self._up_last = time.time()
+                            self.upload_new()
+                        self._up_fail = 0
+                    except Exception as e:                       # Server-Fehler: warten (1, 2, 5, 10 Min.) statt pausenlos neu zu versuchen
+                        self._up_fail = getattr(self, "_up_fail", 0) + 1
+                        self._up_wait = time.time() + 60 * [1, 2, 5, 10][min(3, self._up_fail - 1)]
+                        self.app.up_err = "%s" % e
+                        log("upload: %s" % e)
             except Exception:
                 log("scan:\n" + traceback.format_exc())
             self.wait_change(5)
+
+    # ---------- Heatmap-Punkte: jede Mail einmal, fest in der Website gespeichert ----------
+    def heat_loop(self):
+        """Eigener Hintergrund-Thread: liest Kampf- und Boss-Mails und schickt nur die Orte (rok_heat_points).
+        Beim ersten Start einer neuen Version (HEAT_VER) einmal ALLES im mailcache – so kommen alte Koordinaten zurueck."""
+        if IS_WIN:
+            try:
+                import ctypes
+                ctypes.windll.kernel32.SetThreadPriority(ctypes.windll.kernel32.GetCurrentThread(), -2)
+            except Exception:
+                pass
+        time.sleep(20)
+        fail = 0
+        while True:
+            wait = 30
+            try:
+                if self.app.cfg.get("upload") and self.app.cfg.get("token"):
+                    if self.heat_ver != HEAT_VER:
+                        with self.lock:
+                            self.heat_done.clear()
+                        self.heat_ver = HEAT_VER; self.dirty = True
+                        log("heatmap: alles neu einlesen (v%d)" % HEAT_VER)
+                    n, left = self.heat_once()
+                    fail = 0
+                    if left:
+                        wait = 3                             # beim grossen Nachholen zuegig weiter
+            except Exception as e:
+                fail += 1
+                wait = 60 * [1, 2, 5, 10][min(3, fail - 1)]  # Server-Fehler: Pause statt Dauerschleife
+                self.app.up_err = "%s" % e
+                log("heatmap: %s" % e)
+            time.sleep(wait)
+
+    def heat_once(self, max_files=400):
+        ids = {str(x["governor_id"]) for x in self.app.cfg.get("links", [])}
+        if not ids:
+            return 0, 0
+        folders = [g for g in self.app.cfg["game_folders"] + mumu_folders(self.app.cfg) if os.path.isdir(os.path.join(g, "save", "mailcache"))]
+        todo = []
+        for g in folders:
+            mdir = os.path.join(g, "save", "mailcache")
+            try:
+                for e in os.scandir(mdir):
+                    if e.name.startswith("Persistent.Mail.") and (g + "|" + e.name) not in self.heat_done:
+                        todo.append((g + "|" + e.name, e.path))
+            except OSError:
+                continue
+        if not todo:
+            return self.heat_archive(ids)
+        batch, pts, keys = todo[:max_files], [], []
+        for i, (key, path) in enumerate(batch):
+            if i % 25 == 0:
+                time.sleep(0.01)                             # Spiel und Fenster nicht ausbremsen
+            keys.append(key)
+            try:
+                with open(path, "rb") as f:
+                    raw = f.read()
+                if b"Battle" not in raw and b"BarCanyonKillBoss" not in raw:
+                    continue
+                pts.extend(p for p in heat_points(read_mail_bytes(raw)) if str(p["player_id"]) in ids)
+            except Exception as e:
+                log("heatmap lesen %s: %s" % (key, e))
+        for i in range(0, len(pts), 500):
+            self.app.api("heat", {"points": pts[i:i + 500]})
+            time.sleep(0.5)                                  # Server nicht mit vielen Anfragen am Stueck belasten
+        with self.lock:
+            self.heat_done.update(keys)
+        self.dirty = True
+        self.heat_left = len(todo) - len(batch)
+        self.app.heat_sent = getattr(self.app, "heat_sent", 0) + len(pts)
+        if pts:
+            log("heatmap: %d Punkte aus %d Mails (noch %d)" % (len(pts), len(batch), self.heat_left))
+        return len(pts), self.heat_left
+
+    def heat_archive(self, ids):
+        """Zusaetzlich: Archiv-Ordner (z. B. Uploader-Archiv oder ein gezippter mailcache von einem Freund).
+        Jede Zip / jede Mail-Datei darin wird einmal gelesen – so kommen auch Koordinaten zurueck, die das Spiel schon geloescht hat."""
+        import zipfile
+        done = self.app.cfg.setdefault("heat_arch_done", {})
+        for root in self.app.cfg.get("heat_archives") or []:
+            if not os.path.isdir(root):
+                continue
+            for dp, _dn, fns in os.walk(root):
+                for fn in sorted(fns):
+                    path = os.path.join(dp, fn)
+                    try:
+                        st = os.stat(path)
+                    except OSError:
+                        continue
+                    sig = "%d_%d" % (st.st_size, int(st.st_mtime))
+                    if done.get(path) == sig:
+                        continue
+                    raws = []
+                    try:
+                        if fn.lower().endswith(".zip"):
+                            with zipfile.ZipFile(path) as z:
+                                for n in z.namelist():
+                                    if not n.endswith("/"):
+                                        raws.append(z.read(n))
+                        elif fn.startswith("Persistent.Mail."):
+                            with open(path, "rb") as f:
+                                raws.append(f.read())
+                    except Exception as e:
+                        log("heatmap archiv %s: %s" % (path, e))
+                    pts = []
+                    for i, raw in enumerate(raws):
+                        if i % 50 == 0:
+                            time.sleep(0.01)
+                        if b"Battle" not in raw and b"BarCanyonKillBoss" not in raw:
+                            continue
+                        try:
+                            pts.extend(p for p in heat_points(read_mail_bytes(raw)) if str(p["player_id"]) in ids)
+                        except Exception:
+                            pass
+                    for i in range(0, len(pts), 500):
+                        self.app.api("heat", {"points": pts[i:i + 500]})
+                        time.sleep(0.5)                                  # Server nicht mit vielen Anfragen am Stueck belasten
+                    done[path] = sig; save_cfg(self.app.cfg)
+                    self.app.heat_sent = getattr(self.app, "heat_sent", 0) + len(pts)
+                    log("heatmap archiv: %d Punkte aus %s" % (len(pts), path))
+                    self.heat_arch = fn                      # weiter: naechste Datei im naechsten Durchgang
+                    return len(pts), 1
+        self.heat_left, self.heat_arch = 0, None
+        return 0, 0
 
     # ---------- sofort reagieren, sobald das Spiel eine neue Mail speichert ----------
     def wait_change(self, timeout):
@@ -1542,6 +1919,13 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
     gs, ga = gather_sum(GATHER_REF["d"], ids, since_ts), gather_sum(GATHER_REF["d"], ids, 0)       # Sammeln (PvE)
     out["m_gems"], out["m_gems_all"] = fmt_num(gs.get("gems", 0), lang), fmt_num(ga.get("gems", 0), lang)
     out["m_rss"] = fmt_num(sum(v for k, v in gs.items() if k != "gems"), lang)
+    bs_, ba = boss_sum(ids, since_ts), boss_sum(ids, 0)                     # Trial-Bosse (Baulur, Khaolak …)
+    out["m_boss"], out["m_boss_all"] = str(bs_["n"]), str(ba["n"])
+    out["m_gems_boss"] = fmt_num(bs_["gems"], lang)
+    out["m_gems_sum"] = fmt_num(gs.get("gems", 0) + bs_["gems"], lang)
+    out["m_speed"] = fmt_min(bs_["speed"]) if bs_["speed"] else "0"
+    day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+    out["m_frenzy"] = fmt_hm(frenzy_state(frenzy_ivs(battles, ids, day - 3600), time.time(), day)[2]) + " h"
     acc = sum(f[19] for b in battles if b["t"] >= since_ts and not b.get("arch") and (ids is None or b["pid"] in ids)
               for f in b["fights"] if len(f) > 19)
     out["m_acclaim"] = fmt_num(acc, lang)
@@ -2010,7 +2394,8 @@ def web_vals(st, local, lang):
     tot = {k: float(st.get(k) or 0) for k in ("kp", "ekp", "dead", "sev", "wnd", "edead", "esev", "pw", "epw", "pvp", "pve", "kp_all")}
     v = fmt_totals(tot, st.get("first"), st.get("last"), None, "", lang)
     for k in ("m_kp_last", "m_last_enemy", "m_enemy_marches", "m_last_marches", "_marches", "_enemy",
-              "m_barb", "m_barb_hits", "m_barb_lvl", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss"):
+              "m_barb", "m_barb_hits", "m_barb_lvl", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
+              "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy"):
         v[k] = local.get(k, "–")
     v["_n"] = local.get("_n", 0)
     v["_src"] = "web"
@@ -2063,10 +2448,10 @@ class Btn(tk.Canvas):
         w = width or (tw + px(24 if small else 34))
         super().__init__(parent, width=w, height=h, bg=bg_of(parent), highlightthickness=0, bd=0, cursor="hand2", **kw)
         self.text, self._cmd, self._on, self._hover = text, cmd, True, False
-        self.bind("<Configure>", lambda e: self.draw())
-        self.bind("<Enter>", lambda e: self._h(True))
-        self.bind("<Leave>", lambda e: self._h(False))
-        self.bind("<ButtonRelease-1>", lambda e: self._on and self._cmd and self._cmd())
+        self.bind("<Configure>", lambda e=None: self.draw())
+        self.bind("<Enter>", lambda e=None: self._h(True))
+        self.bind("<Leave>", lambda e=None: self._h(False))
+        self.bind("<ButtonRelease-1>", lambda e=None: self._on and self._cmd and self._cmd())
         self.draw()
 
     def _h(self, on):
@@ -2112,10 +2497,10 @@ class Chip(tk.Canvas):
         self.font = fnt(FONT, 9, "bold")
         super().__init__(parent, width=measure(self.font, text) + px(26), height=px(28), bg=bg_of(parent), highlightthickness=0, bd=0, cursor="hand2")
         self.text, self.cmd, self._hover = text, cmd, False
-        self.bind("<ButtonRelease-1>", lambda e: self.cmd())
-        self.bind("<Enter>", lambda e: (setattr(self, "_hover", True), self.draw()))
-        self.bind("<Leave>", lambda e: (setattr(self, "_hover", False), self.draw()))
-        self.bind("<Configure>", lambda e: self.draw())
+        self.bind("<ButtonRelease-1>", lambda e=None: self.cmd())
+        self.bind("<Enter>", lambda e=None: (setattr(self, "_hover", True), self.draw()))
+        self.bind("<Leave>", lambda e=None: (setattr(self, "_hover", False), self.draw()))
+        self.bind("<Configure>", lambda e=None: self.draw())
         self.set(active)
 
     def set(self, active):
@@ -2155,6 +2540,8 @@ class DropDown(Chip):
             sb.pack(side="right", fill="y")
         for i, (v, t) in enumerate(self.items):
             lb.insert("end", "  " + t)
+            if v is None:
+                lb.itemconfigure(i, foreground=C["gold"], selectbackground=C["card"], selectforeground=C["gold"])
             if str(v) == str(self.cur):
                 lb.selection_set(i); lb.see(i)
         x, y = self.winfo_rootx(), self.winfo_rooty() + self.winfo_height() + px(2)
@@ -2162,13 +2549,15 @@ class DropDown(Chip):
 
         def pick(_e=None):
             sel = lb.curselection()
+            if sel and self.items[sel[0]][0] is None:            # Gruppen-Ueberschrift
+                lb.selection_clear(0, "end"); return
             top.destroy()
             if sel:
                 self.on_pick(self.items[sel[0]][0])
         lb.bind("<ButtonRelease-1>", pick); lb.bind("<Return>", pick)
-        lb.bind("<MouseWheel>", lambda e: (lb.yview_scroll(-1 if e.delta > 0 else 1, "units"), "break")[1])
-        top.bind("<Escape>", lambda e: top.destroy())
-        top.bind("<FocusOut>", lambda e: top.after(150, lambda: top.winfo_exists() and top.destroy()))
+        lb.bind("<MouseWheel>", lambda e=None: (lb.yview_scroll(-1 if e.delta > 0 else 1, "units"), "break")[1])
+        top.bind("<Escape>", lambda e=None: top.destroy())
+        top.bind("<FocusOut>", lambda e=None: top.after(150, lambda: top.winfo_exists() and top.destroy()))
         top.focus_force(); lb.focus_set()
 
 
@@ -2223,7 +2612,7 @@ class Slider(tk.Canvas):
         self.v, self.lo, self.hi, self.on_move, self.on_done, self.fmt = float(value), lo, hi, on_move, on_done, fmt
         self.W = px(width) - px(56)
         self.bind("<ButtonPress-1>", self._set); self.bind("<B1-Motion>", self._set)
-        self.bind("<ButtonRelease-1>", lambda e: self.on_done and self.on_done(self.v))
+        self.bind("<ButtonRelease-1>", lambda e=None: self.on_done and self.on_done(self.v))
         self.draw()
 
     def _set(self, e):
@@ -2287,9 +2676,9 @@ class EntryBox(tk.Canvas):
                           relief="flat", bd=0, font=self.f, justify="center" if center else "left", highlightthickness=0)
         self.win = self.create_window(px(12), h / 2, window=self.e, anchor="w")
         self.focus = False
-        self.e.bind("<FocusIn>", lambda e: (setattr(self, "focus", True), self.draw()))
-        self.e.bind("<FocusOut>", lambda e: (setattr(self, "focus", False), self.draw()), add="+")
-        super().bind("<Configure>", lambda e: self.draw())
+        self.e.bind("<FocusIn>", lambda e=None: (setattr(self, "focus", True), self.draw()))
+        self.e.bind("<FocusOut>", lambda e=None: (setattr(self, "focus", False), self.draw()), add="+")
+        super().bind("<Configure>", lambda e=None: self.draw())
         self.draw()
 
     def bind(self, seq=None, fn=None, add=None):
@@ -2320,8 +2709,8 @@ class Card(tk.Canvas):
         self.body.pack(fill="both", expand=True)
         self.win = self.create_window(self.pad, self.pad, window=self.inner, anchor="nw")
         self._job = None
-        self.bind("<Configure>", lambda e: self._later())             # beim Fenster-Ziehen nur 1x pro Moment neu zeichnen (kein Ruckeln)
-        self.inner.bind("<Configure>", lambda e: self.fit())
+        self.bind("<Configure>", lambda e=None: self._later())             # beim Fenster-Ziehen nur 1x pro Moment neu zeichnen (kein Ruckeln)
+        self.inner.bind("<Configure>", lambda e=None: self.fit())
 
     def _later(self):
         if self._job:
@@ -2394,7 +2783,7 @@ class Scroll(tk.Frame):
         self.bar.pack(side="right", fill="y", padx=(px(4), 0))
         self.cv.pack(fill="both", expand=True)
         self.cv.configure(yscrollcommand=self._bar)
-        self.inner.bind("<Configure>", lambda e: self.cv.configure(scrollregion=self.cv.bbox("all")))
+        self.inner.bind("<Configure>", lambda e=None: self.cv.configure(scrollregion=self.cv.bbox("all")))
         self._wj = None
 
         def wfit(e):
@@ -2487,8 +2876,8 @@ class Seg(tk.Canvas):
         h = px(30 if small else 34)
         super().__init__(parent, width=sum(self.ws) + px(8), height=h, bg=bg_of(parent), highlightthickness=0, bd=0, cursor="hand2")
         self.hover = None
-        self.bind("<Motion>", lambda e: self._hov(self._at(e.x)))
-        self.bind("<Leave>", lambda e: self._hov(None))
+        self.bind("<Motion>", lambda e=None: self._hov(self._at(e.x)))
+        self.bind("<Leave>", lambda e=None: self._hov(None))
         self.bind("<ButtonRelease-1>", self._click)
         self.draw()
 
@@ -2545,8 +2934,8 @@ class MarchTable(tk.Canvas):
     def __init__(self, parent, app):
         super().__init__(parent, bg=C["bg"], highlightthickness=0, bd=0)
         self.app, self.rows, self.sort = app, [], "kp"
-        self.bind("<Configure>", lambda e: self.draw())
-        self.bind("<MouseWheel>", lambda e: self.yview_scroll(int(-e.delta / 120) * 2, "units"))
+        self.bind("<Configure>", lambda e=None: self.draw())
+        self.bind("<MouseWheel>", lambda e=None: self.yview_scroll(int(-e.delta / 120) * 2, "units"))
         self.configure(yscrollincrement=px(20))
 
     def set(self, rows):
@@ -2624,10 +3013,10 @@ class MarkerList(tk.Canvas):
     def __init__(self, parent, app):
         super().__init__(parent, bg=C["bg"], highlightthickness=0, bd=0)
         self.app, self.items = app, []
-        self.bind("<Configure>", lambda e: self.draw())
-        self.bind("<MouseWheel>", lambda e: self.yview_scroll(int(-e.delta / 120) * 2, "units"))
-        self.bind("<Button-4>", lambda e: self.yview_scroll(-2, "units"))
-        self.bind("<Button-5>", lambda e: self.yview_scroll(2, "units"))
+        self.bind("<Configure>", lambda e=None: self.draw())
+        self.bind("<MouseWheel>", lambda e=None: self.yview_scroll(int(-e.delta / 120) * 2, "units"))
+        self.bind("<Button-4>", lambda e=None: self.yview_scroll(-2, "units"))
+        self.bind("<Button-5>", lambda e=None: self.yview_scroll(2, "units"))
         self.configure(yscrollincrement=px(20))
 
     def set(self, items):
@@ -2691,7 +3080,8 @@ class MarkerList(tk.Canvas):
 ICONS = {"m_kp": "⚔", "m_kp_all": "Σ", "m_kp_last": "⚡", "m_kp_trade": "⚖", "m_loss_trade": "🩸", "m_power_trade": "💪",
          "m_dead": "💀", "m_severe": "✚", "m_wounded": "🩹", "m_enemy_out": "☠", "m_enemy_dead": "✝", "m_pvp": "🗡",
          "m_pve": "🐗", "m_kph": "⏱", "m_last_enemy": "👤", "m_enemy_marches": "🛡", "m_last_marches": "⚑",
-         "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "👹", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾"}
+         "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "👹", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾",
+         "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥"}
 OV_STYLES = ["tiles", "list", "bar"]
 _ICON_ON = True
 
@@ -2742,7 +3132,7 @@ class Overlay:
         self.cv.bind("<B1-Motion>", self._move)
         self.cv.bind("<ButtonRelease-1>", self._stop)
         self.cv.bind("<Button-3>", self._menu)
-        self.cv.bind("<Double-Button-1>", lambda e: self.copy_alert())
+        self.cv.bind("<Double-Button-1>", lambda e=None: self.copy_alert())
         self._drawn = None
         self.draw()
         if IS_WIN:
@@ -3000,16 +3390,17 @@ class Overlay:
         rows_h = (((len(keys) + cols - 1) // cols) * (tile_h + px(8))) if style == "tiles" else len(keys) * lh
         al_h = sum(self._alert_h(M, a, inner) + px(8) for a in al)
         b_h = (M["tiny"].metrics("linespace") + px(8) + len(bl) * lh + px(6)) if bl else 0
-        goal = int(self.app.cfg["overlay"].get("goal_kp", 0) or 0)
-        goal_a = int(self.app.cfg["overlay"].get("goal_acc", 0) or 0)
-        goal_b = int(self.app.cfg["overlay"].get("goal_barb", 0) or 0)
-        goal_g = int(self.app.cfg["overlay"].get("goal_gems", 0) or 0)
-        g_h = (M["tiny"].metrics("linespace") * 2 + px(18)) * ((1 if goal else 0) + (1 if goal_a else 0) + (1 if goal_b else 0) + (1 if goal_g else 0))
+        goals = self.app.ov_goals()                          # Tages-, Wochen- und 30-Tage-Ziele
+        g_h = (M["tiny"].metrics("linespace") * 2 + px(18)) * len(goals)
         exp_on = self.app.cfg["alerts"].get("exp_show", True) and self.app.mod_on("exp") and getattr(self.app, "_exp", None)
         exp_h = M["tiny"].metrics("linespace") + px(8)
         g_h += exp_h if exp_on else 0
         kbs = self.app.kbuff_active()
         g_h += exp_h * len(kbs)
+        tms = self.app.timer_lines(full=True) if self.app.cfg["overlay"].get("show_timers", False) else []
+        g_h += exp_h * len(tms)
+        xls = self.app.ov_lines(now)                         # War Frenzy, Pilot-Bilanz
+        g_h += exp_h * len(xls)
         H = P + hh + g_h + al_h + b_h + rows_h + P - (px(8) if style == "tiles" and keys else 0)
         cv.configure(width=W + 1, height=H + 1)
         rrect(cv, 0, 0, W, H, px(18), fill="#090c13", outline="#4a3a10")
@@ -3019,6 +3410,11 @@ class Overlay:
         self._head(cv, F, M, P, y, inner, rng, now)
         y = P + hh + px(6)
         one_h = M["tiny"].metrics("linespace") * 2 + px(18)
+        for ti, tn, tt, fin, _fr, _p, left in tms:            # Timer ganz oben (gruen -> orange -> rot)
+            col = self.app.tm_color(left, fin, now)
+            cv.create_text(P, y + px(2), text="%s %s" % (ti, tn.upper()), anchor="nw", fill=col, font=F["tiny"])
+            cv.create_text(W - P, y + px(2), text=tt, anchor="ne", fill=col, font=F["tiny"])
+            y += exp_h
         if exp_on:                                           # 50 % Army Expansion: gruen aktiv / rot nicht aktiv
             act, n_, _t = self.app._exp
             col = C["good"] if act else C["bad"]
@@ -3029,10 +3425,11 @@ class Overlay:
             cv.create_text(P, y + px(2), text="💚 " + self.app.t("kb_heal").upper(), anchor="nw", fill=C["good"], font=F["tiny"])
             cv.create_text(W - P, y + px(2), text=self.app.kb_left(ku), anchor="ne", fill=C["good"], font=F["tiny"])
             y += exp_h
-        for gval, have, lab, bar in ((goal, getattr(self.app, "_kp_today", 0), "🏁 " + T("goal_today"), C["gold"]),
-                                     (goal_a, getattr(self.app, "_acc_today", 0), "★ " + T("goal_acc"), "#c084fc"),
-                                     (goal_b, getattr(self.app, "_barb_today", 0), "🪓 " + T("goal_barb"), "#7dd3fc"),
-                                     (goal_g, getattr(self.app, "_gems_today", 0), "💎 " + T("goal_gems"), "#f0abfc")):
+        for lt, rt, col in xls:
+            cv.create_text(P, y + px(2), text=lt, anchor="nw", fill=col, font=F["tiny"])
+            cv.create_text(W - P, y + px(2), text=rt, anchor="ne", fill=col, font=F["tiny"])
+            y += exp_h
+        for gval, have, lab, bar in goals:
             if not gval:                                     # Tagesziel als Balken (KP gold, Acclaim lila)
                 continue
             frac = max(0.0, min(1.0, have / gval))
@@ -3127,12 +3524,10 @@ class Overlay:
         # nur neu zeichnen, wenn sich etwas aendert (kein Dauer-Pulsieren mehr -> weniger Last)
         key = (id(vals), now < self.flash_until, tuple(a["id"] for a in al), int(now * 2) % 2 if blink else 0,
                int(now // 60) if (al or self.app.cfg["overlay"].get("show_clock", True)) else 0, bsig, self.app.focus_id(), self.app.cfg["overlay"].get("mk_mode"),
-               getattr(self.app, "_kp_today", 0) if self.app.cfg["overlay"].get("goal_kp") else 0,
-               getattr(self.app, "_acc_today", 0) if self.app.cfg["overlay"].get("goal_acc") else 0, self.app.cfg["overlay"].get("goal_acc"),
-               getattr(self.app, "_barb_today", 0) if self.app.cfg["overlay"].get("goal_barb") else 0, self.app.cfg["overlay"].get("goal_barb"),
-               getattr(self.app, "_gems_today", 0) if self.app.cfg["overlay"].get("goal_gems") else 0, self.app.cfg["overlay"].get("goal_gems"),
+               tuple(self.app.ov_goals()), tuple(self.app.ov_lines(now)),
                getattr(self.app, "_exp", None) if self.app.cfg["alerts"].get("exp_show", True) else None,
-               tuple((n, int((u - now) // 60)) for n, u in self.app.kbuff_active()))
+               tuple((n, int((u - now) // 60)) for n, u in self.app.kbuff_active()),
+               tuple(self.app.timer_lines()) + ((int(now * 2) % 2,) if any(x[3] for x in self.app.timer_lines()) else ()))
         if key != self._drawn:                               # nur neu zeichnen, wenn sich etwas sichtbar aendert
             self._drawn = key
             self.vals = vals
@@ -3182,6 +3577,11 @@ class Overlay:
             ms.add_radiobutton(label=T("st_" + st), value=st, variable=sv, command=lambda st=st: self.app.set_style(st))
         m.add_cascade(label=T("ov_style"), menu=ms)
         m.add_command(label=T("ov_reset"), command=self.app.reset_session)
+        mt = mk(m)
+        self.app.timer_menu(mt)
+        if self.app.timers_run():
+            mt.add_separator(); mt.add_command(label="■ " + T("tm_stop_all"), command=lambda: self.app.timer_stop(None))
+        m.add_cascade(label="⏱ " + T("tm_title"), menu=mt)
         al = self.active()
         xy = next((a["xy"] for a in al if a.get("xy")), None)
         if xy:
@@ -3348,7 +3748,8 @@ class Float:
         w.attributes("-topmost", True)
         ov = self.app.cfg["overlay"]
         w.attributes("-alpha", 0.0)
-        w.after(60, lambda: self.win is w and w.attributes("-alpha", float(ov.get("alpha_" + self.key, ov.get("alpha", 0.9)))))
+        ak = "alpha_" + getattr(self, "akey", self.key)
+        w.after(60, lambda: self.win is w and w.attributes("-alpha", float(ov.get(ak, ov.get("alpha", 0.9)))))
         bg = C["key"] if IS_WIN else C["side"]
         w.configure(bg=bg)
         if IS_WIN:
@@ -3496,6 +3897,75 @@ class FeedWin(Float):
                     if "sum_acc" in ff:
                         cv.create_text(R, y + px(52), text="Σ ★ " + fmt_num(c.get("tacc", 0), lang), anchor="ne", fill=mcol(app.cfg, "m_acclaim", "#c4a7f0"), font=(FONT, 8, "bold"))
             y += ch + gap
+
+
+class TimerWin(Float):
+    """Eigenes Timer-Overlay: laufende Timer als Zahl, Balken oder beides. Ziehen = verschieben, Rechtsklick = Timer starten/stoppen.
+    only = None: alle Timer in einem Fenster · only = Timer-Nr.: nur dieser Timer (jeder Timer einzeln verschiebbar)."""
+    only = None
+    akey = "tm"
+
+    def pos(self):
+        p = self.app.cfg["overlay"].get("pos_" + self.key)
+        if p:
+            return int(p[0]), int(p[1])
+        bx, by = self.app.tmwin.pos() if self is not self.app.tmwin else (px(40), px(300))
+        if self.only is None:
+            return bx, by
+        keys = [r["p"] for r in self.app.timers_run()]
+        i = keys.index(self.only) if self.only in keys else 0
+        return bx, by + i * px(40)                          # neue Einzel-Fenster untereinander
+
+    def draw(self, force=False):
+        if not self.win:
+            return
+        app, T, ov = self.app, self.app.t, self.app.cfg["overlay"]
+        now = time.time()
+        lines = app.timer_lines(full=True)
+        if self.only is not None:
+            lines = [l for l in lines if l[5] == self.only]
+        st, fs, W = ov.get("tm_style", "both"), int(ov.get("tm_size", 10)), px(int(ov.get("tm_width", 220)))
+        key = (tuple((l[0], l[1], l[2], l[3], round(l[4], 3), app.tm_color(l[6], l[3], now)) for l in lines), st, fs, W,
+               int(now * 2) % 2 if any(l[3] for l in lines) else 0, app.compact)
+        if key == self._drawn and not force:
+            return
+        self._drawn = key
+        f = fnt(FONT, fs, "bold")
+        lh = f.metrics("linespace")
+        rowh = lh + (px(8) if st in ("bar", "both") else 0) + px(6)
+        P = px(8)
+        need = max([f.measure("%s %s" % (l[0], l[1])) + f.measure(l[2]) + px(18) + 2 * P for l in lines] or [0])
+        W = max(W, need)                                     # lange Namen (z. B. Flagge mit Koordinaten) -> Fenster breiter
+        H = P * 2 + max(1, len(lines)) * rowh
+        self.frame(W, H, 12)
+        cv = self.cv
+        if not lines:
+            cv.create_text(W / 2, H / 2, text="⏱ " + T("tm_none"), fill=C["dim"], font=(FONT, fs))
+            return
+        y = P
+        for ico, name, txt, fin, frac, _p, left in lines:
+            col = app.tm_color(left, fin, now)
+            cv.create_text(P + px(2), y, text="%s %s" % (ico, name), anchor="nw", fill=col, font=f)
+            if st in ("num", "both") or fin:
+                cv.create_text(W - P - px(2), y, text=txt, anchor="ne", fill=col, font=f)
+            if st in ("bar", "both"):
+                by = y + lh + px(2)
+                rrect(cv, P, by, W - P, by + px(6), px(3), fill="#1c2436", outline="")
+                if frac > 0:
+                    rrect(cv, P, by, P + max(px(6), (W - 2 * P) * frac), by + px(6), px(3), fill=col, outline="")
+            y += rowh
+
+    def menu(self, e):
+        T = self.app.t
+        m = tk.Menu(self.win, tearoff=0, bg=C["card"], fg=C["text"], activebackground=C["gold_dim"], activeforeground=C["gold"])
+        self.app.timer_menu(m)
+        if self.only is not None:
+            m.add_command(label="■ " + T("tm_stop_one"), command=lambda: self.app.timer_stop(self.only))
+        if self.app.timers_run():
+            m.add_separator(); m.add_command(label="■ " + T("tm_stop_all"), command=lambda: self.app.timer_stop(None))
+        m.add_separator()
+        m.add_command(label="✕ " + T("menu_hide"), command=lambda: (self.app.set_opt("tm_win", False), self.app.apply_windows()))
+        m.tk_popup(e.x_root, e.y_root)
 
 
 class MarchWin(Float):
@@ -3839,12 +4309,21 @@ class ScreenBorder:
 
 
 # ---------------------------------------------------------------- Tastenkuerzel (funktionieren auch im Spiel)
-HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click")]
+HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact")] + [(str(i + 1), "hk_t%d" % i) for i in range(7)] + \
+          [("F", "hk_flag"), ("B", "hk_fort")] + [("", "hk_g%d" % i) for i in range(7)]          # Gems-Timer: ohne Standard-Taste
+TIMER_DEFAULT = [{"n": "Farm", "i": "🌾", "m": 90}, {"n": "RSS", "i": "🌾", "m": 120}, {"n": "Timer", "i": "⏱", "m": 10},
+                 {"n": "Buff", "i": "⚔", "m": 120}, {"n": "Rally", "i": "🚩", "m": 5}, {"n": "Heilen", "i": "🏥", "m": 30}, {"n": "Timer 7", "i": "⏱", "m": 15}]
+GEM_NODES = [10, 20, 30, 40]
+GEM_DEFAULT = [{"n": "Gems %d" % (i + 1), "i": "💎", "m": 90} for i in range(7)]      # 7 Gems-Timer, Zeit je Kommandant
 
 
 _VK = {"F%d" % i: 0x6F + i for i in range(1, 13)}
 _VK.update({"SPACE": 0x20, "TAB": 0x09, "INSERT": 0x2D, "DELETE": 0x2E, "HOME": 0x24, "END": 0x23, "PAGEUP": 0x21, "PAGEDOWN": 0x22,
+            "NUMMUL": 0x6A, "NUMPLUS": 0x6B, "NUMMINUS": 0x6D, "NUMDEC": 0x6E, "NUMDIV": 0x6F,
             "NUM0": 0x60, "NUM1": 0x61, "NUM2": 0x62, "NUM3": 0x63, "NUM4": 0x64, "NUM5": 0x65, "NUM6": 0x66, "NUM7": 0x67, "NUM8": 0x68, "NUM9": 0x69})
+
+
+_VK_NUMOP = {0x6A: "NUMMUL", 0x6B: "NUMPLUS", 0x6D: "NUMMINUS", 0x6E: "NUMDEC", 0x6F: "NUMDIV"}
 
 
 def parse_hotkey(txt):
@@ -3868,9 +4347,20 @@ def parse_hotkey(txt):
     return (mods, vk) if vk else None
 
 
+def hotkey_combos(app, act):
+    """Alle Tasten einer Aktion (bis zu 3) – frueher ein Text, jetzt Liste."""
+    hk = (app.cfg.get("hotkeys") or {}).get(act)
+    key = next(k for k, a in HOTKEYS if a == act)
+    if hk is None:
+        return ["Strg+Alt+" + key] if key else []
+    if isinstance(hk, str):
+        return [hk] if hk else []
+    return [x for x in hk if x][:3]
+
+
 def hotkey_list(app):
-    hk = app.cfg.get("hotkeys") or {}
-    return [(hk.get(act) or "Strg+Alt+" + key, act) for key, act in HOTKEYS]
+    """Flach: [(kombi, aktion)] – jede Kombination wird einzeln angemeldet."""
+    return [(c, act) for _k, act in HOTKEYS for c in hotkey_combos(app, act)]
 
 
 def hotkey_thread(app):
@@ -3914,6 +4404,7 @@ def restart_hotkeys(app):
 
 # ---------------------------------------------------------------- Hauptfenster
 PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("ov", "🪟", "tab_ov", "sub_ov"), ("mk", "🔔", "tab_al", "sub_al"),
+         ("pve", "👹", "tab_pve", "sub_pve"), ("tm", "⏱", "tab_tm", "sub_tm"), ("snd", "🔊", "tab_snd", "sub_snd"), ("hk", "⌨", "tab_hk", "sub_hk"),
          ("acc", "👤", "tab_acc", "sub_acc"), ("set", "⚙", "tab_set", "sub_set"), ("conn", "🔗", "tab_conn", "sub_conn")]
 NAV_HIDDEN = {"conn"}             # Verbinden erreicht man ueber die Startseite
 
@@ -3949,13 +4440,18 @@ class App:
                 pass
         self.page = "home"
         self.started = time.time()
+        self._fr_warned = set()
         self.scanner = Scanner(self)
         self.mumu_st = {"msg": "", "ports": {}, "t": 0, "busy": False}
         threading.Thread(target=self.mumu_loop, daemon=True).start()
+        threading.Thread(target=self.update_loop, daemon=True).start()
+        self.root.after(3000, self.timer_tick)
         self.overlay = Overlay(self)
         self.icons = HeroIcons(self)
         self.feed = FeedWin(self, "feed")
         self.march = MarchWin(self, "march")
+        self.tmwin = TimerWin(self, "tm")
+        self.compact = False
         self.toast = Toast(self)
         self.banner = Banner(self)
         self.border = ScreenBorder(self)
@@ -3963,6 +4459,7 @@ class App:
         self._flash = ("", 0)
         self.build_ui()
         threading.Thread(target=self.scanner.loop, daemon=True).start()
+        threading.Thread(target=self.scanner.heat_loop, daemon=True).start()
         if self.cfg.get("token"):
             threading.Thread(target=self.refresh_me, daemon=True).start()
         self._rok_up = rok_running(self.cfg.get("game_folders", [])) if self.cfg.get("rok_only") else True
@@ -4159,7 +4656,22 @@ class App:
 
     def go(self, page):
         self.page = page
+        self._nav = True                                     # reiner Seitenwechsel -> zwischengespeicherte Seite darf benutzt werden
         self.render()
+
+    # Diese Seiten werden nur einmal gebaut und danach nur ein- und ausgeblendet (schneller Wechsel).
+    # Alles, was sich laufend aendert (Start, Timer, PvE, Accounts, Maersche), wird immer frisch gebaut.
+    CACHE_PAGES = ("snd", "hk", "ov", "set", "mk")
+
+    def _page_scrolls(self, fr):
+        out = []
+        for sc in Scroll._live:
+            try:
+                if fr is not None and sc.winfo_exists() and str(sc).startswith(str(fr)):
+                    out.append(sc)
+            except tk.TclError:
+                pass
+        return out
 
     def render(self):
         if not hasattr(self, "main"):
@@ -4170,43 +4682,113 @@ class App:
             self.side_user.configure(text="● " + (self.cfg.get("user_name") or "?"), fg=C["good"])
         else:
             self.side_user.configure(text="○ " + self.t("not_conn").split(".")[0], fg=C["muted"])
+        nav, self._nav = getattr(self, "_nav", False), False
+        pc = self.__dict__.setdefault("_pcache", {})        # Seite -> Rahmen (versteckt)
+        cur = getattr(self, "_pcur", None)                   # gerade sichtbarer Rahmen
         state = (self.page, getattr(self, "mk_sub", ""), getattr(self, "ov_sub", ""))
+        # 1) Seitenwechsel auf eine schon gebaute Seite -> nur einblenden
+        if nav and self.page in pc:
+            fr = pc[self.page]
+            try:
+                ok = fr.winfo_exists()
+            except tk.TclError:
+                ok = False
+            if ok:
+                fr.place(relx=0, rely=0, relwidth=1, relheight=1); fr.lift()
+                if cur is not None and cur is not fr:
+                    if any(f is cur for f in pc.values()):
+                        self._hide_page(cur)             # andere gemerkte Seite -> verstecken
+                    else:
+                        try:
+                            cur.destroy()                # nicht gemerkte Seite -> weg
+                        except tk.TclError:
+                            pass
+                self._pcur, self._rstate = fr, state
+                self._owners_keys = tuple(sorted(self.scanner.owners))
+                return
+            pc.pop(self.page, None)
+        # 2) etwas hat sich geaendert (nicht nur Seitenwechsel) -> alle gemerkten Seiten verwerfen
+        if not nav:
+            for k, fr in list(pc.items()):
+                if fr is not cur:
+                    try:
+                        fr.destroy()
+                    except tk.TclError:
+                        pass
+                pc.pop(k, None)
         keep = []
-        if state == getattr(self, "_rstate", None):          # gleiche Seite neu gezeichnet -> nicht nach oben springen
-            for sc in Scroll._live:
+        if state == getattr(self, "_rstate", None) and cur is not None:     # gleiche Seite neu gezeichnet -> nicht nach oben springen
+            for sc in self._page_scrolls(cur):
                 try:
-                    if sc.winfo_exists() and str(sc).startswith(str(self.main)):
-                        keep.append(sc.cv.yview()[0])
+                    keep.append(sc.cv.yview()[0])
                 except tk.TclError:
                     pass
         self._rstate = state
-        for c in self.main.winfo_children():
-            c.destroy()
+        # 3) neue Seite unsichtbar bauen (liegt unter der alten), dann auf einmal zeigen -> kein Flackern
+        new = tk.Frame(self.main, bg=C["bg"])
+        new.place(relx=0, rely=0, relwidth=1, relheight=1)
+        if cur is not None:
+            try:
+                new.lower(cur)
+            except tk.TclError:
+                pass
         key, ico, lab, sub = next(p for p in PAGES if p[0] == self.page)
-        hd = tk.Frame(self.main, bg=C["bg"]); hd.pack(fill="x", padx=px(30), pady=(px(26), px(14)))
+        hd = tk.Frame(new, bg=C["bg"]); hd.pack(fill="x", padx=px(30), pady=(px(26), px(14)))
         tk.Label(hd, text=self.t(lab), bg=C["bg"], fg=C["text"], font=(FONT, 20, "bold")).pack(anchor="w")
         tk.Label(hd, text=self.t(sub), bg=C["bg"], fg=C["muted"], font=(FONT, 10)).pack(anchor="w", pady=(px(2), 0))
         tk.Frame(hd, bg=C["gold2"], height=2, width=px(48)).pack(anchor="w", pady=(px(10), 0))
         if key in ("acc", "mk", "marches"):           # diese Seiten scrollen selbst
-            body = tk.Frame(self.main, bg=C["bg"]); body.pack(fill="both", expand=True, padx=px(30), pady=(0, px(22)))
+            body = tk.Frame(new, bg=C["bg"]); body.pack(fill="both", expand=True, padx=px(30), pady=(0, px(22)))
         else:                                         # alle anderen: ganze Seite scrollbar, nichts wird abgeschnitten
-            sc = Scroll(self.main, C["bg"]); sc.pack(fill="both", expand=True, padx=(px(30), px(8)), pady=(0, px(12)))
+            sc = Scroll(new, C["bg"]); sc.pack(fill="both", expand=True, padx=(px(30), px(8)), pady=(0, px(12)))
             body = tk.Frame(sc.inner, bg=C["bg"]); body.pack(fill="both", expand=True, padx=(0, px(22)), pady=(0, px(10)))
-        getattr(self, "page_" + key)(body)
+        try:
+            getattr(self, "page_" + key)(body)
+        finally:
+            try:
+                self.main.update_idletasks()             # Groessen ausrechnen, solange die Seite noch verdeckt ist
+            except tk.TclError:
+                pass
+            new.lift()
+            if cur is not None and cur is not new:
+                old_page = next((k for k, f in pc.items() if f is cur), None)
+                if nav and old_page:
+                    self._hide_page(cur)                 # gemerkte Seite nur verstecken
+                else:
+                    try:
+                        cur.destroy()
+                    except tk.TclError:
+                        pass
+            self._pcur = new
+            if key in self.CACHE_PAGES:
+                pc[key] = new
         self._owners_keys = tuple(sorted(self.scanner.owners))
         if keep and any(keep):
-            def restore(keep=keep):
-                scs = [sc for sc in Scroll._live if sc.winfo_exists() and str(sc).startswith(str(self.main))]
+            def restore(keep=keep, new=new):
+                scs = self._page_scrolls(new)
                 self.main.update_idletasks()
                 for sc, f in zip(scs, keep):
                     sc.cv.configure(scrollregion=sc.cv.bbox("all")); sc.cv.yview_moveto(f)
             restore()
+
+    def _hide_page(self, fr):
+        try:
+            fr.place_forget()
+        except tk.TclError:
+            pass
 
     # ---------- Seiten ----------
     def page_home(self, body):
         T, ov = self.t, self.cfg["overlay"]
         if not self.cfg.get("token"):                    # noch nicht verbunden -> direkt das Verbinden zeigen
             self.page_conn(body); return
+        up = getattr(self, "update_avail", None)
+        if up:                                               # „Du nutzt eine alte Version“
+            uc = Card(body, "⬆ " + T("upd_title"), border=C["gold"]); uc.pack(fill="x", pady=(0, px(12)))
+            tk.Label(uc.body, text=T("upd_text", old=APP_VERSION, new=up[0]), bg=C["card"], fg=C["text"], font=(FONT, 10), wraplength=px(640),
+                     justify="left").pack(anchor="w")
+            import webbrowser
+            Btn(uc.body, "⬇ " + T("upd_dl"), lambda: webbrowser.open(up[1]), small=True).pack(anchor="w", pady=(px(8), 0))
         # --- Status
         c = Card(body, T("card_status")); c.pack(fill="x")
         self.home_status = tk.Label(c.body, text="", bg=C["card"], fg=C["text"], font=(FONT, 10), justify="left", anchor="w")
@@ -4222,6 +4804,7 @@ class App:
         Toggle(r, T("mode_auto"), va, lambda: (self.cfg.__setitem__("mode_auto", va.get()), save_cfg(self.cfg))).pack(side="left", padx=(px(18), 0))
         tk.Label(c.body, text=T("mode_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(6), 0))
         self.focus_bar(c.body, C["card"]).pack(anchor="w", pady=(px(10), 0))
+        self.timer_card(body, edit=False)
         self.sound_master(body)
         # --- 3 kurze Zahlen
         tiles = tk.Frame(body, bg=C["bg"]); tiles.pack(fill="x", pady=(px(12), 0)); tl = []
@@ -4265,6 +4848,13 @@ class App:
                      "⚡  " + T("h_active", n=self.acc_name(act) if act else "–"),
                      "📤  " + (T("h_uploaded", t=self.ago(up[0]), n=up[1]) if up else T("h_upload_none" if self.cfg.get("upload") else "h_upload_off")),
                      "📨  " + (self.scanner.status or "…")]
+            hl = getattr(self.scanner, "heat_left", None)
+            if hl:                                           # Heatmap-Punkte werden nachgeholt
+                lines.append("🗺  " + T("h_heat", n=hl))
+            elif getattr(self.scanner, "heat_arch", None):
+                lines.append("🗺  " + T("h_heat_arch", f=self.scanner.heat_arch))
+            if getattr(self, "up_err", None) and time.time() < max(getattr(self.scanner, "_up_wait", 0), 0):
+                lines.append("⚠  " + T("h_up_err", e=str(self.up_err)[:80]))
             txt = "\n".join(lines)
             if self.home_status.cget("text") != txt:
                 self.home_status.configure(text=txt)
@@ -4374,7 +4964,33 @@ class App:
         if not owners:
             tk.Label(sc.inner, text=T("no_acc"), bg=C["bg"], fg=C["dim"], font=(FONT, 10), wraplength=560, justify="left").pack(anchor="w", pady=20)
         kcol = {"main": C["gold"], "alt": "#7dd3fc", "pilot": "#c4b5fd"}
-        for pid, o in sorted(owners.items(), key=lambda kv: (str(kv[0]) != prof, -kv[1].get("last", 0))):
+        def grp_of(pid):
+            if (links.get(str(pid)) or {}).get("kind") == "pilot":
+                return "pilots"
+            return "farms" if self.is_farm(pid) else "mains"
+        GO = {"mains": 0, "pilots": 1, "farms": 2}
+        order = sorted(owners.items(), key=lambda kv: (GO[grp_of(kv[0])], str(kv[0]) != prof, -kv[1].get("last", 0)))
+        cnt = {}
+        for pid, _o in order:
+            cnt[grp_of(pid)] = cnt.get(grp_of(pid), 0) + 1
+        closed = set(self.cfg.get("acc_closed", ["farms"]))   # zugeklappte Gruppen werden gar nicht erst gebaut
+
+        def toggle(g):
+            cl = set(self.cfg.get("acc_closed", ["farms"]))
+            cl.symmetric_difference_update({g})
+            self.cfg["acc_closed"] = sorted(cl); save_cfg(self.cfg); self.render()
+        grp_shown = set()
+        for pid, o in order:
+            gk = grp_of(pid)
+            if gk not in grp_shown:                          # Ueberschrift: Mains / Piloten / Farms – anklicken = auf-/zuklappen
+                grp_shown.add(gk)
+                hl = tk.Label(sc.inner, text="%s  %s %s  (%d)" % ("▸" if gk in closed else "▾", {"mains": "⭐", "pilots": "🎮", "farms": "🌾"}[gk],
+                                                                  T("grp_" + gk), cnt[gk]),
+                              bg=C["bg"], fg=C["gold"], font=(FONT, 12, "bold"), cursor="hand2")
+                hl.pack(anchor="w", pady=(px(12), px(2)))
+                hl.bind("<Button-1>", lambda e=None, g=gk: toggle(g))
+            if gk in closed:
+                continue
             ln = links.get(str(pid))
             kind = (ln or {}).get("kind") or ("alt" if ln else None)
             rc = Card(sc.inner, pad=10, border=kcol.get(kind, C["line"]) if ln else C["line"], radius=14)
@@ -4459,8 +5075,11 @@ class App:
         apd = pve_ap(bs, ids, day)                           # AP heute (gesamt + je Marsch) fuer AP-Waste und Barbaren-Ziel
         with self.scanner.lock:
             GATHER_REF["d"] = dict(self.scanner.gather)
-        self._gems_today = gather_sum(GATHER_REF["d"], ids, day).get("gems", 0)
+            GATHER_REF["days"] = dict(self.scanner.gather_days)
+            GATHER_REF["boss"] = dict(self.scanner.bosses)
+        self._gems_today = gather_sum(GATHER_REF["d"], ids, day).get("gems", 0) + boss_sum(ids, day)["gems"]
         self._barb_today = apd["kills"]
+        self.update_pve_extra(bs, ids, day)
         pl = pvp_last(bs, ids)
         self._pve = pve
         kind = ov.get("march_kind", "auto")
@@ -4504,6 +5123,46 @@ class App:
         self._acc_today = acc_since(bs, ids, day)
         if changed:
             self.root.after(50, lambda: self.auto_mode(bs, ids))
+
+    def update_pve_extra(self, bs, ids, day):
+        """War Frenzy, Wochen-/30-Tage-Ziele, Pilot-Bilanz, neue Trial-Bosse."""
+        ov = self.cfg["overlay"]
+        act = self.scanner.active[0]
+        self._frenzy_iv = frenzy_ivs(bs, {act} if act else ids, day - 3600)    # War Frenzy gilt je Account -> eingeloggter Account
+        gh = {}
+        for k, _i, _c in self.GOAL_KEYS:
+            for suf in ("_w", "_m"):
+                if not ov.get("goal_" + k + suf):
+                    continue
+                since = self.goal_since(suf)
+                if k == "kp":
+                    gh[k + suf] = kp_since(bs, ids, since)
+                elif k == "acc":
+                    gh[k + suf] = acc_since(bs, ids, since)
+                elif k == "barb":
+                    gh[k + suf] = pve_ap(bs, ids, since)["kills"]
+                else:
+                    gh[k + suf] = gather_sum(GATHER_REF["d"], ids, since).get("gems", 0) + boss_sum(ids, since)["gems"]
+        self._goal_have = gh
+        ln = next((x for x in self.cfg.get("links", []) if act and str(x["governor_id"]) == str(act)), None)
+        if ln and ln.get("kind") == "pilot":                  # gerade pilotierter Account (z. B. Saif): Bilanz heute
+            self._pilot = (self.acc_name(str(act)), kp_since(bs, {act}, day), acc_since(bs, {act}, day))
+        else:
+            self._pilot = None
+        # neue Trial-Bosse -> Meldung im Overlay
+        seen = getattr(self, "_boss_seen", None)
+        cur = set(GATHER_REF["boss"])
+        if seen is not None:
+            for bid in cur - seen:
+                b = GATHER_REF["boss"][bid]
+                if b["t"] < self.started - 60 or not self.mod_on("boss"):
+                    continue
+                sub = "+%d 💎 · ⏩ %s" % (b["gems"], fmt_min(b["speed"])) + ("  ·  X:%d Y:%d" % (b["x"], b["y"]) if b["x"] else "")
+                self.overlay.add_alert({"icon": "👹", "title": self.t("boss_down", n=b["n"]).upper(), "sub": sub, "tone": "good",
+                                        "until": time.time() + 60})
+                self.alert_sound("boss")
+                self.popup("boss", "👹", self.t("boss_down", n=b["n"]), sub, C["good"])
+        self._boss_seen = cur
 
     def update_exp(self, bs, ids):
         """50 % Army Expansion erkennen: Truppen beim Start des neuesten Berichts (letzte 3 Std.) >= Grenze."""
@@ -4627,7 +5286,7 @@ class App:
 
     def set_clickthrough(self, on):
         self.cfg["overlay"]["clickthrough"] = on; save_cfg(self.cfg)
-        for f in (self.overlay, self.feed, self.march):
+        for f in [self.overlay, self.feed, self.march] + self.tm_windows():
             if f.win:
                 if f is self.overlay:
                     f._win_style()
@@ -4643,6 +5302,15 @@ class App:
             self.reset_session(); self.flash(self.t("ov_reset"))
         elif act == "hk_click":
             self.set_clickthrough(not ov.get("clickthrough", False))
+        elif act in ("hk_flag", "hk_fort"):
+            self.burn_start(act[3:])
+        elif act.startswith("hk_t"):
+            self.timer_toggle(int(act[4:]))                # gleiche Taste nochmal = Timer stoppen
+        elif act.startswith("hk_g"):
+            self.timer_toggle("g" + act[4:])
+        elif act == "hk_compact":
+            self.compact = not self.compact
+            self.apply_windows(); self.flash("🗗 " + self.t("compact_on" if self.compact else "compact_off"))
 
     def open_site(self):
         import webbrowser
@@ -4671,6 +5339,48 @@ class App:
         if self.page in ("ov", "home"):
             self.render()
 
+    def is_farm(self, gid):
+        """Farm = als Farm verknuepft ODER Mails kommen aus MuMu (und nicht als Main/Pilot verknuepft)."""
+        ln = next((x for x in self.cfg.get("links", []) if str(x["governor_id"]) == str(gid)), None)
+        if ln:
+            return ln.get("kind") == "alt"
+        try:
+            return bool((self.scanner.owners.get(int(gid)) or {}).get("farm"))
+        except (ValueError, TypeError):
+            return False
+
+    REPO_RAW = "https://raw.githubusercontent.com/marcopopp51200-coder/rok-scanner/%s/app/rok_app.py"
+    REPO_DL = "https://github.com/marcopopp51200-coder/rok-scanner/releases/download/app-%s/WizFanClubApp.exe"
+
+    @staticmethod
+    def ver_tuple(v):
+        return tuple(int(x) for x in re.findall(r"\d+", str(v).split("-")[0])[:3])
+
+    def update_loop(self):
+        """Beim Start und alle 6 Std.: neueste Version von GitHub (nur die Versions-Zeile) – Hinweis, wenn diese App aelter ist."""
+        time.sleep(15)
+        br = "test" if "-test" in APP_VERSION else "main"
+        while True:
+            try:
+                import urllib.request
+                m = None
+                for u in (self.REPO_RAW % br, self.cfg.get("api_base", "").rstrip("/") + "/app/rok_app.py"):   # GitHub, sonst Website
+                    try:
+                        rq = urllib.request.Request(u, headers={"Range": "bytes=0-4095", "User-Agent": "WizFanClubApp"})
+                        m = re.search(r'APP_VERSION = "([^"]+)"', urllib.request.urlopen(rq, timeout=15).read(8192).decode("utf-8", "ignore"))
+                    except Exception:
+                        m = None
+                    if m:
+                        break
+                if m and self.ver_tuple(m.group(1)) > self.ver_tuple(APP_VERSION):
+                    first = not getattr(self, "update_avail", None)
+                    self.update_avail = (m.group(1), self.REPO_DL % br)
+                    if first:
+                        self.root.after(0, lambda: (self.flash("⬆ " + self.t("upd_new", v=self.update_avail[0])), self.page == "home" and self.render()))
+            except Exception as e:
+                log("update check: %s" % e)
+            time.sleep(6 * 3600)
+
     def main_gid(self):
         ln = next((x for x in self.cfg.get("links", []) if x.get("kind") == "main"), None)
         return str(ln["governor_id"]) if ln else (str(self.cfg.get("profile_gov")) if self.cfg.get("profile_gov") else None)
@@ -4692,9 +5402,13 @@ class App:
                 ids.append(str(pid))
         kinds = {str(x["governor_id"]): x.get("kind") for x in self.cfg.get("links", [])}
         ico = {"main": "⭐", "alt": "🌾", "pilot": "🎮"}
-        items[:0] = []
-        for gid in ids:
-            items.append((gid, "%s %s" % (ico.get(kinds.get(gid) or ("main" if gid == mg else ""), "👤"), self.acc_name(gid))))
+        mains = [g for g in ids if not self.is_farm(g)]
+        farms = [g for g in ids if self.is_farm(g)]
+        for title, grp in (("⭐ " + T("grp_mains"), mains), ("🌾 " + T("grp_farms"), farms)):    # 2 Gruppen: Mains / Farms
+            if grp:
+                items.append((None, "── " + title + " ──"))
+                for gid in grp:
+                    items.append((gid, "   %s %s" % (ico.get(kinds.get(gid) or ("main" if gid == mg else ("alt" if gid in farms else "")), "👤"), self.acc_name(gid))))
         return items
 
     def focus_bar(self, parent, bg):
@@ -4738,7 +5452,7 @@ class App:
         T, mc = self.t, self.cfg["markers"]
         sub = getattr(self, "mk_sub", "list")
         tabs = tk.Frame(body, bg=C["bg"]); tabs.pack(fill="x", pady=(0, px(10)))
-        Seg(tabs, [("list", T("al_tab_list")), ("runes", T("al_tab_runes")), ("set", T("al_tab_set")), ("snd", "🔊 " + T("al_tab_snd")), ("lead", T("al_tab_lead"))], sub,
+        Seg(tabs, [("list", T("al_tab_list")), ("runes", T("al_tab_runes")), ("set", T("al_tab_set")), ("lead", T("al_tab_lead"))], sub,
             lambda v: (setattr(self, "mk_sub", v), self.render())).pack(side="left")
         if sub == "snd":
             sc = Scroll(body, C["bg"]); sc.pack(fill="both", expand=True)
@@ -4814,6 +5528,146 @@ class App:
         Chip(r2, "📁 " + self.t("snd_new"), False, new).pack(side="left", padx=(0, px(4)), pady=px(2))
         return box
 
+    def page_snd(self, body):
+        self.page_sounds(body)
+
+    def page_hk(self, body):
+        """Eigener Reiter: alle Tastenkuerzel, je Aktion bis zu 3 Kombinationen."""
+        T = self.t
+        o, c = card(body, "⌨ " + T("hk_title")); o.pack(fill="x")
+        tk.Label(c, text=T("hk_set_info2"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
+        ok = set(getattr(self, "_hotkeys_ok", None) or [])
+        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(7)] + ["hk_flag", "hk_fort"]), (T("hk_g_gems"), ["hk_g%d" % i for i in range(7)])]
+        for gl, acts in groups:
+            tk.Label(c, text=gl, bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(10), px(2)))
+            for act in acts:
+                r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=px(3))
+                if act.startswith("hk_t"):
+                    pp = self.timer_presets()[int(act[4:])]; lab_ = "%s %s" % (pp.get("i", "⏱"), pp["n"])
+                elif act.startswith("hk_g"):
+                    pp = self.gem_presets()[int(act[4:])]; lab_ = "💎 %s" % pp["n"]
+                else:
+                    lab_ = T(act + "_l")
+                tk.Label(r, text=lab_, bg=C["card"], fg=C["text"], font=(FONT, 10), width=20, anchor="w").pack(side="left")
+                combos = hotkey_combos(self, act) + ["", "", ""]
+                for slot in range(3):
+                    vv = tk.StringVar(value=combos[slot])
+                    e = entry(r, vv, 14, center=True); e.pack(side="left", padx=(0, px(4)))
+                    e.bind("<KeyPress>", lambda ev, vv=vv, act=act, slot=slot: self.capture_key(ev, vv, act, slot))
+                if IS_WIN:
+                    good = any((cb, act) in [(c_, a_) for c_, a_ in hotkey_list(self)] for cb in combos if cb) and act in ok
+                    tk.Label(r, text="✔" if act in ok else "✖ " + T("hk_busy"), bg=C["card"], fg=C["good"] if act in ok else C["bad"],
+                             font=(FONT, 9, "bold")).pack(side="left", padx=px(6))
+        Btn(c, "↺ " + T("hk_reset_all"), self.reset_hotkeys, "ghost", small=True).pack(anchor="w", pady=(px(10), 0))
+
+    def page_pve(self, body):
+        """Eigener Reiter: Trial-Bosse, Edelsteine (gesammelt + Bosse), Speed-ups, War Frenzy."""
+        T, lang, ac = self.t, self.cfg["lang"], self.cfg["alerts"]
+        ids = getattr(self, "_ids_cur", None)
+        with self.scanner.lock:
+            GATHER_REF["boss"] = dict(self.scanner.bosses)
+            GATHER_REF["d"] = dict(self.scanner.gather)
+            GATHER_REF["days"] = dict(self.scanner.gather_days)
+        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        cols = [(T("today_s"), day), (T("pv_7d"), day - 6 * 86400), (T("pv_30d"), day - 29 * 86400), (T("pv_all"), 0)]
+
+        def table(c, rows):
+            g = tk.Frame(c, bg=C["card"]); g.pack(anchor="w", pady=(px(4), 0))
+            tk.Label(g, text="", bg=C["card"]).grid(row=0, column=0)
+            for j, (cl, _s) in enumerate(cols):
+                tk.Label(g, text=cl, bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold"), width=11, anchor="e").grid(row=0, column=j + 1, padx=px(4))
+            for i, (lab, vals, col) in enumerate(rows):
+                tk.Label(g, text=lab, bg=C["card"], fg=C["text"], font=(FONT, 10), anchor="w", width=22).grid(row=i + 1, column=0, sticky="w", pady=px(2))
+                for j, v in enumerate(vals):
+                    tk.Label(g, text=v, bg=C["card"], fg=col, font=(FONT, 10, "bold"), width=11, anchor="e").grid(row=i + 1, column=j + 1, padx=px(4))
+        sums = [boss_sum(ids, s_) for _c, s_ in cols]
+        gat = [gather_sum(GATHER_REF["d"], ids, s_).get("gems", 0) for _c, s_ in cols]
+        # Bosse
+        o, c = card(body, "👹 " + T("boss_title")); o.pack(fill="x")
+        tk.Label(c, text=T("boss_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w")
+        names = sorted({n for s_ in sums for n in s_["by"]}) or ["Ironhand Baulur", "Miser Khaolak"]
+        rows = [("👹 " + n, [str(s_["by"].get(n, 0)) for s_ in sums], C["text"]) for n in names]
+        rows.append(("Σ " + T("boss_all"), [str(s_["n"]) for s_ in sums], C["gold"]))
+        table(c, rows)
+        last = sorted(GATHER_REF["boss"].values(), key=lambda b: -b["t"])[:5]
+        for b in last:
+            tk.Label(c, text="%s  %s L%s  ·  X:%d Y:%d  ·  +%d 💎  ·  ⏩ %s" % (time.strftime("%d.%m. %H:%M", time.localtime(b["t"])), b["n"], b["lvl"],
+                                                                         b["x"], b["y"], b["gems"], fmt_min(b["speed"])),
+                     bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(2), 0))
+        # Edelsteine
+        o, c = card(body, "💎 " + T("gem_title")); o.pack(fill="x", pady=(px(12), 0))
+        table(c, [("🌾 " + T("gem_gat"), [fmt_num(v, lang) for v in gat], C["text"]),
+                  ("👹 " + T("gem_boss"), [fmt_num(s_["gems"], lang) for s_ in sums], C["text"]),
+                  ("Σ " + T("gem_sum"), [fmt_num(a + s_["gems"], lang) for a, s_ in zip(gat, sums)], "#f0abfc")])
+        tk.Label(c, text=T("gem_barb_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(px(6), 0))
+        # Speed-ups
+        o, c = card(body, "⏩ " + T("spd_title")); o.pack(fill="x", pady=(px(12), 0))
+        table(c, [("👹 " + T("gem_boss"), [fmt_min(s_["speed"]) if s_["speed"] else "0" for s_ in sums], C["text"])])
+        # War Frenzy
+        o, c = card(body, "🔥 War Frenzy"); o.pack(fill="x", pady=(px(12), 0))
+        tk.Label(c, text=T("fr_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
+        left, run, today = frenzy_state(getattr(self, "_frenzy_iv", None) or [], time.time(), day)
+        tk.Label(c, text=(T("fr_now", t=self.fmt_left(left), r=fmt_hm(run)) if left > 0 else T("fr_none")) + "   ·   " +
+                 T("fr_today", t=fmt_hm(today), l=int(float(ac.get("frenzy_h", 16)))),
+                 bg=C["card"], fg="#fb923c" if left > 0 else C["text"], font=(FONT, 10, "bold")).pack(anchor="w")
+        for key, lab, dflt in (("frenzy_show", "fr_show", True), ("frenzy_today", "fr_show_today", False), ("frenzy_warn", "fr_warn_on", True)):
+            vv = tk.BooleanVar(value=ac.get(key, dflt))
+            Toggle(c, T(lab), vv, lambda key=key, vv=vv: (ac.__setitem__(key, vv.get()), save_cfg(self.cfg), setattr(self.overlay, "_drawn", None))).pack(anchor="w", pady=(px(4), 0))
+        self.chips_row_cfg(c, "⏳ " + T("fr_lim"), ac, "frenzy_h", [8, 12, 16, 20], lambda v: "%d h" % v, 16)
+        self.chips_row_cfg(c, "⚠ " + T("fr_pre"), ac, "frenzy_pre", [0, 15, 30, 60], lambda v: T("off") if not v else "%d min" % v, 30)
+
+    def page_tm(self, body):
+        """Eigener Reiter: 7 Timer + Edelstein-Minen + Timer-Overlay."""
+        T = self.t
+        self.timer_card(body)
+        # Gems-Timer: 7 Felder, jede Zeit selbst (haengt vom Kommandanten ab)
+        c = Card(body, "💎 " + T("gt_title")); c.pack(fill="x", pady=(px(12), 0))
+        tk.Label(c.body, text=T("gt_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
+        for i in range(7):
+            self.timer_row(c.body, "g%d" % i)
+        # Flagge / Festung brennt
+        o, c = card(body, "🔥 " + T("burn_title")); o.pack(fill="x", pady=(px(12), 0))
+        tk.Label(c, text=T("burn_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
+        for kind, ico in (("flag", "🔥"), ("fort", "🏯")):
+            r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=px(3))
+            Btn(r, "%s %s" % (ico, T("burn_" + kind + "_n")), lambda kind=kind: self.burn_start(kind), small=True).pack(side="left")
+            vv = tk.StringVar(value=str(self.cfg.get("burn_" + kind, 20)))
+            e = entry(r, vv, 4, center=True); e.pack(side="left", padx=(px(10), px(2)))
+            tk.Label(r, text="min", bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left")
+            tk.Label(r, text="⌨ " + (hotkey_combos(self, "hk_" + kind) or ["–"])[0], bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left", padx=(px(10), 0))
+
+            def sv(_e=None, kind=kind, vv=vv):
+                try:
+                    self.cfg["burn_" + kind] = max(1, int(float(vv.get().replace(",", ".")))); save_cfg(self.cfg)
+                except ValueError:
+                    pass
+            e.bind("<Return>", sv); e.bind("<FocusOut>", sv)
+        # Timer-Overlay
+        ov = self.cfg["overlay"]
+        o, c = card(body, "🪟 " + T("tm_ov")); o.pack(fill="x", pady=(px(12), 0))
+        vt = tk.BooleanVar(value=ov.get("tm_win", True))
+        Toggle(c, T("tm_ov_on"), vt, lambda: (self.set_opt("tm_win", vt.get()), self.tmwin.draw(True))).pack(anchor="w")
+        vi = tk.BooleanVar(value=ov.get("show_timers", False))
+        Toggle(c, T("show_timers"), vi, lambda: (self.set_opt("show_timers", vi.get()), setattr(self.overlay, "_drawn", None), self.overlay.draw())).pack(anchor="w", pady=(px(6), 0))
+        for k_, d_ in (("tm_orange", 60), ("tm_red", 10), ("tm_gems_pos", "below")):
+            ov.setdefault(k_, d_)
+        tdraw = lambda: (self.tm_draw_all(True), setattr(self.overlay, "_drawn", None), self.overlay.draw())
+        vsp = tk.BooleanVar(value=ov.get("tm_split", False))
+        Toggle(c, T("tm_split"), vsp, lambda: (self.set_opt("tm_split", vsp.get()), self.apply_windows(), tdraw())).pack(anchor="w", pady=(px(6), 0))
+        self.chips_row(c, "▭ " + T("tm_style"), "tm_style", ["num", "bar", "both"], lambda v: T("tms_" + v), tdraw)
+        self.chips_row(c, "💎 " + T("tm_gems_pos"), "tm_gems_pos", ["below", "top", "mix"], lambda v: T("tgp_" + v), tdraw)
+        vco = tk.BooleanVar(value=ov.get("tm_colors", True))
+        Toggle(c, T("tm_colors"), vco, lambda: (self.set_opt("tm_colors", vco.get()), tdraw())).pack(anchor="w", pady=(px(8), 0))
+        self.chips_row(c, "🟠 " + T("tm_orange"), "tm_orange", [30, 60, 120, 300], lambda v: "%d s" % v if v < 60 else "%d min" % (v // 60), tdraw, ("s", 1, 0, 3600))
+        self.chips_row(c, "🔴 " + T("tm_red"), "tm_red", [5, 10, 30, 60], lambda v: "%d s" % v, tdraw, ("s", 1, 0, 3600))
+        self.slider_row(c, "🔠 " + T("ov_size"), "tm_size", 8, 20, 10, "", lambda: self.tm_draw_all(True))
+        self.slider_row(c, "↔ " + T("ov_width"), "tm_width", 140, 420, 220, "px", lambda: self.tm_draw_all(True))
+        r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
+        tk.Label(r, text="◐ " + T("ov_alpha"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
+        Slider(r, float(ov.get("alpha_tm", 0.9)), 0.2, 1.0, lambda v: self.set_alpha_of("alpha_tm", v, False), lambda v: self.set_alpha_of("alpha_tm", v, True),
+               width=260, fmt=lambda v: "%d %%" % round(v * 100)).pack(side="left")
+        tk.Label(c, text=T("tm_move_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(8), 0))
+
     def sound_master(self, parent):
         """Haupt-Schalter (Ton an/aus) + Haupt-Lautstaerke fuer ALLE Toene."""
         T, ac = self.t, self.cfg["alerts"]
@@ -4836,7 +5690,7 @@ class App:
 
     def snd_hint(self, c):
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
-        Btn(r, "🔊 " + self.t("snd_goto"), lambda: (setattr(self, "mk_sub", "snd"), self.render()), "ghost", small=True).pack(side="left")
+        Btn(r, "🔊 " + self.t("snd_goto"), lambda: self.go("snd"), "ghost", small=True).pack(side="left")
 
     # ---------- Sounds: ein Ton je Alarm ----------
     def snd_get(self, key):
@@ -5489,10 +6343,10 @@ class App:
         ov = self.cfg["overlay"]
         if which == "ov":                     # gespeicherte Position (wird beim Ziehen und per Knopf aktualisiert)
             return int(ov.get("x", 60)), int(ov.get("y", 60))
-        return (self.feed if which == "feed" else self.march).pos()
+        return {"feed": self.feed, "tm": self.tmwin}.get(which, self.march).pos()
 
     def _pos_size(self, which):
-        w = self.overlay.win if which == "ov" else (self.feed if which == "feed" else self.march).win
+        w = self.overlay.win if which == "ov" else {"feed": self.feed, "tm": self.tmwin}.get(which, self.march).win
         if w:
             w.update_idletasks()
             return w.winfo_width(), w.winfo_height()
@@ -5518,7 +6372,7 @@ class App:
                 self.overlay.win.geometry("+%d+%d" % (x, y))
         else:
             ov["pos_" + which] = [x, y]
-            f = self.feed if which == "feed" else self.march
+            f = {"feed": self.feed, "tm": self.tmwin}.get(which, self.march)
             if f.win:
                 f.win.geometry("+%d+%d" % (x, y))
         save_cfg(self.cfg)
@@ -5537,7 +6391,7 @@ class App:
         o, c = card(body, "📐 " + T("pos_title")); o.pack(fill="x", pady=(px(14), 0))
         tk.Label(c, text=T("pos_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(8)))
         sub = getattr(self, "pos_which", "march")
-        Seg(c, [("ov", T("pos_ov")), ("march", T("pos_march")), ("feed", T("pos_feed"))], sub,
+        Seg(c, [("ov", T("pos_ov")), ("march", T("pos_march")), ("feed", T("pos_feed")), ("tm", T("pos_tm"))], sub,
             lambda v: (setattr(self, "pos_which", v), self.render())).pack(anchor="w", pady=(0, px(10)))
         row = tk.Frame(c, bg=C["card"]); row.pack(fill="x")
         # 3x3 Raster: Ecke / Mitte waehlen
@@ -5584,7 +6438,7 @@ class App:
         Btn(xr, T("pos_set"), go_exact, small=True).pack(side="left")
         # --- Groesse + Durchsichtigkeit dieses Fensters
         ov = self.cfg["overlay"]
-        o, c = card(body, "📏 " + T("size_title", w=T({"ov": "pos_ov", "march": "pos_march", "feed": "pos_feed"}[sub]))); o.pack(fill="x", pady=(px(14), 0))
+        o, c = card(body, "📏 " + T("size_title", w=T({"ov": "pos_ov", "march": "pos_march", "feed": "pos_feed", "tm": "pos_tm"}[sub]))); o.pack(fill="x", pady=(px(14), 0))
         redr = lambda: (setattr(self.overlay, "_drawn", None), self.overlay.draw())
         if sub == "ov":
             self.slider_row(c, "🔠 " + T("ov_size"), "size", 8, 22, 11, "", redr)
@@ -5593,10 +6447,13 @@ class App:
         elif sub == "march":
             self.slider_row(c, "🖼 " + T("icon_px"), "march_icon_px", 20, 80, int(ov.get("icon_px", 40)), "px", lambda: self.march.draw(True), live=False)
             self.slider_row(c, "↕ " + T("march_gap"), "march_gap", 40, 250, 96, "px", lambda: self.march.draw(True))
+        elif sub == "tm":
+            self.slider_row(c, "🔠 " + T("ov_size"), "tm_size", 8, 20, 10, "", lambda: self.tm_draw_all(True))
+            self.slider_row(c, "↔ " + T("ov_width"), "tm_width", 140, 420, 220, "px", lambda: self.tm_draw_all(True))
         else:
             self.slider_row(c, "🖼 " + T("icon_px"), "feed_icon_px", 20, 80, int(ov.get("icon_px", 40)), "px", lambda: self.feed.draw(True), live=False)
             self.slider_row(c, "↕ " + T("feed_gap"), "feed_gap", 0, 30, 6, "px", lambda: self.feed.draw(True))
-        ak = {"ov": "alpha", "march": "alpha_march", "feed": "alpha_feed"}[sub]
+        ak = {"ov": "alpha", "march": "alpha_march", "feed": "alpha_feed", "tm": "alpha_tm"}[sub]
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
         tk.Label(r, text="◐ " + T("ov_alpha"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
         Slider(r, float(ov.get(ak, ov.get("alpha", 0.85))), 0.2, 1.0, lambda v: self.set_alpha_of(ak, v, False), lambda v: self.set_alpha_of(ak, v, True),
@@ -5614,13 +6471,45 @@ class App:
         tk.Label(mr, text=T("mode_edit"), bg=C["bg"], fg=C["muted"], font=(FONT, 9)).pack(side="left", padx=(0, px(8)))
         Seg(mr, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off"))], self.mode(), self.set_mode, small=True).pack(side="left")
         self.focus_bar(body, C["bg"]).pack(fill="x", pady=(0, px(10)))
-        sub = getattr(self, "ov_sub", "view")
-        if sub == "mods":
-            sub = self.ov_sub = "march"
-        Seg(body, [("view", "👁 " + T("ovt_view")), ("vals", "📊 " + T("ovt_vals")), ("march", "⚔ " + T("ovt_march")),
-                   ("feed", "📰 " + T("ovt_feed")), ("pos", "📐 " + T("ovt_pos"))],
-            sub, lambda v: (setattr(self, "ov_sub", v), self.render())).pack(anchor="w", pady=(0, px(4)))
-        {"view": self._ov_view, "march": self._ov_march, "feed": self._ov_modules, "pos": self.pos_card, "vals": self._ov_vals}.get(sub, self._ov_view)(body)
+        # 2 Ebenen: Oberkategorie (Anzeige, Werte, Maersche, Feed, Position) -> Unterpunkte
+        top = getattr(self, "ov_sub", "view")
+        if top not in self.OV_TREE:
+            top = self.ov_sub = "view"
+        Seg(body, [(k, T(lab)) for k, lab, _subs in self.OV_TREE_L], top, lambda v: (setattr(self, "ov_sub", v), self.render())).pack(anchor="w", pady=(0, px(4)))
+        subs = self.OV_TREE[top]
+        cur = (getattr(self, "ov_sub2", {}) or {}).get(top, subs[0][0])
+        if cur not in [k for k, _l, _f, _i in subs]:
+            cur = subs[0][0]
+        if len(subs) > 1:
+            sb = tk.Frame(body, bg=C["bg"]); sb.pack(anchor="w", pady=(px(2), px(4)))
+            tk.Label(sb, text="↳", bg=C["bg"], fg=C["dim"], font=(FONT, 11)).pack(side="left", padx=(px(4), px(6)))
+            Seg(sb, [(k, T(l)) for k, l, _f, _i in subs], cur,
+                lambda v: (self.__dict__.setdefault("ov_sub2", {}).__setitem__(top, v), self.render()), small=True).pack(side="left")
+        _k, _l, fn, keep = next(x for x in subs if x[0] == cur)
+        before = list(body.winfo_children())
+        getattr(self, fn)(body)
+        if keep is not None:                                 # nur die Karten dieses Unterpunkts zeigen
+            new = [w for w in body.winfo_children() if w not in before]
+            for i, w in enumerate(new):
+                if i not in keep:
+                    w.destroy()
+
+    OV_TREE_L = [
+        ("view", "ovc_view", [("gen", "ovs_gen", "_ov_view_gen", None), ("range", "ovs_range", "_ov_view_range", None),
+                              ("mods", "ovs_mods", "_ov_view_extra", [0]), ("look", "ovs_look", "_ov_view_extra", [1])]),
+        ("vals", "ovc_vals", [("vals", "ovs_vals", "_ov_vals", [0]), ("order", "ovs_order", "_ov_vals", [1]),
+                              ("goals", "ovs_goals", "_ov_vals", [2, 3]), ("ap", "ovs_ap", "_ov_vals", [4])]),
+        ("march", "ovc_march", [("march", "ovc_march", "_ov_march", None)]),
+        ("feed", "ovc_feed", [("feed", "ovc_feed", "_ov_modules", [0]), ("perf", "ovs_perf", "_ov_modules", [1])]),
+        ("pos", "ovc_pos", [("pos", "ovc_pos", "pos_card", None)]),
+    ]
+    OV_TREE = {k: subs for k, _l, subs in OV_TREE_L}
+
+    def _ov_view_gen(self, body):
+        self._ov_view_main(body, "gen")
+
+    def _ov_view_range(self, body):
+        self._ov_view_main(body, "range")
 
     def _ov_view_extra(self, body):
         T, ov = self.t, self.cfg["overlay"]
@@ -5635,7 +6524,7 @@ class App:
             for k2, ch in mchips.items():
                 ch.set(k2 not in off)
             self.overlay._drawn = None; self.overlay.draw()
-        icons = {"markers": "🎯", "exp": "🪖", "buffs": "⏳", "kbuff": "💚", "hosp": "🏥", "scout": "🔭", "bld": "🏰"}
+        icons = {"markers": "🎯", "exp": "🪖", "buffs": "⏳", "kbuff": "💚", "hosp": "🏥", "scout": "🔭", "bld": "🏰", "frenzy": "🔥", "pilot": "🎮", "boss": "👹"}
         for i, k in enumerate(self.MODS):
             ch = Chip(r, icons[k] + " " + T("mod_" + k + "_s"), self.mod_on(k), lambda k=k: mt(k))
             ch.grid(row=i // 4, column=i % 4, sticky="w", padx=(0, px(4)), pady=px(2)); mchips[k] = ch
@@ -5658,10 +6547,11 @@ class App:
         self._ov_view_main(body)
         self._ov_view_extra(body)
 
-    def _ov_view_main(self, body):
+    def _ov_view_main(self, body, part=None):
         T, ov = self.t, self.cfg["overlay"]
         top = tk.Frame(body, bg=C["bg"]); top.pack(fill="x", pady=(px(10), 0))
-        o, c = card(top, T("card_view")); ov_cards = [o]
+        junk = tk.Frame(body, bg=C["bg"])                    # nicht angezeigt (Unterpunkt nicht gewaehlt)
+        o, c = card(top if part != "range" else junk, T("card_view")); ov_cards = [o] if part != "range" else []
         for key, lab in (("show", "ov_show"), ("locked", "ov_lock"), ("pvp_only", "ov_pvp_only"), ("count_pilot", "ov_pilot")):
             v = tk.BooleanVar(value=ov.get(key, key in ("show", "pvp_only")))
             Toggle(c, T(lab), v, lambda k=key, v=v: self.set_opt(k, v.get())).pack(anchor="w", pady=3)
@@ -5699,7 +6589,13 @@ class App:
             ch = Chip(r, str(n), int(ov.get("ball_n", 3)) == n, lambda n=n: self.set_ball_n(n))
             ch.pack(side="left", padx=(0, px(4))); self.balln_chips[n] = ch
 
-        o, c = card(top, T("card_range")); ov_cards.append(o); responsive(top, ov_cards, 2, 720)
+        o, c = card(top if part != "gen" else junk, T("card_range"))
+        if part != "gen":
+            ov_cards.append(o)
+        if len(ov_cards) > 1:
+            responsive(top, ov_cards, 2, 720)
+        else:
+            ov_cards[0].pack(fill="x")
         chips = tk.Frame(c, bg=C["card"]); chips.pack(anchor="w")
         self.range_chips = {}
         for i, rk in enumerate(RANGES):
@@ -5964,6 +6860,19 @@ class App:
                        lambda v: T("off") if not v else str(v), redraw, ("", 1, 0, 5000))
         self.chips_row(c, "💎 " + T("goal_gems"), "goal_gems", [0, 1000, 2000, 5000, 10000],
                        lambda v: T("off") if not v else fmt_num(v, self.cfg["lang"]), redraw, ("", 1, 0, 1000000))
+        # --- Wochen- und 30-Tage-Ziele
+        o, c = card(body, "📅 " + T("goals_wm")); o.pack(fill="x", pady=(px(14), 0))
+        tk.Label(c, text=T("goals_wm_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w")
+        lang = self.cfg["lang"]
+        gopts = {"kp": ([0, 25e6, 50e6, 100e6, 250e6], [0, 100e6, 250e6, 500e6, 1e9], ("Mio.", 1000000, 0, 100000)),
+                 "acc": ([0, 250000, 500000, 1e6, 2.5e6], [0, 1e6, 2.5e6, 5e6, 10e6], ("Tsd.", 1000, 0, 1000000)),
+                 "barb": ([0, 350, 700, 1000, 2000], [0, 1500, 3000, 5000, 10000], ("", 1, 0, 100000)),
+                 "gems": ([0, 7000, 14000, 35000, 70000], [0, 30000, 60000, 150000, 300000], ("", 1, 0, 10000000))}
+        for k, ico, _col in self.GOAL_KEYS:
+            wv, mv, cu = gopts[k]
+            for suf, vals in (("_w", wv), ("_m", mv)):
+                self.chips_row(c, "%s %s" % (ico, T("goal" + suf, w=T("gk_" + k))), "goal_" + k + suf, [int(v) for v in vals],
+                               lambda v: T("off") if not v else fmt_num(v, lang), redraw, cu)
         # --- Offseason: AP-Kosten (fuer AP verbraucht / AP-Waste)
         o, c = card(body, "🧪 " + T("ap_title")); o.pack(fill="x", pady=(px(14), 0))
         tk.Label(c, text=T("ap_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
@@ -6073,6 +6982,55 @@ class App:
         if st.get("adb"):
             tk.Label(c, text="adb: " + st["adb"], bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(4), 0))
 
+        # --- Cache (App-Speicher) – Groesse, Sammel-Mails zusammenfassen, leeren
+        # --- Heatmap-Punkte (fest auf der Website) + Archiv-Ordner
+        o, c = card(body, "🗺 " + T("heat_title")); o.pack(fill="x", pady=(px(14), 0))
+        tk.Label(c, text=T("heat_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w")
+        hl = getattr(self.scanner, "heat_left", None)
+        tk.Label(c, text=T("heat_stat", n=getattr(self, "heat_sent", 0), m=len(self.scanner.heat_done)) + ("  ·  " + T("h_heat", n=hl) if hl else ""),
+                 bg=C["card"], fg=C["text"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(4), px(4)))
+        for p in list(self.cfg.get("heat_archives") or []):
+            r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", fill="x")
+            tk.Label(r, text="📁 " + p, bg=C["card"], fg=C["text"], font=(FONT, 9)).pack(side="left")
+            Btn(r, "✕", lambda p=p: (self.cfg["heat_archives"].remove(p), save_cfg(self.cfg), self.render()), "ghost", small=True).pack(side="left", padx=(px(6), 0))
+
+        def add_arch():
+            from tkinter import filedialog
+            d = filedialog.askdirectory(title=T("heat_add"))
+            if d:
+                d = os.path.normpath(d)
+                lst = self.cfg.setdefault("heat_archives", [])
+                if d not in lst:
+                    lst.append(d); save_cfg(self.cfg)
+                self.render()
+
+        def resend():
+            if messagebox.askyesno("Wiz fan Club", T("heat_resend_q")):
+                with self.scanner.lock:
+                    self.scanner.heat_done.clear()
+                self.cfg["heat_arch_done"] = {}; save_cfg(self.cfg); self.scanner.dirty = True; self.render()
+        r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
+        Btn(r, "📁 " + T("heat_add"), add_arch, small=True).pack(side="left")
+        Btn(r, "↻ " + T("heat_resend"), resend, "ghost", small=True).pack(side="left", padx=(px(6), 0))
+
+        o, c = card(body, "🧹 " + T("cache_title")); o.pack(fill="x", pady=(px(14), 0))
+        try:
+            mb = os.path.getsize(CACHE_FILE) / 1e6
+        except OSError:
+            mb = 0
+        with self.scanner.lock:
+            ng, nd = len(self.scanner.gather), len(self.scanner.gather_days)
+        tk.Label(c, text=T("cache_size", mb="%.1f" % mb, g=ng, d=nd), bg=C["card"], fg=C["text"], font=(FONT, 9, "bold")).pack(anchor="w")
+        tk.Label(c, text=T("cache_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(2), px(4)))
+        self.chips_row_cfg(c, "🗂 " + T("cache_keep"), self.cfg, "gather_keep", [7, 14, 30], lambda v: "%d %s" % (v, T("days_s")), 14)
+
+        def clr():
+            if messagebox.askyesno("Wiz fan Club", T("cache_clear_q")):
+                self.scanner.clear_gather(); self._sig = None; self.render()
+        r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
+        Btn(r, "🧹 " + T("cache_clear"), clr, "ghost", small=True).pack(side="left")
+        Btn(r, "🗜 " + T("cache_compact"), lambda: (self.scanner.compact_gather(), self.scanner.save(force=True), self.render()), "ghost", small=True).pack(side="left", padx=(px(6), 0))
+
         row = tk.Frame(body, bg=C["bg"]); row.pack(fill="x", pady=14)
         o, c = card(row, T("card_upload")); set_cards = [o]
         v = tk.BooleanVar(value=self.cfg.get("upload", False))
@@ -6089,18 +7047,6 @@ class App:
             n = max(1, min(365, int(self.cfg.get("upload_days", 14)) + d)); dl.configure(text=str(n)); self.set_cfg("upload_days", n)
         Btn(r, "−", lambda: dstep(-7), "ghost", small=True).pack(side="left", padx=(6, 0)); dl.pack(side="left"); Btn(r, "+", lambda: dstep(7), "ghost", small=True).pack(side="left")
 
-        o, c = card(body, "⌨ " + T("hk_title")); o.pack(fill="x", pady=(0, px(14)))
-        tk.Label(c, text=T("hk_set_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
-        for combo, act in hotkey_list(self):
-            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=px(3))
-            tk.Label(r, text=T(act + "_l"), bg=C["card"], fg=C["text"], font=(FONT, 10), width=22, anchor="w").pack(side="left")
-            vv = tk.StringVar(value=combo)
-            e = entry(r, vv, 18, center=True); e.pack(side="left")
-            e.bind("<KeyPress>", lambda ev, vv=vv, act=act: self.capture_key(ev, vv, act))
-            ok = act in (getattr(self, "_hotkeys_ok", None) or [])
-            tk.Label(r, text=("✔" if ok else "✖ " + T("hk_busy")) if IS_WIN else "", bg=C["card"], fg=C["good"] if ok else C["bad"],
-                     font=(FONT, 9, "bold")).pack(side="left", padx=px(8))
-        Btn(c, "↺ " + T("hk_reset_all"), self.reset_hotkeys, "ghost", small=True).pack(anchor="w", pady=(px(6), 0))
 
         o, c = card(row, T("card_start")); set_cards.append(o); responsive(row, set_cards, 2, 720)
         Btn(c, "🪟  " + T("autostart"), self.autostart, "ghost", small=True).pack(anchor="w")
@@ -6114,31 +7060,46 @@ class App:
         for code, lab in (("de", "Deutsch"), ("en", "English")):
             Chip(r, lab, self.cfg.get("lang", "de") == code, lambda code=code: self.set_lang(code)).pack(side="left", padx=(0, 6))
 
-    def capture_key(self, ev, vv, act):
-        """Ins Feld klicken und die gewuenschte Kombination druecken (z. B. Strg+Umschalt+F2)."""
+    def capture_key(self, ev, vv, act, slot=0):
+        """Ins Feld klicken und die gewuenschte Kombination druecken (z. B. Strg+Umschalt+F2). F1–F12 und Ziffernblock gehen auch allein."""
         k = ev.keysym
         if k in ("Control_L", "Control_R", "Alt_L", "Alt_R", "Shift_L", "Shift_R", "Super_L", "Super_R", "Meta_L", "Meta_R"):
             return "break"
-        if k in ("BackSpace", "Escape"):
-            vv.set(""); return "break"
+        if k in ("BackSpace", "Escape", "Delete"):
+            vv.set(""); self.set_hotkey(act, slot, ""); return "break"
         parts = []
         if ev.state & 0x4:
             parts.append("Strg")
-        if ev.state & 0x20000 or ev.state & 0x8:
+        if (ev.state & 0x20000) if IS_WIN else (ev.state & 0x8):     # Windows: 0x8 = NumLock, nicht Alt
             parts.append("Alt")
         if ev.state & 0x1:
             parts.append("Shift")
         key = k.upper() if len(k) == 1 else {"space": "SPACE", "Prior": "PAGEUP", "Next": "PAGEDOWN"}.get(k, k.upper())
         if key.startswith("KP_") and key[3:].isdigit():
             key = "NUM" + key[3:]
+        vk = getattr(ev, "keycode", 0) if IS_WIN else 0
+        if 0x60 <= vk <= 0x69:                               # Windows: Ziffernblock liefert sonst die normale Zahl
+            key = "NUM%d" % (vk - 0x60)
+        elif vk in _VK_NUMOP:
+            key = _VK_NUMOP[vk]
+        elif key in ("KP_ADD", "KP_SUBTRACT", "KP_MULTIPLY", "KP_DIVIDE", "KP_DECIMAL"):
+            key = {"KP_ADD": "NUMPLUS", "KP_SUBTRACT": "NUMMINUS", "KP_MULTIPLY": "NUMMUL", "KP_DIVIDE": "NUMDIV", "KP_DECIMAL": "NUMDEC"}[key]
         combo = "+".join(parts + [key])
-        if not parts or not parse_hotkey(combo):
+        alone_ok = key in _VK                                # F-Tasten / Ziffernblock / Pos1 … auch ohne Strg/Alt/Shift
+        if (not parts and not alone_ok) or not parse_hotkey(combo):
             self.flash("⌨ " + self.t("hk_need_mod")); return "break"
         vv.set(combo)
-        hk = self.cfg.setdefault("hotkeys", {}); hk[act] = combo; save_cfg(self.cfg)
-        restart_hotkeys(self)
-        self.root.after(400, self.render)
+        self.set_hotkey(act, slot, combo)
         return "break"
+
+    def set_hotkey(self, act, slot, combo):
+        hk = self.cfg.setdefault("hotkeys", {})
+        cur = hotkey_combos(self, act) + ["", "", ""]
+        cur = cur[:3]
+        cur[slot] = combo
+        hk[act] = [c for c in cur if c] or [""]
+        save_cfg(self.cfg); restart_hotkeys(self)
+        self.root.after(400, self.render)
 
     def reset_hotkeys(self):
         self.cfg["hotkeys"] = {}; save_cfg(self.cfg); restart_hotkeys(self); self.root.after(400, self.render)
@@ -6233,7 +7194,8 @@ class App:
         self.run_bg(lambda: self.api("link" if on else "unlink", {"governor_id": str(pid), "gov_name": name, "kind": kind}), done)
 
     POPUPS = [("battle", "⚔", True), ("ball", "🎯", False), ("marker", "📍", False), ("mention", "📣", True), ("army", "🪖", False),
-              ("buff", "⏳", False), ("exp", "🪖", False), ("scout", "🔭", False), ("hosp", "🏥", False), ("rank", "🏆", True), ("bld", "🏰", False), ("kbuff", "💚", False)]
+              ("buff", "⏳", False), ("exp", "🪖", False), ("scout", "🔭", False), ("hosp", "🏥", False), ("rank", "🏆", True), ("bld", "🏰", False), ("kbuff", "💚", False), ("timer", "⏱", True),
+              ("burn", "🔥", True), ("frenzy", "🔥", True), ("boss", "👹", True)]
 
     def popup_on(self, kind):
         p = self.cfg.get("popups") or {}
@@ -6250,10 +7212,327 @@ class App:
         if self.popup_on(kind):
             self.toast.show_msg(icon, title, sub, self.popup_col(kind, col or C["bad"]))
 
-    MODS = ["markers", "exp", "buffs", "kbuff", "hosp", "scout", "bld"]      # je Modus (PvP / PvE) ein-/ausschaltbar
+    MODS = ["markers", "exp", "buffs", "kbuff", "hosp", "scout", "bld", "frenzy", "pilot", "boss"]      # je Modus (PvP / PvE) ein-/ausschaltbar
 
     def mod_on(self, k):
         return k not in (self.cfg["overlay"].get("mod_off") or [])
+
+    # ---------- Ziele (Tag / Woche / 30 Tage) + Zusatz-Zeilen im Overlay ----------
+    GOAL_KEYS = [("kp", "🏁", "#e8c15a"), ("acc", "★", "#c084fc"), ("barb", "🪓", "#7dd3fc"), ("gems", "💎", "#f0abfc")]
+
+    def ov_goals(self):
+        """[(Ziel, erreicht, Text, Farbe)] fuer alle eingestellten Ziele."""
+        ov, T, out = self.cfg["overlay"], self.t, []
+        day_have = {"kp": getattr(self, "_kp_today", 0), "acc": getattr(self, "_acc_today", 0),
+                    "barb": getattr(self, "_barb_today", 0), "gems": getattr(self, "_gems_today", 0)}
+        day_lab = {"kp": "goal_today", "acc": "goal_acc", "barb": "goal_barb", "gems": "goal_gems"}
+        gh = getattr(self, "_goal_have", {})
+        for k, ico, col in self.GOAL_KEYS:
+            for suf in ("", "_w", "_m"):
+                g = int(ov.get("goal_" + k + suf, 0) or 0)
+                if not g:
+                    continue
+                if not suf:
+                    out.append((g, day_have[k], ico + " " + T(day_lab[k]), col))
+                else:
+                    out.append((g, gh.get(k + suf, 0), ico + " " + T("goal" + suf, w=T("gk_" + k)), col))
+        return out
+
+    def goal_since(self, suf):
+        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        if suf == "_w":                                      # Woche ab Montag 0:00
+            return datetime.combine(date.today() - timedelta(days=date.today().weekday()), datetime.min.time()).timestamp()
+        return day - 29 * 86400                              # 30 Tage (heute mitgezaehlt)
+
+    def ov_lines(self, now):
+        """Zusatz-Zeilen im Overlay: War Frenzy (mit Restzeit) und Pilot-Bilanz."""
+        T, ac, out = self.t, self.cfg["alerts"], []
+        if self.mod_on("frenzy") and ac.get("frenzy_show", True):
+            iv = getattr(self, "_frenzy_iv", None) or []
+            day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+            left, run, today = frenzy_state(iv, now, day)
+            lim = float(ac.get("frenzy_h", 16)) * 3600
+            if left > 0:
+                col = C["bad"] if today >= lim else "#fb923c"
+                out.append(("🔥 %s %s · %s" % (T("fr_on").upper(), self.fmt_left(left), fmt_hm(run)),
+                            "Σ %s / %dh" % (fmt_hm(today), lim / 3600), col))
+            elif ac.get("frenzy_today", False) and today > 0:
+                out.append(("🔥 " + T("fr_off").upper(), "Σ %s / %dh" % (fmt_hm(today), lim / 3600), C["bad"] if today >= lim else C["muted"]))
+        pl = getattr(self, "_pilot", None)
+        if pl and self.mod_on("pilot"):
+            lang = self.cfg["lang"]
+            out.append(("🎮 %s" % T("pl_line", n=pl[0]).upper(), "⚔ %s · ★ %s" % (fmt_num(pl[1], lang), fmt_num(pl[2], lang)), "#c4b5fd"))
+        return out
+
+    def frenzy_check(self):
+        """Warnung, wenn War Frenzy heute die Grenze (z. B. 16 Std.) erreicht – einmal pro Tag."""
+        ac = self.cfg["alerts"]
+        if not self.mod_on("frenzy") or not ac.get("frenzy_warn", True):
+            return
+        iv = getattr(self, "_frenzy_iv", None) or []
+        if not iv:
+            return
+        now = time.time()
+        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        left, _run, today = frenzy_state(iv, now, day)
+        lim = float(ac.get("frenzy_h", 16)) * 3600
+        pre = 60 * int(ac.get("frenzy_pre", 30) or 0)
+        for lvl, th in (("lim", lim), ("pre", lim - pre)):
+            if (lvl == "pre" and not pre) or today < th:
+                continue
+            k = "%s_%s" % (date.today().isoformat(), lvl)
+            if k in self._fr_warned:
+                continue
+            self._fr_warned.add(k)
+            if lvl == "lim":
+                self._fr_warned.add("%s_pre" % date.today().isoformat())   # Grenze schon erreicht -> keine Vorwarnung mehr
+            ttl = self.t("fr_warn_lim" if lvl == "lim" else "fr_warn_pre", t=fmt_hm(today), l=int(lim / 3600))
+            self.overlay.add_alert({"icon": "🔥", "title": ttl.upper(), "sub": "", "tone": "bad", "blink": True, "until": now + 300})
+            self.alert_sound("frenzy")
+            self.popup("frenzy", "🔥", ttl, self.t("fr_warn_s"))
+
+    # ---------- Flagge / Festung brennt ----------
+    def last_pvp_xy(self):
+        bs = [b for b in self.scanner.battle_list() if b.get("xy") and any(f[0] for f in b["fights"])]
+        b = max(bs, key=lambda b: b["t"], default=None)
+        return tuple(b["xy"]) if b and time.time() - b["t"] < 3600 else None
+
+    def burn_start(self, kind):
+        """Gegnerische Flagge (20 Min.) / Festung brennt -> Countdown mit Koordinaten des letzten PvP-Kampfes."""
+        mins = max(1, int(self.cfg.get("burn_" + kind, 20) or 20))
+        xy = self.last_pvp_xy()
+        nm = self.t("burn_" + kind + "_n") + (" X:%d Y:%d" % xy if xy else "")
+        run = self.timers_run()
+        run.append({"p": "%s_%d" % (kind, int(time.time())), "n": nm, "i": "🔥" if kind == "flag" else "🏯", "end": time.time() + mins * 60,
+                    "len": mins * 60, "done": 0, "xy": list(xy) if xy else None, "burn": 1})
+        self.cfg["timers_run"] = run; save_cfg(self.cfg)
+        self.flash("%s %s · %s" % ("🔥" if kind == "flag" else "🏯", nm, self.fmt_left(mins * 60)))
+        self.overlay._drawn = None; self.overlay.draw()
+        self.apply_windows(); self.tm_draw_all(True)
+        if self.page == "tm":
+            self.render()
+
+    def burn_menu(self, m):
+        T = self.t
+        m.add_separator()
+        m.add_command(label="🔥 %s (%d min)" % (T("burn_flag_n"), int(self.cfg.get("burn_flag", 20))), command=lambda: self.burn_start("flag"))
+        m.add_command(label="🏯 %s (%d min)" % (T("burn_fort_n"), int(self.cfg.get("burn_fort", 20))), command=lambda: self.burn_start("fort"))
+        for r in self.timers_run():
+            if r.get("xy"):
+                m.add_command(label="📋 %s X %d Y %d" % (r["i"], r["xy"][0], r["xy"][1]),
+                              command=lambda r=r: (self.root.clipboard_clear(), self.root.clipboard_append("X:%d Y:%d" % tuple(r["xy"])),
+                                                   self.flash("📋 X:%d Y:%d" % tuple(r["xy"]))))
+
+    # ---------- Timer (z. B. Edelsteine sammeln): Taste/Knopf druecken -> Countdown im Overlay ----------
+    def timer_presets(self):
+        t = self.cfg.get("timers")
+        if not isinstance(t, list) or not t:
+            t = [dict(x) for x in TIMER_DEFAULT]; self.cfg["timers"] = t
+        while len(t) < 7:                                    # v1.2: 7 Timer
+            t.append(dict(TIMER_DEFAULT[len(t)]))
+        for i, p in enumerate(t):                            # v1.4: Edelstein-Mine im normalen Timer -> eigener Gems-Timer
+            if p.get("node"):
+                g = self.cfg.setdefault("gem_timers", [dict(x) for x in GEM_DEFAULT])
+                mins = int((self.cfg.get("gem_times") or {}).get(str(p["node"]), p.get("m", 90)))
+                g[0] = {"n": "Gems L%d" % p["node"], "i": "💎", "m": mins}
+                t[i] = dict(TIMER_DEFAULT[i]) if i else {"n": "Farm", "i": "🌾", "m": 90}
+                save_cfg(self.cfg)
+        return t
+
+    def timers_run(self):
+        return self.cfg.setdefault("timers_run", [])
+
+    def gem_presets(self):
+        """7 Gems-Timer – jeder mit eigener Zeit (haengt vom Kommandanten ab)."""
+        t = self.cfg.get("gem_timers")
+        if not isinstance(t, list) or not t:
+            t = [dict(x) for x in GEM_DEFAULT]; self.cfg["gem_timers"] = t
+        while len(t) < 7:
+            t.append(dict(GEM_DEFAULT[len(t)]))
+        return t
+
+    def preset_of(self, key):
+        if isinstance(key, str) and key.startswith("g") and key[1:].isdigit():
+            return self.gem_presets()[int(key[1:])]
+        return self.timer_presets()[int(key)]
+
+    def timer_minutes(self, key):
+        return max(1, int(self.preset_of(key).get("m", 10) or 10))
+
+    def timer_start(self, i):
+        """Startet (oder startet neu) Timer i (0–6) oder Gems-Timer "g0"–"g6". Laeuft er schon, beginnt er von vorne."""
+        p = self.preset_of(i)
+        mins = self.timer_minutes(i)
+        gem = isinstance(i, str)
+        nm = p["n"]
+        run = [r for r in self.timers_run() if r.get("p") != i]
+        run.append({"p": i, "n": nm, "i": p.get("i", "💎" if gem else "⏱"), "end": time.time() + mins * 60, "len": mins * 60, "done": 0,
+                    "gem": 1 if gem else 0})
+        self.cfg["timers_run"] = run; save_cfg(self.cfg)
+        self.flash("%s %s · %s" % (p.get("i", "⏱"), nm, self.fmt_left(mins * 60)))
+        self.overlay._drawn = None; self.overlay.draw()
+        self.apply_windows(); self.tm_draw_all(True)
+
+    def timer_toggle(self, i):
+        """Taste: laeuft der Timer -> stoppen, sonst starten."""
+        r = next((x for x in self.timers_run() if x.get("p") == i), None)
+        if r and not r.get("done"):
+            self.timer_stop(i); self.flash("■ %s %s" % (r["i"], r["n"]))
+        else:
+            self.timer_start(i)
+
+    def tm_color(self, left, fin, now=None):
+        """Timer-Farbe: gruen, ab 1 Min. orange, ab 10 s rot (einstellbar). Fertig = blinkt."""
+        now = now or time.time()
+        if fin:
+            return C["good"] if int(now * 2) % 2 == 0 else C["text"]
+        ov = self.cfg["overlay"]
+        if not ov.get("tm_colors", True):
+            return C["gold"]
+        if left <= int(ov.get("tm_red", 10)):
+            return C["bad"]
+        if left <= int(ov.get("tm_orange", 60)):
+            return "#fb923c"
+        return C["good"]
+
+    def timer_menu(self, m):
+        """Rechtsklick-Menue: Timer, Gems-Timer, Flagge/Festung."""
+        T = self.t
+        for i, p in enumerate(self.timer_presets()):
+            m.add_command(label="▶ %s %s (%s)" % (p.get("i", "⏱"), p["n"], self.fmt_left(self.timer_minutes(i) * 60)), command=lambda i=i: self.timer_start(i))
+        m.add_separator()
+        for i, p in enumerate(self.gem_presets()):
+            m.add_command(label="💎 %s (%s)" % (p["n"], self.fmt_left(self.timer_minutes("g%d" % i) * 60)), command=lambda i=i: self.timer_start("g%d" % i))
+        self.burn_menu(m)
+
+    def tm_slot(self, r):
+        p = r.get("p")
+        if isinstance(p, int):
+            return "t%d" % p
+        return str(p).split("_")[0]
+
+    def tm_windows(self):
+        return [self.tmwin] + list(getattr(self, "tm_split", {}).values())
+
+    def tm_draw_all(self, force=False):
+        for w in self.tm_windows():
+            w.draw(force)
+
+    def timer_stop(self, i=None):
+        self.cfg["timers_run"] = [r for r in self.timers_run() if i is not None and r.get("p") != i]
+        save_cfg(self.cfg); self.overlay._drawn = None; self.overlay.draw()
+        self.apply_windows()
+        if self.page in ("home", "tm"):
+            self.render()
+
+    @staticmethod
+    def fmt_left(sec):
+        sec = max(0, int(sec))
+        return ("%d:%02d:%02d" % (sec // 3600, (sec % 3600) // 60, sec % 60)) if sec >= 3600 else ("%d:%02d" % (sec // 60, sec % 60))
+
+    def timer_lines(self, full=False):
+        """Fuer das Overlay: [(icon, name, text, fertig[, rest-anteil, nr, rest-sek])] – fertige bleiben 60 s blinkend stehen.
+        Gems-Timer je nach Einstellung gemischt, oben oder unten drunter."""
+        now, out = time.time(), []
+        gp = self.cfg["overlay"].get("tm_gems_pos", "below")
+        order = {"mix": lambda r: (0, r["end"]), "top": lambda r: (0 if r.get("gem") else 1, r["end"]),
+                 "below": lambda r: (1 if r.get("gem") else 0, r["end"])}.get(gp, lambda r: (0, r["end"]))
+        for r in sorted(self.timers_run(), key=order):
+            left = r["end"] - now
+            row = (r["i"], r["n"], self.fmt_left(left) if left > 0 else self.t("tm_done"), left <= 0)
+            if full:
+                row += (max(0.0, min(1.0, left / float(r.get("len") or 1))) if left > 0 else 1.0, r.get("p"), left)
+            out.append(row)
+        return out
+
+    def timer_tick(self):
+        """Jede Sekunde: Overlay-Countdown + bei 0 Ton und Pop-up."""
+        try:
+            self.frenzy_check()
+        except Exception as e:
+            log("frenzy: %s" % e)
+        try:
+            run, now, changed = self.timers_run(), time.time(), False
+            for r in run:
+                if r["end"] <= now and not r.get("done"):
+                    r["done"] = now; changed = True
+                    if r.get("burn"):                        # Flagge/Festung: Feuer aus
+                        self.alert_sound("burn")
+                        self.popup("burn", r["i"], self.t("burn_fin", n=r["n"]), self.t("burn_fin_s"), C["good"])
+                        self.overlay.add_alert({"icon": r["i"], "title": self.t("burn_fin", n=r["n"]).upper(), "sub": "", "tone": "good", "blink": True})
+                        continue
+                    self.alert_sound("timer")
+                    self.popup("timer", r["i"], self.t("tm_fin", n=r["n"]), self.t("tm_fin_s"), C["good"])
+                    self.overlay.add_alert({"icon": r["i"], "title": self.t("tm_fin", n=r["n"]).upper(), "sub": "", "tone": "good", "blink": True})
+            keep = [r for r in run if not r.get("done") or now - r["done"] < 60]
+            if len(keep) != len(run):
+                self.cfg["timers_run"] = keep; changed = True
+                if not keep:
+                    self.apply_windows()
+            if changed:
+                save_cfg(self.cfg)
+            if run:
+                self.overlay.draw(); self.tm_draw_all()
+                if self.page == "tm" and hasattr(self, "_tm_labels"):
+                    for i, lb in self._tm_labels.items():
+                        r = next((x for x in self.timers_run() if x["p"] == i), None)
+                        try:
+                            lb.configure(text=(self.fmt_left(r["end"] - now) if r["end"] > now else self.t("tm_done")) if r else "–")
+                        except tk.TclError:
+                            pass
+        except Exception as e:
+            log("timer: %s" % e)
+        self.root.after(1000, self.timer_tick)
+
+    def timer_card(self, body, edit=True):
+        """Timer: ▶ starten / ■ stoppen. edit=True (Reiter Timer): Zeichen, Name, Minuten einstellen."""
+        T = self.t
+        c = Card(body, "⏱ " + T("tm_title")); c.pack(fill="x", pady=(px(12) if not edit else 0, 0))
+        if edit:
+            tk.Label(c.body, text=T("tm_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
+        self._tm_labels = {}
+        if not edit:                                         # Startseite: nur Knoepfe
+            r = tk.Frame(c.body, bg=C["card"]); r.pack(anchor="w")
+            keys = list(range(7)) + ["g%d" % i for i in range(7)]
+            for n_, k in enumerate(keys):
+                p = self.preset_of(k)
+                Chip(r, "▶ %s %s" % (p.get("i", "💎" if isinstance(k, str) else "⏱"), p["n"]), any(x["p"] == k for x in self.timers_run()),
+                     lambda k=k: (self.timer_toggle(k), self.render())).grid(row=n_ // 4, column=n_ % 4, sticky="w", padx=(0, px(4)), pady=px(2))
+            if self.timers_run():
+                Btn(c.body, "■ " + T("tm_stop_all"), lambda: self.timer_stop(None), "ghost", small=True).pack(anchor="w", pady=(px(6), 0))
+            return
+        for i in range(7):
+            self.timer_row(c.body, i)
+
+    def timer_row(self, parent, key):
+        """Eine Zeile: Zeichen, Name, Minuten, ▶ ■, Restzeit, Taste."""
+        T, gem = self.t, isinstance(key, str)
+        p = self.preset_of(key)
+        r = tk.Frame(parent, bg=C["card"]); r.pack(fill="x", pady=px(3))
+        vi, vn, vm = tk.StringVar(value=p.get("i", "💎" if gem else "⏱")), tk.StringVar(value=p["n"]), tk.StringVar(value=str(p.get("m", 10)))
+        ei = entry(r, vi, 3, center=True); ei.pack(side="left")
+        en = entry(r, vn, 14); en.pack(side="left", padx=(px(4), 0))
+        em = entry(r, vm, 5, center=True); em.pack(side="left", padx=(px(4), 0))
+        tk.Label(r, text="min", bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(side="left", padx=(px(3), 0))
+
+        def save(_e=None):
+            pp = self.preset_of(key)
+            pp["i"] = (vi.get().strip() or ("💎" if gem else "⏱"))[:2]; pp["n"] = vn.get().strip()[:18] or ("Gems" if gem else "Timer")
+            try:
+                pp["m"] = max(1, min(24 * 60, int(float(vm.get().replace(",", ".")))))
+            except ValueError:
+                pass
+            save_cfg(self.cfg)
+        for e_ in (ei, en, em):
+            e_.bind("<Return>", save); e_.bind("<FocusOut>", save)
+        Btn(r, "▶", lambda: (save(), self.timer_start(key), self.render()), small=True).pack(side="left", padx=(px(8), 0))
+        Btn(r, "■", lambda: self.timer_stop(key), "ghost", small=True).pack(side="left", padx=(px(4), 0))
+        run = next((x for x in self.timers_run() if x["p"] == key), None)
+        lb = tk.Label(r, text=(self.fmt_left(run["end"] - time.time()) if run["end"] > time.time() else T("tm_done")) if run else "–",
+                      bg=C["card"], fg=C["gold"] if run else C["dim"], font=(FONT, 11, "bold"), width=8)
+        lb.pack(side="left", padx=(px(8), 0)); self._tm_labels[key] = lb
+        hk = "hk_g%s" % key[1:] if gem else "hk_t%d" % key
+        tk.Label(r, text="⌨ " + (hotkey_combos(self, hk) or ["–"])[0], bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left", padx=(px(6), 0))
 
     def kbuff_active(self):
         """Laufende Kingdom-Buffs (aus der Mail „Kingdom Buff Activated“) – [(Name, bis)]."""
@@ -6304,7 +7583,22 @@ class App:
     def apply_windows(self):
         on, ov = self.ov_on(), self.cfg["overlay"]
         self.overlay.show(on and ov.get("show", True))
-        self.feed.show(on and ov.get("feed", True)); self.march.show(on and ov.get("march", False))
+        cp = getattr(self, "compact", False)                  # Kompakt-Modus (Taste): nur Timer + Marsch-Leiste
+        cpk = ov.get("compact_keep") or ["tm", "march"]
+        self.overlay.show(on and ov.get("show", True) and (not cp or "ov" in cpk))
+        self.feed.show(on and ov.get("feed", True) and (not cp or "feed" in cpk)); self.march.show(on and ov.get("march", False) and (not cp or "march" in cpk))
+        tm_on = on and ov.get("tm_win", True) and (not cp or "tm" in cpk)
+        split = ov.get("tm_split", False)                    # jeder Timer im eigenen Fenster (einzeln verschiebbar)
+        self.tmwin.show(tm_on and not split and bool(self.timers_run()))
+        sp = self.__dict__.setdefault("tm_split", {})
+        keys = [r["p"] for r in self.timers_run()] if tm_on and split else []
+        for k in list(sp):
+            if k not in keys:
+                sp.pop(k).show(False)
+        for r in self.timers_run():
+            if r["p"] in keys and r["p"] not in sp:
+                w = TimerWin(self, "tm_" + self.tm_slot(r)); w.only = r["p"]; sp[r["p"]] = w
+                w.show(True)
         if not on:
             self.banner.hide(); self.border.hide()
 
@@ -6405,12 +7699,14 @@ class App:
     def set_alpha_of(self, key, a, save):
         """Deckkraft eines einzelnen Fensters (live beim Schieben, gespeichert beim Loslassen)."""
         self.cfg["overlay"][key] = a
-        w = {"alpha": self.overlay.win, "alpha_march": self.march.win, "alpha_feed": self.feed.win}.get(key)
-        if w:
-            try:
-                w.attributes("-alpha", a)
-            except tk.TclError:
-                pass
+        w = {"alpha": self.overlay.win, "alpha_march": self.march.win, "alpha_feed": self.feed.win, "alpha_tm": self.tmwin.win}.get(key)
+        ws = [w] + ([x.win for x in getattr(self, "tm_split", {}).values()] if key == "alpha_tm" else [])
+        for w in ws:
+            if w:
+                try:
+                    w.attributes("-alpha", a)
+                except tk.TclError:
+                    pass
         if save:
             save_cfg(self.cfg)
             if key == "alpha_toast":
@@ -6645,6 +7941,8 @@ class App:
             self.feed.draw(); self.march.draw()
             if self._ticks % 2 == 0:
                 self.feed.keep_top(); self.march.keep_top()
+                for w_ in self.tm_windows():
+                    w_.keep_top()
             if self._ticks % 5 == 0:
                 self.check_rok()
             msg, ts = self._flash

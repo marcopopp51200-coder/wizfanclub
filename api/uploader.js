@@ -15,6 +15,7 @@
 //    POST unlink  {governor_id}
 //    GET  stats   ?since=<unix>&pvp=1&pilot=0  -> Summen wie in My Data (fuers Overlay)
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
+//    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
 //
 // Benoetigt in Vercel → Settings → Environment Variables: SUPABASE_SERVICE_ROLE_KEY (optional SUPABASE_URL)
 
@@ -39,6 +40,19 @@ async function rest(method, path, body, prefer) {
   let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
   if (!r.ok) { const e = new Error((data && (data.message || data.hint)) || `Supabase ${r.status}`); e.status = r.status; throw e; }
   return data;
+}
+
+// ⚔️ Kill Points automatisch: letzter Scan (kp_base, kp_base_at) + KP aus allen hochgeladenen Kämpfen danach. Läuft höchstens alle 10 min pro Spieler.
+async function liveKp(userId) {
+  const lb = (await rest('GET', `leaderboard?user_id=eq.${userId}&select=kill_points,kp_base,kp_base_at,kp_auto_at,governor_id`))?.[0];
+  if (!lb || !lb.governor_id) return;
+  if (lb.kp_auto_at && Date.now() - Date.parse(lb.kp_auto_at) < 10 * 60e3) return;
+  const nowIso = new Date().toISOString();
+  if (lb.kp_base == null || !lb.kp_base_at) {   // erstes Mal: ab jetzt zählen, damit nichts doppelt kommt
+    if (lb.kill_points == null) return;
+    await rest('PATCH', `leaderboard?user_id=eq.${userId}`, { kp_base: lb.kill_points, kp_base_at: nowIso, kp_auto_at: nowIso }); return; }
+  const add = +(await rest('POST', 'rpc/kp_since', { p_gov: +String(lb.governor_id).replace(/\D/g, ''), p_since: lb.kp_base_at })) || 0;
+  await rest('PATCH', `leaderboard?user_id=eq.${userId}`, { kill_points: Math.round(+lb.kp_base + add), kp_auto_at: nowIso });
 }
 
 async function userFromJwt(req) {
@@ -77,6 +91,29 @@ const links = (uid) => rest('GET', `governor_links?user_id=eq.${uid}&select=${LC
 const okIds = async (uid) => new Map(((await links(uid)) || []).filter((x) => x.status === 'ok').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
 const gidOf = (v) => { const s = String(v ?? '').replace(/\D/g, ''); return s && s.length <= 12 ? s : ''; };
 
+async function doLink(u, body, res) {
+      const g = gidOf(body.governor_id);
+  if (!g) return res.status(400).json({ error: 'Ungültige Governor-ID.' });
+  const kind = ['main', 'alt', 'pilot'].includes(body.kind) ? body.kind : 'alt';
+  const prof = gidOf((await userName(u.id)).profile_gov);
+  const owners = ((await rest('GET', `leaderboard?governor_id=eq.${g}&select=user_id,username`)) || []).filter((o) => o.user_id !== u.id);
+  const ex = ((await rest('GET', `governor_links?governor_id=eq.${g}&select=user_id,kind`)) || []).filter((x) => x.user_id !== u.id && x.kind !== 'pilot');
+  let status = 'ok', verified = false;
+  if (kind === 'main') {
+    if (!prof) return res.status(400).json({ error: 'In deinem Website-Profil ist noch keine Governor-ID eingetragen. Trag sie dort zuerst ein.' });
+    if (prof !== g) return res.status(400).json({ error: `Diese ID stimmt nicht mit der Governor-ID in deinem Profil (${prof}) überein.` });
+    verified = true;
+  } else if (kind === 'alt') {
+    if (owners.length) return res.status(409).json({ error: `Diese ID steht im Profil von ${owners[0].username || 'einem anderen Spieler'}. Wenn du den Account spielst, binde ihn als „Pilot“.` });
+  } else {
+    if (owners.length) status = 'pending';               // Besitzer ist auf der Website -> muss erlauben
+  }
+  if (kind !== 'pilot' && ex.length) return res.status(409).json({ error: 'Diese ID ist schon mit einem anderen Account verbunden.' });
+  await rest('POST', 'governor_links?on_conflict=governor_id,user_id',
+    { governor_id: +g, user_id: u.id, gov_name: String(body.gov_name || '').slice(0, 40) || null, kind, status, verified }, 'resolution=merge-duplicates');
+  return res.json({ ok: true, status, links: await links(u.id) });
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!SB_KEY) return res.status(500).json({ error: 'Server nicht konfiguriert: SUPABASE_SERVICE_ROLE_KEY fehlt in Vercel.' });
@@ -87,7 +124,7 @@ module.exports = async (req, res) => {
 
   try {
     // ---------- Website ----------
-    if (action === 'newcode' || action === 'overview' || action === 'revoke' || action === 'pilot_answer' || action === 'codestatus' || (action === 'unlink' && !req.headers['x-device-token'])) {
+    if (action === 'newcode' || action === 'overview' || action === 'revoke' || action === 'pilot_answer' || action === 'codestatus' || action === 'weblink' || (action === 'unlink' && !req.headers['x-device-token'])) {
       const u = await userFromJwt(req);
       if (!u) return res.status(401).json({ error: 'Nicht eingeloggt.' });
 
@@ -106,6 +143,7 @@ module.exports = async (req, res) => {
       }
       const prof = gidOf((await userName(u.id)).profile_gov);
       const admin = await isAdmin(u.id);
+      if (action === 'weblink') return doLink(u, body, res);   // Website: Account per ID binden (z. B. Pilot-Account, dessen Besitzer nicht auf der Website ist)
       if (action === 'overview') {
         let d = null;                                          // verbundene PCs sieht nur der Admin (alle, mit Besitzer)
         if (admin) {
@@ -158,7 +196,9 @@ module.exports = async (req, res) => {
       if (!c || c.used || new Date(c.expires_at) < new Date()) return res.status(400).json({ error: 'Code ungültig oder abgelaufen.' });
       await rest('PATCH', `uploader_codes?code=eq.${code}`, { used: true });
       const token = crypto.randomBytes(32).toString('base64url');
-      await rest('POST', 'uploader_devices', { user_id: c.user_id, token_hash: sha(token), device_name: String(body.device_name || 'PC').slice(0, 60), last_seen: now() });
+      const dn = String(body.device_name || 'PC').slice(0, 60);
+      await rest('DELETE', `uploader_devices?user_id=eq.${c.user_id}&device_name=eq.${encodeURIComponent(dn)}`).catch(() => {});   // App neu heruntergeladen/verbunden → alter Eintrag desselben PCs fliegt raus
+      await rest('POST', 'uploader_devices', { user_id: c.user_id, token_hash: sha(token), device_name: dn, last_seen: now() });
       return res.json({ token, user: await userName(c.user_id) });
     }
 
@@ -170,28 +210,7 @@ module.exports = async (req, res) => {
       const me = await userName(u.id);
       return res.json({ user: { ...me, profile_gov: gidOf(me.profile_gov) || null }, links: (await links(u.id)) || [] });
     }
-    if (action === 'link') {
-      const g = gidOf(body.governor_id);
-      if (!g) return res.status(400).json({ error: 'Ungültige Governor-ID.' });
-      const kind = ['main', 'alt', 'pilot'].includes(body.kind) ? body.kind : 'alt';
-      const prof = gidOf((await userName(u.id)).profile_gov);
-      const owners = ((await rest('GET', `leaderboard?governor_id=eq.${g}&select=user_id,username`)) || []).filter((o) => o.user_id !== u.id);
-      const ex = ((await rest('GET', `governor_links?governor_id=eq.${g}&select=user_id,kind`)) || []).filter((x) => x.user_id !== u.id && x.kind !== 'pilot');
-      let status = 'ok', verified = false;
-      if (kind === 'main') {
-        if (!prof) return res.status(400).json({ error: 'In deinem Website-Profil ist noch keine Governor-ID eingetragen. Trag sie dort zuerst ein.' });
-        if (prof !== g) return res.status(400).json({ error: `Diese ID stimmt nicht mit der Governor-ID in deinem Profil (${prof}) überein.` });
-        verified = true;
-      } else if (kind === 'alt') {
-        if (owners.length) return res.status(409).json({ error: `Diese ID steht im Profil von ${owners[0].username || 'einem anderen Spieler'}. Wenn du den Account spielst, binde ihn als „Pilot“.` });
-      } else {
-        if (owners.length) status = 'pending';               // Besitzer ist auf der Website -> muss erlauben
-      }
-      if (kind !== 'pilot' && ex.length) return res.status(409).json({ error: 'Diese ID ist schon mit einem anderen Account verbunden.' });
-      await rest('POST', 'governor_links?on_conflict=governor_id,user_id',
-        { governor_id: +g, user_id: u.id, gov_name: String(body.gov_name || '').slice(0, 40) || null, kind, status, verified }, 'resolution=merge-duplicates');
-      return res.json({ ok: true, status, links: await links(u.id) });
-    }
+    if (action === 'link') return doLink(u, body, res);
     if (action === 'unlink') {
       const g = gidOf(body.governor_id);
       await rest('DELETE', `governor_links?governor_id=eq.${g || 0}&user_id=eq.${u.id}`);
@@ -246,7 +265,22 @@ module.exports = async (req, res) => {
       for (const [pid, ms] of byAcc) { if (pend.has(pid)) continue; const ids = [...ms].filter((m) => /^[\w-]+$/.test(m)).slice(0, 150);
         if (ids.length) await rest('PATCH', `rok_battles?player_id=eq.${+pid}&mail_id=in.(${ids.join(',')})&pilot_user=is.null`, { pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: !pend.has(pid) }).catch(() => {}); }
       const ok2 = rowsP;
+      if (ok2.some((r) => r.is_pvp)) await liveKp(u.id).catch(() => {});   // Kill Points im Leaderboard automatisch mitziehen (höchstens alle 10 min)
       return res.json({ ok: true, saved: ok2.length, piloted: ok2.filter((r) => r.pilot_user).length, skipped: rows.length - ok2.length });
+    }
+    if (action === 'heat') {                                    // 🗺️ feste Heatmap-Punkte (rok_heat_points): nur Ort, Karte, Zeit – wird nie aufgeräumt
+      const pts = Array.isArray(body.points) ? body.points.slice(0, 1000) : [];
+      const int = (v, lo, hi) => { if (v === null || v === undefined || v === '') return null; const n = Math.round(+v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+      const ok = pts.filter((p) => p && +p.player_id > 0 && p.mail_id && p.t && !Number.isNaN(Date.parse(p.t))).map((p) => ({
+        player_id: +p.player_id, mail_id: String(p.mail_id).slice(0, 40), opp: String(p.opp ?? '').slice(0, 40), t: String(p.t).slice(0, 30),
+        server_id: int(p.server_id, 0, 2e9), map_role: p.map_role ? String(p.map_role).slice(0, 16) : null,
+        x: int(p.x, -1000, 30000), y: int(p.y, -1000, 30000), cx: int(p.cx, -1000, 30000), cy: int(p.cy, -1000, 30000),
+        kind: ['pvp', 'npc', 'boss'].includes(p.kind) ? p.kind : 'npc', npc_btype: int(p.npc_btype, 0, 32767), npc_type: int(p.npc_type, 0, 2e9),
+        lvl: int(p.lvl, 0, 32767), won: p.won ? 1 : 0, name: p.name ? String(p.name).slice(0, 40) : null,
+      })).filter((p) => p.x != null && p.y != null);
+      // ignore-duplicates: ein Punkt, der schon da ist, bleibt wie er ist (mehrfach senden schadet nicht)
+      if (ok.length) await rest('POST', 'rok_heat_points?on_conflict=player_id,mail_id,opp', ok, 'resolution=ignore-duplicates,return=minimal');
+      return res.json({ ok: true, saved: ok.length, skipped: pts.length - ok.length });
     }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {

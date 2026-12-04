@@ -3817,6 +3817,55 @@ window.RokApp = () => {
   }
   passiveReady = true;
 
+  // ---------- 📲 Automatisch aus My Data (App-Uploads): Loot von Barbaren + Sammeln → Zuwachs pro Tag, „hättest jetzt“, Hochrechnung ----------
+  const AG = { t: 0, id: '', loot: [], rss: [], busy: false, err: '' };
+  const AG_ITEM = { '2_26': ['gems', 'gems', 10], '2_34': ['speedups', 'universal', 1], '2_71': ['speedups', 'training', 1], '2_72': ['speedups', 'training', 5], '2_92': ['speedups', 'healing', 5],
+    '2_141': ['resources', 'food', 1000], '2_142': ['resources', 'wood', 1000], '2_143': ['resources', 'stone', 750], '2_144': ['resources', 'gold', 500] };
+  const AG_RSS = { 1: 'food', 2: 'wood', 3: 'stone', 4: 'gold' };
+  const agGov = () => { try { return String((window.RokAuth?.ownMeta?.() || {}).governor_id || '').replace(/\D/g, ''); } catch { return ''; } };
+  async function agLoad() {
+    const id = agGov(); if (!id || AG.busy || (AG.id === id && Date.now() - AG.t < 10 * 6e4)) return; AG.busy = true;
+    try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); const since = new Date(Date.now() - 30 * 864e5).toISOString();
+      const L = await db.from('rok_loot').select('item_type,item_id,amount,got_at,source').eq('player_id', id).gte('got_at', since).limit(20000);
+      const M = await db.from('rok_mails').select('sent_at,content').eq('player_id', id).eq('mail_type', 'Rss').gte('sent_at', since).limit(20000);
+      const D = await db.from('rok_res_daily').select('day,res_type,total').eq('player_id', id).gte('day', since.slice(0, 10)).limit(5000);
+      AG.loot = (L.data || []).map(r => ({ t: Date.parse(r.got_at), k: r.item_type + '_' + r.item_id, n: +r.amount || 0 }));
+      const rs = (M.data || []).map(r => { let c = r.content; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } } c = (c && (c.content || c)) || {}; return { t: Date.parse(r.sent_at), type: +c.ResType || 0, v: +c.ResValue || 0 }; });
+      const mailDays = new Set(rs.map(x => new Date(x.t).toISOString().slice(0, 10)));
+      (D.data || []).forEach(a => { if (!mailDays.has(a.day)) rs.push({ t: Date.parse(a.day + 'T12:00:00Z'), type: +a.res_type || 0, v: +a.total || 0 }); });   // ältere Tage aus der Tagessumme
+      AG.rss = rs; AG.id = id; AG.t = Date.now(); AG.err = '';
+    } catch (e) { AG.err = e?.message || String(e); AG.t = Date.now(); }
+    AG.busy = false; renderAutoGain(R.mode);
+  }
+  function agSum(m, fromT, toT) {   // Summe je Feld, die im Zeitraum aus My Data dazukam (Speedups in Minuten)
+    const o = {}; AG.loot.forEach(x => { const d = AG_ITEM[x.k]; if (!d || d[0] !== m || x.t < fromT || x.t > toT) return; o[d[1]] = (o[d[1]] || 0) + x.n * d[2]; });
+    AG.rss.forEach(x => { if (x.t < fromT || x.t > toT) return; if (m === 'gems' && x.type === 5) o.gems = (o.gems || 0) + x.v; if (m === 'resources' && AG_RSS[x.type]) o[AG_RSS[x.type]] = (o[AG_RSS[x.type]] || 0) + x.v; });
+    return o; }
+  function agScanGain(m, f) {   // 📷 Zuwachs pro Tag aus deinen Scans (letzte 30 Tage, erster → letzter Scan)
+    const t = m === 'mats' ? 'materials' : m, E = R.history.filter(e => e.type === t && e.ts >= Date.now() - 30 * 864e5).sort((a, b) => a.ts - b.ts); if (E.length < 2) return null;
+    const a = E[0], b = E[E.length - 1], d = (b.ts - a.ts) / 864e5; if (d < 0.5) return null; const va = +a[f.k], vb = +b[f.k]; if (!isFinite(va) || !isFinite(vb)) return null; return (vb - va) / d; }
+  function renderAutoGain(m) {
+    const res = $('results'); if (!res) return; let box = $('autoGainBox');
+    const on = ['gems', 'speedups', 'resources'].includes(m) && R.areaTab === 'dash' && !!agGov();
+    if (!on) { if (box) box.classList.add('hidden'); return; }
+    if (!box) { box = document.createElement('section'); box.id = 'autoGainBox'; box.className = 'panel rounded-2xl p-5'; res.prepend(box); }
+    box.classList.remove('hidden'); agLoad();
+    const fields = passiveFields(m) || [], now = passiveNow(m), last = (() => { const t = m; return R.history.filter(e => e.type === t).sort((a, b) => b.ts - a.ts)[0]; })();
+    const W = 7, perDay = agSum(m, Date.now() - W * 864e5, Date.now()), sinceScan = last ? agSum(m, last.ts, Date.now()) : {}, H = horizons();
+    const unit = (f, v) => pFmt(m, f, v), rows = fields.map(f => { const md = (perDay[f.k] || 0) / W, man = pPerDay(m, f), sg = agScanGain(m, f), have = now[f.k] != null ? (+now[f.k] || 0) + (sinceScan[f.k] || 0) : null; return { f, md, man, sg, have, tot: md + man }; });
+    const any = rows.some(r => r.md || r.man || r.sg != null || r.have != null);
+    const th = 'py-1.5 px-2 text-right font-medium whitespace-nowrap', td = 'py-1.5 px-2 text-right tabular-nums';
+    box.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">📲 Zuwachs &amp; Hochrechnung</h2><span class="ml-auto text-[11px] text-slate-500">${AG.busy ? 'lädt …' : AG.t ? 'My Data: ' + new Date(AG.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>
+      <p class="text-xs text-slate-400 mb-3">Aus der App (Barbaren-Loot${m !== 'speedups' ? ' + Sammeln' : ''}, nur Main-Account) und deinen Scans. „Hättest jetzt“ = letzter Scan + was seitdem aus My Data dazukam. Ein neuer Scan setzt den Stand neu.</p>
+      ${AG.err ? `<div class="text-[11px] text-red-300 mb-2">My Data: ${esc(AG.err)}</div>` : ''}
+      ${any ? `<div class="overflow-x-auto rounded-lg border border-ink-700"><table class="w-full text-xs"><thead class="text-[10px] uppercase tracking-wider text-slate-400"><tr class="border-b border-ink-700"><th class="py-1.5 px-2 text-left font-medium"></th><th class="${th}">📲 / Tag</th><th class="${th}">✍️ Passive / Tag</th><th class="${th}">📷 Scans / Tag</th><th class="${th}">Hättest jetzt</th>${H.map(h => `<th class="${th}">${h.label}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(r => `<tr class="border-b border-ink-800 last:border-b-0"><td class="py-1.5 px-2 text-slate-300 whitespace-nowrap">${ico(r.f, 'w-4 h-4')} ${r.f.label}</td>
+          <td class="${td} text-sky-300">${r.md ? '+' + unit(r.f, r.md) : '–'}</td><td class="${td} text-emerald-300">${r.man ? '+' + unit(r.f, r.man) : '–'}</td><td class="${td} ${r.sg == null ? 'text-slate-600' : r.sg >= 0 ? 'text-emerald-300' : 'text-red-300'}">${r.sg == null ? '–' : (r.sg >= 0 ? '+' : '−') + unit(r.f, Math.abs(r.sg))}</td>
+          <td class="${td} font-semibold text-white">${r.have != null ? unit(r.f, r.have) : '–'}</td>${H.map(h => `<td class="${td} font-semibold text-gold-300">${r.have != null ? unit(r.f, r.have + r.tot * h.days) : r.tot ? '+' + unit(r.f, r.tot * h.days) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="mt-1 text-[11px] text-slate-500">📲 = Ø der letzten ${W} Tage aus My Data · ✍️ = deine Passive-Eingabe · 📷 = Zuwachs zwischen deinen Scans (inkl. Verbrauch, nur zur Info) · Gold = Hochrechnung mit 📲 + ✍️</div>`
+        : '<div class="text-xs text-slate-500">Noch keine Daten – Scan hochladen oder die App nutzen.</div>'}`;
+  }
+
   // ---------- Bereichs-Kacheln: Statistics (links) · Dashboard (Mitte, Start) · Scan (rechts) ----------
   R.areaTab = 'dash';
   function passiveSummary(m) {
@@ -3983,6 +4032,7 @@ window.RokApp = () => {
       + tile('dash', ico(h, 'w-9 h-9 sm:w-12 sm:h-12'), h.c || '#f5c542', h.label || 'Dashboard', dashSub, 'Scan & Dashboard')
       + tile('passive', ico({ img: 'sonstiges/calendar.BYQ908Wv.webp', icon: '📈' }, 'w-9 h-9 sm:w-12 sm:h-12'), '#34d399', 'Passive', pSub, hasP ? 'noch nichts aktiviert' : 'nicht verfügbar', !hasP);
     el.querySelectorAll('[data-atab]').forEach(b => b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') return; setAreaTab(b.dataset.atab); });
+    try { renderAutoGain(m); } catch (e) { console.warn(e); }
   }
   // Links Statistics · Mitte Scan + Dashboard (wie früher nebeneinander) · rechts Passive
   function setAreaTab(t) {
@@ -4087,6 +4137,7 @@ window.RokApp = () => {
   R.goView = (v) => { R.view = v; applyView(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   document.querySelectorAll('.main-tab').forEach(b => b.onclick = () => { R.view = b.dataset.view; applyView(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   $('rankRefresh').onclick = () => loadRanking();
+  setInterval(() => { if (R.view === 'rank' && document.visibilityState === 'visible') loadRanking(); }, 10 * 60e3);   // Leaderboard alle 10 min frisch (KP aus der App laufen mit)
 
   // VIP-Stufen der Rangliste (kumulierte Punkte, Index = Stufe)
   const LB_VIP = VIP_TABLE;   // dieselbe Tabelle wie im VIP-Rechner
