@@ -15,6 +15,7 @@
 //    POST unlink  {governor_id}
 //    GET  stats   ?since=<unix>&pvp=1&pilot=0  -> Summen wie in My Data (fuers Overlay)
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
+//    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
 //
 // Benoetigt in Vercel → Settings → Environment Variables: SUPABASE_SERVICE_ROLE_KEY (optional SUPABASE_URL)
 
@@ -266,6 +267,20 @@ module.exports = async (req, res) => {
       const ok2 = rowsP;
       if (ok2.some((r) => r.is_pvp)) await liveKp(u.id).catch(() => {});   // Kill Points im Leaderboard automatisch mitziehen (höchstens alle 10 min)
       return res.json({ ok: true, saved: ok2.length, piloted: ok2.filter((r) => r.pilot_user).length, skipped: rows.length - ok2.length });
+    }
+    if (action === 'heat') {                                    // 🗺️ feste Heatmap-Punkte (rok_heat_points): nur Ort, Karte, Zeit – wird nie aufgeräumt
+      const pts = Array.isArray(body.points) ? body.points.slice(0, 1000) : [];
+      const int = (v, lo, hi) => { if (v === null || v === undefined || v === '') return null; const n = Math.round(+v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+      const ok = pts.filter((p) => p && +p.player_id > 0 && p.mail_id && p.t && !Number.isNaN(Date.parse(p.t))).map((p) => ({
+        player_id: +p.player_id, mail_id: String(p.mail_id).slice(0, 40), opp: String(p.opp ?? '').slice(0, 40), t: String(p.t).slice(0, 30),
+        server_id: int(p.server_id, 0, 2e9), map_role: p.map_role ? String(p.map_role).slice(0, 16) : null,
+        x: int(p.x, -1000, 30000), y: int(p.y, -1000, 30000), cx: int(p.cx, -1000, 30000), cy: int(p.cy, -1000, 30000),
+        kind: ['pvp', 'npc', 'boss'].includes(p.kind) ? p.kind : 'npc', npc_btype: int(p.npc_btype, 0, 32767), npc_type: int(p.npc_type, 0, 2e9),
+        lvl: int(p.lvl, 0, 32767), won: p.won ? 1 : 0, name: p.name ? String(p.name).slice(0, 40) : null,
+      })).filter((p) => p.x != null && p.y != null);
+      // ignore-duplicates: ein Punkt, der schon da ist, bleibt wie er ist (mehrfach senden schadet nicht)
+      if (ok.length) await rest('POST', 'rok_heat_points?on_conflict=player_id,mail_id,opp', ok, 'resolution=ignore-duplicates,return=minimal');
+      return res.json({ ok: true, saved: ok.length, skipped: pts.length - ok.length });
     }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {
