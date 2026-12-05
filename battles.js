@@ -14,7 +14,7 @@ window.RokMods.battles = (R) => {
   const KEY = 'rok_battles_' + (R.PROFILE?.id || 'x');
   let S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { S = {}; }
   // Farm-Namen, Gruppen, verknüpfte IDs usw. zusätzlich in Supabase (rok_mydata_settings) → gleich auf jedem Gerät / jeder Vercel-Adresse
-  const CLOUD_KEYS = ['rsResetSum', 'rsResetAvg', 'feedMin', 'kvkHide', 'badgePick', 'badgeSeen', 'kdCamp', 'anaMin', 'kvks', 'kvkSeen', 'kvkEdit', 'rsNames', 'rsGroups', 'rsGroupNames', 'linkIds', 'rsKvk', 'idNames', 'accKvk', 'heatAcc', 'buffRes', 'buffAck', 'buffHide', 'pveAp', 'pveApG', 'pveGoal', 'pveCryGoal', 'pveGemGoal', 'pveFut', 'pveCharts', 'pveLayouts', 'pveHide', 'rsTax', 'pveRoutes', 'pveOrder', 'feedCat', 'rsListFarm', 'rsListGem'];
+  const CLOUD_KEYS = ['rsResetSum', 'rsResetAvg', 'feedMin', 'kvkHide', 'badgePick', 'badgeSeen', 'kdCamp', 'anaMin', 'kvks', 'kvkSeen', 'kvkEdit', 'rsNames', 'rsGroups', 'rsGroupNames', 'linkIds', 'rsKvk', 'idNames', 'accKvk', 'heatAcc', 'buffRes', 'buffAck', 'buffHide', 'pveAp', 'pveApG', 'pveGoal', 'pveCryGoal', 'pveGemGoal', 'pveFut', 'pveCharts', 'pveLayouts', 'pveHide', 'rsTax', 'pveRoutes', 'pveOrder', 'feedCat', 'rsListFarm', 'rsListGem', 'trendM', 'repCat'];
   let cloudReady = false, cloudLast = '', cloudMissing = false;
   const cloudPick = () => { const k = S.kampf || {}, o = {}; CLOUD_KEYS.forEach(x => { if (k[x] != null) o[x] = k[x]; }); return o; };
   const cloudSave = () => {
@@ -88,9 +88,11 @@ window.RokMods.battles = (R) => {
     for (let from = 0; from < 300000; from += 1000) { const { data, error } = await db.from('rok_heat_points').select('mail_id,opp,player_id,t,server_id,map_role,x,y,cx,cy,kind,lv,grp,pvp').in('player_id', ids).neq('kind', 0).order('t', { ascending: false }).range(from, from + 999); if (error) throw error; all.push(...(data || [])); if (!data || data.length < 1000) break; }
     kbHeat = all; kbHeatV++;
   }
+  // App (src='app') und Uploader (src='up') können denselben Tag liefern → gibt es für Spieler + Tag eine 'up'-Zeile, zählt nur 'up'
+  function kbBarbUpSet(loot) { const S = new Set(); (kbBarbD || []).forEach(d => { if (d.src === 'up' && (d.march === '*') === loot) S.add(d.player_id + '|' + d.day); }); return S; }
   function kbBarbSyn(ids) {
-    if (!kbBarbD || !kbBarbD.length) return []; const want = ids ? new Set(ids.map(String)) : null, out = [];
-    kbBarbD.forEach(d => { if (d.march === '*' || !(+d.n > 0) || (want && !want.has(String(d.player_id)))) return; let first = true;
+    if (!kbBarbD || !kbBarbD.length) return []; const want = ids ? new Set(ids.map(String)) : null, out = [], UP = kbBarbUpSet(false);
+    kbBarbD.forEach(d => { if (d.march === '*' || !(+d.n > 0) || (want && !want.has(String(d.player_id))) || (d.src === 'app' && UP.has(d.player_id + '|' + d.day))) return; let first = true;
       (Array.isArray(d.chains) ? d.chains : []).forEach((c, ci) => { const t0 = (+c[0] || 0) * 1000, L = Array.isArray(c[1]) ? c[1] : []; L.forEach((lv, j) => { const ts = new Date(t0 + j * 60e3).toISOString();
         out.push({ mail_id: `bd:${d.player_id}:${d.day}:${d.march}:${d.src}:${ci}`, opponent_id: String(j), account: d.account, player_id: d.player_id, battle_start: ts, battle_end: ts, is_pvp: false, self_name: d.account, self_hero1: d.hero1, self_hero2: d.hero2,
           self_troops_start: 0, self_wounded: first ? +d.wounded || 0 : 0, self_severe: first ? +d.severe || 0 : 0, self_dead: first ? +d.dead || 0 : 0, self_healing: 0, self_power_lost: 0,
@@ -98,7 +100,7 @@ window.RokMods.battles = (R) => {
     return out;
   }
   function kbBarbLoot() {   // Beute der Barbaren pro Tag → je Gegenstand eine Zeile (unter / ab Lv 41 getrennt)
-    const out = []; (kbBarbD || []).forEach(d => { if (d.march !== '*' || !d.loot) return; Object.entries(d.loot).forEach(([k, v]) => { const [t, id] = k.split('_'); [[0, 1], [2, 41]].forEach(([j, lv]) => { const a = +(v || [])[j] || 0; if (!a) return;
+    const out = [], UP = kbBarbUpSet(true); (kbBarbD || []).forEach(d => { if (d.march !== '*' || !d.loot || (d.src === 'app' && UP.has(d.player_id + '|' + d.day))) return; Object.entries(d.loot).forEach(([k, v]) => { const [t, id] = k.split('_'); [[0, 1], [2, 41]].forEach(([j, lv]) => { const a = +(v || [])[j] || 0; if (!a) return;
       out.push({ account: '', mail_id: `bd:${d.player_id}:${d.day}:${d.src}`, idx: k + ':' + lv, player_id: d.player_id, got_at: d.day + 'T12:00:00', source: 'npc', event_name: null, item_type: +t, item_id: +id, amount: a, npc_btype: 1, npc_level: lv, _syn: true }); }); }); });
     return out;
   }
@@ -301,7 +303,7 @@ window.RokMods.battles = (R) => {
   function kbHeroT(n) { n = String(n || '').trim(); if (!n) return null; const d = KB_HERO_T[n.toLowerCase()]; if (d) return d;
     if (!KB_HERO_TI) { KB_HERO_TI = new Map(); Object.entries(KB_HERO_T).forEach(([k, t]) => { const id = hmIconId(k); if (id && !KB_HERO_TI.has(id)) KB_HERO_TI.set(id, t); }); }
     const id = hmIconId(n); return id ? KB_HERO_TI.get(id) || null : null; }
-  function kbTroop(f, h1) { return KB_FORM[+f] || kbHeroT(h1) || null; }
+  function kbTroop(f, h1) { const ht = kbHeroT(h1); if (ht === 'siege' || +f === 3) return 'siege'; return KB_FORM[+f] || ht || null; }   // Belagerung: V-Formation oder Belagerungs-Kommandant geht immer vor
   function kbTT(r, side) { return side === 'enemy' ? kbTroop(r.enemy_formation, r.enemy_hero1) : kbTroop(r.self_formation, r.self_hero1); }
   function kbTTChip(t, big) { if (!t) return ''; const x = KB_TT[t]; return `<span class="inline-flex items-center gap-1 rounded-md border border-ink-600 bg-ink-900 px-1.5 py-0.5 ${big ? 'text-xs' : 'text-[10px]'} text-slate-200" title="Truppentyp (geschätzt nach Formation / Kommandant)">${x[0]} <span>${x[1]}</span></span>`; }
   // Kommandanten-Namen vereinheitlichen: der Spiel-Client schreibt sie in seiner Sprache (DE „Iwan IV.“ / EN „Ivan IV“) → immer der englische Name
@@ -449,6 +451,8 @@ window.RokMods.battles = (R) => {
     { k: 'sWound', l: 'Eigene verwundet', icon: '🩹', c: '#94a3b8', v: a => a.sWound },
     { k: 'sHeal', l: 'Heilung', icon: '💚', c: '#38bdf8', v: a => a.sHeal }];
   var kbCharts = [];
+  var KB_TREND = [['kp', '🏆', 'Kill Points', a => a.kp, true, '#f5c542'], ['acc', '🎖️', 'Verdienst', a => a.acc || 0, null, '#7dd3fc'], ['dead', '💀', 'Tote', a => a.sDead, a => a.eDead, '#f87171'], ['sev', '🩸', 'Schwer verwundet', a => a.sSev, a => a.eSev, '#fb923c']];
+  function kbTrendSel(st) { const v = Array.isArray(st.trendM) ? st.trendM.filter(k => KB_TREND.some(x => x[0] === k)) : ['kp', 'dead', 'sev']; return v; }
   function kbSecs(rows) { return kbSecsN(rows).t; }
   function kbSecsN(rows) {   // Kampfdauer: ein Bericht = ein Kampf (alle Gegner darin teilen sich Start/Ende) – gleiche Mail ODER gleicher Account + Marsch + Start + Ende nur einmal
     const m = new Map(), seen = new Set(); rows.forEach(r => { const s = Date.parse(r.battle_start || 0), e = Date.parse(r.battle_end || 0), k2 = r.player_id + '|' + r.battle_start + '|' + r.battle_end + '|' + kbMarchOf(r);
@@ -622,7 +626,12 @@ window.RokMods.battles = (R) => {
     if (page === 'ach') loadRes();   // Ressourcen-Abzeichen brauchen die Sammel-Mails
     if (page === 'ana' || page === 'ach') {
       if (!kxLoot && !kxLoading) loadKampfExtra();
-      el.innerHTML = wip + subTabs + anaHtml(st, timeRow('', accsRes), page) + (page === 'ach' && !st.acc ? '<div class="text-center text-xs text-slate-500 mt-2">📌 Account oben auswählen, um ein Abzeichen neben den Namen zu heften.</div>' : '');
+      const at = st.anaTab || 'nem'; let extra = {};
+      if (page === 'ana' && ['march', 'day', 'nem'].includes(at)) { try { const X = kbTblBuild(at === 'nem' ? 'enemy' : at, rows);
+        extra = at === 'march' ? { march: X.analysis.replace('class="panel rounded-2xl p-5"', 'class="rounded-2xl border border-ink-700 bg-ink-950/40 p-4"') + `<div class="mt-4"><h4 class="font-semibold text-slate-100 mb-1 text-base">🛡️ <span>Alle Märsche</span></h4><div class="text-[11px] text-slate-500 mb-2">${X.hint}</div>${X.T.html}</div>` }
+          : at === 'day' ? { day: `<div class="text-[11px] text-slate-500 mb-2">Zum Sortieren auf eine Spalte klicken.</div>${X.T.html}${X.more}` }
+          : { enemy: `<h4 class="font-semibold text-slate-100 mt-5 mb-1 text-base">📋 <span>Alle Gegner</span> <span class="text-[11px] text-slate-500 font-normal">– <span>Zeitraum oben, zum Sortieren auf eine Spalte klicken</span></span></h4>${X.T.html}${X.more}` }; } catch (e) { console.warn('Analyse-Tabellen', e); } }
+      el.innerHTML = wip + subTabs + anaHtml(st, timeRow('', accsRes), page, extra) + (page === 'ach' && !st.acc ? '<div class="text-center text-xs text-slate-500 mt-2">📌 Account oben auswählen, um ein Abzeichen neben den Namen zu heften.</div>' : '');
       el.querySelectorAll('[data-kbpin]').forEach(b => b.onclick = () => { const m = (st.badgePick = st.badgePick || {}); m[st.acc] = m[st.acc] === b.dataset.kbpin ? '' : b.dataset.kbpin; kbBSync = 0; savePassive(); kbBadgeSync(); renderKampf(); });
       kbBind(el); el.querySelectorAll('[data-anatab]').forEach(b => b.onclick = () => { st.anaTab = b.dataset.anatab; savePassive(); renderKampf(); }); 
       el.querySelectorAll('[data-anatier]').forEach(b => b.onclick = () => { st.anaTier = b.dataset.anatier; savePassive(); renderKampf(); });
@@ -673,13 +682,8 @@ window.RokMods.battles = (R) => {
         <div class="col-span-2 rounded-xl border border-ink-700 bg-ink-950/70 px-3 py-2 h-full flex flex-col justify-center"><div class="flex items-center gap-2 text-[11px] text-slate-400">💰 <span>Heilkosten</span><span class="ml-auto px-1.5 py-0.5 rounded bg-ink-800 text-[10px] text-slate-300">${H.tier}</span></div>
           <div class="flex flex-wrap items-baseline gap-x-3"><span class="text-xl font-bold tabular-nums text-gold-200">${short(hTot)}</span><span class="text-[10px] text-slate-500"><span>Ressourcen gesamt</span></span>${[['🌽', H.food], ['🪵', H.wood], ['🪨', H.stone], ['🪙', H.gold]].map(([i2, v]) => `<span class="text-[11px] tabular-nums text-slate-300">${i2} ${short(v)}</span>`).join('')}</div>
           <div class="mt-1 flex flex-wrap gap-1">${[['auto', 'Automatisch'], ['mix', 'Gemischt'], ['inf', 'Infanterie'], ['cav', 'Kavallerie'], ['arch', 'Bogen']].map(([k, l]) => segBtn('data-kbheal', k, l, (st.healType || 'auto') === k, 'px-1.5 py-0.5 !text-[10px]')).join('')}</div></div>
-      </div>` : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-        ${khTile('🏆', 'Kill Points', short(A.kp), fmt(A.kp), 'text-gold-300')}
-        ${khTile('🎖️', 'Verdienst', short(A.acc || 0), fmt(A.acc || 0), 'text-sky-300')}
-        ${khTile('⚖️', 'Trade %', khTr == null ? '–' : khTr === Infinity ? '∞' : dec(khTr * 100, 0) + ' %', `<span>Kills</span> ${short(khKills)} ÷ <span>Heal</span> ${short(khHeal)}`, khTr == null ? 'text-white' : khTr >= 1 ? 'text-emerald-300' : 'text-red-300')}
-        ${(() => { const sv = A.sSev > 0 ? A.eSev / A.sSev : (A.eSev > 0 ? Infinity : null); return khTile('🩸', 'Schwer verwundet', sv == null ? '–' : sv === Infinity ? '∞' : dec(sv * 100, 0) + ' %', `<span>Gegner</span> ${short(A.eSev)} ÷ <span>meine</span> ${short(A.sSev)}`, sv == null ? 'text-white' : sv >= 1 ? 'text-emerald-300' : 'text-red-300'); })()}
-      </div>${pvp ? kbBaseStats(rows, A) : ''}`;
-    const cardsBox = !pvp ? '' : `<div class="text-[11px] text-slate-500 mb-2">Karten antippen, um sie im Diagramm ein- oder auszublenden. „/ Tag“ zählt jeden Tag im Zeitraum mit.</div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${cardHtml}</div>`;
+      </div>` : kbPvpTop(rows, A);
+    const cardsBox = true ? '' : `<div class="text-[11px] text-slate-500 mb-2">Karten antippen, um sie im Diagramm ein- oder auszublenden. „/ Tag“ zählt jeden Tag im Zeitraum mit.</div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${cardHtml}</div>`;
     // 1b) PvP: meistbekämpfte Gegner · PvE: Gegnerarten zuordnen
     let extraBox = '';
     // (Meister Gewinn / Verlust stehen jetzt unter Analyse → Gegner)
@@ -687,12 +691,15 @@ window.RokMods.battles = (R) => {
     const trend = `<section id="kbTrendBox" class="panel rounded-2xl p-5"><h2 class="font-display text-lg text-gold-300">Kampfverlauf</h2>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div class="text-[11px] text-slate-500">Werte pro Tag. Jedes Diagramm hat seine eigene Skala.</div>
           <div class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${segBtn('data-kbcum', '0', 'Pro Tag', !st.cum)}${segBtn('data-kbcum', '1', 'Kumuliert', !!st.cum)}</div></div>
-        ${!pvp ? `<div class="rounded-xl border border-ink-700 p-3"><div class="text-xs font-semibold text-slate-200 mb-2">Besiegte Ziele pro Tag</div><div class="h-64"><canvas id="kbChartPve"></canvas></div></div>` : `<div class="grid gap-3 ${cards.kp ? 'lg:grid-cols-2' : ''}">
+        ${!pvp ? `<div class="rounded-xl border border-ink-700 p-3"><div class="text-xs font-semibold text-slate-200 mb-2">Besiegte Ziele pro Tag</div><div class="h-64"><canvas id="kbChartPve"></canvas></div></div>` : true ? (() => { const sel = kbTrendSel(st);
+          return `<div class="flex flex-wrap items-center gap-1.5 mb-3 text-xs"><span class="text-slate-400">📈 <span>Anzeigen</span>:</span>${KB_TREND.map(([k, i, l]) => segBtn('data-kbtrendm', k, `${i} <span>${l}</span>`, sel.includes(k), 'px-2.5 py-1')).join('')}<span class="text-[11px] text-slate-500"><span>immer eigene und Gegner</span></span></div>
+          <div class="grid gap-3 ${sel.length > 1 ? 'lg:grid-cols-2' : ''}">${sel.map(k => { const M = KB_TREND.find(x => x[0] === k); return `<div class="rounded-xl border border-ink-700 p-3"><div class="text-xs font-semibold text-slate-200 mb-2">${M[1]} <span>${M[2]}</span></div><div class="h-56"><canvas id="kbChartM_${k}"></canvas></div></div>`; }).join('') || '<div class="py-8 text-center text-xs text-slate-500">Oben mindestens einen Wert auswählen.</div>'}</div>`; })() : `<div class="grid gap-3 ${cards.kp ? 'lg:grid-cols-2' : ''}">
           ${cards.kp ? '<div class="rounded-xl border border-ink-700 p-3"><div class="text-xs font-semibold text-slate-200 mb-2">Kill Points</div><div class="h-56"><canvas id="kbChartKp"></canvas></div></div>' : ''}
           ${KB_METRICS.some(m => m.k !== 'kp' && cards[m.k]) ? '<div class="rounded-xl border border-ink-700 p-3"><div class="text-xs font-semibold text-slate-200 mb-2">Truppen</div><div class="h-56"><canvas id="kbChartTr"></canvas></div></div>' : ''}
           ${!KB_METRICS.some(m => cards[m.k]) ? '<div class="py-8 text-center text-xs text-slate-500">Oben mindestens eine Karte auswählen.</div>' : ''}
         </div>`}</section>`;
-    // 3) Marsch-Analyse
+    // 3) Marsch-Analyse + Tabellen (Battles-Liste / PvE · für die Analyse: Märsche, Pro Tag, Gegner)
+    function kbTblBuild(tab, rows) {
     const marchOf = kbMarchOf, marches = allMarches;
     const mRows = rows, M = kbAgg(mRows), secN = kbSecsN(mRows), sec = secN.t, tr = kbTrade(M);
     const ps = (v) => sec > 0 ? dec(v / sec, v / sec < 100 ? 2 : 0) + ' / s' : '–';
@@ -762,9 +769,19 @@ window.RokMods.battles = (R) => {
     }
     const tabs = !pvp ? '<h2 class="font-display text-lg text-gold-300 mb-2">📜 Alle Kämpfe</h2>' : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 mb-3 max-w-2xl">${[['march', '🛡️ Märsche'], ['day', '📅 Pro Tag'], ['enemy', pvp ? '🎯 Gegner' : '🪓 Ziele'], ['list', '📜 Alle Kämpfe']].map(([k, l]) => segBtn('data-kbtab', k, l, tab === k, 'py-1.5')).join('')}</div>`;
     const more = lim && T.n > lim && tab !== 'march' ? `<button type="button" id="kbMore" class="mt-3 px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">Mehr anzeigen (${fmt(T.n - lim)} weitere)</button>` : '';
-    const fieldBox = pvp ? (() => { try { const hc = hmCfg(st); return `<section class="panel rounded-2xl px-4 pb-4 pt-3 mt-4">${hmQuickHtml(st, hc).replace('xl:grid-cols-1', 'xl:grid-cols-6').replace('xl:sticky xl:top-2', '')}${hmPanelsGet(st).br}</section>${kbGearHtml(st)}`; } catch (e) { return ''; } })() : '';
-    el.innerHTML = wip + subTabs + head(filters + info + topBar + cardsBox) + `</section>${fieldBox}${extraBox}${pvp ? pvBestWorstHtml(st) : kbBarbHtml(st) + pvMatHtml(st, (kxLoot || []).filter(r => kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc) && kxInRange(r.got_at) && kxLootCat(r) !== 'skip'), R0.n) + kxSections('loot')}${pvp ? trend : ''}${pvp ? analysis + kxSections() : ''}
-      <section id="kbTabBox" class="panel rounded-2xl p-5">${tabs}<div class="text-[11px] text-slate-500 mb-2">Zum Sortieren auf eine Spalte klicken.${hint ? ' ' + hint : ''}</div>${T.html}${more}</section>`;
+      return { analysis, tabs, T, hint, more };
+    }
+    const fieldBox = pvp ? (() => { try { const hc = hmCfg(st); return `<section class="panel rounded-2xl px-4 pb-4 pt-3 mt-4">${hmQuickHtml(st, hc).replace('xl:grid-cols-1', 'xl:grid-cols-6').replace('xl:sticky xl:top-2', '')}</section>${kbGearHtml(st)}`; } catch (e) { return ''; } })() : '';
+    let tbHtml = '';
+    if (pvp) {   // 📜 Kampfberichte in eigenen Bereichen: Rally/Garnison (Flagge) · Pass 7 · Stadt · Feld
+      const RC = kbRepCatFn(st), CAT = [['all', '📜', 'Alle'], ['flag', '🚩', 'Rally & Garnison (Flagge)'], ['p7', '🏯', 'Pass 7'], ['city', '🏰', 'Stadt (Angriff / Rally)'], ['field', '⚔️', 'Feld']];
+      const cnt = { all: rows.length }; rows.forEach(r => { const c = RC(r); cnt[c] = (cnt[c] || 0) + 1; }); try { Object.entries(hmPanelsGet(st).brN || {}).forEach(([c, n]) => { cnt[c] = (cnt[c] || 0) + n; }); } catch {}
+      const rc = CAT.some(x => x[0] === st.repCat) ? st.repCat : 'all', X = kbTblBuild('list', rc === 'all' ? rows : rows.filter(r => RC(r) === rc));
+      tbHtml = `<section id="kbTabBox" class="panel rounded-2xl p-5"><h2 class="font-display text-lg text-gold-300 mb-2">📜 <span>Kampfberichte</span></h2>
+        <div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 mb-3">${CAT.map(([k, i, l]) => segBtn('data-kbrepcat', k, `${i} <span>${l}</span> <span class="opacity-60 tabular-nums">${fmt(cnt[k] || 0)}</span>`, rc === k, 'px-2.5 py-1.5')).join('')}</div>
+        <div class="text-[11px] text-slate-500 mb-2"><span>Zum Sortieren auf eine Spalte klicken.</span> <span>${X.hint}</span> <span>Stadt = Kampf direkt an einer Stadt · Pass 7 nach der Karte · Flagge = Rally, Garnison oder Gruppenkampf.</span></div>${X.T.html}${X.more}${rc !== 'all' && rc !== 'field' ? (() => { try { return (hmPanelsGet(st).brCat || {})[rc] || ''; } catch { return ''; } })() : ''}</section>${rc === 'flag' ? kxSections() : ''}`;
+    } else { const X = kbTblBuild(tab, rows); tbHtml = `<section id="kbTabBox" class="panel rounded-2xl p-5">${X.tabs}<div class="text-[11px] text-slate-500 mb-2">Zum Sortieren auf eine Spalte klicken.${X.hint ? ' ' + X.hint : ''}</div>${X.T.html}${X.more}</section>`; }
+    el.innerHTML = wip + subTabs + head(filters + info + topBar + cardsBox) + `</section>${pvp ? kbFlexTbl(rows) : ''}${fieldBox}${extraBox}${pvp ? pvBestWorstHtml(st) : kbBarbHtml(st) + pvMatHtml(st, (kxLoot || []).filter(r => kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc) && kxInRange(r.got_at) && kxLootCat(r) !== 'skip'), R0.n) + kxSections('loot')}${pvp ? trend : ''}${tbHtml}`;
     makeFold($('kbTrendBox'), 'kbtrend'); ['kbFoeBox', 'kbNpcBox'].forEach(id => $(id) && makeFold($(id), id)); makeFold($('kbMarchBox'), 'kbmarch'); ['kxLootBox', 'kxRallyBox'].forEach(id => $(id) && makeFold($(id), id));
     if (pvp) kbDrawCharts(rows, R0, cards, !!st.cum, pvp);
     kbBind(el); if (pvp) hmPanelBind(el, st); else pvBind(el, st);
@@ -777,15 +794,17 @@ window.RokMods.battles = (R) => {
     for (let i = 0; i < n; i++) { const d = new Date(from.getTime() + i * 86400000); keys.push(isoDay(d)); labels.push(d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })); }
     const byDay = new Map(keys.map(k => [k, []])); rows.forEach(r => { if (!r.battle_start) return; const k = isoDay(new Date(r.battle_start)); byDay.get(k)?.push(r); });
     const ag = keys.map(k => kbAgg(byDay.get(k)));
-    const series = (m) => { let s = 0; return ag.map(a => cum ? (s += m.v(a)) : m.v(a)); };
+    const series = (m) => { let s = 0; return ag.map((a, i) => { const v = m.v(a, i); return cum ? (s += v) : v; }); };
     const mk = (id, ms) => { const c = $(id); if (!c || !ms.length) return;
       kbCharts.push(new Chart(c, { type: cum ? 'line' : 'bar',
         data: { labels, datasets: ms.map(m => ({ label: m.l, data: series(m), backgroundColor: m.c + (cum ? '22' : 'cc'), borderColor: m.c, borderWidth: cum ? 2 : 0, borderRadius: 3, pointRadius: 0, pointHoverRadius: 4, tension: .25, fill: false, maxBarThickness: 18 })) },
         options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
           plugins: { legend: { display: ms.length > 1, labels: { boxWidth: 10, color: '#94a3b8', font: { size: 10 } } }, tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${fmt(x.raw)}` } } },
           scales: { y: { beginAtZero: true, suggestedMax: 1, ticks: { precision: 0, callback: (v) => short(v), color: '#64748b' }, grid: { color: 'rgba(148,163,184,.08)' } }, x: { ticks: { maxTicksLimit: 10, color: '#64748b' }, grid: { display: false } } } } })); };
-    if (cards.kp) mk('kbChartKp', KB_METRICS.filter(m => m.k === 'kp'));
-    mk('kbChartTr', KB_METRICS.filter(m => m.k !== 'kp' && cards[m.k]));
+    // 📈 Kampfverlauf: je gewähltem Wert ein Diagramm – eigene und Gegner
+    const ekD = keys.map(k => (byDay.get(k) || []).reduce((a, r) => a + kbN(r.enemy_kill_points), 0));
+    kbTrendSel(kbSt()).forEach(k => { const M = KB_TREND.find(x => x[0] === k); if (!M) return; const [, , l, own, en] = M;
+      mk('kbChartM_' + k, [{ l: window.I18N?.lang?.() === 'en' ? 'You' : 'Du', c: M[5], v: own }].concat(en ? [{ l: window.I18N?.lang?.() === 'en' ? 'Enemy' : 'Gegner', c: '#94a3b8', v: k === 'kp' ? (a, i) => ekD[i] : en }] : [])); });
   }
   // PvE-Verlauf: besiegte Ziele pro Tag, gestapelt nach Art
   var KB_CAT_COL = { barb: '#34d399', fort: '#f5c542', baulur: '#fb923c', raid: '#f87171', kahar: '#a855f7', ckaruak: '#38bdf8', maraud: '#a78bfa', skip: '#64748b' };
@@ -1078,6 +1097,8 @@ window.RokMods.battles = (R) => {
     $('kbMore')?.addEventListener('click', () => { kbShow += 50; renderKampf(); });
     el.querySelectorAll('[data-kbcard]').forEach(b => b.onclick = () => { const c = (st.cards = st.cards || {}); c[b.dataset.kbcard] = !c[b.dataset.kbcard]; savePassive(); renderKampf(); });
     el.querySelectorAll('[data-kbcum]').forEach(b => b.onclick = () => { st.cum = b.dataset.kbcum === '1'; savePassive(); renderKampf(); });
+    el.querySelectorAll('[data-kbtrendm]').forEach(b => b.onclick = () => { const v = new Set(kbTrendSel(st)), k = b.dataset.kbtrendm; v.has(k) ? v.delete(k) : v.add(k); st.trendM = KB_TREND.map(x => x[0]).filter(x => v.has(x)); savePassive(); renderKampf(); });
+    el.querySelectorAll('[data-kbrepcat]').forEach(b => b.onclick = () => { st.repCat = b.dataset.kbrepcat; kbShow = 50; savePassive(); renderKampf(); });
     el.querySelectorAll('[data-kbmarch]').forEach(sel => sel.addEventListener('change', (ev) => { st.march = ev.target.value; re(); }));
     el.querySelectorAll('[data-kbpick]').forEach(b => b.onclick = () => { st.march = b.dataset.kbpick; savePassive(); renderKampf(); setTimeout(() => $('kbMarchBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); });
     el.querySelectorAll('[data-kbdetail]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); const [m, o] = b.dataset.kbdetail.split('|'); kdOpen(m, o); });
@@ -1097,15 +1118,16 @@ window.RokMods.battles = (R) => {
   // 4 Map-Camps: Fire oben links · Earth oben rechts · Wind unten rechts · Water unten links (+ Grau = unbekannt/sonstige)
   var ANA_CAMPS = [{ i: '🔥', n: 'Fire', c: '#f87171', rgb: '248,113,113' }, { i: '🌍', n: 'Earth', c: '#a16207', rgb: '161,98,7' }, { i: '🌪️', n: 'Wind', c: '#c084fc', rgb: '192,132,252' }, { i: '💧', n: 'Water', c: '#60a5fa', rgb: '96,165,250' }, { i: '⚪', n: 'Grau', c: '#9ca3af', rgb: '156,163,175' }];
   var ANA_CAMPS_DEF = ANA_CAMPS;
+  function anaCampC(i) { return ANA_CAMPS[i - 1] || ANA_CAMPS_DEF[i - 1] || ANA_CAMPS_DEF[4]; }   // Camp-Farbe sicher holen (Karte mit weniger Camps)
   // 🏕️ Camps je Karte – legt ein Admin fest (Name, Farbe, welche Zonen), gilt für alle (Tabelle rok_map_camps)
   var KB_CCOL = [['🔴', '#f87171'], ['🟠', '#fb923c'], ['🟡', '#facc15'], ['🟢', '#4ade80'], ['🔵', '#60a5fa'], ['🟣', '#c084fc'], ['🟤', '#a16207'], ['⚫', '#475569'], ['⚪', '#e5e7eb']];
   var kbMapCamps = null, kbMapCampsErr = '';
   function kbMapCampsLoad(force) { if (kbMapCamps && !force) return; kbMapCamps = kbMapCamps || new Map(); (async () => { try { const r = await RokAuth.db().from('rok_map_camps').select('map,data'); if (r.error) throw r.error; kbMapCamps = new Map((r.data || []).map(x => [x.map, x.data])); kbMapCampsErr = ''; if (R.view === 'battles') renderKampf(); } catch (e) { kbMapCampsErr = e?.message || String(e); } })(); }
   function kbCampDefs(mk) { kbMapCampsLoad(); const d = kbMapCamps && kbMapCamps.get(mk); return d && Array.isArray(d.camps) && d.camps.length ? d : null; }
   async function kbCampDefsSave(mk, d) { (kbMapCamps = kbMapCamps || new Map()).set(mk, d); const r = await RokAuth.db().from('rok_map_camps').upsert({ map: mk, data: d, updated_by: RokAuth.userId?.(), updated_at: new Date().toISOString() }, { onConflict: 'map' }); if (r.error) { kbMapCampsErr = r.error.message; return false; } kbMapCampsErr = ''; return true; }
-  function anaCampsFor(mk) { const d = kbCampDefs(mk); if (!d) return ANA_CAMPS_DEF; const rgb = (hx) => { const x = parseInt(String(hx).slice(1), 16); return [(x >> 16) & 255, (x >> 8) & 255, x & 255].join(','); };
+  function anaCampsFor(mk) { const d = kbCampDefs(mk); if (!d) return ANA_CAMPS_DEF.slice(0, 4);   // 4-Camp-Karten: kein Grau const rgb = (hx) => { const x = parseInt(String(hx).slice(1), 16); return [(x >> 16) & 255, (x >> 8) & 255, x & 255].join(','); };
     const byName = (n) => /wind/i.test(n) ? '#c084fc' : /earth|erde/i.test(n) ? '#a16207' : /fire|feuer/i.test(n) ? '#f87171' : /water|wasser/i.test(n) ? '#60a5fa' : null;   // feste Farben je Camp-Name: Wind lila, Earth braun
-    return d.camps.map(c => { const fc = byName(c.n || ''), k = KB_CCOL.find(x => x[1] === (fc || c.c)) || KB_CCOL[0]; return { i: k[0], n: c.n || '?', c: k[1], rgb: rgb(k[1]) }; }).concat([ANA_CAMPS_DEF[ANA_CAMPS_DEF.length - 1]]); }
+    return d.camps.map(c => { const fc = byName(c.n || ''), k = KB_CCOL.find(x => x[1] === (fc || c.c)) || KB_CCOL[0]; return { i: k[0], n: c.n || '?', c: k[1], rgb: rgb(k[1]) }; }).concat(d.camps.length >= 4 ? [] : [ANA_CAMPS_DEF[ANA_CAMPS_DEF.length - 1]]); }
   function kbCampBind(el, h, m, re) {   // 🏕️ Camp-Editor (Heatmap + Admin-Seite „Karten & Camps“)
     const D = () => h.campDraft?.d; el.querySelectorAll('[data-hmcampn]').forEach(i => i.onchange = () => { D().camps[+i.dataset.hmcampn].n = i.value.trim(); re(); });
       el.querySelectorAll('[data-hmcampc]').forEach(i => i.onchange = () => { D().camps[+i.dataset.hmcampc].c = i.value; re(); });
@@ -1140,10 +1162,10 @@ window.RokMods.battles = (R) => {
     if (!CD && my > 0 && Math.max(...own) > 0) late.forEach(kd => { if (!out.has(kd)) out.set(kd, { c: KB_DIAG[my], guess: true }); });   // Diagonal-Regel nur bei den 4 Standard-Camps
     anaAutoMemo = { sig, v: { m: out, my: Math.max(...own) > 0 ? my : 0 } }; return anaAutoMemo.v; }
   function anaCalcCamps() { try { const md = window.KvKCalc?.getState?.()?.mid; if (!md?.camps) return null; const m = new Map(); md.camps.forEach((c, i) => String(c?.kds || '').split(/[,;\s]+/).map(k => k.replace(/[^\d]/g, '').slice(0, 4)).filter(Boolean).forEach(k => m.set(k, i + 1)));
-    return { m, names: md.camps.map((c, i) => (c?.name || '').trim() || ANA_CAMPS[i].n), my: +md.myCamp || 0 }; } catch { return null; } }
+    return { m, names: md.camps.map((c, i) => (c?.name || '').trim() || (ANA_CAMPS[i] || ANA_CAMPS_DEF[i] || {}).n || ''), my: +md.myCamp || 0 }; } catch { return null; } }
   function anaCampOf(kd) { const st = kbSt(), man = (st.kdCamp || {})[kd]; if (man != null) return { c: +man, auto: false }; const cc = anaCalcCamps(); const v = cc?.m.get(String(kd)); if (v) return { c: v, auto: true };
     const a = anaAutoCamps()?.m.get(String(kd)) || anaAutoCamps()?.m.get(+kd); return a ? { c: a.c, auto: true, guess: a.guess } : { c: 0, auto: false }; }
-  function anaCampName(i) { return i && ANA_CAMPS[i - 1] ? ANA_CAMPS[i - 1].i + ' ' + ANA_CAMPS[i - 1].n : '–'; }
+  function anaCampName(i) { return i && anaCampC(i) ? anaCampC(i).i + ' ' + anaCampC(i).n : '–'; }
   var anaKdCache = { src: null, f: null };
   function anaKdOf() {   // Königreich des Gegners; fehlt es im Bericht → vom selben Spieler, sonst von seiner Allianz
     if (anaKdCache.src === kbRows && anaKdCache.f) return anaKdCache.f;
@@ -1203,12 +1225,37 @@ window.RokMods.battles = (R) => {
         ${tile('🔁', 'KP-Trade', hmKptTxt(a.kpt), hmKptTxt(b.kpt), kc(a.kpt))}
         ${tile('⚔️', 'Kämpfe', fmt(a.n), fmt(b.n))}
         ${tile('💀', 'Verluste', short(a.dead + a.sev), short(b.dead + b.sev), 'text-red-200')}
-      </div></div>`;
+      </div>${(() => { try { const m = hmMap(h), Z = { z5: 0, alt: 0, p7: 0, kl: 0 }; P(d0.getTime()).forEach(p => { const g = kbZoneGrp(p.z >= 0 ? hmBaseName(m.zones.n[p.z] || '') : ''); if (g in Z) Z[g] += hmKP(p.r); });
+        return `<div class="mt-1.5 rounded-lg bg-ink-900/80 border border-ink-700 px-2 py-1.5"><div class="text-[10px] text-slate-400 mb-0.5">🗺️ <span>KP nach Zone</span></div>${[['z5', 'Zone 5'], ['alt', 'Altar'], ['p7', 'Pass 7'], ['kl', 'Kingsland']].map(([k, l]) => `<div class="flex justify-between gap-2 text-[11px]"><span class="text-slate-400">${l}</span><b class="tabular-nums ${Z[k] ? 'text-gold-200' : 'text-slate-600'}">${Z[k] ? short(Z[k]) : '–'}</b></div>`).join('')}</div>`; } catch (e) { return ''; } })()}</div>`;
   }
   // ⏱️ Kampfzeit aus den Kampfzeiten: Kämpfe mit höchstens 5 min Pause gehören zusammen
   function kbFightTime(rows) { const I = rows.map(r => { const a = Date.parse(r.battle_start || ''), b = Date.parse(r.battle_end || '') || a + 30e3; return [a, Math.max(b, a + 10e3)]; }).filter(x => x[0]).sort((x, y) => x[0] - y[0]);
     let tot = 0, cur = null, n = 0; I.forEach(([a, b]) => { if (cur && a - cur[1] <= 5 * 6e4) cur[1] = Math.max(cur[1], b); else { if (cur) tot += cur[1] - cur[0]; cur = [a, b]; n++; } }); if (cur) tot += cur[1] - cur[0]; return { ms: tot, n }; }
   function kbDurTxt(ms) { const m = Math.round(ms / 6e4); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min'; }
+  function kbRepCatFn(st) { let h = null, m = null; try { h = hmCfg(st); m = hmMap(h); } catch {}
+    return (r) => { if (r.city_x != null && r.pos_x != null && Math.hypot(+r.pos_x - +r.city_x, +r.pos_y - +r.city_y) <= 18) return 'city'; try { if (m && kbZoneGrp(kbZoneOf(r, h, m)) === 'p7') return 'p7'; } catch {}
+      if (+r.group_size > 1 || r.joined || /"ct":(5|7)[,}]/.test(r.self_gear || '')) return 'flag'; return 'field'; }; }
+  function kbFlexTbl(rows) {   // 💪 Flex: Battle Streaks (Hauptbericht, ohne Gruppen) nach KP-Stufe
+    const G = new Map(); rows.filter(r => !(+r.group_size > 1)).forEach(r => { const k = String(r.parent_id || r.mail_id), o = G.get(k) || G.set(k, { kp: 0, t: Date.parse(r.battle_start) || 0 }).get(k); o.kp += kbN(r.kill_points); o.t = Math.min(o.t, Date.parse(r.battle_start) || o.t); });
+    const L = [...G.values()], B = [[3e6, 4e6, '3M'], [4e6, 5e6, '4M'], [5e6, 6e6, '5M'], [6e6, Infinity, '6M+']].map(([a, b, l]) => { const X = L.filter(o => o.kp >= a && o.kp < b); return { l, n: X.length, best: X.reduce((m, o) => Math.max(m, o.kp), 0), last: X.reduce((m, o) => Math.max(m, o.t), 0) }; });
+    const tot = B.reduce((a, x) => a + x.n, 0), mx = Math.max(1, ...B.map(x => x.n));
+    return `<section class="panel rounded-2xl p-4 sm:p-5 mt-4"><h2 class="font-display text-lg text-gold-300 mb-1">💪 Flex</h2><div class="text-[11px] text-slate-500 mb-2"><span>Battle Streaks (ganzer Bericht) nach Kill Points</span> · ${fmt(L.length)} <span>Berichte im Zeitraum</span> · ${fmt(tot)} <span>ab 3M</span></div>
+      <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-slate-500"><th class="text-left py-1"><span>Stufe</span></th><th class="text-right"><span>Berichte</span></th><th class="w-1/3"></th><th class="text-right"><span>Anteil</span></th><th class="text-right"><span>Bester</span></th><th class="text-right"><span>Zuletzt</span></th></tr></thead>
+      <tbody>${B.map(x => `<tr class="border-t border-ink-800/60"><td class="py-1.5 font-bold text-gold-200">${x.l}</td><td class="text-right tabular-nums text-slate-100 font-semibold">${fmt(x.n)}</td><td class="px-2"><div class="h-2 rounded bg-ink-800"><div class="h-2 rounded bg-gold-400/80" style="width:${x.n / mx * 100}%"></div></div></td><td class="text-right tabular-nums text-slate-400">${L.length ? dec(x.n / L.length * 100, 1) + ' %' : '–'}</td><td class="text-right tabular-nums text-gold-300">${x.best ? short(x.best) : '–'}</td><td class="text-right tabular-nums text-slate-400">${x.last ? new Date(x.last).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '–'}</td></tr>`).join('')}</tbody></table></div></section>`;
+  }
+  function kbPvpTop(rows, A) {   // ⚔️ Battles oben: groß KP · Verdienst · Tote → 3 Trades → KvK-Punkte → Kampfzeit & Co.
+    const ek = rows.reduce((a, r) => a + kbN(r.enemy_kill_points), 0), kills = A.eDead + A.eSev, heal = A.sHeal || A.sSev;
+    const big = (i, l, v, sub, c) => `<div class="rounded-xl border border-ink-700 bg-ink-950/70 p-4"><div class="flex items-center gap-2 text-xs text-slate-400"><span class="text-lg leading-none">${i}</span><span>${l}</span></div><div class="font-display text-3xl tabular-nums ${c}">${v}</div><div class="text-[11px] text-slate-500 tabular-nums">${sub}</div></div>`;
+    const mid = (i, l, v, sub, c) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-2.5"><div class="text-[11px] text-slate-400">${i} <span>${l}</span></div><div class="text-2xl font-bold tabular-nums ${c || 'text-slate-100'}">${v}</div><div class="text-[10px] text-slate-500 tabular-nums">${sub}</div></div>`;
+    const rt = (a, b) => b > 0 ? a / b : (a > 0 ? Infinity : null), rtx = (v, pct) => v == null ? '–' : v === Infinity ? '∞' : pct ? dec(v * 100, 0) + ' %' : dec(v, 2) + ' : 1', rc = (v) => v == null ? 'text-slate-100' : v >= 1 ? 'text-emerald-300' : 'text-red-300';
+    const tKp = rt(A.kp, ek), tKh = rt(kills, A.sSev), tSv = rt(A.eSev, A.sSev);
+    const ft = kbFightTime(rows), en = new Set(rows.map(r => String(r.enemy_player_id || r.enemy_name || '')).filter(Boolean)), h = ft.ms / 36e5, nB = new Set(rows.map(r => r.mail_id)).size;
+    const lab = (t) => `<div class="text-[11px] font-semibold text-slate-400 mt-3 mb-1.5">${t}</div>`;
+    return `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${big('🏆', 'Kill Points', short(A.kp), fmt(A.kp), 'text-gold-300')}${big('🎖️', 'Verdienst', short(A.acc || 0), fmt(A.acc || 0), 'text-sky-300')}${big('💀', 'Tote', short(A.sDead), `<span>Gegner</span> ${short(A.eDead)}`, 'text-red-300')}</div>
+      ${lab('⚖️ <span>Trades</span>')}<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${mid('🔁', 'KP-Trade', rtx(tKp), `<span>deine KP</span> ${short(A.kp)} ÷ <span>Gegner-KP</span> ${short(ek)}`, rc(tKp))}${mid('⚖️', 'Kill/Heal-Trade', rtx(tKh, 1), `<span>Kills</span> ${short(kills)} ÷ <span>deine SV</span> ${short(A.sSev)}`, rc(tKh))}${mid('🩸', 'Schwer-verwundet-Trade', rtx(tSv, 1), `<span>Gegner-SV</span> ${short(A.eSev)} ÷ <span>deine SV</span> ${short(A.sSev)}`, rc(tSv))}</div>
+      ${lab('🏅 <span>KvK-Punkte</span>')}<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${mid('☠️', 'Kills', short(kills), `${short(A.eDead)} <span>tot</span> · ${short(A.eSev)} SV`, 'text-emerald-300')}${mid('💀', 'Deads', short(A.sDead), '<span>eigene Tote</span>', 'text-red-300')}${mid('💚', 'Heal', short(heal), A.sHeal ? '<span>eigene geheilt</span>' : '<span>eigene schwer verwundet</span>', 'text-sky-300')}</div>
+      ${lab('⏱️ <span>Kampfzeit</span>')}<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">${mid('⏱️', 'Kampfzeit', kbDurTxt(ft.ms), fmt(ft.n) + ' <span>Schlachten</span>', 'text-amber-200')}${mid('🏆', 'KP pro Stunde', h > 0 ? short(A.kp / h) : '–', '<span>Kampfzeit</span>', 'text-gold-300')}${mid('📊', 'Ø KP pro Kampf', nB ? short(A.kp / nB) : '–', fmt(nB) + ' <span>Berichte</span>')}${mid('⚔️', 'Kämpfe', fmt(rows.length), '<span>einzelne Gegner</span>')}${mid('🎯', 'Gegner', fmt(en.size), '<span>verschiedene Spieler</span>')}</div>`;
+  }
   function kbBaseStats(rows, A) {   // 📋 Basis-Statistik unter den großen Kacheln
     const ft = kbFightTime(rows), en = new Set(rows.map(r => String(r.enemy_player_id || r.enemy_name || '')).filter(Boolean)), days = new Set(rows.map(r => (r.battle_start || '').slice(0, 10))).size, h = ft.ms / 36e5;
     const kills = A.eDead + A.eSev, own = A.sDead + A.sSev, ek = rows.reduce((a, r) => a + kbN(r.enemy_kill_points), 0), def = rows.filter(kbDefeated).length;
@@ -1910,7 +1957,15 @@ window.RokMods.battles = (R) => {
     const card = (o, good) => `<div class="rounded-xl border ${good ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-red-500/50 bg-red-500/5'} p-3"><div class="flex items-center gap-2"><span class="text-2xl">${good ? '🏆' : '💀'}</span><div><div class="font-semibold ${good ? 'text-emerald-200' : 'text-red-200'}">${good ? '<span>Bester Kampf des KvK</span>' : '<span>Schlimmster Kampf des KvK</span>'}</div><div class="text-[11px] text-slate-400">${hmWhen(o.t)} · <span class="inline-flex gap-0.5 align-middle [&_img]:w-4 [&_img]:h-4">${hmHeroes(o.mk)}</span> <span translate="no">${esc(o.mk)}</span></div></div></div>
       <div class="grid grid-cols-3 gap-2 mt-2 text-xs">${[['⚔️ KP', short(o.A.kp), 'text-gold-300'], ['💀 Tote', short(o.A.sDead), 'text-red-300'], ['🩸 Schwer verw.', short(o.A.sSev), 'text-orange-300'], ['☠️ Geg. Tote', short(o.A.eDead), 'text-emerald-300'], ['🩹 Geg. SV', short(o.A.eSev), 'text-emerald-300'], ['⚖️ Trade', (() => { const t = kbTrade(o.A); return t == null ? '–' : t === Infinity ? '∞' : dec(t * 100, 0) + ' %'; })(), 'text-slate-100']].map(([l, v, c]) => `<div><div class="text-slate-400">${l}</div><b class="tabular-nums ${c}">${v}</b></div>`).join('')}</div>
       ${o.en.length ? `<div class="text-[11px] text-slate-400 mt-2 truncate" translate="no">🎯 ${esc(o.en.slice(0, 4).join(', '))}${o.en.length > 4 ? ' +' + (o.en.length - 4) : ''}</div>` : ''}</div>`;
-    return `<section class="panel rounded-2xl p-4 sm:p-5 mt-4"><h2 class="font-display text-lg text-gold-300 mb-3">🏁 <span translate="no">${esc(k.n || k.c)}</span> – <span>Highlights</span></h2><div class="grid md:grid-cols-2 gap-3">${card(best, true)}${worst && worst !== best ? card(worst, false) : ''}</div></section>`;
+    // 🚩 beste Rally / 🏯 beste Garnison (eigene Gruppenberichte + Rallys als Teilnehmer, KP der ganzen Gruppe)
+    const isGar = (r) => /"ct":(5|7)[,}]/.test(r.self_gear || '');
+    const GR = []; G.forEach(rs => { if (!rs.some(r => +r.group_size > 1 || r.joined)) return; const A = kbAgg(rs); GR.push({ gar: rs.some(isGar), kp: A.kp, A, t: Math.min(...rs.map(r => Date.parse(r.battle_start))), mk: kbMarchOf(rs[0]), r: rs[0], n: new Set(rs.map(r => String(r.enemy_player_id || r.enemy_name))).size }); });
+    (kxRally || []).filter(r => r.is_pvp && String(r.player_id) === acc && (() => { const t = Date.parse(r.battle_start); return t >= a && t <= b; })()).forEach(r => GR.push({ gar: isGar(r), kp: +r.group_kill_points || 0, A: null, t: Date.parse(r.battle_start), mk: kbMarchOf(r), r, n: +r.members || 0, part: true }));
+    const bR = GR.filter(o => !o.gar).sort((x, y) => y.kp - x.kp)[0], bG = GR.filter(o => o.gar).sort((x, y) => y.kp - x.kp)[0];
+    const gcard = (o, gar) => !o ? '' : `<div class="rounded-xl border ${gar ? 'border-sky-500/50 bg-sky-500/5' : 'border-gold-500/50 bg-gold-500/5'} p-3"><div class="flex items-center gap-2"><span class="text-2xl">${gar ? '🏯' : '🚩'}</span><div><div class="font-semibold ${gar ? 'text-sky-200' : 'text-gold-200'}">${gar ? '<span>Beste Garnison</span>' : '<span>Beste Rally</span>'}${o.part ? ' <span class="text-[10px] text-slate-400 font-normal">(<span>Teilnehmer</span>)</span>' : ''}</div><div class="text-[11px] text-slate-400">${hmWhen(o.t)} · <span class="inline-flex gap-0.5 align-middle [&_img]:w-4 [&_img]:h-4">${hmHeroes(o.mk)}</span> <span translate="no">${esc(o.mk)}</span>${o.r.pos_x != null ? ` · ${Math.round(+o.r.pos_x / 6)}:${Math.round(+o.r.pos_y / 6)}` : ''}</div></div></div>
+      <div class="grid grid-cols-3 gap-2 mt-2 text-xs">${[['⚔️ KP', short(o.kp), 'text-gold-300'], [o.part ? '👥 <span>Teilnehmer</span>' : '🎯 <span>Gegner</span>', o.n ? fmt(o.n) : '–', 'text-slate-100'], ...(o.A ? [['⚖️ Trade', (() => { const t = kbTrade(o.A); return t == null ? '–' : t === Infinity ? '∞' : dec(t * 100, 0) + ' %'; })(), 'text-slate-100']] : [['', '', '']])].map(([l, v, c]) => `<div><div class="text-slate-400">${l}</div><b class="tabular-nums ${c}">${v}</b></div>`).join('')}</div>
+      <div class="text-[10px] text-slate-500 mt-1"><span>KP der ganzen Gruppe</span></div></div>`;
+    return `<section class="panel rounded-2xl p-4 sm:p-5 mt-4"><h2 class="font-display text-lg text-gold-300 mb-3">🏁 <span translate="no">${esc(k.n || k.c)}</span> – <span>Highlights</span></h2><div class="grid md:grid-cols-2 gap-3">${card(best, true)}${worst && worst !== best ? card(worst, false) : ''}${gcard(bR, false)}${gcard(bG, true)}</div></section>`;
   }
   // ================= 🧱 Materialrechnung (Beute-Seite) =================
   function pvMatHtml(st, loot, days) {
@@ -2107,7 +2162,7 @@ window.RokMods.battles = (R) => {
     return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3"><div class="col-span-2 rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-2"><div class="text-[10px] text-slate-400">🩹 <span>Heilkosten</span> · ${short(hc.n || 0)} <span>schwer verwundet</span></div><div class="flex flex-wrap items-baseline gap-x-3"><b class="text-lg tabular-nums text-rose-300">${short(hc.tot || 0)}</b>${[['🌽', hc.f], ['🪵', hc.w], ['🪨', hc.s], ['🪙', hc.g]].map(([i2, v]) => `<span class="text-[11px] tabular-nums text-slate-300">${i2} ${short(v || 0)}</span>`).join('')}</div></div>${it('⚔️', 'Kämpfe', fmt(t.n || 0), fmt(t.pve || 0) + ' <span>PvE</span>')}${it('🪓', 'Barbaren', fmt(t.barb || 0), '', 'text-emerald-300')}${it('🏯', 'Forts', t.fort != null ? fmt(t.fort) : '–', t.fort != null ? '' : '<span>neu sichern</span>', 'text-amber-300')}${it('👹', 'Kahar', fmt(d.kahar || 0), '', 'text-purple-300')}</div>
       <div class="mt-3"><div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mb-1.5">🗺️ <span>KP je Zone</span> <span class="text-[11px] text-slate-500">– antippen zum Auswählen</span><span class="ml-auto text-slate-300"><span>Auswahl</span>: <b class="text-gold-200 tabular-nums">${short(zsum)}</b></span></div>
         <div class="flex flex-wrap gap-1.5">${zones.map(([k, l, c]) => `<button type="button" data-kbhistz="${k}" class="inline-flex items-center gap-1.5 rounded-xl border ${zsel.has(k) ? 'bg-ink-800' : 'opacity-50'} px-2.5 py-1 text-xs" style="border-color:${zsel.has(k) ? c : '#334155'}"><span style="color:${c}">●</span> <span>${l}</span> <b class="tabular-nums text-slate-100">${short(zk[k] || 0)}</b></button>`).join('')}</div></div>
-      ${camps.length ? `<div class="mt-3"><div class="text-xs text-slate-400 mb-1">🏕️ <span>Gegner-Königreiche nach Camp</span></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${camps.map(({ c, L }) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 p-2"><div class="text-xs font-semibold mb-1" style="color:${c ? ANA_CAMPS[c - 1].c : '#94a3b8'}">${c ? anaCampName(c) : '❔ <span>ohne Camp</span>'}</div>${L.map(k => `<div class="flex justify-between text-[11px] py-0.5"><span>#${k.kd}</span><span class="tabular-nums text-slate-400">${fmt(k.n)} · <span class="text-gold-200">${short(k.kp)}</span></span></div>`).join('')}</div>`).join('')}</div></div>` : ''}
+      ${camps.length ? `<div class="mt-3"><div class="text-xs text-slate-400 mb-1">🏕️ <span>Gegner-Königreiche nach Camp</span></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${camps.map(({ c, L }) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 p-2"><div class="text-xs font-semibold mb-1" style="color:${c ? anaCampC(c).c : '#94a3b8'}">${c ? anaCampName(c) : '❔ <span>ohne Camp</span>'}</div>${L.map(k => `<div class="flex justify-between text-[11px] py-0.5"><span>#${k.kd}</span><span class="tabular-nums text-slate-400">${fmt(k.n)} · <span class="text-gold-200">${short(k.kp)}</span></span></div>`).join('')}</div>`).join('')}</div></div>` : ''}
       ${P.length ? `<div class="mt-3"><div class="flex items-center gap-2 text-xs text-slate-400 mb-1">🔥 <span>Heatmap</span> <span class="text-slate-500" translate="no">${esc(m.n)}</span><button type="button" data-kbhistmk class="ml-auto px-2 py-0.5 rounded-lg border ${mk ? 'border-gold-500/60 text-gold-200' : 'border-ink-600 text-slate-400'}">🏷️ <span>Zonen-Namen</span> ${mk ? '✔' : '✕'}</button></div>
         <div class="relative w-full max-w-xl aspect-square rounded-xl overflow-hidden border border-ink-700 bg-ink-950"><img src="${esc(m.img)}" class="absolute inset-0 w-full h-full object-cover opacity-80" alt="">
           <svg viewBox="0 0 400 400" class="absolute inset-0 w-full h-full">${P.map(([x, y, n, kp]) => `<circle cx="${x}" cy="${y}" r="${(2 + 6 * Math.sqrt(kp / px)).toFixed(1)}" fill="rgba(248,113,113,${(.35 + .5 * kp / px).toFixed(2)})" stroke="rgba(0,0,0,.4)" stroke-width=".4"/>`).join('')}
@@ -2451,13 +2506,15 @@ window.RokMods.battles = (R) => {
         <p class="text-xs text-slate-400 mb-3">Trade = Gegner (Tote + schwer verwundet) ÷ deine eigenen. „Truppen“ = was du mehr (+) oder weniger (−) ausgeteilt als eingesteckt hast. Antippen öffnet Battles mit nur den Kämpfen gegen diesen Spieler.</p>
         <div class="grid md:grid-cols-2 gap-4">${col('💚 Meister Gewinn', 'Von wem du insgesamt die meisten KP bekommen hast', best, true)}${col('💔 Meister Verlust', 'Wer insgesamt die meisten KP an dir gemacht hat', worst, false)}</div></section>`;
   }
-  function anaHtml(st, top, mode) {
+  function anaHtml(st, top, mode, extra) {
+    extra = extra || {};
     try { ANA_CAMPS = anaCampsFor(hmMap(hmCfg(st)).k); } catch { ANA_CAMPS = ANA_CAMPS_DEF; }
     const ACH = mode === 'ach', tierOf = anaTierOf(), rows0 = anaRows(st), tf = ACH ? '' : st.anaTier || '', rows = tf ? rows0.filter(r => (tierOf(r)?.t || 'unk') === tf) : rows0, tab = ACH ? 'perf' : (st.anaTab === 'perf' ? 'rec' : st.anaTab === 'farm' ? 'nem' : st.anaTab) || 'nem', th = 'py-1.5 pr-3 text-[11px] font-medium text-slate-500', td = 'py-1.5 pr-3 tabular-nums';
     const kptC = (v) => v == null ? 'text-slate-400' : v >= 1 ? 'text-emerald-300' : 'text-red-300';
-    const tabs = [['nem', '🎯', 'Gegner'], ['ally', '👑', 'Königreiche'], ['time', '🕒', 'Aktive Zeiten'], ['match', '⚔️', 'Matchups'], ['troop', '🪖', 'Truppen'], ['rec', '📈', 'Rekorde']];   // Farm-Teil entfernt (12/2026)
+    const tabs = [['nem', '🎯', 'Gegner'], ['march', '🛡️', 'Märsche'], ['day', '📅', 'Pro Tag'], ['ally', '👑', 'Königreiche'], ['time', '🕒', 'Aktive Zeiten'], ['match', '⚔️', 'Matchups'], ['troop', '🪖', 'Truppen'], ['rec', '📈', 'Rekorde']];   // Märsche + Pro Tag kommen aus Battles (12/2026)
     let body = '';
-    if (!rows.length && tab !== 'farm') body = '<div class="text-sm text-slate-500 py-6 text-center">Keine PvP-Kämpfe im Zeitraum.</div>';
+    if (tab === 'march' || tab === 'day') body = extra[tab] || '<div class="text-sm text-slate-500 py-6 text-center">Keine PvP-Kämpfe im Zeitraum.</div>';
+    else if (!rows.length && tab !== 'farm') body = '<div class="text-sm text-slate-500 py-6 text-center">Keine PvP-Kämpfe im Zeitraum.</div>';
     else if (tab === 'nem') {   // Nemesis, leichte Ziele, Finger weg
       const M = new Map(); rows.forEach(r => { const k = String(r.enemy_player_id || r.enemy_name); const o = M.get(k) || { name: r.enemy_name, ally: r.enemy_alliance, kd: anaKdOf()(r), tier: tierOf(r), rows: [] }; o.rows.push(r); M.set(k, o); });
       const mn = +st.anaMin || 5, L = [...M.values()].map(o => ({ ...o, w: anaSum(o.rows) })).filter(o => o.name && o.w.n >= mn);
@@ -2470,6 +2527,7 @@ window.RokMods.battles = (R) => {
         ${tbl('😈 Nemesis', 'Wer dir die meisten KP abgenommen hat', [...L].sort((a, b) => b.w.ekp - a.w.ekp), 'border-red-500/40')}
         ${tbl('🍗 Leichte Ziele', 'Bester KP-Trade', L.filter(min).sort((a, b) => (b.w.kpt === Infinity ? 1e9 : b.w.kpt || 0) - (a.w.kpt === Infinity ? 1e9 : a.w.kpt || 0)), 'border-emerald-500/40')}
         ${tbl('⛔ Finger weg', 'Schlechtester KP-Trade', L.filter(min).sort((a, b) => (a.w.kpt ?? 0) - (b.w.kpt ?? 0)), 'border-amber-500/40')}</div>`;
+      body += extra.enemy || '';
     } else if (tab === 'ally' || tab === 'time') {   // Königreiche (ohne unbekannte) · Aktive Zeiten gegenüber den Königreichen
       const kdOf = anaKdOf(), M = new Map(); rows.forEach(r => { const k = kdOf(r); if (!k) return; const o = M.get(k) || { kd: k, rows: [], pl: new Set(), pt: new Map() }; o.rows.push(r); const pk = r.enemy_player_id || r.enemy_name; o.pl.add(pk); o.pt.set(pk, tierOf(r)?.t || 'unk'); M.set(k, o); });
       const cf = +st.anaCampF || 0, L0 = [...M.values()].map(o => ({ ...o, w: anaSum(o.rows), camp: anaCampOf(o.kd), mains: [...o.pt.values()].filter(x => x === 'main').length })).sort((a, b) => b.w.n - a.w.n), L = cf ? L0.filter(o => o.camp.c === cf) : L0, mx = Math.max(1, ...L.map(o => o.w.n));
@@ -2479,7 +2537,7 @@ window.RokMods.battles = (R) => {
       const campSel = (o) => `<select data-anacamp="${o.kd}" class="bg-ink-950 border ${o.camp.auto ? 'border-ink-700' : 'border-gold-500/50'} rounded-lg px-1 py-0.5 text-[11px] text-slate-200" title="${o.camp.auto ? (o.camp.guess ? 'vermutet: nicht in den Camp-Ecken getroffen, aber in Pass 7/Kingsland → meist diagonal' : 'automatisch erkannt') : 'von Hand'}"><option value="auto">${o.camp.auto ? '↺ ' + anaCampName(o.camp.c) + (o.camp.guess ? ' ?' : '') : '–'}</option>${[0, ...ANA_CAMPS.map((_, i) => i + 1)].map(i => `<option value="${i}" ${!o.camp.auto && o.camp.c === i && (kbSt().kdCamp || {})[o.kd] != null ? 'selected' : ''}>${i ? anaCampName(i) : '✕ kein Camp'}</option>`).join('')}</select>`;
       if (!L.length) body = (L0.length ? campBar : '') + '<div class="text-sm text-slate-500 py-6 text-center">Keine Kämpfe mit bekanntem Königreich im Zeitraum.</div>';
       else if (tab === 'ally') {
-        const campSum = campsUsed.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3">${campsUsed.map(i => { const K = L0.filter(o => o.camp.c === i), w = anaSum(K.flatMap(o => o.rows)), C = ANA_CAMPS[i - 1];
+        const campSum = campsUsed.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3">${campsUsed.map(i => { const K = L0.filter(o => o.camp.c === i), w = anaSum(K.flatMap(o => o.rows)), C = anaCampC(i);
           return `<button type="button" data-anacampf="${cf === i ? 0 : i}" class="text-left rounded-xl border p-2.5" style="border-color:${C.c}66;background:${C.c}12"><div class="font-semibold text-sm" style="color:${C.c}" translate="no">${anaCampName(i)} ${cc && cc.my === i ? '<span class="text-[10px] text-gold-300">(<span>dein Camp</span>)</span>' : ''}</div><div class="text-[11px] text-slate-400">${fmt(K.length)} <span>Königreiche</span> · ${fmt(K.reduce((a, o) => a + o.pl.size, 0))} <span>Spieler</span> · ${fmt(w.n)} <span>Kämpfe</span></div><div class="text-xs mt-0.5"><span class="text-gold-200">🏆 ${short(w.kp)}</span> · <span class="text-sky-200">🎖️ ${short(w.acc)}</span> · <span class="${kptC(w.kpt)}">🔁 ${hmKptTxt(w.kpt)}</span></div></button>`; }).join('')}</div>` : '';
         body = campBar + campSum + `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="${th} text-left">Königreich</th><th class="${th} text-left">Camp</th><th class="${th} text-right">Spieler</th><th class="${th} text-right" title="wahrscheinlich Main-Accounts (Name, T5, Skills, Kommandanten)">🐋 <span>davon Main</span></th><th class="${th} text-right">Kämpfe</th><th class="${th} text-right">🏆 KP</th><th class="${th} text-right">🎖️ <span>Verdienst</span></th><th class="${th} text-right">🗡️ Gegner-KP</th><th class="${th} text-right">🔁 KP-Trade</th><th class="${th} text-right">⚖️ Trade</th></tr></thead><tbody>
         ${L.map(o => `<tr class="border-t border-ink-800/60"><td class="py-2 pr-3"><div class="font-bold text-red-200" translate="no">👑 #${o.kd}</div><div class="h-1 rounded bg-ink-800 mt-1 w-32"><div class="h-1 rounded bg-red-400/70" style="width:${o.w.n / mx * 100}%"></div></div></td>
@@ -2492,8 +2550,8 @@ window.RokMods.battles = (R) => {
         const strip = (h, rgb) => { const m = Math.max(1, ...h); return `<div class="flex gap-px">${h.map((v, i) => `<span title="${i}–${i + 1} Uhr: ${v}" class="w-3.5 h-6 rounded-sm" style="background:${v ? `rgba(${rgb},${.15 + v / m * .85})` : '#151b26'}"></span>`).join('')}</div>`; };
         const myH = hrs(mineAll);
         const by = st.anaBy === 'kd' || !campsUsed.length ? 'kd' : 'camp', n0 = mineAll.length;
-        const groups = by === 'camp' ? campsUsed.map(i => ({ l: anaCampName(i), rows: L0.filter(o => o.camp.c === i).flatMap(o => o.rows), rgb: ANA_CAMPS[i - 1].rgb, c: ANA_CAMPS[i - 1].c, sub: L0.filter(o => o.camp.c === i).map(o => '#' + o.kd).join(' ') }))
-          : L.slice(0, 15).map(o => ({ l: '👑 #' + o.kd, rows: o.rows, rgb: o.camp.c ? ANA_CAMPS[o.camp.c - 1].rgb : '248,113,113', c: o.camp.c ? ANA_CAMPS[o.camp.c - 1].c : '#f87171', sub: o.camp.c ? anaCampName(o.camp.c) : '' }));
+        const groups = by === 'camp' ? campsUsed.map(i => ({ l: anaCampName(i), rows: L0.filter(o => o.camp.c === i).flatMap(o => o.rows), rgb: anaCampC(i).rgb, c: anaCampC(i).c, sub: L0.filter(o => o.camp.c === i).map(o => '#' + o.kd).join(' ') }))
+          : L.slice(0, 15).map(o => ({ l: '👑 #' + o.kd, rows: o.rows, rgb: o.camp.c ? anaCampC(o.camp.c).rgb : '248,113,113', c: o.camp.c ? anaCampC(o.camp.c).c : '#f87171', sub: o.camp.c ? anaCampName(o.camp.c) : '' }));
         const row = (g, isMe) => { const h = hrs(g.rows), n = g.rows.length;
           return `<tr class="border-t border-ink-800/60 ${isMe ? 'bg-gold-500/5' : ''}"><td class="py-2 pr-3 whitespace-nowrap"><div class="font-bold" style="color:${isMe ? '#fde68a' : g.c}" translate="no">${g.l}</div>${g.sub ? `<div class="text-[10px] text-slate-500 max-w-[11rem] truncate" translate="no">${esc(g.sub)}</div>` : ''}</td><td class="py-2 pr-3">${strip(h, isMe ? '245,197,66' : g.rgb)}</td><td class="${td} text-right whitespace-nowrap"><b>${peak(h)}</b> <span class="text-[10px] text-slate-500">Uhr</span></td>
             ${BL.map(([a, b]) => { const c = g.rows.filter(r => { const x = hrOf(r); return x >= a && x < b; }).length, pct = n ? Math.round(c / n * 100) : 0;
@@ -2600,6 +2658,13 @@ window.RokMods.battles = (R) => {
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">${rec('💥', 'Größter Battle Streak', short(bigS) + ' KP')}${rec('⚡', 'Meiste KP in 10 min', short(best10), bi ? hmWhen(bi) : '')}
           ${rec('🏁', 'Schnellste 10 Mio.', fast ? Math.round(fast.d / 6e4) + ' min' : '–', fast ? hmWhen(fast.t) : '')}${rec('📅', 'Bester Tag', bestDay ? short(bestDay[1]) : '–', bestDay ? bestDay[0] : '')}</div>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-2">${rec('🛡️', 'Größter Rally-Bericht', bigRally ? short(bigRally.group_kill_points) + ' KP' : '–', bigRally ? `${fmt(bigRally.members || 0)} <span>Teilnehmer</span> · ${hmWhen(Date.parse(bigRally.battle_start))}` : '')}${rec('⏱️', 'Längste aktive Kampfzeit', ses ? (ses.d >= 36e5 ? dec(ses.d / 36e5, 1) + ' h' : Math.round(ses.d / 6e4) + ' min') : '–', ses ? hmWhen(ses.a) + ' · <span>Pausen bis 45 min</span>' : '')}${rec('👥', 'Meiste Spieler in einem Bericht', bigRep ? fmt(bigRep.s.size) : '–', bigRep ? hmWhen(bigRep.t) : '')}${rec('🌟', 'Bester Verdienst-Tag', bestAcc && bestAcc[1] ? short(bestAcc[1]) : '–', bestAcc && bestAcc[1] ? bestAcc[0] : '')}${rec('✨', 'Höchster Verdienst in einem Bericht', bigAcc ? short(bigAcc) : '–')}</div>
+        ${(() => { let b60 = 0, b60t = 0; for (let i = 0, j = 0, sum = 0; i < R.length; i++) { sum += +R[i].kill_points || 0; while (T[i] - T[j] > 60 * 6e4) { sum -= +R[j].kill_points || 0; j++; } if (sum > b60) { b60 = sum; b60t = T[i]; } }
+          const one = R.reduce((x, r) => (+r.kill_points || 0) > (+x?.kill_points || 0) ? r : x, null), DD = new Map(); R.forEach((r, i) => { const d = new Date(T[i]).toLocaleDateString('de-DE'), o = DD.get(d) || DD.set(d, { n: 0, k: 0, kp: 0, ek: 0 }).get(d); o.n++; o.k += (+r.enemy_dead || 0) + (+r.enemy_severe || 0); o.kp += +r.kill_points || 0; o.ek += +r.enemy_kill_points || 0; });
+          const DL = [...DD.entries()], mk = (f) => DL.slice().sort((x, y) => f(y[1]) - f(x[1]))[0], dK = mk(o => o.k), dN = mk(o => o.n), dT = DL.filter(x => x[1].n >= 20).sort((x, y) => (y[1].ek ? y[1].kp / y[1].ek : 1e9) - (x[1].ek ? x[1].kp / x[1].ek : 1e9))[0];
+          const SV = new Map(); R.forEach((r, i) => { const k = String(r.parent_id || r.mail_id), o = SV.get(k) || SV.set(k, { v: 0, t: T[i] }).get(k); o.v += +r.enemy_severe || 0; }), bSV = [...SV.values()].sort((x, y) => y.v - x.v)[0];
+          const MK = new Map(); R.forEach(r => { const k = kbMarchOf(r); MK.set(k, (MK.get(k) || 0) + (+r.kill_points || 0)); }), bM = [...MK.entries()].sort((x, y) => y[1] - x[1])[0];
+          return `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">${rec('🕐', 'Meiste KP in 1 Stunde', short(b60), b60t ? hmWhen(b60t) : '')}${rec('🎯', 'Höchste KP in einem Kampf', one ? short(one.kill_points) : '–', one ? hmWhen(Date.parse(one.battle_start)) : '')}${rec('🩸', 'Meiste SV in einem Battle Streak', bSV ? short(bSV.v) : '–', bSV ? hmWhen(bSV.t) : '')}${rec('☠️', 'Meiste Kills an einem Tag', dK ? short(dK[1].k) : '–', dK ? dK[0] + ' · <span>Tote + SV</span>' : '')}
+            ${rec('⚔️', 'Meiste Kämpfe an einem Tag', dN ? fmt(dN[1].n) : '–', dN ? dN[0] : '')}${rec('🔁', 'Bester KP-Trade an einem Tag', dT ? (dT[1].ek ? dec(dT[1].kp / dT[1].ek, 2) + ' : 1' : '∞') : '–', dT ? dT[0] + ' · <span>ab 20 Kämpfen</span>' : '<span>ab 20 Kämpfen</span>')}${rec('🛡️', 'Kämpfe ohne Tote am Stück', fmt(bestRun))}${rec('👑', 'Stärkster Marsch', bM ? short(bM[1]) + ' KP' : '–', bM ? `<span translate="no">${esc(bM[0])}</span>` : '')}</div>`; })()}
 `;
     } else if (tab === 'farm') {   // Barbaren-Effizienz
       const B = (kbRows || []).filter(r => !r.is_pvp && kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc) && kbCatOf(r.npc_btype, r.group_size) === 'barb' && kxInRange(r.battle_start));
@@ -2984,17 +3049,21 @@ window.RokMods.battles = (R) => {
     const th = (l, r) => `<th class="py-1 pr-2 font-medium ${r ? 'text-right' : 'text-left'}">${l}</th>`;
     const blHead = `<tr class="text-[11px] text-slate-500">${th('Zeit')}${th('Zone')}${th('Marsch')}${pvp ? th('Gegner') + th('🏆 KP', 1) + th('🎖️ Acclaim', 1) + th('⚖️ Trade', 1) + th('🔁 KP-Trade', 1) + th('💀 Deads', 1) + th('') : th('Kette', 1) + th('Stufe', 1)}</tr>`;
     // 📜 Battlereport: Rally, Garnison und City-Rally einzeln – zählen nicht in die normalen Werte
-    let brHtml = '';
+    let brHtml = '', brCat = {}, brN = {};
     if (h.src === 'pvp' || h.src === 'all') {
       const G = hmPoints(st, 'rally', hmRange(h, fights), false).filter(p => p.mine), B = new Map(); G.forEach(p => { const k = String(p.r.mail_id) + '|' + p.r.player_id; (B.get(k) || B.set(k, []).get(k)).push(p); });
       const L = [...B.values()].map(pts => ({ pts, p: pts[0], w: hmSum(pts) })).sort((a, b) => b.p.t - a.p.t);
       const typ = (p) => p.city ? '🏯 City-Rally' : p.joined ? '🛡️ Rally/Garnison (dabei)' : '🚩 Rally/Garnison (Anführer)';
-      const rowsB = L.slice(0, 200).map(x => { const r = x.p.r, mk = x.p.joined ? [r.my_hero1, r.my_hero2].filter(Boolean).join(' / ') : kbMarchOf(r), kp = x.w.rkp, ekp = x.w.rekp, kpt = ekp > 0 ? kp / ekp : (kp ? Infinity : null);
+      const bCat = (p) => p.city ? 'city' : (() => { try { return kbZoneGrp(hmBaseName(m.zones.n[p.z] || '')) === 'p7' ? 'p7' : 'flag'; } catch { return 'flag'; } })();
+      const rowB = (x) => { const r = x.p.r, mk = x.p.joined ? [r.my_hero1, r.my_hero2].filter(Boolean).join(' / ') : kbMarchOf(r), kp = x.w.rkp, ekp = x.w.rekp, kpt = ekp > 0 ? kp / ekp : (kp ? Infinity : null);
         return `<tr class="border-t border-ink-800/70"><td class="py-2 pr-3 tabular-nums text-slate-400 whitespace-nowrap">${hmWhen(x.p.t)}</td><td class="pr-3 whitespace-nowrap text-sky-200">${typ(x.p)}</td><td class="pr-3 whitespace-nowrap" translate="no">${esc(hmZName(h, m, x.p.z))}</td>
           <td class="pr-3"><span class="flex gap-0.5" title="${esc(mk)}">${hmHeroes(mk)}</span></td><td class="pr-3 text-red-200 truncate max-w-[12rem]" translate="no">${esc(r.enemy_names || ((r.enemy_alliance ? '[' + r.enemy_alliance + '] ' : '') + (r.enemy_name || '')))}</td>
           <td class="pr-3 text-right tabular-nums text-gold-200 font-semibold">🏆 ${short(kp)}</td><td class="pr-3 text-right tabular-nums text-red-200">🗡️ ${short(ekp)}</td><td class="pr-3 text-right tabular-nums ${kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">🔁 ${hmKptTxt(kpt)}</td>
-          <td class="text-right">${x.p.joined ? '' : `<button type="button" data-kbdetail="${esc(r.mail_id)}|${esc(r.opponent_id)}" class="px-2 py-0.5 rounded-lg border border-gold-500/40 text-gold-200 hover:bg-gold-500/10">🔍</button>`}</td></tr>`; }).join('');
+          <td class="text-right">${x.p.joined ? '' : `<button type="button" data-kbdetail="${esc(r.mail_id)}|${esc(r.opponent_id)}" class="px-2 py-0.5 rounded-lg border border-gold-500/40 text-gold-200 hover:bg-gold-500/10">🔍</button>`}</td></tr>`; }, rowsB = L.slice(0, 200).map(rowB).join('');
       const tot = hmSum(G), tkpt = tot.rekp > 0 ? tot.rkp / tot.rekp : null;
+      [['flag', '🚩 <span>Rally &amp; Garnison (Flagge)</span>'], ['p7', '🏯 <span>Pass 7</span>'], ['city', '🏰 <span>City-Rally</span>']].forEach(([c, l]) => { const LC = L.filter(x => bCat(x.p) === c); brN[c] = LC.length; const tc = hmSum(LC.flatMap(x => x.pts)), kc = tc.rekp > 0 ? tc.rkp / tc.rekp : null;
+        brCat[c] = `<div class="mt-4 rounded-xl border border-sky-500/40 bg-ink-950/60"><div class="px-3 py-2 text-sm font-semibold text-sky-200">${l} <span class="text-slate-400 font-normal">· <span>Gruppen-Berichte</span></span> <span class="tabular-nums text-gold-300">(${fmt(LC.length)})</span>${LC.length ? ` <span class="ml-2 text-xs text-slate-300">🏆 ${short(tc.rkp)} · 🔁 ${hmKptTxt(kc)}</span>` : ''}</div>
+          <div class="overflow-x-auto px-3 pb-3"><table class="w-full text-xs"><tbody>${LC.slice(0, 200).map(rowB).join('') || '<tr><td class="py-2 text-slate-500">Nichts im Zeitraum.</td></tr>'}</tbody></table></div></div>`; });
       brHtml = `<details data-hmbr ${h.brOpen ? 'open' : ''} class="mt-3 rounded-xl border border-sky-500/40 bg-ink-950/60"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-sky-200">📜 Battlereport <span class="text-slate-400 font-normal">· Rally · Garnison · City-Rally</span> <span class="tabular-nums text-gold-300">(${fmt(L.length)})</span>${L.length ? ` <span class="ml-2 text-xs text-slate-300">🏆 ${short(tot.rkp)} · 🔁 ${hmKptTxt(tkpt)}</span>` : ''}</summary>
         <div class="overflow-x-auto px-3 pb-3"><table class="w-full text-xs"><tbody>${rowsB || '<tr><td class="py-2 text-slate-500">Keine Rally, Garnison oder City-Rally im Zeitraum.</td></tr>'}</tbody></table></div></details>`;
     }
@@ -3055,7 +3124,7 @@ window.RokMods.battles = (R) => {
     }
     // 💪 Flex: ganze Battle Streaks (Hauptbericht) ab 2 Mio. KP – nur Märsche, KP und Trade
     let flexHtml = '';
-    if (h.src === 'pvp' || h.src === 'all') {
+    if (false) {   // 💪 Flex steht jetzt als Tabelle unter Battles
       const F = new Map(), fmin = Math.max(2e6, +h.flexMin || 2e6); mine.filter(p => p.k === 'pvp' && !p.grp).forEach(p => { const k = String(p.r.parent_id || p.r.mail_id); (F.get(k) || F.set(k, []).get(k)).push(p); });
       const L = [...F.values()].map(pts => { const zk = {}; pts.forEach(p => { zk[p.z] = (zk[p.z] || 0) + hmKP(p.r); }); const z = +Object.entries(zk).sort((a, b) => b[1] - a[1])[0][0];
         return { pts, w: hmSum(pts), t: Math.min(...pts.map(p => p.t)), z, mk: [...new Set(pts.map(p => kbMarchOf(p.r)))] }; }).filter(x => x.w.kp >= fmin).sort((a, b) => b.t - a.t);
@@ -3070,7 +3139,7 @@ window.RokMods.battles = (R) => {
       <section class="panel rounded-2xl p-4 sm:p-5 mt-4"><div class="flex items-center gap-2 mb-3"><h2 class="font-display text-lg text-gold-300">🔥 <span>Heatmap</span></h2><span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300">TEST</span><span class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 ml-2"><button type="button" data-hmmode="my" aria-pressed="${!hmSpect()}" ${kbMyIds().size ? '' : 'disabled'} class="seg-btn rounded-lg px-3 py-1 text-xs font-semibold disabled:opacity-40">🏠 My KvK</button><button type="button" data-hmmode="watch" aria-pressed="${hmSpect()}" class="seg-btn rounded-lg px-3 py-1 text-xs font-semibold">👁️ Watch</button></span><button type="button" data-hmlink class="ml-2 px-3 py-1 rounded-xl border border-gold-500/50 text-gold-200 hover:bg-gold-500/10 text-xs font-semibold">🔗 <span>Link teilen</span></button><span class="ml-auto">${reload}</span></div>
       ${S.live.length ? `<div class="flex flex-wrap items-center gap-1.5 mb-3">${S.live.map(x => `<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-200"><span class="relative flex w-2.5 h-2.5"><span class="absolute inset-0 rounded-full bg-emerald-400 animate-ping"></span><span class="relative w-2.5 h-2.5 rounded-full bg-emerald-400"></span></span><b translate="no">${esc(x.name)}</b> <span>fightet</span></span>`).join('')}</div>` : ''}
       ${hmIdBar(st, h)}
-      <div class="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-1.5 mb-2 text-xs">
+      <details data-hmwww ${h.wwwOpen !== false ? 'open' : ''} class="rounded-xl border border-ink-700 bg-ink-950/50 mb-2 text-xs"><summary class="cursor-pointer select-none px-3 py-2 text-[11px] font-semibold text-slate-300">📂 <span>Was</span> · 🗓️ <span>Wann</span> · 📍 <span>Wo</span> · 👁️ <span>Anzeige</span> <span class="text-slate-500 font-normal">– <span>antippen zum Auf- und Zuklappen</span></span></summary><div class="px-3 pb-1.5">
         <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-ink-800/70 first:border-0"><span class="w-20 shrink-0 text-[11px] font-semibold text-slate-400">📂 <span>Was</span></span><div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${HM_SRC.filter(x => !hmSpect() || x[0] === 'pvp').map(([k, l, c]) => seg('data-hmsrc', k, `<span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${c}"></span>${l}`, h.src === k)).join('')}</div></div>
         <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-ink-800/70 first:border-0"><span class="w-20 shrink-0 text-[11px] font-semibold text-slate-400">🗓️ <span>Wann</span></span><div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${HM_T.map(([k, l]) => seg('data-hmt', k, l, !h.fight && h.t === k)).join('')}</div>${pvp && fights.length ? fightSel : ""}<span class="flex items-center gap-1 p-1 rounded-xl bg-ink-950 border ${h.hf || h.ht ? 'border-gold-500/60' : 'border-ink-700'}" title="Nur Kämpfe in dieser Uhrzeit (jeden Tag)"><span class="px-1">🕒</span><input type="time" data-hmhf value="${esc(h.hf || '')}" class="bg-transparent text-xs text-slate-100 focus:outline-none w-[5.5rem]"><span class="text-slate-500">–</span><input type="time" data-hmht value="${esc(h.ht || '')}" class="bg-transparent text-xs text-slate-100 focus:outline-none w-[5.5rem]">${h.hf || h.ht ? '<button type="button" data-hmhx class="px-1.5 text-slate-400 hover:text-red-300">✕</button>' : ''}</span></div>
         ${!h.fight && h.t === 'custom' ? `<div class="flex flex-wrap items-center gap-2 mb-2 text-xs"><span class="text-slate-400">Von</span><input type="datetime-local" data-hmfrom value="${esc(h.from || (start ? start + 'T00:00' : ''))}" class="${sel}"><span class="text-slate-400">bis</span><input type="datetime-local" data-hmto value="${esc(h.to || '')}" class="${sel}"></div>` : ''}
@@ -3083,7 +3152,7 @@ window.RokMods.battles = (R) => {
         <label class="flex items-center gap-1 text-slate-400"><input type="checkbox" data-hmfr ${h.fr ? 'checked' : ''} class="accent-amber-400"> <span>👥 Freunde &amp; Königreich</span></label><label class="flex items-center gap-1 text-slate-400"><span>Glühen</span> <input type="range" min="1" max="8" value="${h.rad}" data-hmrad class="accent-amber-400 w-20"></label><span class="ml-auto flex flex-wrap items-center gap-1"><span class="flex gap-1 p-0.5 rounded-lg bg-ink-950 border border-ink-700">${HM_MAPS.map(x => `<button type="button" data-hmmap="${x.k}" aria-pressed="${h.map === x.k}" class="seg-btn rounded-md px-2 py-0.5 text-[11px] font-semibold" translate="no">🗺️ ${esc(x.n)}</button>`).join('')}</span>
           <button type="button" data-hmcal class="px-2 py-1 rounded-lg border ${hmCalMode ? 'border-emerald-400 text-emerald-300' : 'border-ink-600'} hover:border-gold-500/60" title="Auf die Stelle klicken, an der deine Stadt im Spiel wirklich steht">📍 <span>${hmCalMode ? 'Jetzt auf deine Stadt klicken …' : 'Stadt kalibrieren'}</span></button>
           ${h.ux ? '<button type="button" data-hmcalx class="px-2 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60" title="Kalibrierung zurücksetzen">↺</button>' : ''}</span></div>
-      </div>
+      </div></details>
       ${hmActiveFilters(h, S)}
       ${matesBar}
       <div class="grid lg:grid-cols-[minmax(0,1fr)_19rem] ${hmSpect() ? '' : 'xl:grid-cols-[9.5rem_minmax(0,1fr)_19rem]'} gap-3 items-start mt-2">${hmQuickHtml(st, h)}<div id="hmWrap" class="bg-ink-950 rounded-xl">
@@ -3123,9 +3192,9 @@ window.RokMods.battles = (R) => {
       <div class="mt-5 flex flex-wrap items-center gap-2"><h3 class="font-display text-base text-gold-300 mr-2">📍 <span>Zonen</span></h3><span class="text-[11px] text-slate-500">Klick = nur diesen Bereich zeigen</span></div>
       <div class="flex flex-wrap gap-1.5 mt-2">${[{ b: '', kp: S.zbList.reduce((a, x) => a + x.kp, 0), n: S.zbList.reduce((a, x) => a + x.n, 0) }, ...S.zbList].map(x => `<button type="button" data-hmzb="${esc(x.b)}" aria-pressed="${(h.zb || '') === x.b}" class="seg-btn rounded-xl px-3 py-2 text-left"><div class="text-sm font-bold" translate="no">${x.b ? esc(x.b) : '🗺️ <span>Alle</span>'}</div><div class="text-xs tabular-nums text-gold-300">${pvp ? '🏆 ' + short(x.kp) : (h.src === 'barb' ? '🪓 ' : '👹 ') + fmt(x.n)}</div></button>`).join('')}</div>
       <div class="grid md:grid-cols-2 gap-2 mt-2">${marchCards || '<div class="text-sm text-slate-500 p-2">Keine Kämpfe im Filter.</div>'}</div>
-      ${(hmPanels = { field: hmSpect() ? '' : hmFieldHtml(st, h, m), tc: tcHtml, br: brHtml }, '')}${hmFlagsHtml(st, h, S)}
+      ${(hmPanels = { field: hmSpect() ? '' : hmFieldHtml(st, h, m), tc: tcHtml, br: brHtml, brCat, brN }, '')}${hmFlagsHtml(st, h, S)}
       ${pvp ? hmCompare(h, S) : ''}
-      ${kbCampEditHtml(h, m)}${flexHtml || `<details data-hmbl ${h.blOpen ? 'open' : ''} class="mt-3 rounded-xl border border-ink-700 bg-ink-950/60"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-slate-200">${h.src === 'rally' ? '🛡️ <span>Rally &amp; Garnison</span>' : h.src === 'barb' ? '🪓 <span>Alle Barbaren</span>' : '👹 <span>Alle Kahar</span>'} <span class="text-gold-300 tabular-nums">(${fmt(bl.length)})</span></summary>
+      ${kbCampEditHtml(h, m)}${flexHtml || (h.src === 'pvp' || h.src === 'all') ? flexHtml : `<details data-hmbl ${h.blOpen ? 'open' : ''} class="mt-3 rounded-xl border border-ink-700 bg-ink-950/60"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-slate-200">${h.src === 'rally' ? '🛡️ <span>Rally &amp; Garnison</span>' : h.src === 'barb' ? '🪓 <span>Alle Barbaren</span>' : '👹 <span>Alle Kahar</span>'} <span class="text-gold-300 tabular-nums">(${fmt(bl.length)})</span></summary>
         <div class="overflow-x-auto px-3 pb-3"><table class="w-full text-xs"><thead>${blHead}</thead><tbody>${blRows}</tbody></table>${bl.length > blShow.length ? `<div class="text-[11px] text-slate-500 mt-1">${fmt(blShow.length)} / ${fmt(bl.length)}</div>` : ''}</div></details>`}
       </section>`;
   }
@@ -3468,6 +3537,7 @@ window.RokMods.battles = (R) => {
     el.querySelector('[data-hmhx]')?.addEventListener('click', () => { h.hf = ''; h.ht = ''; re(); });
     el.querySelector('[data-hmflexmin]')?.addEventListener('change', (ev) => { h.flexMin = +ev.target.value; re(); });
     el.querySelector('[data-hmflex]')?.addEventListener('toggle', (ev) => { h.flexOpen = ev.target.open; savePassive(); });
+    el.querySelector('[data-hmwww]')?.addEventListener('toggle', (ev) => { h.wwwOpen = ev.target.open; savePassive(); });
     el.querySelectorAll('[data-hmdgrp]').forEach(b => b.onclick = () => { const n = b.dataset.hmdgrp; if (h.t === 'kvk' && !h.fight && h.zb === n) h.zb = ''; else { h.t = 'kvk'; h.zb = n; h.iso = null; } h.tl = null; h.fight = null; h.pop = null; re(); });   // Gruppen-Name (z. B. Pass 7) = ganzes KvK, nur diese Zone
     el.querySelectorAll('[data-hmclr]').forEach(b => b.onclick = () => { const k = b.dataset.hmclr, all = k === 'all';
       if (all || k === 'fight') h.fight = null; if (all || k === 't') { h.t = 'kvk'; h.day = null; } if (all || k === 'hour') { h.hf = ''; h.ht = ''; }
