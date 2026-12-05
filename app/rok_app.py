@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.5"
+APP_VERSION = "1.6"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -88,7 +88,7 @@ TXT = {
     "t_rank": "Lost Kingdom S+", "t_hosp70": "Lazarett 70 %", "t_hosp85": "Lazarett 85 %", "t_hospdead": "Truppen gestorben", "t_all": "Alles nacheinander testen",
     "al_msgs": "Nachrichten", "al_msgs_info": "Gespäht = rot blinkend wie ein Buff · Lost Kingdom A+/S/S+ = Pop-up wie nach einem Kampf · Lazarett 70 % = rot blinkend · 85 % = zusätzlich Warnung oben am Bildschirm · Truppen gestorben = alles + lila Rahmen um den Bildschirm.",
     "msg_scout": "Gespäht worden", "msg_rank": "Lost Kingdom Rang", "msg_hosp70": "Lazarett 70 %", "msg_hosp85": "Lazarett 85 %", "msg_hospdead": "Truppen gestorben",
-    "ms_hosp_s": "Lazarett", "chain_avg": "Ø Kette", "chain": "Kette", "today_s": "heute", "goal_acc": "Acclaim-Ziel heute", "goal_barb": "Barbaren-Ziel heute", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Ø Kette", "pv_last": "🔗 Letzte Kette", "pv_today": "🪓 Heute getötet", "pv_ap": "🧪 AP heute", "pv_run": "🧪 AP seit Start", "pv_waste": "🗑 AP-Waste", "pv_last_s": "Letzte", "march_pve_vals": "PvE-Werte", "march_idle": "Automatisch ausblenden nach", "feed_fields": "Mehr Daten", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ Trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ Acclaim", "pos_s": "Platz", "mk_vol": "Lautstärke", "mk_dur": "Dauer", "mk_once": "1×", "pop_dur": "Pop-up sichtbar", "t_info": "Klick = Test (Ton kommt immer, der gewählte Knopf wird orange)", "t_kbuff": "Heal-Buff", "kb_heal": "Heal Buff aktiv", "goal_gems": "Edelstein-Ziel heute", "m_gems": "Edelsteine gesammelt", "m_gems_all": "Edelsteine gesamt", "m_rss": "Ressourcen gesammelt", "al_tab_snd": "Sounds", "snd_title": "Sounds für jeden Alarm", "snd_info": "Für jeden Alarm eigener Ton, Lautstärke und Dauer (wie lange er wiederholt wird). Eigene Töne (.wav/.mp3): „📁 Neu …“ – danach haben sie einen festen Knopf. Mitgelieferte Töne liegen im Build-Ordner app/sounds.", "snd_folder": "Eigene Töne liegen in: {p}", "snd_play": "Anhören", "snd_new": "Neu …", "snd_goto": "Ton einstellen (Reiter Sounds)", "snd_g_marker": "📍 Marker", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Nachrichten", "snd_g_bld": "🏰 Gebäude", "snd_g_battle": "⚔ Kampf", "snd_i_mention": "Dein Name im Marker", "snd_i_other": "Andere Marker", "snd_i_bld_won": "Gebäude erobert", "snd_i_bld_lost": "Gebäude verloren", "snd_i_bld_other": "Gebäude sonst", "snd_i_battle": "Kampf-Pop-up (Sieg)", "snd_i_dead_march": "Marsch tot", "mumu_title": "MuMu-Farmen (Android-Emulator)", "mumu_info": "Liest die Mails deiner Farmen aus jeder laufenden MuMu-Instanz (über ADB, ohne Root – ändert in MuMu nichts). Damit zählen Sammeln/Edelsteine, Barbaren usw. der Farmen mit. Beim ersten Mal werden alle Mails kopiert (ein paar Minuten), danach nur neue.", "mumu_on": "MuMu-Farmen einlesen", "mumu_every": "Alle", "mumu_now": "Jetzt holen", "mumu_busy": "Hole Mails aus MuMu …", "mumu_ok": "✔ {n} Instanzen · {m} Mails · zuletzt {t}", "mumu_off": "MuMu läuft gerade nicht – sobald es läuft, holt die App die Mails.", "mumu_noadb": "adb.exe nicht gefunden (MuMu-Ordner unter Programme\\Netease).", "mumu_err": "Fehler beim Holen – siehe app_log.txt.", "mumu_idle": "Noch nicht geholt.", "snd_ownlist": "Eigene Töne ({n})", "snd_master": "Ton (alle Alarme)", "snd_on": "Ton an", "snd_mvol": "Gesamt-Lautstärke", "mods_title": "Im {m}-Overlay anzeigen", "mods_info": "Für diesen Modus getrennt gespeichert – z. B. Ball-Marker und Army Expansion nur in PvP, in PvE aus. Aus = keine Anzeige, kein Pop-up, kein Ton.", "mod_markers_s": "Ball-Marker", "mod_exp_s": "Army Expansion", "mod_buffs_s": "Buffs abgelaufen", "mod_kbuff_s": "Heal Buff", "mod_hosp_s": "Lazarett", "mod_scout_s": "Gespäht", "mod_bld_s": "Gebäude", "show_clock": "Datum + Uhrzeit (PC) unter dem Namen", "size_title": "Größe & Durchsichtigkeit – {w}", "tm_title": "Timer", "tm_info": "▶ drücken, Taste (nochmal = Stopp) oder Rechtsklick aufs Overlay → Timer. Bei 0: Ton + Pop-up. Zeichen, Name und Minuten kannst du hier ändern (Enter).", "tm_start_s": "Timer {n}", "tm_done": "FERTIG", "tm_fin": "{n} fertig!", "tm_fin_s": "Timer ist abgelaufen", "tm_stop_all": "Alle Timer stoppen", "snd_i_timer": "Timer fertig", "pp_timer": "Timer fertig", "show_timers": "Timer im Overlay", "hk_t0_l": "Timer 1", "hk_t1_l": "Timer 2", "hk_t2_l": "Timer 3", "tab_tm": "Timer", "sub_tm": "7 Timer, 7 Gems-Timer, Flagge/Festung und das Timer-Overlay.", "tab_snd": "Sounds", "sub_snd": "Ton, Lautstärke und Dauer für jeden Alarm.", "tab_hk": "Hotkeys", "sub_hk": "Tastenkürzel – je Aktion bis zu 3, auch im Spiel.", "hk_set_info2": "Ins Feld klicken und die Taste drücken. Mit Strg/Alt/Shift oder einzeln F1–F12 / Ziffernblock. Entf oder Rücktaste = Feld leeren.", "hk_g_app": "App", "hk_g_tm": "Timer", "hk_compact_l": "Kompakt-Modus", "hk_t3_l": "Timer 4", "hk_t4_l": "Timer 5", "hk_t5_l": "Timer 6", "hk_t6_l": "Timer 7", "compact_on": "Kompakt-Modus an", "compact_off": "Kompakt-Modus aus", "tm_nodes": "Edelstein-Minen", "tm_nodes_info": "Wie lange dein Sammeln je Mine dauert (mit deinen Buffs). Timer mit „💎 Mine L…“ nehmen diese Zeit.", "tm_nonode": "eigene Zeit", "tm_ov": "Timer-Overlay", "tm_ov_on": "Eigenes Timer-Fenster (erscheint, sobald ein Timer läuft)", "tm_style": "Anzeige", "tms_num": "Zahl", "tms_bar": "Balken", "tms_both": "beides", "tm_move_info": "Zum Verschieben das Timer-Fenster mit der Maus ziehen. Rechtsklick = Timer starten/stoppen.", "tm_none": "kein Timer", "grp_mains": "Mains", "grp_farms": "Farms", "grp_pilots": "Piloten", "upd_title": "Neue Version", "upd_text": "Du nutzt eine alte Version (v{old}). Neu: v{new}.", "upd_dl": "Neue Version herunterladen", "upd_new": "Neue Version v{v} verfügbar", "cache_title": "Speicher (Cache)", "cache_size": "{mb} MB · {g} Sammel-Mails · {d} Tagessummen", "cache_info": "Sammel-Mails älter als die eingestellten Tage werden automatisch zu einer Tagessumme je Account zusammengefasst – die Summen bleiben, der Speicher wird klein. Die Mail-Dateien des Spiels werden nie gelöscht.", "cache_keep": "Einzeln behalten", "days_s": "Tage", "cache_clear": "Sammel-Cache leeren", "cache_compact": "Jetzt zusammenfassen", "cache_clear_q": "Alle gespeicherten Sammel-Daten löschen? (Kämpfe bleiben)", "tab_pve": "PvE & Bosse", "sub_pve": "Trial-Bosse, Edelsteine, Speed-ups und War Frenzy.", "pv_7d": "7 Tage", "pv_30d": "30 Tage", "pv_all": "gesamt", "boss_title": "Trial-Bosse", "boss_info": "Aus den Mails „Trial Complete“ (Ironhand Baulur, Miser Khaolak …) – mit Koordinaten und Beute.", "boss_all": "Bosse", "boss_down": "{n} besiegt", "gem_title": "Edelsteine", "gem_gat": "Gesammelt", "gem_boss": "Von Bossen", "gem_sum": "Gesamt", "gem_barb_info": "Barbaren-Beute steht im Spiel in keiner Mail – die kann die App leider nicht zählen.", "spd_title": "Speed-ups", "fr_info": "War Frenzy läuft 15 Min. nach deinem letzten PvP-Kampf (zählt nur den eingeloggten Account). Die App zählt, wie lange du heute insgesamt im War Frenzy warst, und warnt vor der Grenze.", "fr_now": "🔥 aktiv: noch {t} · am Stück {r} h", "fr_none": "gerade kein War Frenzy", "fr_today": "heute {t} h von {l} h", "fr_show": "Im Overlay anzeigen (mit Restzeit)", "fr_show_today": "Auch ohne War Frenzy die Tageszeit zeigen", "fr_warn_on": "Warnen (Ton + Pop-up)", "fr_lim": "Grenze pro Tag", "fr_pre": "Vorwarnung", "fr_on": "War Frenzy", "fr_off": "War Frenzy heute", "fr_warn_lim": "War Frenzy: {t} h – Grenze {l} h erreicht!", "fr_warn_pre": "War Frenzy: {t} h – bald {l} h", "fr_warn_s": "Zeit heute im War Frenzy", "pl_line": "Pilot {n} heute", "burn_title": "Flagge / Festung brennt", "burn_info": "Wenn die Haltbarkeit einer gegnerischen Flagge auf 0 ist, Knopf oder Taste drücken: Countdown mit den Koordinaten deines letzten PvP-Kampfes (Rechtsklick → 📋 kopiert sie). Flagge brennt 20 Min., die Festung-Zeit stellst du hier ein.", "burn_flag_n": "Flagge brennt", "burn_fort_n": "Festung brennt", "burn_fin": "{n} – Feuer aus!", "burn_fin_s": "Brennen ist vorbei", "hk_flag_l": "Flagge brennt", "hk_fort_l": "Festung brennt", "snd_i_burn": "Flagge/Festung aus", "snd_g_pve": "👹 PvE", "snd_i_frenzy": "War-Frenzy-Grenze", "snd_i_boss": "Boss besiegt", "pp_burn": "Flagge/Festung aus", "pp_frenzy": "War-Frenzy-Grenze", "pp_boss": "Boss besiegt", "mod_frenzy_s": "War Frenzy", "mod_pilot_s": "Pilot-Bilanz", "mod_boss_s": "Bosse", "goals_wm": "Wochen- & 30-Tage-Ziele", "goals_wm_info": "Woche = ab Montag 0 Uhr, 30 Tage = heute und die 29 Tage davor. Erscheinen als Balken im Overlay.", "goal_w": "{w}-Ziel Woche", "goal_m": "{w}-Ziel 30 Tage", "gk_kp": "KP", "gk_acc": "Acclaim", "gk_barb": "Barbaren", "gk_gems": "Edelstein", "m_boss": "Bosse besiegt", "m_boss_all": "Bosse gesamt", "m_gems_boss": "Edelsteine von Bossen", "m_gems_sum": "Edelsteine gesamt (Sammeln + Bosse)", "m_speed": "Speed-ups von Bossen", "m_frenzy": "War Frenzy heute", "tm_stop_one": "Diesen Timer stoppen", "gt_title": "Gems-Timer", "gt_info": "7 eigene Gems-Timer – die Sammelzeit hängt vom Kommandanten ab, trag für jeden deine Zeit ein (z. B. „Sarka L30“ 85 min). Taste festlegen im Reiter Hotkeys. Gleiche Taste nochmal = Timer stoppen.", "tm_split": "Jeder Timer in einem eigenen Fenster (einzeln verschiebbar)", "tm_gems_pos": "Gems-Timer", "tgp_below": "unten drunter", "tgp_top": "oben", "tgp_mix": "gemischt", "tm_colors": "Farben: grün → orange → rot", "tm_orange": "Orange ab", "tm_red": "Rot ab", "pos_tm": "Timer", "hk_g_gems": "Gems-Timer", "ovc_view": "🪟 Anzeige", "ovc_vals": "📊 Werte", "ovc_march": "⚔ Märsche", "ovc_feed": "📰 Feed", "ovc_pos": "📐 Position & Größe", "ovs_gen": "Allgemein", "ovs_range": "Zeitraum", "ovs_mods": "Was anzeigen", "ovs_look": "Aussehen", "ovs_vals": "Werte", "ovs_order": "Reihenfolge", "ovs_goals": "Ziele", "ovs_ap": "AP-Kosten", "ovs_perf": "Leistung", "h_heat": "Heatmap: noch {n} Mails werden nachgeholt", "h_up_err": "Upload-Fehler – nächster Versuch gleich: {e}", "h_heat_arch": "Heatmap: Archiv wird gelesen ({f})", "heat_title": "Heatmap-Punkte", "heat_info": "Jeder Kampf, Barbar und Boss wird mit Ort, Karte und Zeit fest auf der Website gespeichert – auch wenn das Spiel die Mail später löscht. Beim ersten Start dieser Version liest die App einmal alle Mails neu ein. Zusätzlich kannst du Archiv-Ordner angeben (z. B. Uploader-Archiv oder einen entpackten/gezippten mailcache von einem Freund): Jede Zip und jede Mail darin wird einmal gelesen.", "heat_stat": "{n} Punkte gesendet (diese Sitzung) · {m} Mails erledigt", "heat_add": "Archiv-Ordner hinzufügen", "heat_resend": "Alles neu senden", "heat_resend_q": "Alle Mails und Archive noch einmal für die Heatmap lesen? (Doppelte Punkte werden erkannt)", "mode_edit": "Overlay für:", "npc_1": "Barbar", "npc_41": "Kahar", "kb_title": "Kingdom-Buff (Heilung)", "kb_info": "Kommt die Mail „Kingdom Buff Activated“ (z. B. Healing First, +30 % Heilung, 8 Std.), steht im Overlay unter „50 % aktiv“: HEAL-BUFF AKTIV mit Restzeit. Falls die Mail nicht erkannt wird: hier von Hand starten.", "kb_show": "Im Overlay anzeigen (mit Timer)", "kb_manual": "Von Hand:", "kb_stop": "Stopp", "kb_none": "kein Buff aktiv", "kb_active": "{n} aktiv", "kb_until": "noch {t}", "waste_s": "Waste", "snd_own": "Eigener Ton …", "snd_files": "Töne", "ov_width": "Breite (+/−)", "mode_badge": "Modus-Zeichen ⚔ / 🪓 im Overlay-Kopf", "feed_gap": "Abstand Feed-Karten", "mode_title": "Modus & Charakter", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Automatisch umschalten", "mode_auto_sw": "Modus gewechselt: {m}", "mode_info": "Jeder Modus hat sein eigenes, festes Overlay (Werte, Farben, Positionen, Märsche, Feed). Einfach umschalten und das Overlay für diesen Modus einstellen. Automatisch: 5 Barbaren-Angriffe hintereinander → PvE · Kampf mit Kill Points → Fight.", "ap_title": "AP-Kosten (PvE)", "ap_info": "1 Bericht = 1 Angriff. Barbar: Start-AP, jeder Folgeangriff desselben Marsches (ohne Heimkehr) kostet weniger, bis zum Minimum. AP-Waste = AP für Barbaren, die nicht gestorben sind.",
+    "ms_hosp_s": "Lazarett", "chain_avg": "Ø Kette", "chain": "Kette", "today_s": "heute", "goal_acc": "Acclaim-Ziel heute", "goal_barb": "Barbaren-Ziel heute", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Ø Kette", "pv_last": "🔗 Letzte Kette", "pv_today": "🪓 Heute getötet", "pv_ap": "🧪 AP heute", "pv_run": "🧪 AP seit Start", "pv_waste": "🗑 AP-Waste", "pv_last_s": "Letzte", "march_pve_vals": "PvE-Werte", "march_idle": "Automatisch ausblenden nach", "feed_fields": "Mehr Daten", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ Trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ Acclaim", "pos_s": "Platz", "mk_vol": "Lautstärke", "mk_dur": "Dauer", "mk_once": "1×", "pop_dur": "Pop-up sichtbar", "t_info": "Klick = Test (Ton kommt immer, der gewählte Knopf wird orange)", "t_kbuff": "Heal-Buff", "kb_heal": "Heal Buff aktiv", "goal_gems": "Edelstein-Ziel heute", "m_gems": "Edelsteine gesammelt", "m_gems_all": "Edelsteine gesamt", "m_rss": "Ressourcen gesammelt", "al_tab_snd": "Sounds", "snd_title": "Sounds für jeden Alarm", "snd_info": "Für jeden Alarm eigener Ton, Lautstärke und Dauer (wie lange er wiederholt wird). Eigene Töne (.wav/.mp3): „📁 Neu …“ – danach haben sie einen festen Knopf. Mitgelieferte Töne liegen im Build-Ordner app/sounds.", "snd_folder": "Eigene Töne liegen in: {p}", "snd_play": "Anhören", "snd_new": "Neu …", "snd_goto": "Ton einstellen (Reiter Sounds)", "snd_g_marker": "📍 Marker", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Nachrichten", "snd_g_bld": "🏰 Gebäude", "snd_g_battle": "⚔ Kampf", "snd_i_mention": "Dein Name im Marker", "snd_i_other": "Andere Marker", "snd_i_bld_won": "Gebäude erobert", "snd_i_bld_lost": "Gebäude verloren", "snd_i_bld_other": "Gebäude sonst", "snd_i_battle": "Kampf-Pop-up (Sieg)", "snd_i_dead_march": "Marsch tot", "mumu_title": "MuMu-Farmen (Android-Emulator)", "mumu_info": "Liest die Mails deiner Farmen aus jeder laufenden MuMu-Instanz (über ADB, ohne Root – ändert in MuMu nichts). Damit zählen Sammeln/Edelsteine, Barbaren usw. der Farmen mit. Beim ersten Mal werden alle Mails kopiert (ein paar Minuten), danach nur neue.", "mumu_on": "MuMu-Farmen einlesen", "mumu_every": "Alle", "mumu_now": "Jetzt holen", "mumu_busy": "Hole Mails aus MuMu …", "mumu_ok": "✔ {n} Instanzen · {m} Mails · zuletzt {t}", "mumu_off": "MuMu läuft gerade nicht – sobald es läuft, holt die App die Mails.", "mumu_noadb": "adb.exe nicht gefunden (MuMu-Ordner unter Programme\\Netease).", "mumu_err": "Fehler beim Holen – siehe app_log.txt.", "mumu_idle": "Noch nicht geholt.", "snd_ownlist": "Eigene Töne ({n})", "snd_master": "Ton (alle Alarme)", "snd_on": "Ton an", "snd_mvol": "Gesamt-Lautstärke", "mods_title": "Im {m}-Overlay anzeigen", "mods_info": "Für diesen Modus getrennt gespeichert – z. B. Ball-Marker und Army Expansion nur in PvP, in PvE aus. Aus = keine Anzeige, kein Pop-up, kein Ton.", "mod_markers_s": "Ball-Marker", "mod_exp_s": "Army Expansion", "mod_buffs_s": "Buffs abgelaufen", "mod_kbuff_s": "Heal Buff", "mod_hosp_s": "Lazarett", "mod_scout_s": "Gespäht", "mod_bld_s": "Gebäude", "show_clock": "Datum + Uhrzeit (PC) unter dem Namen", "size_title": "Größe & Durchsichtigkeit – {w}", "tm_title": "Timer", "tm_info": "▶ drücken, Taste (nochmal = Stopp) oder Rechtsklick aufs Overlay → Timer. Bei 0: Ton + Pop-up. Zeichen, Name und Minuten kannst du hier ändern (Enter).", "tm_start_s": "Timer {n}", "tm_done": "FERTIG", "tm_fin": "{n} fertig!", "tm_fin_s": "Timer ist abgelaufen", "tm_stop_all": "Alle Timer stoppen", "snd_i_timer": "Timer fertig", "pp_timer": "Timer fertig", "show_timers": "Timer im Overlay", "hk_t0_l": "Timer 1", "hk_t1_l": "Timer 2", "hk_t2_l": "Timer 3", "tab_tm": "Timer", "sub_tm": "7 Timer, 7 Gems-Timer, Flagge/Festung und das Timer-Overlay.", "tab_snd": "Sounds", "sub_snd": "Ton, Lautstärke und Dauer für jeden Alarm.", "tab_hk": "Hotkeys", "sub_hk": "Tastenkürzel – je Aktion bis zu 3, auch im Spiel.", "hk_set_info2": "Ins Feld klicken und die Taste drücken. Mit Strg/Alt/Shift oder einzeln F1–F12 / Ziffernblock. Entf oder Rücktaste = Feld leeren.", "hk_g_app": "App", "hk_g_tm": "Timer", "hk_compact_l": "Kompakt-Modus", "hk_t3_l": "Timer 4", "hk_t4_l": "Timer 5", "hk_t5_l": "Timer 6", "hk_t6_l": "Timer 7", "compact_on": "Kompakt-Modus an", "compact_off": "Kompakt-Modus aus", "tm_nodes": "Edelstein-Minen", "tm_nodes_info": "Wie lange dein Sammeln je Mine dauert (mit deinen Buffs). Timer mit „💎 Mine L…“ nehmen diese Zeit.", "tm_nonode": "eigene Zeit", "tm_ov": "Timer-Overlay", "tm_ov_on": "Eigenes Timer-Fenster (erscheint, sobald ein Timer läuft)", "tm_style": "Anzeige", "tms_num": "Zahl", "tms_bar": "Balken", "tms_both": "beides", "tm_move_info": "Zum Verschieben das Timer-Fenster mit der Maus ziehen. Rechtsklick = Timer starten/stoppen.", "tm_none": "kein Timer", "grp_mains": "Mains", "grp_farms": "Farms", "grp_pilots": "Piloten", "upd_title": "Neue Version", "upd_text": "Du nutzt eine alte Version (v{old}). Neu: v{new}.", "upd_dl": "Neue Version herunterladen", "upd_new": "Neue Version v{v} verfügbar", "cache_title": "Speicher (Cache)", "cache_size": "{mb} MB · {g} Sammel-Mails · {d} Tagessummen", "cache_info": "Sammel-Mails älter als die eingestellten Tage werden automatisch zu einer Tagessumme je Account zusammengefasst – die Summen bleiben, der Speicher wird klein. Die Mail-Dateien des Spiels werden nie gelöscht.", "cache_keep": "Einzeln behalten", "days_s": "Tage", "cache_clear": "Sammel-Cache leeren", "cache_compact": "Jetzt zusammenfassen", "cache_clear_q": "Alle gespeicherten Sammel-Daten löschen? (Kämpfe bleiben)", "tab_pve": "PvE & Bosse", "sub_pve": "Trial-Bosse, Edelsteine, Speed-ups und War Frenzy.", "pv_7d": "7 Tage", "pv_30d": "30 Tage", "pv_all": "gesamt", "boss_title": "Trial-Bosse", "boss_info": "Aus den Mails „Trial Complete“ (Ironhand Baulur, Miser Khaolak …) – mit Koordinaten und Beute.", "boss_all": "Bosse", "boss_down": "{n} besiegt", "gem_title": "Edelsteine", "gem_gat": "Gesammelt", "gem_boss": "Von Bossen", "gem_sum": "Gesamt", "gem_barb_info": "Barbaren-Beute steht im Spiel in keiner Mail – die kann die App leider nicht zählen.", "spd_title": "Speed-ups", "fr_info": "War Frenzy läuft 15 Min. nach deinem letzten PvP-Kampf (zählt nur den eingeloggten Account). Die App zählt, wie lange du heute insgesamt im War Frenzy warst, und warnt vor der Grenze.", "fr_now": "🔥 aktiv: noch {t} · am Stück {r} h", "fr_none": "gerade kein War Frenzy", "fr_today": "heute {t} h von {l} h", "fr_show": "Im Overlay anzeigen (mit Restzeit)", "fr_show_today": "Auch ohne War Frenzy die Tageszeit zeigen", "fr_warn_on": "Warnen (Ton + Pop-up)", "fr_lim": "Grenze pro Tag", "fr_pre": "Vorwarnung", "fr_on": "War Frenzy", "fr_off": "War Frenzy heute", "fr_warn_lim": "War Frenzy: {t} h – Grenze {l} h erreicht!", "fr_warn_pre": "War Frenzy: {t} h – bald {l} h", "fr_warn_s": "Zeit heute im War Frenzy", "pl_line": "Pilot {n} heute", "burn_title": "Flagge / Festung brennt", "burn_info": "Wenn die Haltbarkeit einer gegnerischen Flagge auf 0 ist, Knopf oder Taste drücken: Countdown mit den Koordinaten deines letzten PvP-Kampfes (Rechtsklick → 📋 kopiert sie). Flagge brennt 20 Min., die Festung-Zeit stellst du hier ein.", "burn_flag_n": "Flagge brennt", "burn_fort_n": "Festung brennt", "burn_fin": "{n} – Feuer aus!", "burn_fin_s": "Brennen ist vorbei", "hk_flag_l": "Flagge brennt", "hk_fort_l": "Festung brennt", "snd_i_burn": "Flagge/Festung aus", "snd_g_pve": "👹 PvE", "snd_i_frenzy": "War-Frenzy-Grenze", "snd_i_boss": "Boss besiegt", "pp_burn": "Flagge/Festung aus", "pp_frenzy": "War-Frenzy-Grenze", "pp_boss": "Boss besiegt", "mod_frenzy_s": "War Frenzy", "mod_pilot_s": "Pilot-Bilanz", "mod_boss_s": "Bosse", "goals_wm": "Wochen- & 30-Tage-Ziele", "goals_wm_info": "Woche = ab Montag 0 Uhr, 30 Tage = heute und die 29 Tage davor. Erscheinen als Balken im Overlay.", "goal_w": "{w}-Ziel Woche", "goal_m": "{w}-Ziel 30 Tage", "gk_kp": "KP", "gk_acc": "Acclaim", "gk_barb": "Barbaren", "gk_gems": "Edelstein", "m_boss": "Bosse besiegt", "m_boss_all": "Bosse gesamt", "m_gems_boss": "Edelsteine von Bossen", "m_gems_sum": "Edelsteine gesamt (Sammeln + Bosse)", "m_speed": "Speed-ups von Bossen", "m_frenzy": "War Frenzy heute", "tm_stop_one": "Diesen Timer stoppen", "gt_title": "Gems-Timer", "gt_info": "7 eigene Gems-Timer – die Sammelzeit hängt vom Kommandanten ab, trag für jeden deine Zeit ein (z. B. „Sarka L30“ 85 min). Taste festlegen im Reiter Hotkeys. Gleiche Taste nochmal = Timer stoppen.", "tm_split": "Jeder Timer in einem eigenen Fenster (einzeln verschiebbar)", "tm_gems_pos": "Gems-Timer", "tgp_below": "unten drunter", "tgp_top": "oben", "tgp_mix": "gemischt", "tm_colors": "Farben: grün → orange → rot", "tm_orange": "Orange ab", "tm_red": "Rot ab", "pos_tm": "Timer", "hk_g_gems": "Gems-Timer", "ovc_view": "🪟 Anzeige", "ovc_vals": "📊 Werte", "ovc_march": "⚔ Märsche", "ovc_feed": "📰 Feed", "ovc_pos": "📐 Position & Größe", "ovs_gen": "Allgemein", "ovs_range": "Zeitraum", "ovs_mods": "Was anzeigen", "ovs_look": "Aussehen", "ovs_vals": "Werte", "ovs_order": "Reihenfolge", "ovs_goals": "Ziele", "ovs_ap": "AP-Kosten", "ovs_perf": "Leistung", "h_heat": "Heatmap: noch {n} Mails werden nachgeholt", "h_up_err": "Upload-Fehler – nächster Versuch gleich: {e}", "h_heat_arch": "Heatmap: Archiv wird gelesen ({f})", "heat_title": "Heatmap-Punkte", "heat_info": "Jeder Kampf, Barbar und Boss wird mit Ort, Karte und Zeit fest auf der Website gespeichert – auch wenn das Spiel die Mail später löscht. Beim ersten Start dieser Version liest die App einmal alle Mails neu ein. Zusätzlich kannst du Archiv-Ordner angeben (z. B. Uploader-Archiv oder einen entpackten/gezippten mailcache von einem Freund): Jede Zip und jede Mail darin wird einmal gelesen.", "heat_stat": "{n} Punkte gesendet (diese Sitzung) · {m} Mails erledigt", "heat_add": "Archiv-Ordner hinzufügen", "heat_resend": "Alles neu senden", "heat_resend_q": "Alle Mails und Archive noch einmal für die Heatmap lesen? (Doppelte Punkte werden erkannt)", "h_loot": "Beute hochgeladen: {r} Zeilen · {d} Barbaren-Tage (zuletzt {t})", "h_loot_left": "noch {n} Mails", "loot_on": "Beute hochladen (Barbaren, Forts, Baulurs, Kahar …)", "loot_info": "Barbaren gehen als Tagessumme hoch, alles andere einzeln. Beim ersten Start dieser Version wird einmal der ganze mailcache gelesen, damit alte Beute nachkommt. Läuft auf diesem PC schon der Python-Uploader, hier ausschalten – sonst wird Beute doppelt gezählt.", "mode_edit": "Overlay für:", "npc_1": "Barbar", "npc_41": "Kahar", "kb_title": "Kingdom-Buff (Heilung)", "kb_info": "Kommt die Mail „Kingdom Buff Activated“ (z. B. Healing First, +30 % Heilung, 8 Std.), steht im Overlay unter „50 % aktiv“: HEAL-BUFF AKTIV mit Restzeit. Falls die Mail nicht erkannt wird: hier von Hand starten.", "kb_show": "Im Overlay anzeigen (mit Timer)", "kb_manual": "Von Hand:", "kb_stop": "Stopp", "kb_none": "kein Buff aktiv", "kb_active": "{n} aktiv", "kb_until": "noch {t}", "waste_s": "Waste", "snd_own": "Eigener Ton …", "snd_files": "Töne", "ov_width": "Breite (+/−)", "mode_badge": "Modus-Zeichen ⚔ / 🪓 im Overlay-Kopf", "feed_gap": "Abstand Feed-Karten", "mode_title": "Modus & Charakter", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Automatisch umschalten", "mode_auto_sw": "Modus gewechselt: {m}", "mode_info": "Jeder Modus hat sein eigenes, festes Overlay (Werte, Farben, Positionen, Märsche, Feed). Einfach umschalten und das Overlay für diesen Modus einstellen. Automatisch: 5 Barbaren-Angriffe hintereinander → PvE · Kampf mit Kill Points → Fight.", "ap_title": "AP-Kosten (PvE)", "ap_info": "1 Bericht = 1 Angriff. Barbar: Start-AP, jeder Folgeangriff desselben Marsches (ohne Heimkehr) kostet weniger, bis zum Minimum. AP-Waste = AP für Barbaren, die nicht gestorben sind.",
     "ap_barb": "Barbar AP", "ap_step": "− je Folgeangriff", "ap_min": "Minimum", "ap_kahar": "Kahar AP", "show_waste": "AP-Waste in der March-Leiste (neben Kette)",
     "feed_settle": "Feed erst nach", "feed_age": "Marsch ausblenden nach (unbenutzt)", "feed_per_march": "Nur 1 Eintrag je Marsch (neuester Bericht)", "feed_more": "Mehr Daten: Acclaim + rechts Σ ganzer Marsch (KP, Trade, Acclaim im Zeitraum)", "live": "Live (alle 5 s)", "feed_merge": "Gleicher Gegner = eine Schlacht (z. B. 4 Märsche zusammen)",
     "calc_every": "Neu rechnen alle", "calc_info": "Im großen Kampf ändern sich ständig Berichte. Die App liest laufende Berichte und rechnet nur alle X Sekunden neu – Marker kommen trotzdem sofort. Höher = weniger Last.",
@@ -199,7 +199,7 @@ TXT = {
     "t_rank": "Lost Kingdom S+", "t_hosp70": "Hospital 70 %", "t_hosp85": "Hospital 85 %", "t_hospdead": "Troops died", "t_all": "Test everything in a row",
     "al_msgs": "Messages", "al_msgs_info": "Scouted = red blinking like a buff · Lost Kingdom A+/S/S+ = pop-up like after a battle · Hospital 70 % = red blinking · 85 % = plus warning at the top of the screen · Troops died = all + purple border around the screen.",
     "msg_scout": "Scouted", "msg_rank": "Lost Kingdom rank", "msg_hosp70": "Hospital 70 %", "msg_hosp85": "Hospital 85 %", "msg_hospdead": "Troops died",
-    "ms_hosp_s": "Hospital", "chain_avg": "Ø chain", "chain": "Chain", "today_s": "today", "goal_acc": "Acclaim goal today", "goal_barb": "Barbarian goal today", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Avg chain", "pv_last": "🔗 Last chain", "pv_today": "🪓 Killed today", "pv_ap": "🧪 AP today", "pv_run": "🧪 AP since start", "pv_waste": "🗑 AP waste", "pv_last_s": "Last", "march_pve_vals": "PvE values", "march_idle": "Auto-hide after", "feed_fields": "More data", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ acclaim", "pos_s": "Pos.", "mk_vol": "Volume", "mk_dur": "Duration", "mk_once": "1×", "pop_dur": "Pop-up visible", "t_info": "Click = test (sound always plays, the chosen button turns orange)", "t_kbuff": "Heal buff", "kb_heal": "Heal Buff active", "goal_gems": "Gem goal today", "m_gems": "Gems gathered", "m_gems_all": "Gems total", "m_rss": "Resources gathered", "al_tab_snd": "Sounds", "snd_title": "Sounds for every alert", "snd_info": "Own sound, volume and duration (how long it repeats) for every alert. Own sounds (.wav/.mp3): “📁 New …” – then they get a fixed button. Bundled sounds live in the build folder app/sounds.", "snd_folder": "Own sounds are stored in: {p}", "snd_play": "Play", "snd_new": "New …", "snd_goto": "Set sound (Sounds tab)", "snd_g_marker": "📍 Markers", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Messages", "snd_g_bld": "🏰 Buildings", "snd_g_battle": "⚔ Battle", "snd_i_mention": "Your name in a marker", "snd_i_other": "Other markers", "snd_i_bld_won": "Building captured", "snd_i_bld_lost": "Building lost", "snd_i_bld_other": "Building other", "snd_i_battle": "Battle pop-up (victory)", "snd_i_dead_march": "March dead", "mumu_title": "MuMu farms (Android emulator)", "mumu_info": "Reads your farms' mails from every running MuMu instance (via ADB, no root – changes nothing in MuMu). Gathering/gems, barbarians etc. of the farms then count too. The first time all mails are copied (a few minutes), afterwards only new ones.", "mumu_on": "Read MuMu farms", "mumu_every": "Every", "mumu_now": "Fetch now", "mumu_busy": "Fetching mails from MuMu …", "mumu_ok": "✔ {n} instances · {m} mails · last {t}", "mumu_off": "MuMu is not running – the app fetches the mails as soon as it runs.", "mumu_noadb": "adb.exe not found (MuMu folder under Program Files\\Netease).", "mumu_err": "Error while fetching – see app_log.txt.", "mumu_idle": "Not fetched yet.", "snd_ownlist": "Own sounds ({n})", "snd_master": "Sound (all alerts)", "snd_on": "Sound on", "snd_mvol": "Master volume", "mods_title": "Show in the {m} overlay", "mods_info": "Saved separately for this mode – e.g. ball markers and army expansion only in PvP, off in PvE. Off = no display, no pop-up, no sound.", "mod_markers_s": "Ball markers", "mod_exp_s": "Army expansion", "mod_buffs_s": "Buffs expired", "mod_kbuff_s": "Heal buff", "mod_hosp_s": "Hospital", "mod_scout_s": "Scouted", "mod_bld_s": "Buildings", "show_clock": "Date + time (PC) below the name", "size_title": "Size & transparency – {w}", "tm_title": "Timer", "tm_info": "Press ▶, the hotkey (again = stop) or right-click the overlay → Timer. At 0: sound + pop-up. Change icon, name and minutes here (Enter).", "tm_start_s": "Timer {n}", "tm_done": "DONE", "tm_fin": "{n} done!", "tm_fin_s": "Timer has finished", "tm_stop_all": "Stop all timers", "snd_i_timer": "Timer done", "pp_timer": "Timer done", "show_timers": "Timers in overlay", "hk_t0_l": "Timer 1", "hk_t1_l": "Timer 2", "hk_t2_l": "Timer 3", "tab_tm": "Timers", "sub_tm": "7 timers, 7 gem timers, flag/fortress and the timer overlay.", "tab_snd": "Sounds", "sub_snd": "Sound, volume and duration for every alert.", "tab_hk": "Hotkeys", "sub_hk": "Hotkeys – up to 3 per action, also in game.", "hk_set_info2": "Click into the field and press the key. With Ctrl/Alt/Shift or alone F1–F12 / numpad. Del or Backspace = clear field.", "hk_g_app": "App", "hk_g_tm": "Timers", "hk_compact_l": "Compact mode", "hk_t3_l": "Timer 4", "hk_t4_l": "Timer 5", "hk_t5_l": "Timer 6", "hk_t6_l": "Timer 7", "compact_on": "Compact mode on", "compact_off": "Compact mode off", "tm_nodes": "Gem nodes", "tm_nodes_info": "How long your gathering takes per node (with your buffs). Timers set to “💎 Node L…” use this time.", "tm_nonode": "own time", "tm_ov": "Timer overlay", "tm_ov_on": "Own timer window (appears as soon as a timer runs)", "tm_style": "Display", "tms_num": "Number", "tms_bar": "Bar", "tms_both": "both", "tm_move_info": "Drag the timer window with the mouse to move it. Right-click = start/stop timers.", "tm_none": "no timer", "grp_mains": "Mains", "grp_farms": "Farms", "grp_pilots": "Pilots", "upd_title": "New version", "upd_text": "You are using an old version (v{old}). New: v{new}.", "upd_dl": "Download new version", "upd_new": "New version v{v} available", "cache_title": "Storage (cache)", "cache_size": "{mb} MB · {g} gathering mails · {d} daily sums", "cache_info": "Gathering mails older than the set days are automatically merged into one daily sum per account – the sums stay, the storage gets small. The game's mail files are never deleted.", "cache_keep": "Keep single", "days_s": "days", "cache_clear": "Clear gathering cache", "cache_compact": "Merge now", "cache_clear_q": "Delete all stored gathering data? (battles stay)", "tab_pve": "PvE & bosses", "sub_pve": "Trial bosses, gems, speedups and War Frenzy.", "pv_7d": "7 days", "pv_30d": "30 days", "pv_all": "total", "boss_title": "Trial bosses", "boss_info": "From the “Trial Complete” mails (Ironhand Baulur, Miser Khaolak …) – with coordinates and loot.", "boss_all": "Bosses", "boss_down": "{n} defeated", "gem_title": "Gems", "gem_gat": "Gathered", "gem_boss": "From bosses", "gem_sum": "Total", "gem_barb_info": "Barbarian loot is not in any mail in the game – the app cannot count it.", "spd_title": "Speedups", "fr_info": "War Frenzy lasts 15 min after your last PvP battle (only the logged-in account). The app counts how long you were in War Frenzy today and warns before the limit.", "fr_now": "🔥 active: {t} left · {r} h in a row", "fr_none": "no War Frenzy right now", "fr_today": "today {t} h of {l} h", "fr_show": "Show in overlay (with time left)", "fr_show_today": "Show today's time even without War Frenzy", "fr_warn_on": "Warn (sound + pop-up)", "fr_lim": "Limit per day", "fr_pre": "Pre-warning", "fr_on": "War Frenzy", "fr_off": "War Frenzy today", "fr_warn_lim": "War Frenzy: {t} h – limit {l} h reached!", "fr_warn_pre": "War Frenzy: {t} h – soon {l} h", "fr_warn_s": "Time in War Frenzy today", "pl_line": "Pilot {n} today", "burn_title": "Flag / fortress burning", "burn_info": "When an enemy flag's durability is at 0, press the button or hotkey: countdown with the coordinates of your last PvP battle (right-click → 📋 copies them). A flag burns 20 min, set the fortress time here.", "burn_flag_n": "Flag burning", "burn_fort_n": "Fortress burning", "burn_fin": "{n} – fire out!", "burn_fin_s": "Burning is over", "hk_flag_l": "Flag burning", "hk_fort_l": "Fortress burning", "snd_i_burn": "Flag/fortress out", "snd_g_pve": "👹 PvE", "snd_i_frenzy": "War Frenzy limit", "snd_i_boss": "Boss defeated", "pp_burn": "Flag/fortress out", "pp_frenzy": "War Frenzy limit", "pp_boss": "Boss defeated", "mod_frenzy_s": "War Frenzy", "mod_pilot_s": "Pilot balance", "mod_boss_s": "Bosses", "goals_wm": "Weekly & 30-day goals", "goals_wm_info": "Week = from Monday 0:00, 30 days = today and the 29 days before. Shown as bars in the overlay.", "goal_w": "{w} goal week", "goal_m": "{w} goal 30 days", "gk_kp": "KP", "gk_acc": "Acclaim", "gk_barb": "Barbarian", "gk_gems": "Gem", "m_boss": "Bosses defeated", "m_boss_all": "Bosses total", "m_gems_boss": "Gems from bosses", "m_gems_sum": "Gems total (gathering + bosses)", "m_speed": "Speedups from bosses", "m_frenzy": "War Frenzy today", "tm_stop_one": "Stop this timer", "gt_title": "Gem timers", "gt_info": "7 own gem timers – gathering time depends on the commander, enter your time for each (e.g. “Sarka L30” 85 min). Set the hotkey in the Hotkeys tab. Same key again = stop the timer.", "tm_split": "Each timer in its own window (move each one)", "tm_gems_pos": "Gem timers", "tgp_below": "below", "tgp_top": "on top", "tgp_mix": "mixed", "tm_colors": "Colors: green → orange → red", "tm_orange": "Orange from", "tm_red": "Red from", "pos_tm": "Timers", "hk_g_gems": "Gem timers", "ovc_view": "🪟 Display", "ovc_vals": "📊 Values", "ovc_march": "⚔ Marches", "ovc_feed": "📰 Feed", "ovc_pos": "📐 Position & size", "ovs_gen": "General", "ovs_range": "Time range", "ovs_mods": "What to show", "ovs_look": "Look", "ovs_vals": "Values", "ovs_order": "Order", "ovs_goals": "Goals", "ovs_ap": "AP costs", "ovs_perf": "Performance", "h_heat": "Heatmap: {n} mails still to catch up", "h_up_err": "Upload error – retrying soon: {e}", "h_heat_arch": "Heatmap: reading archive ({f})", "heat_title": "Heatmap points", "heat_info": "Every battle, barbarian and boss is stored with location, map and time on the website for good – even if the game deletes the mail later. On the first start of this version the app reads all mails once. You can also add archive folders (e.g. the uploader archive or a zipped mailcache from a friend): every zip and mail in it is read once.", "heat_stat": "{n} points sent (this session) · {m} mails done", "heat_add": "Add archive folder", "heat_resend": "Send everything again", "heat_resend_q": "Read all mails and archives again for the heatmap? (duplicate points are detected)", "mode_edit": "Overlay for:", "npc_1": "Barbarian", "npc_41": "Kahar", "kb_title": "Kingdom buff (healing)", "kb_info": "When the mail “Kingdom Buff Activated” arrives (e.g. Healing First, +30 % healing, 8 h), the overlay shows HEAL BUFF ACTIVE with time left below “50 % active”. If the mail is not detected: start it here by hand.", "kb_show": "Show in overlay (with timer)", "kb_manual": "By hand:", "kb_stop": "Stop", "kb_none": "no buff active", "kb_active": "{n} active", "kb_until": "{t} left", "waste_s": "waste", "snd_own": "Own sound …", "snd_files": "Sounds", "ov_width": "Width (+/−)", "mode_badge": "Mode sign ⚔ / 🪓 in overlay header", "feed_gap": "Feed card spacing", "mode_title": "Mode & character", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Switch automatically", "mode_auto_sw": "Mode switched: {m}", "mode_info": "Each mode has its own fixed overlay (values, colors, positions, marches, feed). Just switch and set up the overlay for that mode. Automatic: 5 barbarian attacks in a row → PvE · battle with kill points → fight.", "ap_title": "AP costs (PvE)", "ap_info": "1 report = 1 attack. Barbarian: start AP, each follow-up attack of the same march (without returning) costs less, down to the minimum. AP waste = AP for barbarians that did not die.",
+    "ms_hosp_s": "Hospital", "chain_avg": "Ø chain", "chain": "Chain", "today_s": "today", "goal_acc": "Acclaim goal today", "goal_barb": "Barbarian goal today", "pv_lvl": "⭐ Level", "pv_avg": "🔗 Avg chain", "pv_last": "🔗 Last chain", "pv_today": "🪓 Killed today", "pv_ap": "🧪 AP today", "pv_run": "🧪 AP since start", "pv_waste": "🗑 AP waste", "pv_last_s": "Last", "march_pve_vals": "PvE values", "march_idle": "Auto-hide after", "feed_fields": "More data", "ff_trade": "Trade", "ff_sum_kp": "Σ KP", "ff_sum_trade": "Σ trade", "ff_acc": "★ Acclaim", "ff_sum_acc": "Σ acclaim", "pos_s": "Pos.", "mk_vol": "Volume", "mk_dur": "Duration", "mk_once": "1×", "pop_dur": "Pop-up visible", "t_info": "Click = test (sound always plays, the chosen button turns orange)", "t_kbuff": "Heal buff", "kb_heal": "Heal Buff active", "goal_gems": "Gem goal today", "m_gems": "Gems gathered", "m_gems_all": "Gems total", "m_rss": "Resources gathered", "al_tab_snd": "Sounds", "snd_title": "Sounds for every alert", "snd_info": "Own sound, volume and duration (how long it repeats) for every alert. Own sounds (.wav/.mp3): “📁 New …” – then they get a fixed button. Bundled sounds live in the build folder app/sounds.", "snd_folder": "Own sounds are stored in: {p}", "snd_play": "Play", "snd_new": "New …", "snd_goto": "Set sound (Sounds tab)", "snd_g_marker": "📍 Markers", "snd_g_buffs": "⏳ Buffs", "snd_g_msgs": "✉ Messages", "snd_g_bld": "🏰 Buildings", "snd_g_battle": "⚔ Battle", "snd_i_mention": "Your name in a marker", "snd_i_other": "Other markers", "snd_i_bld_won": "Building captured", "snd_i_bld_lost": "Building lost", "snd_i_bld_other": "Building other", "snd_i_battle": "Battle pop-up (victory)", "snd_i_dead_march": "March dead", "mumu_title": "MuMu farms (Android emulator)", "mumu_info": "Reads your farms' mails from every running MuMu instance (via ADB, no root – changes nothing in MuMu). Gathering/gems, barbarians etc. of the farms then count too. The first time all mails are copied (a few minutes), afterwards only new ones.", "mumu_on": "Read MuMu farms", "mumu_every": "Every", "mumu_now": "Fetch now", "mumu_busy": "Fetching mails from MuMu …", "mumu_ok": "✔ {n} instances · {m} mails · last {t}", "mumu_off": "MuMu is not running – the app fetches the mails as soon as it runs.", "mumu_noadb": "adb.exe not found (MuMu folder under Program Files\\Netease).", "mumu_err": "Error while fetching – see app_log.txt.", "mumu_idle": "Not fetched yet.", "snd_ownlist": "Own sounds ({n})", "snd_master": "Sound (all alerts)", "snd_on": "Sound on", "snd_mvol": "Master volume", "mods_title": "Show in the {m} overlay", "mods_info": "Saved separately for this mode – e.g. ball markers and army expansion only in PvP, off in PvE. Off = no display, no pop-up, no sound.", "mod_markers_s": "Ball markers", "mod_exp_s": "Army expansion", "mod_buffs_s": "Buffs expired", "mod_kbuff_s": "Heal buff", "mod_hosp_s": "Hospital", "mod_scout_s": "Scouted", "mod_bld_s": "Buildings", "show_clock": "Date + time (PC) below the name", "size_title": "Size & transparency – {w}", "tm_title": "Timer", "tm_info": "Press ▶, the hotkey (again = stop) or right-click the overlay → Timer. At 0: sound + pop-up. Change icon, name and minutes here (Enter).", "tm_start_s": "Timer {n}", "tm_done": "DONE", "tm_fin": "{n} done!", "tm_fin_s": "Timer has finished", "tm_stop_all": "Stop all timers", "snd_i_timer": "Timer done", "pp_timer": "Timer done", "show_timers": "Timers in overlay", "hk_t0_l": "Timer 1", "hk_t1_l": "Timer 2", "hk_t2_l": "Timer 3", "tab_tm": "Timers", "sub_tm": "7 timers, 7 gem timers, flag/fortress and the timer overlay.", "tab_snd": "Sounds", "sub_snd": "Sound, volume and duration for every alert.", "tab_hk": "Hotkeys", "sub_hk": "Hotkeys – up to 3 per action, also in game.", "hk_set_info2": "Click into the field and press the key. With Ctrl/Alt/Shift or alone F1–F12 / numpad. Del or Backspace = clear field.", "hk_g_app": "App", "hk_g_tm": "Timers", "hk_compact_l": "Compact mode", "hk_t3_l": "Timer 4", "hk_t4_l": "Timer 5", "hk_t5_l": "Timer 6", "hk_t6_l": "Timer 7", "compact_on": "Compact mode on", "compact_off": "Compact mode off", "tm_nodes": "Gem nodes", "tm_nodes_info": "How long your gathering takes per node (with your buffs). Timers set to “💎 Node L…” use this time.", "tm_nonode": "own time", "tm_ov": "Timer overlay", "tm_ov_on": "Own timer window (appears as soon as a timer runs)", "tm_style": "Display", "tms_num": "Number", "tms_bar": "Bar", "tms_both": "both", "tm_move_info": "Drag the timer window with the mouse to move it. Right-click = start/stop timers.", "tm_none": "no timer", "grp_mains": "Mains", "grp_farms": "Farms", "grp_pilots": "Pilots", "upd_title": "New version", "upd_text": "You are using an old version (v{old}). New: v{new}.", "upd_dl": "Download new version", "upd_new": "New version v{v} available", "cache_title": "Storage (cache)", "cache_size": "{mb} MB · {g} gathering mails · {d} daily sums", "cache_info": "Gathering mails older than the set days are automatically merged into one daily sum per account – the sums stay, the storage gets small. The game's mail files are never deleted.", "cache_keep": "Keep single", "days_s": "days", "cache_clear": "Clear gathering cache", "cache_compact": "Merge now", "cache_clear_q": "Delete all stored gathering data? (battles stay)", "tab_pve": "PvE & bosses", "sub_pve": "Trial bosses, gems, speedups and War Frenzy.", "pv_7d": "7 days", "pv_30d": "30 days", "pv_all": "total", "boss_title": "Trial bosses", "boss_info": "From the “Trial Complete” mails (Ironhand Baulur, Miser Khaolak …) – with coordinates and loot.", "boss_all": "Bosses", "boss_down": "{n} defeated", "gem_title": "Gems", "gem_gat": "Gathered", "gem_boss": "From bosses", "gem_sum": "Total", "gem_barb_info": "Barbarian loot is not in any mail in the game – the app cannot count it.", "spd_title": "Speedups", "fr_info": "War Frenzy lasts 15 min after your last PvP battle (only the logged-in account). The app counts how long you were in War Frenzy today and warns before the limit.", "fr_now": "🔥 active: {t} left · {r} h in a row", "fr_none": "no War Frenzy right now", "fr_today": "today {t} h of {l} h", "fr_show": "Show in overlay (with time left)", "fr_show_today": "Show today's time even without War Frenzy", "fr_warn_on": "Warn (sound + pop-up)", "fr_lim": "Limit per day", "fr_pre": "Pre-warning", "fr_on": "War Frenzy", "fr_off": "War Frenzy today", "fr_warn_lim": "War Frenzy: {t} h – limit {l} h reached!", "fr_warn_pre": "War Frenzy: {t} h – soon {l} h", "fr_warn_s": "Time in War Frenzy today", "pl_line": "Pilot {n} today", "burn_title": "Flag / fortress burning", "burn_info": "When an enemy flag's durability is at 0, press the button or hotkey: countdown with the coordinates of your last PvP battle (right-click → 📋 copies them). A flag burns 20 min, set the fortress time here.", "burn_flag_n": "Flag burning", "burn_fort_n": "Fortress burning", "burn_fin": "{n} – fire out!", "burn_fin_s": "Burning is over", "hk_flag_l": "Flag burning", "hk_fort_l": "Fortress burning", "snd_i_burn": "Flag/fortress out", "snd_g_pve": "👹 PvE", "snd_i_frenzy": "War Frenzy limit", "snd_i_boss": "Boss defeated", "pp_burn": "Flag/fortress out", "pp_frenzy": "War Frenzy limit", "pp_boss": "Boss defeated", "mod_frenzy_s": "War Frenzy", "mod_pilot_s": "Pilot balance", "mod_boss_s": "Bosses", "goals_wm": "Weekly & 30-day goals", "goals_wm_info": "Week = from Monday 0:00, 30 days = today and the 29 days before. Shown as bars in the overlay.", "goal_w": "{w} goal week", "goal_m": "{w} goal 30 days", "gk_kp": "KP", "gk_acc": "Acclaim", "gk_barb": "Barbarian", "gk_gems": "Gem", "m_boss": "Bosses defeated", "m_boss_all": "Bosses total", "m_gems_boss": "Gems from bosses", "m_gems_sum": "Gems total (gathering + bosses)", "m_speed": "Speedups from bosses", "m_frenzy": "War Frenzy today", "tm_stop_one": "Stop this timer", "gt_title": "Gem timers", "gt_info": "7 own gem timers – gathering time depends on the commander, enter your time for each (e.g. “Sarka L30” 85 min). Set the hotkey in the Hotkeys tab. Same key again = stop the timer.", "tm_split": "Each timer in its own window (move each one)", "tm_gems_pos": "Gem timers", "tgp_below": "below", "tgp_top": "on top", "tgp_mix": "mixed", "tm_colors": "Colors: green → orange → red", "tm_orange": "Orange from", "tm_red": "Red from", "pos_tm": "Timers", "hk_g_gems": "Gem timers", "ovc_view": "🪟 Display", "ovc_vals": "📊 Values", "ovc_march": "⚔ Marches", "ovc_feed": "📰 Feed", "ovc_pos": "📐 Position & size", "ovs_gen": "General", "ovs_range": "Time range", "ovs_mods": "What to show", "ovs_look": "Look", "ovs_vals": "Values", "ovs_order": "Order", "ovs_goals": "Goals", "ovs_ap": "AP costs", "ovs_perf": "Performance", "h_heat": "Heatmap: {n} mails still to catch up", "h_up_err": "Upload error – retrying soon: {e}", "h_heat_arch": "Heatmap: reading archive ({f})", "heat_title": "Heatmap points", "heat_info": "Every battle, barbarian and boss is stored with location, map and time on the website for good – even if the game deletes the mail later. On the first start of this version the app reads all mails once. You can also add archive folders (e.g. the uploader archive or a zipped mailcache from a friend): every zip and mail in it is read once.", "heat_stat": "{n} points sent (this session) · {m} mails done", "heat_add": "Add archive folder", "heat_resend": "Send everything again", "heat_resend_q": "Read all mails and archives again for the heatmap? (duplicate points are detected)", "h_loot": "Loot uploaded: {r} rows · {d} barbarian days (last {t})", "h_loot_left": "{n} mails left", "loot_on": "Upload loot (barbarians, forts, Baulurs, Kahar …)", "loot_info": "Barbarians are sent as daily sums, everything else one by one. On the first start of this version the whole mailcache is read once so old loot comes in too. If the Python uploader already runs on this PC, turn this off – otherwise loot is counted twice.", "mode_edit": "Overlay for:", "npc_1": "Barbarian", "npc_41": "Kahar", "kb_title": "Kingdom buff (healing)", "kb_info": "When the mail “Kingdom Buff Activated” arrives (e.g. Healing First, +30 % healing, 8 h), the overlay shows HEAL BUFF ACTIVE with time left below “50 % active”. If the mail is not detected: start it here by hand.", "kb_show": "Show in overlay (with timer)", "kb_manual": "By hand:", "kb_stop": "Stop", "kb_none": "no buff active", "kb_active": "{n} active", "kb_until": "{t} left", "waste_s": "waste", "snd_own": "Own sound …", "snd_files": "Sounds", "ov_width": "Width (+/−)", "mode_badge": "Mode sign ⚔ / 🪓 in overlay header", "feed_gap": "Feed card spacing", "mode_title": "Mode & character", "mode_fight": "PvP", "mode_off": "PvE", "mode_auto": "Switch automatically", "mode_auto_sw": "Mode switched: {m}", "mode_info": "Each mode has its own fixed overlay (values, colors, positions, marches, feed). Just switch and set up the overlay for that mode. Automatic: 5 barbarian attacks in a row → PvE · battle with kill points → fight.", "ap_title": "AP costs (PvE)", "ap_info": "1 report = 1 attack. Barbarian: start AP, each follow-up attack of the same march (without returning) costs less, down to the minimum. AP waste = AP for barbarians that did not die.",
     "ap_barb": "Barbarian AP", "ap_step": "− per follow-up", "ap_min": "Minimum", "ap_kahar": "Kahar AP", "show_waste": "AP waste in march bar (next to chain)",
     "feed_settle": "Feed only after", "feed_age": "Hide march after (unused)", "feed_per_march": "Only 1 entry per march (newest report)", "feed_more": "More data: acclaim + Σ whole march on the right (KP, trade, acclaim in period)", "live": "Live (every 5 s)", "feed_merge": "Same enemy = one battle (e.g. 4 marches together)",
     "calc_every": "Recalculate every", "calc_info": "In big fights reports change all the time. The app re-reads running reports and recalculates only every X seconds – markers still come instantly. Higher = less load.",
@@ -1051,48 +1051,128 @@ def _tile(pos, k):
     return int(round(v / 6))
 
 
+def _xy1(p, k):
+    v = p.get(k) if isinstance(p, dict) else None
+    return round(float(v), 1) if isinstance(v, (int, float)) else None
+
+
 def heat_points(m):
-    """Feste Heatmap-Punkte aus einer Mail: jeder Kampf / Barbar / Boss mit Ort, Karte und Zeit (ein paar Bytes pro Punkt)."""
-    if not isinstance(m, dict):
+    """Feste Heatmap-Punkte – gleiches Format wie der Uploader v34 (Tabelle rok_heat_points, Schluessel mail_id + opp).
+    x/y = Rohwerte aus dem Bericht (6 Einheiten pro Feld), kind = NPC-Art (0 = Spieler), lv = NPC-Level, grp = Gruppengroesse."""
+    if not isinstance(m, dict) or m.get("type") != "Battle":
         return []
     c = (m.get("body") or {}).get("content") or {}
+    me = c.get("SelfChar") or {}
+    pid = me.get("PId")
+    if not (isinstance(pid, int) and pid > 0):
+        return []
+    t = _iso(c.get("Bts"))
+    grp = len(c.get("STs") or {}) or 1
     out = []
-    if m.get("type") == "Battle":
-        me = c.get("SelfChar") or {}
-        pid = me.get("PId")
-        if not (isinstance(pid, int) and pid > 0):
-            return []
-        t = _iso(c.get("Bts")) or _iso(m.get("time"))
-        city = me.get("CastlePos") or {}
-        for opp, a in (c.get("Attacks") or {}).items():
-            if not isinstance(a, dict) or not isinstance(a.get("Pos"), dict):
+    for opp, a in (c.get("Attacks") or {}).items():
+        if not isinstance(a, dict):
+            continue
+        en = a.get("CIdt") or {}
+        x, y = _xy1(a.get("Pos"), "X"), _xy1(a.get("Pos"), "Y")
+        if x is None or y is None or not t:
+            continue
+        pvp = isinstance(en.get("PId"), int) and en.get("PId") > 0 and bool(en.get("PName"))
+        out.append({"mail_id": str(m.get("id")), "opp": str(opp), "player_id": pid, "t": t,
+                    "server_id": c.get("GsId") or m.get("serverId"), "map_role": c.get("Role"), "x": x, "y": y,
+                    "cx": _xy1(me.get("CastlePos"), "X"), "cy": _xy1(me.get("CastlePos"), "Y"),
+                    "kind": (en.get("NpcBType") if isinstance(en.get("NpcBType"), int) else 0) or 0,
+                    "lv": None if pvp else (en.get("HLv") if isinstance(en.get("HLv"), int) else None),
+                    "grp": grp, "pvp": bool(pvp)})
+    return out
+
+
+# ---------- Beute (wie Uploader v34: rok_loot + Barbaren-Tagessummen in rok_barb_daily) ----------
+LOOT_VER = 1        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Beute
+
+
+def _loot_items(loot):
+    """{"1": {"Type":2,"SubType":142,"Value":176}, ...} -> [(typ, id, menge)]"""
+    out = []
+    for v in (loot or {}).values() if isinstance(loot, dict) else []:
+        if isinstance(v, dict) and isinstance(v.get("Value"), (int, float)):
+            out.append((v.get("Type"), v.get("SubType"), v.get("Value")))
+    return out
+
+
+def _mail_pid(m):
+    rc = str(m.get("receiver") or "")
+    if rc.startswith("player_") and rc[7:].isdigit():
+        return int(rc[7:])
+    pid = (((m.get("body") or {}).get("content") or {}).get("SelfChar") or {}).get("PId")
+    return pid if isinstance(pid, int) else None
+
+
+def loot_of(m, ids):
+    """-> (rok_loot-Zeilen, Barbaren-Beute [(pid, tag, bid, level, [(typ,id,menge)])]).
+    Barbaren (NPC-Art 1, allein, besiegt) kommen NICHT einzeln, sondern in die Tagessumme – wie barb_collect im Uploader v34."""
+    if not isinstance(m, dict):
+        return [], []
+    mid, rows, barbs = str(m.get("id")), [], []
+    body = m.get("body") or {}
+    c = body.get("content") if isinstance(body, dict) else None
+    t = m.get("time")
+    t = t / 1e6 if isinstance(t, (int, float)) and t > 1e14 else t
+
+    def add(pid, src, ev, key, items, when, btype=None, lvl=None):
+        if str(pid) not in ids:
+            return
+        for n, (typ, iid, val) in enumerate(items):
+            rows.append({"mail_id": mid, "idx": "%s_%d" % (key, n), "player_id": pid, "got_at": _iso(when), "source": src,
+                         "event_name": ev, "item_type": typ, "item_id": iid, "amount": val, "npc_btype": btype, "npc_level": lvl})
+    if m.get("type") == "Battle" and isinstance(c, dict):
+        pid = (c.get("SelfChar") or {}).get("PId")
+        grp = len(c.get("STs") or {}) or 1
+        bts = c.get("Bts") or t
+        for oid, a in (c.get("Attacks") or {}).items():
+            if not isinstance(a, dict):
                 continue
             en = a.get("CIdt") or {}
-            pvp = isinstance(en.get("PId"), int) and en.get("PId") > 0 and bool(en.get("PName"))
-            x, y = _tile(a["Pos"], "X"), _tile(a["Pos"], "Y")
-            if x is None or y is None or not t:
+            items = _loot_items(a.get("NpcKillLoot"))
+            if not items:
                 continue
-            kill = a.get("Kill") or {}
-            try:
-                won = 1 if float(kill.get("Cnt", 1) or 0) <= 0 else 0           # Gegner ohne Truppen = besiegt
-            except (TypeError, ValueError):
-                won = 0
-            out.append({"player_id": pid, "mail_id": str(m.get("id")), "opp": str(opp), "t": t,
-                        "server_id": c.get("GsId") or m.get("serverId"), "map_role": c.get("Role"),
-                        "x": x, "y": y, "cx": _tile(city, "X"), "cy": _tile(city, "Y"),
-                        "kind": "pvp" if pvp else "npc",
-                        "npc_btype": None if pvp else (en.get("NpcBType") if isinstance(en.get("NpcBType"), int) else None),
-                        "npc_type": None if pvp else (en.get("NpcType") if isinstance(en.get("NpcType"), int) else None),
-                        "lvl": None if pvp else (en.get("HLv") if isinstance(en.get("HLv"), int) else None), "won": won, "name": None})
-    elif m.get("type") == "BarCanyonKillBoss":                    # Trial-Boss (Baulur, Khaolak)
-        b = boss_of(m)
-        if b and b.get("x") and b.get("pid"):
-            out.append({"player_id": b["pid"], "mail_id": b["id"], "opp": "boss", "t": _iso(b["t"]),
-                        "server_id": c.get("GsId") or m.get("serverId"), "map_role": "gsmp",
-                        "x": b["x"], "y": b["y"], "cx": None, "cy": None, "kind": "boss",
-                        "npc_btype": None, "npc_type": c.get("npcType") if isinstance(c.get("npcType"), int) else None,
-                        "lvl": b.get("lvl") or None, "won": 1, "name": str(b.get("n") or "")[:40]})
-    return out
+            bt = en.get("NpcBType") if isinstance(en.get("NpcBType"), int) else None
+            pvp = isinstance(en.get("PId"), int) and en.get("PId") > 0
+            if bt == 1 and grp <= 1 and not pvp:            # Barbar allein -> Tagessumme
+                k = a.get("Kill") or {}
+                try:
+                    init = float(k.get("InitMax") or 0)
+                    gone = float(k.get("Death") or 0) + float(k.get("BadHurt") or 0) + float(k.get("Hurt") or 0)
+                except (TypeError, ValueError):
+                    init, gone = 0, 0
+                if str(pid) in ids and init and gone >= init * 0.999:
+                    ts = _epoch_any(bts)
+                    if ts:
+                        barbs.append((pid, time.strftime("%Y-%m-%d", time.localtime(ts)), "%s|%s" % (mid, oid),
+                                      en.get("HLv") if isinstance(en.get("HLv"), int) else 0, items))
+                continue
+            add(pid, "npc", None, "b%s" % oid, items, bts, bt, en.get("HLv"))
+    elif m.get("type") == "System" and isinstance(body, dict) and body.get("subType") in (11, 29):
+        # Belohnungs-Mails: subType 11 = Barbarenfestung zerstoert, subType 29 + subParam 11 = Kahar besiegt
+        st, sp = body.get("subType"), body.get("subParam")
+        ev = "FortReward" if st == 11 else ("KaharReward" if sp == 11 or "Kahar" in str(body.get("subTitle") or "") else None)
+        if ev:
+            items = []
+            for att in (m.get("attachments") or {}).values():
+                if isinstance(att, dict):
+                    items += _loot_items(att.get("loot"))
+            add(_mail_pid(m), "event", ev, "m", items, t, 2 if st == 11 else 41, None)
+    elif isinstance(c, dict) and isinstance(c.get("infos"), dict):        # z. B. Baulur / Khaolak (BarCanyonKillBoss), Raid-Boss
+        for k, inf in c["infos"].items():
+            if isinstance(inf, dict):
+                items = _loot_items(inf.get("loots")) + _loot_items(inf.get("extLoots"))
+                add(inf.get("playerId"), "event", c.get("EventName") or c.get("title") or m.get("type"), "e%s" % k, items, t, None, None)
+    return rows, barbs
+
+
+def _epoch_any(v):
+    if isinstance(v, (int, float)):
+        return v / 1e6 if v > 1e14 else (v / 1e3 if v > 1e11 else v)
+    return None
 
 
 def boss_sum(ids, since_ts):
@@ -1304,6 +1384,10 @@ class Scanner:
         self.bosses = {}      # Trial-Bosse: id -> boss_of()
         self.heat_done = set()   # Mails, deren Heatmap-Punkte schon auf der Website sind ("ordner|nr")
         self.heat_ver = 0
+        self.loot_done = set()   # Mails, deren Beute schon hochgeladen ist
+        self.loot_ver = 0
+        self.barb_loot = {}      # Barbaren-Beute je Tag: {pid: {tag: {"loot": {"typ_id": [menge<41, anzahl<41, menge>=41, anzahl>=41]}, "ids": [...]}}}
+        self.loot_stat = {"rows": 0, "days": 0, "last": 0}
         self.uploaded = set()
         self.status = ""
         self.last_new = None
@@ -1327,6 +1411,12 @@ class Scanner:
                 self.gather = d.get("gather", {})
                 self.bosses = d.get("bosses", {})
                 self.heat_ver = int(d.get("heat_ver") or 0)
+                self.loot_ver = int(d.get("loot_ver") or 0)
+                self.barb_loot = d.get("barb_loot") or {}
+                self.loot_stat = d.get("loot_stat") or self.loot_stat
+                for g, nums in (d.get("loot_done") or {}).items():
+                    for n in nums:
+                        self.loot_done.add(g + "|Persistent.Mail." + n)
                 for g, nums in (d.get("heat_done") or {}).items():
                     for n in nums:
                         self.heat_done.add(g + "|Persistent.Mail." + n)
@@ -1467,7 +1557,12 @@ class Scanner:
             for k in self.heat_done:
                 g, _, n = k.partition("|")
                 hd.setdefault(g, []).append(n[16:] if n.startswith("Persistent.Mail.") else n)
-            d = {"v": CACHE_VER, "seen2": seen2, "heat_done": hd, "heat_ver": self.heat_ver, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather,
+            ld = {}
+            for k in self.loot_done:
+                g, _, n = k.partition("|")
+                ld.setdefault(g, []).append(n[16:] if n.startswith("Persistent.Mail.") else n)
+            d = {"v": CACHE_VER, "seen2": seen2, "heat_done": hd, "heat_ver": self.heat_ver,
+                 "loot_done": ld, "loot_ver": self.loot_ver, "barb_loot": self.barb_loot, "loot_stat": self.loot_stat, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather,
                  "gather_days": self.gather_days, "bosses": self.bosses, "active": list(self.active), "deleted": sorted(self.deleted)[-500:], "owners": self.owners,
                  "uploaded": sorted(self.uploaded)}
         try:
@@ -1489,6 +1584,8 @@ class Scanner:
                 del self.seen[k]
             for k in [k for k in self.heat_done if k.startswith(pre) and k[len(pre):] not in names]:
                 self.heat_done.discard(k)
+            for k in [k for k in self.loot_done if k.startswith(pre) and k[len(pre):] not in names]:
+                self.loot_done.discard(k)
         if gone:
             self.dirty = True
 
@@ -1677,6 +1774,14 @@ class Scanner:
                         self.heat_ver = HEAT_VER; self.dirty = True
                         log("heatmap: alles neu einlesen (v%d)" % HEAT_VER)
                     n, left = self.heat_once()
+                    if self.app.cfg.get("loot_up", True):    # Beute (rok_loot + Barbaren-Tagessummen)
+                        if self.loot_ver != LOOT_VER:
+                            with self.lock:
+                                self.loot_done.clear()
+                            self.loot_ver = LOOT_VER; self.dirty = True
+                            log("beute: alles neu einlesen (v%d)" % LOOT_VER)
+                        l2 = self.loot_once()
+                        left = left or l2
                     fail = 0
                     if left:
                         wait = 3                             # beim grossen Nachholen zuegig weiter
@@ -1727,6 +1832,65 @@ class Scanner:
         if pts:
             log("heatmap: %d Punkte aus %d Mails (noch %d)" % (len(pts), len(batch), self.heat_left))
         return len(pts), self.heat_left
+
+    def loot_once(self, max_files=400):
+        """Beute aus neuen (oder beim ersten Start: allen) Mails hochladen. Gibt die Zahl der noch offenen Mails zurueck."""
+        ids = {str(x["governor_id"]) for x in self.app.cfg.get("links", []) if x.get("status") == "ok" or x.get("kind") == "pilot"}
+        if not ids:
+            return 0
+        folders = [g for g in self.app.cfg["game_folders"] + mumu_folders(self.app.cfg) if os.path.isdir(os.path.join(g, "save", "mailcache"))]
+        todo = []
+        for g in folders:
+            try:
+                for e in os.scandir(os.path.join(g, "save", "mailcache")):
+                    if e.name.startswith("Persistent.Mail.") and (g + "|" + e.name) not in self.loot_done:
+                        todo.append((g + "|" + e.name, e.path))
+            except OSError:
+                continue
+        self.loot_left = len(todo)
+        if not todo:
+            return 0
+        batch, rows, keys, changed = todo[:max_files], [], [], set()
+        for i, (key, path) in enumerate(batch):
+            if i % 25 == 0:
+                time.sleep(0.01)
+            keys.append(key)
+            try:
+                with open(path, "rb") as f:
+                    raw = f.read()
+                if b"oot" not in raw:                        # loot / Loot / loots kommt nicht vor -> keine Beute
+                    continue
+                r, barbs = loot_of(read_mail_bytes(raw), ids)
+                rows.extend(r)
+                with self.lock:
+                    for pid, day, bid, lv, items in barbs:
+                        D = self.barb_loot.setdefault(str(pid), {}).setdefault(day, {"loot": {}, "ids": []})
+                        if bid in D["ids"]:
+                            continue                         # schon gezaehlt (Mail neu eingelesen)
+                        D["ids"].append(bid)
+                        j = 2 if (lv or 0) >= 41 else 0     # Level ab 41 = KvK-Barbaren
+                        for typ, iid, val in items:
+                            e = D["loot"].setdefault("%s_%s" % (typ, iid), [0, 0, 0, 0])
+                            e[j] += val or 0
+                            e[j + 1] += 1
+                        changed.add((str(pid), day))
+            except Exception as e:
+                log("beute lesen %s: %s" % (key, e))
+        barb = [{"player_id": int(pid), "day": day, "loot": self.barb_loot[pid][day]["loot"]} for pid, day in sorted(changed)]
+        for i in range(0, max(len(rows), len(barb)), 500):
+            if rows[i:i + 500] or barb[i:i + 500]:
+                self.app.api("loot", {"loot": rows[i:i + 500], "barb": barb[i:i + 500]})
+                time.sleep(0.5)
+        with self.lock:
+            self.loot_done.update(keys)
+        self.dirty = True
+        st = self.loot_stat
+        st["rows"] = st.get("rows", 0) + len(rows); st["days"] = st.get("days", 0) + len(barb)
+        if rows or barb:
+            st["last"] = time.time()
+            log("beute: %d Zeilen, %d Barbaren-Tage aus %d Mails (noch %d)" % (len(rows), len(barb), len(batch), len(todo) - len(batch)))
+        self.loot_left = len(todo) - len(batch)
+        return self.loot_left
 
     def heat_archive(self, ids):
         """Zusaetzlich: Archiv-Ordner (z. B. Uploader-Archiv oder ein gezippter mailcache von einem Freund).
@@ -4853,6 +5017,11 @@ class App:
                 lines.append("🗺  " + T("h_heat", n=hl))
             elif getattr(self.scanner, "heat_arch", None):
                 lines.append("🗺  " + T("h_heat_arch", f=self.scanner.heat_arch))
+            if self.cfg.get("loot_up", True):                # Beute-Zaehler (zum Pruefen, ob Beute ankommt)
+                ls = self.scanner.loot_stat
+                lines.append("🎁  " + T("h_loot", r=ls.get("rows", 0), d=ls.get("days", 0),
+                                         t=self.ago(ls["last"]) if ls.get("last") else "–")
+                             + (("  ·  " + T("h_loot_left", n=self.scanner.loot_left)) if getattr(self.scanner, "loot_left", 0) else ""))
             if getattr(self, "up_err", None) and time.time() < max(getattr(self.scanner, "_up_wait", 0), 0):
                 lines.append("⚠  " + T("h_up_err", e=str(self.up_err)[:80]))
             txt = "\n".join(lines)
@@ -7008,9 +7177,17 @@ class App:
             if messagebox.askyesno("Wiz fan Club", T("heat_resend_q")):
                 with self.scanner.lock:
                     self.scanner.heat_done.clear()
+                    self.scanner.loot_done.clear()                 # Beute auch neu (Barbaren-Tage werden nicht doppelt gezaehlt)
                 self.cfg["heat_arch_done"] = {}; save_cfg(self.cfg); self.scanner.dirty = True; self.render()
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
         Btn(r, "📁 " + T("heat_add"), add_arch, small=True).pack(side="left")
+        # Beute hochladen (rok_loot + Barbaren-Tagessummen)
+        ls = self.scanner.loot_stat
+        vl = tk.BooleanVar(value=self.cfg.get("loot_up", True))
+        Toggle(c, T("loot_on"), vl, lambda: (self.cfg.__setitem__("loot_up", vl.get()), save_cfg(self.cfg))).pack(anchor="w", pady=(px(10), 0))
+        tk.Label(c, text=T("h_loot", r=ls.get("rows", 0), d=ls.get("days", 0), t=self.ago(ls["last"]) if ls.get("last") else "–"),
+                 bg=C["card"], fg=C["text"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(2), 0))
+        tk.Label(c, text=T("loot_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w")
         Btn(r, "↻ " + T("heat_resend"), resend, "ghost", small=True).pack(side="left", padx=(px(6), 0))
 
         o, c = card(body, "🧹 " + T("cache_title")); o.pack(fill="x", pady=(px(14), 0))
