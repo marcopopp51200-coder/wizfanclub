@@ -16,6 +16,7 @@
 //    GET  stats   ?since=<unix>&pvp=1&pilot=0  -> Summen wie in My Data (fuers Overlay)
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
 //    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
+//    POST loot    {loot, barb}        -> Beute (rok_loot) + Barbaren-Tagessummen (rok_barb_daily, Marsch *, src app)
 //
 // Benoetigt in Vercel → Settings → Environment Variables: SUPABASE_SERVICE_ROLE_KEY (optional SUPABASE_URL)
 
@@ -268,19 +269,52 @@ module.exports = async (req, res) => {
       if (ok2.some((r) => r.is_pvp)) await liveKp(u.id).catch(() => {});   // Kill Points im Leaderboard automatisch mitziehen (höchstens alle 10 min)
       return res.json({ ok: true, saved: ok2.length, piloted: ok2.filter((r) => r.pilot_user).length, skipped: rows.length - ok2.length });
     }
-    if (action === 'heat') {                                    // 🗺️ feste Heatmap-Punkte (rok_heat_points): nur Ort, Karte, Zeit – wird nie aufgeräumt
+    if (action === 'heat') {                                    // 🗺️ feste Heatmap-Punkte (rok_heat_points) – gleiches Format wie Uploader v34, wird nie aufgeräumt
       const pts = Array.isArray(body.points) ? body.points.slice(0, 1000) : [];
-      const int = (v, lo, hi) => { if (v === null || v === undefined || v === '') return null; const n = Math.round(+v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
-      const ok = pts.filter((p) => p && +p.player_id > 0 && p.mail_id && p.t && !Number.isNaN(Date.parse(p.t))).map((p) => ({
-        player_id: +p.player_id, mail_id: String(p.mail_id).slice(0, 40), opp: String(p.opp ?? '').slice(0, 40), t: String(p.t).slice(0, 30),
+      const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v)) ? null : +v;
+      const int = (v, lo, hi) => { const n = num(v); return n == null ? null : Math.max(lo, Math.min(hi, Math.round(n))); };
+      const ok = pts.filter((p) => p && +p.player_id > 0 && p.mail_id && p.t && !Number.isNaN(Date.parse(p.t)) && num(p.x) != null && num(p.y) != null).map((p) => ({
+        mail_id: String(p.mail_id).slice(0, 40), opp: String(p.opp ?? '').slice(0, 40), player_id: +p.player_id, t: String(p.t).slice(0, 30),
         server_id: int(p.server_id, 0, 2e9), map_role: p.map_role ? String(p.map_role).slice(0, 16) : null,
-        x: int(p.x, -1000, 30000), y: int(p.y, -1000, 30000), cx: int(p.cx, -1000, 30000), cy: int(p.cy, -1000, 30000),
-        kind: ['pvp', 'npc', 'boss'].includes(p.kind) ? p.kind : 'npc', npc_btype: int(p.npc_btype, 0, 32767), npc_type: int(p.npc_type, 0, 2e9),
-        lvl: int(p.lvl, 0, 32767), won: p.won ? 1 : 0, name: p.name ? String(p.name).slice(0, 40) : null,
-      })).filter((p) => p.x != null && p.y != null);
+        x: num(p.x), y: num(p.y), cx: num(p.cx), cy: num(p.cy), kind: int(p.kind, 0, 2e9) || 0, lv: int(p.lv, 0, 32767), grp: int(p.grp, 0, 32767), pvp: !!p.pvp,
+      }));
       // ignore-duplicates: ein Punkt, der schon da ist, bleibt wie er ist (mehrfach senden schadet nicht)
-      if (ok.length) await rest('POST', 'rok_heat_points?on_conflict=player_id,mail_id,opp', ok, 'resolution=ignore-duplicates,return=minimal');
+      if (ok.length) await rest('POST', 'rok_heat_points?on_conflict=mail_id,opp', ok, 'resolution=ignore-duplicates,return=minimal');
       return res.json({ ok: true, saved: ok.length, skipped: pts.length - ok.length });
+    }
+    if (action === 'loot') {                                    // 🎁 Beute aus der App – wie Uploader v34: rok_loot + Barbaren-Tagessummen (rok_barb_daily, Marsch „*“, src „app“)
+      const LK = (await links(u.id)) || [];
+      const mine = new Map(LK.filter((x) => x.status === 'ok' || x.kind === 'pilot').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
+      const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v)) ? null : +v;
+      const int = (v) => { const n = num(v); return n == null ? null : Math.round(n); };
+      let L = (Array.isArray(body.loot) ? body.loot.slice(0, 2000) : []).filter((r) => r && r.mail_id && r.idx != null && mine.has(String(r.player_id))).map((r) => ({
+        account: String(mine.get(String(r.player_id))).slice(0, 60), mail_id: String(r.mail_id).slice(0, 40), idx: String(r.idx).slice(0, 40), player_id: +r.player_id,
+        got_at: r.got_at && !Number.isNaN(Date.parse(r.got_at)) ? String(r.got_at).slice(0, 30) : null, source: r.source ? String(r.source).slice(0, 20) : null,
+        event_name: r.event_name ? String(r.event_name).slice(0, 60) : null, item_type: int(r.item_type), item_id: int(r.item_id), amount: int(r.amount) || 0,
+        npc_btype: int(r.npc_btype), npc_level: int(r.npc_level),
+      }));
+      // Mail schon da (z. B. vom Python-Uploader mit anderem Account-Namen)? Dann nicht noch einmal speichern -> nichts doppelt
+      const mids = [...new Set(L.map((r) => r.mail_id))].filter((m) => /^[\w-]+$/.test(m));
+      for (let i = 0; i < mids.length; i += 150) {
+        const have = (await rest('GET', `rok_loot?select=mail_id,account&mail_id=in.(${mids.slice(i, i + 150).join(',')})`)) || [];
+        const other = new Set(have.filter((h) => !L.some((r) => r.mail_id === h.mail_id && r.account === h.account)).map((h) => h.mail_id));
+        if (other.size) L = L.filter((r) => !other.has(r.mail_id));
+      }
+      const day = /^\d{4}-\d{2}-\d{2}$/;
+      let B = (Array.isArray(body.barb) ? body.barb.slice(0, 1000) : []).filter((r) => r && mine.has(String(r.player_id)) && day.test(String(r.day)) && r.loot && typeof r.loot === 'object').map((r) => {
+        const loot = {}; for (const [k, v] of Object.entries(r.loot).slice(0, 300)) if (/^-?\d+_-?\d+$/.test(k) && Array.isArray(v)) loot[k] = v.slice(0, 4).map((x) => int(x) || 0);
+        return { player_id: +r.player_id, day: String(r.day), march: '*', src: 'app', account: null, hero1: null, hero2: null, n: 0, chains: [], wounded: 0, severe: 0, dead: 0, loot, updated_at: new Date().toISOString() };
+      });
+      // Tag hat schon eine Beute-Summe vom Python-Uploader (src „up“)? Dann gilt die – App-Zeile nicht speichern
+      if (B.length) {
+        const pids = [...new Set(B.map((r) => r.player_id))], days = [...new Set(B.map((r) => r.day))];
+        const up = (await rest('GET', `rok_barb_daily?select=player_id,day&march=eq.*&src=eq.up&player_id=in.(${pids.join(',')})&day=in.(${days.join(',')})`)) || [];
+        const hasUp = new Set(up.map((x) => x.player_id + '|' + x.day));
+        B = B.filter((r) => !hasUp.has(r.player_id + '|' + r.day));
+      }
+      if (L.length) await rest('POST', 'rok_loot?on_conflict=account,mail_id,idx', L, 'resolution=merge-duplicates,return=minimal');
+      if (B.length) await rest('POST', 'rok_barb_daily?on_conflict=player_id,day,march,src', B, 'resolution=merge-duplicates,return=minimal');
+      return res.json({ ok: true, loot: L.length, barb_days: B.length });
     }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {
