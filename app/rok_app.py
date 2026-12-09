@@ -5975,7 +5975,8 @@ class App:
                 gh[k] = gems_total(ids, since)
         self._goal_have = gh
         ln = next((x for x in self.cfg.get("links", []) if act and str(x["governor_id"]) == str(act)), None)
-        if ln and ln.get("kind") == "pilot":                  # gerade pilotierter Account (z. B. Saif): Bilanz heute
+        has_main = any(x.get("kind") == "main" for x in self.cfg.get("links", []))
+        if (ln and ln.get("kind") == "pilot") or (not ln and act and has_main and not self.is_farm(act)):   # gerade pilotierter Account (z. B. Saif, Dane): Main ist gebunden, andere ID am PC = Pilot -> Bilanz heute
             self._pilot = (self.acc_name(str(act)), kp_since(bs, {act}, day), acc_since(bs, {act}, day))
         else:
             self._pilot = None
