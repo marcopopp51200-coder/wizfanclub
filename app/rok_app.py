@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.7"
+APP_VERSION = "1.7.1"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -2021,7 +2021,7 @@ class Scanner:
             time.sleep(wait)
 
     def heat_once(self, max_files=400):
-        ids = {str(x["governor_id"]) for x in self.app.cfg.get("links", [])}
+        ids = self.up_ids()
         if not ids:
             return 0, 0
         folders = [g for g in self.app.cfg["game_folders"] + mumu_folders(self.app.cfg) if os.path.isdir(os.path.join(g, "save", "mailcache"))]
@@ -2169,7 +2169,7 @@ class Scanner:
 
     def loot_once(self, max_files=400):
         """Beute aus neuen (oder beim ersten Start: allen) Mails hochladen. Gibt die Zahl der noch offenen Mails zurueck."""
-        ids = {str(x["governor_id"]) for x in self.app.cfg.get("links", []) if x.get("status") == "ok" or x.get("kind") == "pilot"}
+        ids = self.up_ids()
         if not ids:
             return 0
         folders = [g for g in self.app.cfg["game_folders"] + mumu_folders(self.app.cfg) if os.path.isdir(os.path.join(g, "save", "mailcache"))]
@@ -2312,10 +2312,22 @@ class Scanner:
             time.sleep(timeout)
 
     # ---------- Hochladen ueber die Website-API (fuer Freunde) ----------
+    def up_ids(self):
+        """Welche Accounts hochgeladen werden (12/2026): alle gebundenen IDs + JEDER Account, der an diesem PC gespielt wird
+        (PC-Client-Mails, z. B. Saif oder Dane beim Pilotieren). Ohne eigene Bindung nichts. MuMu-Farmen nur, wenn gebunden.
+        Ob ein Kampf als „gepilotet“ zählt, entscheidet die Website: alles, was nicht dein Main/Zweitaccount ist."""
+        links = self.app.cfg.get("links", [])
+        ids = {str(x["governor_id"]) for x in links if x.get("status", "ok") == "ok" or x.get("kind") == "pilot"}
+        if not ids:
+            return ids
+        with self.lock:
+            ids |= {str(p) for p, o in self.owners.items() if p and not o.get("farm")}
+        return ids
+
     def upload_new(self):
         if UP is None:
             return
-        ids = {str(x["governor_id"]) for x in self.app.cfg.get("links", []) if x.get("status", "ok") == "ok"}
+        ids = self.up_ids()
         if not ids:
             return
         cutoff = time.time() - 86400 * max(1, int(self.app.cfg.get("upload_days") or 14))
