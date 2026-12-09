@@ -253,11 +253,13 @@ module.exports = async (req, res) => {
         .map((r) => ({ ...r, account: mine.get(String(r.player_id)) || String(r.account || r.self_name || r.player_id).slice(0, 60) }));
       // 🕹️ Pilot: Kämpfe eines als „pilot“ gebundenen Accounts bekommen den Piloten (Profil-ID + Name) dazu.
       // Die Kämpfe zählen beim gesteuerten Account (player_id); pilot_gov zeigt, wer gesteuert hat.
-      const pl = LK.filter((x) => x.kind === 'pilot').map((x) => String(x.governor_id));
-      let me = null; if (pl.length) { try { me = ((await rest('GET', `leaderboard?user_id=eq.${u.id}&select=username,governor_id`)) || [])[0] || null; } catch { me = null; } }
+      // 12/2026: Die App ist an deinen Main gebunden → JEDER andere Account, der an diesem PC gespielt wird, gilt automatisch als gepilotet
+      // (kein „Ich pilotiere ihn“ mehr nötig). Nicht als Pilot zählen: dein Profil-Main + alles, was du als Main/Zweitaccount gebunden hast.
+      let me = null; try { me = ((await rest('GET', `leaderboard?user_id=eq.${u.id}&select=username,governor_id`)) || [])[0] || null; } catch { me = null; }
       const pGov = me ? gidOf(me.governor_id) : null, pName = me ? String(me.username || '').slice(0, 40) : null;
-      const isP = (r) => pl.includes(String(r.player_id));
-      const rowsP = ok.map((r) => isP(r) ? { ...r, pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: !pend.has(String(r.player_id)) } : r);
+      const own = new Set(LK.filter((x) => x.kind !== 'pilot').map((x) => String(x.governor_id))); if (pGov) own.add(String(pGov));
+      const isP = (r) => own.size > 0 && !own.has(String(r.player_id));   // ohne eigenen Main nichts als Pilot markieren
+      const rowsP = ok.map((r) => isP(r) ? { ...r, pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: true } : r);
       // ignore-duplicates: hat dein PC-Uploader den Kampf schon gespeichert, bleibt seine Zeile unveraendert (kein Doppelt, kein Ueberschreiben)
       // fehlt in Supabase eine neue Spalte (SQL noch nicht ausgeführt), wird sie weggelassen statt dass der Upload scheitert
       const put = async (arr) => { let cur = arr; for (let i = 0; i < 6; i++) { try { await rest('POST', 'rok_battles?on_conflict=mail_id,opponent_id', cur, 'resolution=ignore-duplicates,return=minimal'); return; }
@@ -267,8 +269,8 @@ module.exports = async (req, res) => {
       if (rowsP.length) { const G = new Map(); rowsP.forEach((r) => { const k = Object.keys(r).sort().join(','); (G.get(k) || G.set(k, []).get(k)).push(r); }); for (const arr of G.values()) await put(arr); }
       // schon vorhandene Zeilen (z. B. vom Uploader des Besitzers) nachträglich als gepilotet markieren
       const byAcc = new Map(); rowsP.filter((r) => r.pilot_user).forEach((r) => { const k = String(r.player_id); if (!byAcc.has(k)) byAcc.set(k, new Set()); byAcc.get(k).add(String(r.mail_id)); });
-      for (const [pid, ms] of byAcc) { if (pend.has(pid)) continue; const ids = [...ms].filter((m) => /^[\w-]+$/.test(m)).slice(0, 150);
-        if (ids.length) await rest('PATCH', `rok_battles?player_id=eq.${+pid}&mail_id=in.(${ids.join(',')})&pilot_user=is.null`, { pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: !pend.has(pid) }).catch(() => {}); }
+      for (const [pid, ms] of byAcc) { const ids = [...ms].filter((m) => /^[\w-]+$/.test(m));
+        for (let i = 0; i < ids.length; i += 150) await rest('PATCH', `rok_battles?player_id=eq.${+pid}&mail_id=in.(${ids.slice(i, i + 150).join(',')})&pilot_user=is.null`, { pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: true }).catch(() => {}); }
       const ok2 = rowsP;
       if (ok2.some((r) => r.is_pvp)) await liveKp(u.id).catch(() => {});   // Kill Points im Leaderboard automatisch mitziehen (höchstens alle 10 min)
       return res.json({ ok: true, saved: ok2.length, piloted: ok2.filter((r) => r.pilot_user).length, skipped: rows.length - ok2.length });
@@ -291,8 +293,9 @@ module.exports = async (req, res) => {
       const mine = new Map(LK.filter((x) => x.status === 'ok' || x.kind === 'pilot').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
       const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v)) ? null : +v;
       const int = (v) => { const n = num(v); return n == null ? null : Math.round(n); };
-      let L = (Array.isArray(body.loot) ? body.loot.slice(0, 2000) : []).filter((r) => r && r.mail_id && r.idx != null && mine.has(String(r.player_id))).map((r) => ({
-        account: String(mine.get(String(r.player_id))).slice(0, 60), mail_id: String(r.mail_id).slice(0, 40), idx: String(r.idx).slice(0, 40), player_id: +r.player_id,
+      // wie bei den Kämpfen: Beute von JEDEM Account speichern, der an diesem PC gespielt wird (auch gepilotete, z. B. Saif / Dane)
+      let L = (Array.isArray(body.loot) ? body.loot.slice(0, 2000) : []).filter((r) => r && r.mail_id && r.idx != null && +r.player_id > 0).map((r) => ({
+        account: String(mine.get(String(r.player_id)) || r.account || r.player_id).slice(0, 60), mail_id: String(r.mail_id).slice(0, 40), idx: String(r.idx).slice(0, 40), player_id: +r.player_id,
         got_at: r.got_at && !Number.isNaN(Date.parse(r.got_at)) ? String(r.got_at).slice(0, 30) : null, source: r.source ? String(r.source).slice(0, 20) : null,
         event_name: r.event_name ? String(r.event_name).slice(0, 60) : null, item_type: int(r.item_type), item_id: int(r.item_id), amount: int(r.amount) || 0,
         npc_btype: int(r.npc_btype), npc_level: int(r.npc_level),
@@ -305,7 +308,7 @@ module.exports = async (req, res) => {
         if (other.size) L = L.filter((r) => !other.has(r.mail_id));
       }
       const day = /^\d{4}-\d{2}-\d{2}$/;
-      let B = (Array.isArray(body.barb) ? body.barb.slice(0, 1000) : []).filter((r) => r && mine.has(String(r.player_id)) && day.test(String(r.day)) && r.loot && typeof r.loot === 'object').map((r) => {
+      let B = (Array.isArray(body.barb) ? body.barb.slice(0, 1000) : []).filter((r) => r && +r.player_id > 0 && day.test(String(r.day)) && r.loot && typeof r.loot === 'object').map((r) => {
         const loot = {}; for (const [k, v] of Object.entries(r.loot).slice(0, 300)) if (/^-?\d+_-?\d+$/.test(k) && Array.isArray(v)) loot[k] = v.slice(0, 4).map((x) => int(x) || 0);
         return { player_id: +r.player_id, day: String(r.day), march: '*', src: 'app', account: null, hero1: null, hero2: null, n: 0, chains: [], wounded: 0, severe: 0, dead: 0, loot, updated_at: new Date().toISOString() };
       });
