@@ -17,8 +17,12 @@
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
 //    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
 //    POST loot    {loot, barb}        -> Beute (rok_loot) + Barbaren-Tagessummen (rok_barb_daily, Marsch *, src app)
+//    POST mention {key, text, norm, x, y}  -> Name im Marker? Einmal (egal wie viele Apps ihn sehen) in Discord posten + Person markieren
+//    GET  mention_me                  -> eigene Discord-Einstellung
+//    POST mention_reg {on, discord_id, name} -> „Ich wurde erwähnt → Discord“ an/aus (nur Main-Name in normalen Buchstaben)
 //
 // Benoetigt in Vercel → Settings → Environment Variables: SUPABASE_SERVICE_ROLE_KEY (optional SUPABASE_URL)
+// Für Discord-Erwähnungen zusätzlich: DISCORD_WEBHOOK_MENTION (Webhook-URL des gewünschten Kanals)
 
 const crypto = require('crypto');
 
@@ -315,6 +319,40 @@ module.exports = async (req, res) => {
       if (L.length) await rest('POST', 'rok_loot?on_conflict=account,mail_id,idx', L, 'resolution=merge-duplicates,return=minimal');
       if (B.length) await rest('POST', 'rok_barb_daily?on_conflict=player_id,day,march,src', B, 'resolution=merge-duplicates,return=minimal');
       return res.json({ ok: true, loot: L.length, barb_days: B.length });
+    }
+    // ---------- 📣 Discord: Name im Marker ----------
+    const plain = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/ı/g, 'i').replace(/ʀ/g, 'r').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+    if (action === 'mention_me') {
+      const r = ((await rest('GET', `discord_names?user_id=eq.${u.id}&select=name,discord_id,on_off`)) || [])[0] || null;
+      return res.json({ ok: true, reg: r });
+    }
+    if (action === 'mention_reg') {
+      const name = plain(body.name).slice(0, 30), did = String(body.discord_id || '').replace(/\D/g, '').slice(0, 25);
+      if (body.on && (name.length < 3 || did.length < 15)) return res.status(400).json({ error: 'Name (mind. 3 Buchstaben) und Discord-ID (Zahl) nötig.' });
+      await rest('POST', 'discord_names?on_conflict=user_id', [{ user_id: u.id, name, discord_id: did || null, on_off: !!body.on, updated_at: now() }], 'resolution=merge-duplicates,return=minimal');
+      return res.json({ ok: true });
+    }
+    if (action === 'mention') {
+      const key = String(body.key || '').replace(/[^\w.|:-]/g, '').slice(0, 120);
+      const norm = String(body.norm || plain(body.text)).replace(/[^a-z0-9]/g, '').slice(0, 300);
+      if (!key || !norm) return res.json({ ok: true, hit: 0 });
+      // Namen aller, die „Ich wurde erwähnt → Discord“ an haben (kurz zwischengespeichert)
+      const NC = globalThis.__wfcNames || (globalThis.__wfcNames = { t: 0, d: [] });
+      if (Date.now() - NC.t > 120000) { NC.d = (await rest('GET', 'discord_names?on_off=eq.true&select=name,discord_id')) || []; NC.t = Date.now(); }
+      const hits = NC.d.filter((x) => x.name && x.name.length >= 3 && x.discord_id && norm.includes(x.name));
+      if (!hits.length) return res.json({ ok: true, hit: 0 });
+      // nur EINMAL posten, egal wie viele Apps denselben Marker sehen: Schlüssel = Marker (Ort + Text + 5-Min.-Fenster)
+      const ins = await rest('POST', 'discord_mentions?on_conflict=key', [{ key, names: hits.map((h) => h.name).join(','), at: now() }], 'resolution=ignore-duplicates,return=representation');
+      if (!Array.isArray(ins) || !ins.length) return res.json({ ok: true, hit: hits.length, dup: true });
+      const hook = process.env.DISCORD_WEBHOOK_MENTION || '';
+      if (!hook) return res.json({ ok: true, hit: hits.length, nohook: true });
+      const txt = String(body.text || '').replace(/[@`]/g, '').slice(0, 150);
+      const xy = Number.isFinite(+body.x) && Number.isFinite(+body.y) ? ` · X ${Math.round(+body.x)} Y ${Math.round(+body.y)}` : '';
+      const ids = [...new Set(hits.map((h) => String(h.discord_id)))];
+      await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: `📣 ${ids.map((i) => `<@${i}>`).join(' ')} – du wurdest im Marker erwähnt: „${txt}“${xy}`, allowed_mentions: { users: ids } }) }).catch(() => {});
+      return res.json({ ok: true, hit: hits.length, posted: true });
     }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {
