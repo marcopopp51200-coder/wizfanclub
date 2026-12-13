@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.7.1"
+APP_VERSION = "1.8"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -278,10 +278,18 @@ TXT = {
 }
 METRICS = ["m_kp", "m_kp_all", "m_kp_trade", "m_loss_trade", "m_power_trade", "m_dead", "m_severe",
            "m_enemy_dead", "m_pvp", "m_kph", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_barb", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
-           "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_karuak", "m_coins"]
+           "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar"]
 M_FIGHT = ["m_kp", "m_kp_trade", "m_kp_all", "m_acclaim", "m_acc_all", "m_dead", "m_severe", "m_enemy_dead", "m_loss_trade", "m_power_trade",
            "m_kph", "m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches"]
-M_OFF = ["m_barb", "m_chain_avg", "m_ap_used", "m_ap_waste", "m_forts", "m_gems", "m_gems_all", "m_rss", "m_boss", "m_gems_boss", "m_gems_sum", "m_speed", "m_karuak", "m_coins"]
+M_OFF = ["m_barb", "m_chain_avg", "m_forts", "m_forts_all", "m_kahar", "m_boss", "m_ap_used", "m_ap_waste", "m_gems", "m_gems_all", "m_gems_boss", "m_gems_sum", "m_rss", "m_speed"]
+# Werte-Auswahl in Bereichen (besser zu erkennen): (Modus, Titel-Schluessel, Werte)
+M_GROUPS = [("fight", "mg_kp", ["m_kp", "m_kp_all", "m_kph", "m_kp_trade", "m_loss_trade", "m_power_trade"]),
+            ("fight", "mg_loss", ["m_dead", "m_severe", "m_enemy_dead"]),
+            ("fight", "mg_acc", ["m_acclaim", "m_acc_all", "m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches"]),
+            ("off", "mg_barb", ["m_barb", "m_chain_avg", "m_forts", "m_forts_all", "m_kahar", "m_boss", "m_boss_all"]),
+            ("off", "mg_ap", ["m_ap_used", "m_ap_waste"]),
+            ("off", "mg_gems", ["m_gems", "m_gems_all", "m_gems_boss", "m_gems_sum"]),
+            ("off", "mg_misc", ["m_rss", "m_speed", "m_frenzy"])]
 RANGES = ["r_session", "r_1h", "r_2h", "r_4h", "r_12h", "r_today", "r_24h", "r_2d", "r_3d", "r_4d", "r_5d", "r_6d", "r_7d", "r_14d", "r_30d", "r_since", "r_all"]
 
 
@@ -524,7 +532,8 @@ def summarize(mail):
                               (en.get("PName") or "") if pvp else "",
                               en.get("PId") if pvp else 0, en.get("HId") or 0, en.get("HId2") or 0,   # Gegner + seine 2 Kommandanten = ein Marsch
                               en.get("NpcBType") if isinstance(en.get("NpcBType"), int) else 0,          # NPC-Art (1 = Barbar, 41 = Fort ...)
-                              en.get("HLv") if (not pvp and isinstance(en.get("HLv"), int)) else 0,       # NPC-Level
+                              ((en.get("NpcType") - 100) if (not pvp and en.get("NpcBType") == 2 and isinstance(en.get("NpcType"), int) and 100 < en.get("NpcType") <= 199)
+                               else (en.get("HLv") if (not pvp and isinstance(en.get("HLv"), int)) else 0)),  # NPC-Level (Fort: aus NpcType)
                               1 if a.get("NpcKillLoot") else 0,                                          # Beute bekommen = besiegt
                               _n(own, "Cnt"), _n(opp, "Cnt"),                                            # Resttruppen (Sieg/Niederlage)
                               _n(own, "Contribute") or _n(own, "WarExploits")])                          # Acclaim (Verdienst), wie im Uploader
@@ -1070,7 +1079,7 @@ def boss_of(m):
             "x": int(float(pos.get("x") or 0) / 6), "y": int(float(pos.get("y") or 0) / 6), "gems": gems, "speed": speed, "items": items}
 
 
-HEAT_VER = 1        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Heatmap-Punkte
+HEAT_VER = 2        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Heatmap-Punkte
 
 
 def _iso(ts):
@@ -1132,7 +1141,7 @@ def heat_points(m):
 
 
 # ---------- Beute (wie Uploader v34: rok_loot + Barbaren-Tagessummen in rok_barb_daily) ----------
-LOOT_VER = 2        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Beute
+LOOT_VER = 3        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Beute
 
 
 def _loot_items(loot):
@@ -1333,6 +1342,7 @@ def _epoch_any(v):
     return None
 
 
+GEM_SRCS = ("barb", "fort", "baulur")              # Edelsteine aus Beute: nur Barbaren, Forts, Baulurs (kein Karuak/Kahar)
 GEMS_SRC = {"v": "both", "speed": "sep"}       # von der App gesetzt: Edelsteine gesamt = gather / loot / both · Speed-ups getrennt / Heal+Uni zusammen
 
 
@@ -1340,7 +1350,7 @@ def gems_total(ids, since_ts, mode=None):
     """Edelsteine gesamt je nach Einstellung: Sammeln, Beute (Barbaren, Forts, Baulurs, Kahar, Karuak …) oder beides."""
     mode = mode or GEMS_SRC["v"]
     g = gather_sum(GATHER_REF.get("d", {}), ids, since_ts).get("gems", 0) if mode in ("gather", "both") else 0
-    l = sum(loot_sum(ids, since_ts)["gems"].values()) if mode in ("loot", "both", "baulur") else 0
+    l = sum(loot_sum(ids, since_ts, GEM_SRCS)["gems"].values()) if mode in ("loot", "both", "baulur") else 0
     if mode == "baulur":
         l = loot_sum(ids, since_ts, ("baulur",))["gems"].get("baulur", 0)
     return g + l
@@ -2432,12 +2442,9 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
     bs_, ba = boss_sum(ids, since_ts), boss_sum(ids, 0)                     # Trial-Bosse (Baulur, Khaolak …)
     out["m_boss"], out["m_boss_all"] = str(bs_["n"]), str(ba["n"])
     ls_ = loot_sum(ids, since_ts)
-    out["m_gems_boss"] = fmt_num(sum(ls_["gems"].values()), lang)                # Edelsteine aus Beute (alle Quellen)
+    out["m_gems_boss"] = fmt_num(sum(v for k, v in ls_["gems"].items() if k in GEM_SRCS), lang)                # Edelsteine aus Beute (alle Quellen)
     out["m_gems_sum"] = fmt_num(gems_total(ids, since_ts), lang)
     out["m_speed"] = speed_text(ls_["sp"])
-    kr = [e for e in GATHER_REF.get("loot", {}).values() if e["src"] == "karuak" and e["t"] >= since_ts and (ids is None or e.get("pid") in ids)]
-    out["m_karuak"] = ("L%d" % max(e.get("lvl", 0) for e in kr)) if kr else "–"
-    out["m_coins"] = fmt_num(sum((e.get("it") or {}).get("2_234", 0) for e in kr), lang)
     day = datetime.combine(date.today(), datetime.min.time()).timestamp()
     out["m_frenzy"] = fmt_hm(frenzy_state(frenzy_ivs(battles, ids, day - 3600), time.time(), day)[2]) + " h"
     acc = sum(f[19] for b in battles if b["t"] >= since_ts and not b.get("arch") and (ids is None or b["pid"] in ids)
@@ -2449,9 +2456,11 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
 
 
 AP_COST = {"barb": 50, "step": 2, "min": 40, "kahar": 150}     # Barbar: 50 AP, je Folgeangriff desselben Marsches −2 bis 40 (wie Website)
-NPC_BARB, NPC_KAHAR = 1, 41
-NPC_NAMES = {1: "Barbar", 41: "Kahar", 47: "Baulur", 28: "Baulur", 29: "Baulur", 30: "Baulur", 2: "Raid-Boss", 13: "Karuak"}
-NPC_ICON = {1: "🪓", 41: "👹"}                                      # NpcBType im Bericht: 1 = Barbar (Kdt. 273), 41 = Kahar/Fort (Kdt. 272)
+NPC_BARB, NPC_KAHAR, NPC_FORT = 1, 41, 2
+# NpcBType im Bericht: 1 = Barbar, 2 = Barbarenfestung (NpcType 101–110 = Level 1–10), 41 = Kahar.
+# 28–37 = Trial-Gegner (0 AP), 9 = Event-NPC – werden (vorerst) nirgends gezaehlt.
+NPC_NAMES = {1: "Barbar", 2: "Fort", 41: "Kahar", 47: "Baulur"}
+NPC_ICON = {1: "🪓", 2: "🏯", 41: "👹"}
 
 
 def fmt_dec(v, lang, d=1):
@@ -2466,12 +2475,12 @@ def _npc_dead(f):
 def pve_ap(battles, ids, since_ts):
     """AP je Angriff (1 Bericht = 1 Angriff): Barbar 50 AP, Folgeangriffe desselben Marsches (gleiche Marsch-ID) je −2 bis 40.
     AP-Waste = AP fuer Barbaren, die NICHT gestorben sind (Anteil am Angriff). Liefert Summen + je Marsch."""
-    runs, out = {}, {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "kahar": 0, "per": {}, "outs": set()}
+    runs, out = {}, {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "kahar": 0, "forts": 0, "per": {}, "outs": set()}
     rows = []
     for b in battles:
         if (ids is not None and b["pid"] not in ids) or b.get("arch"):
             continue
-        bb = [f for f in b["fights"] if len(f) > 18 and not f[0] and f[14] in (NPC_BARB, NPC_KAHAR)]
+        bb = [f for f in b["fights"] if len(f) > 18 and not f[0] and f[14] in (NPC_BARB, NPC_KAHAR, NPC_FORT)]
         if bb:
             rows.append((b["t"], b, bb))
     rows.sort(key=lambda r: r[0])
@@ -2479,6 +2488,7 @@ def pve_ap(battles, ids, since_ts):
         rk = (b["pid"], b.get("mo") or tuple(b.get("h") or ()))
         barbs = [f for f in bb if f[14] == NPC_BARB]
         kah = [f for f in bb if f[14] == NPC_KAHAR]
+        fts = [f for f in bb if f[14] == NPC_FORT]
         cost = 0.0
         if barbs:
             i = runs.get(rk, 0); runs[rk] = i + 1          # wievielter Angriff dieses Marsches (ohne Heimkehr)
@@ -2486,7 +2496,7 @@ def pve_ap(battles, ids, since_ts):
         if t < since_ts:
             continue
         k = tuple(b.get("h") or ())
-        p = out["per"].setdefault(k, {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "rk": None, "t0": 0, "run_ap": 0.0, "next": AP_COST["barb"]})
+        p = out["per"].setdefault(k, {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "forts": 0, "rk": None, "t0": 0, "run_ap": 0.0, "next": AP_COST["barb"]})
         if barbs:
             if p["rk"] != rk:                                  # neuer Ausflug (Marsch kam heim / volle Truppen) -> AP-Zaehlung neu
                 p["rk"], p["t0"], p["run_ap"] = rk, t, 0.0
@@ -2501,6 +2511,9 @@ def pve_ap(battles, ids, since_ts):
         if kah:
             out["ap"] += AP_COST["kahar"]; p["ap"] += AP_COST["kahar"]
             out["kahar"] += sum(1 for f in kah if _npc_dead(f))
+        if fts:                                                # Fort gefallen = danach 0 Truppen (mehrere Berichte zum selben Fort zaehlen nur 1x)
+            n_ = sum(1 for f in fts if f[18] == 0 and f[6] > 0)
+            out["forts"] += n_; p["forts"] += n_
     return out
 
 
@@ -2522,7 +2535,9 @@ def npc_counts(battles, ids, since_ts, lang):
     ap = pve_ap(battles, ids, since_ts)
     F = lambda v: fmt_num(v, lang)
     ch = (ap["kills"] / ap["atk"]) if ap["atk"] else 0              # Ø Kette = getoetete Barbaren je Angriff
-    return {"m_barb": F(barb), "m_barb_hits": F(hits), "m_barb_lvl": str(mx) if mx else "–", "m_forts": F(ap["kahar"]),
+    ap_all = pve_ap(battles, ids, 0)
+    return {"m_barb": F(barb), "m_barb_hits": F(hits), "m_barb_lvl": str(mx) if mx else "–", "m_forts": F(ap["forts"]),
+            "m_forts_all": F(ap_all["forts"]), "m_kahar": F(ap["kahar"]),
             "m_ap_used": F(round(ap["ap"])), "m_ap_waste": F(round(ap["waste"])),
             "m_chain_avg": (("%.2f" % ch).replace(".", "," if lang == "de" else ".") if ch else "–"), "_barb_n": barb}
 
@@ -2534,7 +2549,7 @@ def battle_card(b):
         return None
     pvp = any(f[0] for f in fs)
     kp = sum(f[1] for f in fs)
-    own_l = sum(f[3] + f[4] for f in fs); en_l = sum(f[6] + f[7] for f in fs)
+    own_l = sum(f[3] + f[4] for f in fs); en_l = sum(f[6] + f[7] for f in fs); ekp = sum(f[2] for f in fs)
     own_rem = b["rem"] if "rem" in b else sum(f[17] for f in fs)
     en_rem = sum(f[18] for f in fs)
     if own_rem <= 0:
@@ -2546,7 +2561,7 @@ def battle_card(b):
     bt = next((f[14] for f in fs if not f[0] and f[14]), 0)
     enemy = next((f[10] for f in fs if f[10]), "") or ("" if pvp else NPC_NAMES.get(bt, "Fort"))
     lvl = next((f[15] for f in fs if f[15]), 0)
-    return {"t": b["t"], "win": win, "kp": kp, "bt": bt, "trade": (en_l / own_l) if own_l else (None if not en_l else float("inf")),
+    return {"t": b["t"], "win": win, "kp": kp, "ekp": ekp, "bt": bt, "trade": trade_of({"kp": kp, "ekp": ekp, "en": en_l, "own": own_l}),
             "h": list(b.get("h") or [0, 0]), "enemy": enemy, "pvp": pvp, "lvl": lvl, "id": b["id"], "n": sum(1 for f in fs if not (len(f) > 20 and f[20] == "sum")),
             "parts": (b.get("nrep", 1), b.get("cmax", 0)), "dead_march": own_rem <= 0, "ol": own_l, "el": en_l, "acc": sum(f[19] for f in fs if len(f) > 19), "kills": sum(f[6] + f[7] for f in fs)}
 
@@ -2731,9 +2746,9 @@ def recent_cards(battles, ids, n, pvp_only, settle=0, merge=True, now=None, per_
         if merge and c["pvp"] and c["enemy"]:
             g = next((o for o in out if o["pvp"] and o["enemy"] == c["enemy"] and abs(o["t"] - c["t"]) <= 180), None)
         if g:
-            g["kp"] += c["kp"]; g["ol"] += c["ol"]; g["el"] += c["el"]; g["acc"] += c["acc"]; g["kills"] += c["kills"]
+            g["kp"] += c["kp"]; g["ol"] += c["ol"]; g["el"] += c["el"]; g["acc"] += c["acc"]; g["kills"] += c["kills"]; g["ekp"] = g.get("ekp", 0) + c.get("ekp", 0)
             g["marches"] += 1; g["win"] = g["win"] or c["win"]
-            g["trade"] = (g["el"] / g["ol"]) if g["ol"] else (None if not g["el"] else float("inf"))
+            g["trade"] = trade_of({"kp": g["kp"], "ekp": g.get("ekp", 0), "en": g["el"], "own": g["ol"]})
             if c["h"] not in g["hs"]:
                 g["hs"].append(c["h"])
         else:
@@ -2761,7 +2776,7 @@ def march_stats(battles, ids, since_ts, last_only=False, pvp_only=True):
         if (ids is not None and b["pid"] not in ids) or b.get("arch") or not b.get("h") or not b["h"][0]:
             continue
         k = (b["h"][0], b["h"][1])
-        r = res.setdefault(k, {"kp": 0, "own": 0, "en": 0, "last": 0, "n": 0, "kills": 0, "acc": 0, "dead": 0, "sev": 0, "edead": 0, "esev": 0})
+        r = res.setdefault(k, {"kp": 0, "own": 0, "en": 0, "ekp": 0, "last": 0, "n": 0, "kills": 0, "acc": 0, "dead": 0, "sev": 0, "edead": 0, "esev": 0})
         r["last"] = max(r["last"], b["t"])
         if b["t"] < since_ts:
             continue
@@ -2771,7 +2786,7 @@ def march_stats(battles, ids, since_ts, last_only=False, pvp_only=True):
                 r["acc"] += f[19]
             if f[0]:
                 pv = True
-                r["kp"] += f[1]; r["own"] += f[3] + f[4]; r["en"] += f[6] + f[7]
+                r["kp"] += f[1]; r["own"] += f[3] + f[4]; r["en"] += f[6] + f[7]; r["ekp"] += f[2]
                 r["kills"] += f[6] + f[7]; r["dead"] += f[3]; r["sev"] += f[4]; r["edead"] += f[6]; r["esev"] += f[7]
         if pv:
             r["n"] += 1
@@ -2783,7 +2798,16 @@ def kp_since(battles, ids, since_ts):
                for f in b["fights"] if f[0])
 
 
-TRADE_FMT = {"v": "pct"}          # "pct" = 184 %  ·  "ratio" = 1,84:1 (von der App gesetzt)
+TRADE_FMT = {"v": "pct", "kind": "loss"}   # v: "pct" = 184 % · "ratio" = 1,84:1 · kind: "loss" = Verluste-Trade, "kp" = KP-Trade (wie Website)
+
+
+def trade_of(d, kind=None):
+    """Trade aus einem Werte-Dict: Verluste (Gegner tot + schwer ÷ eigene) oder KP (deine KP ÷ KP des Gegners an dir)."""
+    if (kind or TRADE_FMT.get("kind")) == "kp":
+        a, b = d.get("kp", 0) or 0, d.get("ekp", 0) or 0
+    else:
+        a, b = d.get("en", 0) or 0, d.get("own", 0) or 0
+    return (a / b) if b else (float("inf") if a else None)
 
 
 def fmt_trade(tr, mode=None):
@@ -2939,9 +2963,24 @@ TXT["de"].update({
     "dc_save": "Speichern", "dc_bad": "Discord-ID (Zahl, 17–20 Stellen) fehlt.", "dc_ok_on": "Gespeichert – du wirst markiert.", "dc_ok_off": "Gespeichert – aus.",
     "dc_how": "Discord-ID: In Discord Einstellungen → Erweitert → Entwicklermodus an, dann Rechtsklick auf deinen Namen → „Benutzer-ID kopieren“.",
     "dc_share": "Neue Marker anonym an den Server melden (damit andere markiert werden können)",
-    "lead_title": "Leadership-Nachrichten", "lead_info": "Nachrichten der Leitung (z. B. „Rally in 5 Min. am Pass 7“) erscheinen oben als Banner mit Countdown, Ton und Pop-up. Läuft der Countdown ab, blinkt der rote Rand (Overlay → Timer). Die App fragt alle 30 s nach.",
+    "lm_title": "Leadership-Nachrichten", "lm_info": "Nachrichten der Leitung (z. B. „Rally in 5 Min. am Pass 7“) erscheinen oben als Banner mit Countdown, Ton und Pop-up. Läuft der Countdown ab, blinkt der rote Rand (Overlay → Timer). Die App fragt alle 30 s nach.",
     "lead_on": "Leadership-Nachrichten anzeigen", "lead_kd": "Mein Königreich", "lead_demo_t": "Test: Rally am Pass 7", "lead_demo_b": "Alle Märsche raus – Treffpunkt X 512 Y 384",
     "lead_in": "noch {t}", "snd_g_lead": "📢 Leadership", "snd_i_lead": "Leadership-Nachricht", "pp_lead": "Leadership-Nachricht",
+    "trade_kind": "Welcher Trade", "tk_loss": "Verluste (tot + schwer)", "tk_kp": "KP-Trade (wie Website)",
+    "mg_kp": "⚔ Kill Points & Trade", "mg_loss": "☠ Verluste", "mg_acc": "★ Acclaim & Gegner", "mg_barb": "🪓 Barbaren & Forts", "mg_ap": "🧪 AP",
+    "mg_gems": "💎 Edelsteine", "mg_misc": "🌾 Sonstiges",
+    "m_forts": "Forts besiegt", "m_forts_all": "Forts gesamt", "m_kahar": "Kahar besiegt", "m_gems_all": "Edelsteine gesammelt (gesamt)",
+    "since_d": "Datum", "since_t": "Uhrzeit", "ovw_today_all": "heute {d} · gesamt {a}", "ovw_only": "nur dieser Wert",
+    "ovw_click_hint": "Kennzahl anklicken = Märsche zeigen nur diesen Wert · nochmal = alle",
+    "tab_lead": "Leadership", "sub_lead": "Flagge/Festung brennt, Schnell-Texte für Marker und Nachrichten der Leitung.",
+    "burn_moved": "Flagge/Festung brennt → Reiter Leadership", "burn_auto": "Automatisch starten",
+    "burn_auto_info": "An: Kommt ein Kampfbericht gegen ein Gebäude (Flagge/Festung) und danach sind 0 Gegner übrig, startet der Timer von selbst mit den Koordinaten aus dem Bericht.",
+    "burn_running": "Läuft gerade", "burn_since": "seit",
+    "tm_g_norm": "{n} Timer", "tm_g_gems": "{n} Gems-Timer", "tm_add": "Timer hinzufügen", "tm_add_g": "Gems-Timer hinzufügen", "tm_del_last": "Letzten entfernen",
+    "pops_pos_info": "Wo die Pop-ups erscheinen: Knopf drücken, Beispiel mit der Maus an die gewünschte Stelle ziehen, „Fertig“.",
+    "spd_info3": "Aus Barbaren, Forts, Kahar und Baulurs. Ab 1 Tag in Tagen (z. B. 2,5 d). Bau und Forschung siehst du auf der Website.",
+    "kh_n": "Kahar besiegt",
+    "gem_src_info": "Beute = Barbaren, Forts und Baulurs (aus den Kampf- und Belohnungs-Mails). Gilt auch für „Edelsteine gesamt“ im Overlay und das Edelstein-Ziel.",
     "gk_fort": "Forts", "gp_d": "Tag", "gp_3d": "3 Tage", "gp_w": "Woche", "gp_m": "Monat",
 })
 TXT["en"].update({
@@ -2981,9 +3020,24 @@ TXT["en"].update({
     "dc_save": "Save", "dc_bad": "Discord ID (number, 17–20 digits) missing.", "dc_ok_on": "Saved – you will be tagged.", "dc_ok_off": "Saved – off.",
     "dc_how": "Discord ID: in Discord Settings → Advanced → turn on Developer Mode, then right-click your name → “Copy User ID”.",
     "dc_share": "Report new markers anonymously to the server (so others can be tagged)",
-    "lead_title": "Leadership messages", "lead_info": "Messages from leadership (e.g. “Rally in 5 min at pass 7”) appear at the top as a banner with countdown, sound and pop-up. When the countdown ends the red border blinks (Overlay → Timers). The app checks every 30 s.",
+    "lm_title": "Leadership messages", "lm_info": "Messages from leadership (e.g. “Rally in 5 min at pass 7”) appear at the top as a banner with countdown, sound and pop-up. When the countdown ends the red border blinks (Overlay → Timers). The app checks every 30 s.",
     "lead_on": "Show leadership messages", "lead_kd": "My kingdom", "lead_demo_t": "Test: rally at pass 7", "lead_demo_b": "All marches out – meet at X 512 Y 384",
     "lead_in": "{t} left", "snd_g_lead": "📢 Leadership", "snd_i_lead": "Leadership message", "pp_lead": "Leadership message",
+    "trade_kind": "Which trade", "tk_loss": "Losses (dead + severe)", "tk_kp": "KP trade (like website)",
+    "mg_kp": "⚔ Kill points & trade", "mg_loss": "☠ Losses", "mg_acc": "★ Acclaim & enemies", "mg_barb": "🪓 Barbarians & forts", "mg_ap": "🧪 AP",
+    "mg_gems": "💎 Gems", "mg_misc": "🌾 Other",
+    "m_forts": "Forts defeated", "m_forts_all": "Forts total", "m_kahar": "Kahar defeated", "m_gems_all": "Gems gathered (total)",
+    "since_d": "Date", "since_t": "Time", "ovw_today_all": "today {d} · total {a}", "ovw_only": "this value only",
+    "ovw_click_hint": "Click a stat = marches show only that value · again = all",
+    "tab_lead": "Leadership", "sub_lead": "Flag/fortress burning, quick texts for markers and leadership messages.",
+    "burn_moved": "Flag/fortress burning → Leadership tab", "burn_auto": "Start automatically",
+    "burn_auto_info": "On: if a battle report against a building (flag/fortress) leaves 0 enemies, the timer starts by itself with the coordinates from the report.",
+    "burn_running": "Running now", "burn_since": "since",
+    "tm_g_norm": "{n} timers", "tm_g_gems": "{n} gem timers", "tm_add": "Add timer", "tm_add_g": "Add gem timer", "tm_del_last": "Remove last",
+    "pops_pos_info": "Where pop-ups appear: press the button, drag the example to the spot you want, “Done”.",
+    "spd_info3": "From barbarians, forts, Kahar and Baulurs. From 1 day on in days (e.g. 2.5 d). Building and research are on the website.",
+    "kh_n": "Kahar defeated",
+    "gem_src_info": "Loot = barbarians, forts and Baulurs (from battle and reward mails). Also used for “Gems total” in the overlay and the gem goal.",
     "gk_fort": "Forts", "gp_d": "Day", "gp_3d": "3 days", "gp_w": "Week", "gp_m": "Month",
 })
 # --- v1.7 Texte Ende
@@ -2995,7 +3049,7 @@ def web_vals(st, local, lang):
     v = fmt_totals(tot, st.get("first"), st.get("last"), None, "", lang)
     for k in ("m_kp_last", "m_last_enemy", "m_enemy_marches", "m_last_marches", "_marches", "_enemy",
               "m_barb", "m_barb_hits", "m_barb_lvl", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
-              "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_karuak", "m_coins"):
+              "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar"):
         v[k] = local.get(k, "–")
     v["_n"] = local.get("_n", 0)
     v["_src"] = "web"
@@ -3535,14 +3589,16 @@ class MarchTable(tk.Canvas):
     COLS_PVP = [("pair", 0), ("n", 60), ("kp", 120), ("acc", 100), ("trade", 80)]
     COLS_PVE = [("pair", 0), ("n", 70), ("barbs", 110), ("chain", 90), ("lvl", 70)]
 
-    def __init__(self, parent, app, pve=False):
-        super().__init__(parent, bg=C["bg"], highlightthickness=0, bd=0)
+    COLS_PVE = [("pair", 0), ("n", 70), ("barbs", 110), ("forts", 80), ("chain", 90), ("lvl", 70)]
+
+    def __init__(self, parent, app, pve=False, only=None):
+        super().__init__(parent, bg=C["bg"], highlightthickness=0, bd=0, height=px(120))
         self.app, self.rows, self.pve = app, [], pve
         self.COLS = self.COLS_PVE if pve else self.COLS_PVP
-        self.sort = "barbs" if pve else "kp"
-        self.bind("<Configure>", lambda e=None: self.draw())
-        self.bind("<MouseWheel>", lambda e=None: self.yview_scroll(int(-e.delta / 120) * 2, "units"))
-        self.configure(yscrollincrement=px(20))
+        if only:                                             # Kennzahl angeklickt: nur Marsch + dieser Wert
+            self.COLS = [("pair", 0), (only, 130)]
+        self.sort = only or ("barbs" if pve else "kp")
+        self.bind("<Configure>", lambda e=None: self.draw())  # waechst mit, die Seite scrollt (kein eigenes Feld)
 
     def set(self, rows):
         self.rows = rows; self.draw()
@@ -3566,7 +3622,12 @@ class MarchTable(tk.Canvas):
         rrect(self, 1, 1, W - px(8), H, px(16), fill=C["card"], outline=C["line"])
         self.create_rectangle(2, hh, W - px(9), hh + 1, fill=C["line"], outline="")
         heads = {"pair": T("mt_pair"), "n": T("mt_n") if not self.pve else T("mt_atk"), "kp": T("mt_kp"), "kills": T("mt_kills"), "acc": T("mt_acc"), "dead": T("mt_dead"),
-                 "trade": T("mt_trade"), "barbs": T("mt_barbs"), "chain": T("mt_chain"), "lvl": T("mt_lvl")}
+                 "trade": T("mt_trade"), "barbs": T("mt_barbs"), "chain": T("mt_chain"), "lvl": T("mt_lvl"), "forts": T("ovw_forts")}
+        try:
+            if int(self["height"]) != int(H + px(12)):
+                self.configure(height=int(H + px(12)))
+        except tk.TclError:
+            pass
         for (k, w), x0 in zip(self.COLS, xs):
             act = k == self.sort
             anchor, tx = ("w", x0) if k == "pair" else ("e", x0 + self._cw[k] - px(10))
@@ -3579,8 +3640,8 @@ class MarchTable(tk.Canvas):
         if not self.rows:
             self.create_text(W / 2, hh + rh / 2, text=T("march_empty"), fill=C["dim"], font=(FONT, 10))
             self.configure(scrollregion=(0, 0, W, H)); return
-        bar_k = "barbs" if self.pve else "kp"
-        mx = max((r.get(bar_k, 0) for r in self.rows), default=1) or 1
+        bar_k = self.COLS[1][0] if len(self.COLS) == 2 else ("barbs" if self.pve else "kp")
+        mx = max((r.get(bar_k, 0) or 0 for r in self.rows if bar_k != "trade"), default=1) or 1
         for i, r in enumerate(self.rows):
             y = hh + i * rh
             if i:
@@ -3591,18 +3652,18 @@ class MarchTable(tk.Canvas):
                 hero_badge(self, app, xs[0] + px(20), cy - px(12), r["k"][1], True)
             self.create_text(xs[0] + px(62), cy - px(8), text=app.hero_name(r["k"][0]) + " /", anchor="w", fill=C["text"], font=(FONT, 10, "bold"))
             self.create_text(xs[0] + px(62), cy + px(9), text=app.hero_name(r["k"][1]) if r["k"][1] else "", anchor="w", fill=C["text"], font=(FONT, 10, "bold"))
-            tr = (r["en"] / r["own"]) if r.get("own") else (float("inf") if r.get("en") else None)
+            tr = trade_of(r)
             vals = {"n": (str(r["n"]), C["text"]), "kp": (fmt_num(r.get("kp", 0), lang), C["gold"]), "kills": (fmt_num(r.get("kills", 0), lang), C["text"]),
                     "acc": (fmt_num(r.get("acc", 0), lang), "#c084fc"), "dead": (fmt_num(r.get("dead", 0), lang), C["text"]),
                     "barbs": (fmt_num(r.get("barbs", 0), lang), C["gold"]), "chain": (("%.1f" % r.get("chain", 0)).replace(".", "," if lang == "de" else "."), C["text"]),
-                    "lvl": (str(r.get("lvl") or "–"), C["text"]),
+                    "lvl": (str(r.get("lvl") or "–"), C["text"]), "forts": (fmt_num(r.get("forts", 0), lang), "#fb923c"),
                     "trade": ("∞" if tr == float("inf") else ("%.2f" % tr).replace(".", "," if lang == "de" else ".") if tr is not None else "–",
                               C["good"] if (tr is not None and tr >= 1) else C["bad"] if tr is not None else C["dim"])}
             for (k, w), x0 in zip(self.COLS[1:], xs[1:]):
                 v, col = vals[k]
                 cw = self._cw[k]
                 self.create_text(x0 + cw - px(10), cy - (px(6) if k == bar_k else 0), text=v, anchor="e", fill=col, font=(FONT, 10, "bold"))
-                if k == bar_k:                                   # kleiner Balken (Anteil am besten Marsch)
+                if k == bar_k and k != "trade":                  # kleiner Balken (Anteil am besten Marsch)
                     bw = cw - px(20)
                     rrect(self, x0 + px(10), cy + px(10), x0 + px(10) + bw, cy + px(14), px(2), fill="#1a2234", outline="")
                     rrect(self, x0 + px(10), cy + px(10), x0 + px(10) + max(px(3), bw * r.get(bar_k, 0) / mx), cy + px(14), px(2), fill=C["gold2"], outline="")
@@ -3610,7 +3671,7 @@ class MarchTable(tk.Canvas):
 
     def resort(self, k):
         self.sort = k
-        key = {"trade": lambda r: (r["en"] / r["own"]) if r.get("own") else (1e9 if r.get("en") else -1)}.get(k, lambda r: r.get(k, 0))
+        key = {"trade": lambda r: (lambda t: -1 if t is None else (1e9 if t == float("inf") else t))(trade_of(r))}.get(k, lambda r: r.get(k, 0))
         self.rows.sort(key=key, reverse=True)
         self.draw()
 
@@ -3690,8 +3751,8 @@ class MarkerList(tk.Canvas):
 ICONS = {"m_kp": "⚔", "m_kp_all": "Σ", "m_kp_last": "⚡", "m_kp_trade": "⚖", "m_loss_trade": "🩸", "m_power_trade": "💪",
          "m_dead": "💀", "m_severe": "✚", "m_wounded": "🩹", "m_enemy_out": "☠", "m_enemy_dead": "✝", "m_pvp": "🗡",
          "m_pve": "🐗", "m_kph": "⏱", "m_last_enemy": "👤", "m_enemy_marches": "🛡", "m_last_marches": "⚑",
-         "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "👹", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾",
-         "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥", "m_karuak": "🗿", "m_coins": "🪙"}
+         "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "🏯", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾",
+         "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥", "m_forts_all": "🏯", "m_kahar": "👹"}
 OV_STYLES = ["tiles", "list", "bar"]
 _ICON_ON = True
 
@@ -4650,7 +4711,7 @@ class MarchWin(Float):
         pvals = [v for v in (ov.get("march_pve_vals") or ["lvl", "avg", "today", "waste"]) if v in self.PVE_VALS][:5]
         gapy = px(int(ov.get("march_gap", 96)))
         isz, one = int(ov.get("march_icon_px", ov.get("icon_px", 32))), ov.get("hero_one", False)
-        key = (tuple((r["k"], r["kp"], r["own"], r["en"], r.get("acc"), r.get("kills"), r.get("dead"), r.get("n"), r.get("pve"), r.get("lvl"),
+        key = (TRADE_FMT.get("kind"), tuple((r["k"], r["kp"], r["own"], r["en"], r.get("acc"), r.get("kills"), r.get("dead"), r.get("n"), r.get("pve"), r.get("lvl"),
                       r.get("chain"), r.get("today"), round(r.get("apw", 0)), round(r.get("avg", 0), 1), round(r.get("ap", 0)), r.get("t0")) for r in rows),
                gapy, tuple(vals), tuple(pvals), app.cfg["lang"],
                ov.get("march_icons", True), ov.get("icons", True), round(getattr(app, "_chain_avg", 0), 1), isz, one, TRADE_FMT["v"])
@@ -4697,7 +4758,7 @@ class MarchWin(Float):
                 hero_pair(cv, app, px(5), y + (rh - px(isz)) / 2, r["k"], isz, one)
             else:
                 tx0 = px(12)
-            tr = (r["en"] / r["own"]) if r["own"] else (float("inf") if r["en"] else None)
+            tr = trade_of(r)
             if r.get("pve"):                                   # Barbaren-Marsch: Werte frei waehlbar (Overlay → Märsche)
                 yy = y + (rh - lh * len(pvals)) / 2
                 for j, v in enumerate(pvals):
@@ -5029,8 +5090,10 @@ class ScreenBorder:
 
 
 # ---------------------------------------------------------------- Tastenkuerzel (funktionieren auch im Spiel)
-HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact")] + [(str(i + 1), "hk_t%d" % i) for i in range(7)] + \
-          [("F", "hk_flag"), ("B", "hk_fort")] + [("", "hk_g%d" % i) for i in range(7)]          # Gems-Timer: ohne Standard-Taste
+TM_MAX = 15                       # v1.8: bis zu 15 normale Timer und 15 Gems-Timer (eigene hinzufuegen)
+HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact")] + \
+          [(str(i + 1) if i < 7 else "", "hk_t%d" % i) for i in range(TM_MAX)] + \
+          [("F", "hk_flag"), ("B", "hk_fort")] + [("", "hk_g%d" % i) for i in range(TM_MAX)]          # Gems-Timer: ohne Standard-Taste
 TIMER_DEFAULT = [{"n": "Farm", "i": "🌾", "m": 90}, {"n": "RSS", "i": "🌾", "m": 120}, {"n": "Timer", "i": "⏱", "m": 10},
                  {"n": "Buff", "i": "⚔", "m": 120}, {"n": "Rally", "i": "🚩", "m": 5}, {"n": "Heilen", "i": "🏥", "m": 30}, {"n": "Timer 7", "i": "⏱", "m": 15}]
 GEM_NODES = [10, 20, 30, 40]
@@ -5148,7 +5211,7 @@ def restart_hotkeys(app):
 
 # ---------------------------------------------------------------- Hauptfenster
 PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("ov", "🪟", "tab_ov", "sub_ov"), ("mk", "🔔", "tab_al", "sub_al"),
-         ("pve", "👹", "tab_pve", "sub_pve"), ("tm", "⏱", "tab_tm", "sub_tm"), ("snd", "🔊", "tab_snd", "sub_snd"), ("hk", "⌨", "tab_hk", "sub_hk"),
+         ("pve", "👹", "tab_pve", "sub_pve"), ("tm", "⏱", "tab_tm", "sub_tm"), ("lead", "📢", "tab_lead", "sub_lead"), ("snd", "🔊", "tab_snd", "sub_snd"), ("hk", "⌨", "tab_hk", "sub_hk"),
          ("acc", "👤", "tab_acc", "sub_acc"), ("set", "⚙", "tab_set", "sub_set"), ("conn", "🔗", "tab_conn", "sub_conn")]
 NAV_HIDDEN = {"conn"}             # Verbinden erreicht man ueber die Startseite
 
@@ -5383,6 +5446,8 @@ class App:
         self.side_user.pack(anchor="w")
         self.status = tk.Label(foot.body, text="", bg=C["card"], fg=C["dim"], font=(FONT, 8), anchor="w", justify="left", wraplength=px(170))
         self.status.pack(anchor="w", pady=(px(4), 0))
+        self.side_acc = tk.Frame(foot.body, bg=C["card"])          # Account-Wechsel: immer unten links
+        self.side_acc.pack(anchor="w", fill="x", pady=(px(8), 0))
         self.main = tk.Frame(self.root, bg=C["bg"])
         self.main.pack(side="left", fill="both", expand=True)
         self.render()
@@ -5430,6 +5495,7 @@ class App:
             self.side_user.configure(text="● " + (self.cfg.get("user_name") or "?"), fg=C["good"])
         else:
             self.side_user.configure(text="○ " + self.t("not_conn").split(".")[0], fg=C["muted"])
+        self.side_acc_draw()
         nav, self._nav = getattr(self, "_nav", False), False
         pc = self.__dict__.setdefault("_pcache", {})        # Seite -> Rahmen (versteckt)
         cur = getattr(self, "_pcur", None)                   # gerade sichtbarer Rahmen
@@ -5485,7 +5551,7 @@ class App:
         tk.Label(hd, text=self.t(lab), bg=C["bg"], fg=C["text"], font=(FONT, 20, "bold")).pack(anchor="w")
         tk.Label(hd, text=self.t(sub), bg=C["bg"], fg=C["muted"], font=(FONT, 10)).pack(anchor="w", pady=(px(2), 0))
         tk.Frame(hd, bg=C["gold2"], height=2, width=px(48)).pack(anchor="w", pady=(px(10), 0))
-        if key in ("acc", "mk", "marches"):           # diese Seiten scrollen selbst
+        if key in ("acc", "mk"):                      # diese Seiten scrollen selbst
             body = tk.Frame(new, bg=C["bg"]); body.pack(fill="both", expand=True, padx=px(30), pady=(0, px(22)))
         else:                                         # alle anderen: ganze Seite scrollbar, nichts wird abgeschnitten
             sc = Scroll(new, C["bg"]); sc.pack(fill="both", expand=True, padx=(px(30), px(8)), pady=(0, px(12)))
@@ -5609,39 +5675,58 @@ class App:
     def range_since(self, rk, since_txt=None):
         return range_since_ts(rk, since_txt, self.session_start)
 
-    OVW_RANGES = ["r_today", "r_4h", "r_24h", "r_2d", "r_3d", "r_4d", "r_5d", "r_6d", "r_7d", "r_14d", "r_30d", "r_since"]
+    OVW_RANGES = [["r_session", "r_today", "r_4h", "r_24h", "r_2d", "r_3d", "r_4d", "r_5d", "r_6d"], ["r_7d", "r_14d", "r_30d", "r_since"]]
+
+    def since_fields(self, parent, bg, cur, on_set):
+        """„Seit“: zwei Felder – Datum (TT.MM.JJJJ) und Uhrzeit (HH:MM). Leere Uhrzeit = ab 0 Uhr."""
+        T = self.t
+        ts = parse_since(cur) if cur else None
+        d0 = datetime.fromtimestamp(ts) if ts else None
+        f = tk.Frame(parent, bg=bg)
+        tk.Label(f, text=T("since_d"), bg=bg, fg=C["muted"], font=(FONT, 9)).pack(side="left")
+        vd = tk.StringVar(value=d0.strftime("%d.%m.%Y") if d0 else datetime.now().strftime("%d.%m.%Y"))
+        ed = entry(f, vd, 11, center=True); ed.pack(side="left", padx=(px(4), px(10)), ipady=3)
+        tk.Label(f, text=T("since_t"), bg=bg, fg=C["muted"], font=(FONT, 9)).pack(side="left")
+        vt = tk.StringVar(value=d0.strftime("%H:%M") if d0 else "00:00")
+        et = entry(f, vt, 6, center=True); et.pack(side="left", padx=(px(4), px(6)), ipady=3)
+        st = tk.Label(f, text="", bg=bg, fg=C["dim"], font=(FONT, 8))
+
+        def done(_e=None):
+            txt = (vd.get().strip() + " " + (vt.get().strip() or "00:00")).strip()
+            if parse_since(txt) is None:
+                st.config(text="✖ " + T("since_bad"), fg=C["bad"]); return
+            st.config(text="✔", fg=C["good"]); on_set(txt)
+        for e_ in (ed, et):
+            e_.bind("<Return>", done)
+        Btn(f, "✔", done, "ghost", small=True).pack(side="left")
+        Btn(f, "🕒 " + T("since_now"), lambda: (vd.set(datetime.now().strftime("%d.%m.%Y")), vt.set(datetime.now().strftime("%H:%M")), done()),
+            "ghost", small=True).pack(side="left", padx=(px(4), 0))
+        st.pack(side="left", padx=(px(6), 0))
+        return f
 
     def page_marches(self, body):
-        """Uebersicht: PvP / PvE (nur Ansicht – der echte Modus wird auf der Startseite gewechselt), Zeitstrahl, Kennzahlen, Maersche."""
+        """Uebersicht: PvP / PvE (nur Ansicht), Zeitraum, Kennzahlen (anklickbar), Maersche – alles scrollt zusammen."""
         T, lang = self.t, self.cfg["lang"]
         view = getattr(self, "ovw_view", None) or self.mode()
         pve = view == "off"
         test = bool(getattr(self, "ovw_test", False))
         rk = self.cfg.get("marches_range", "r_7d")
-        if rk not in self.OVW_RANGES:
+        allr = [r for row in self.OVW_RANGES for r in row]
+        if rk not in allr:
             rk = "r_7d"
         top = tk.Frame(body, bg=C["bg"]); top.pack(fill="x", pady=(0, px(8)))
-        Seg(top, [("fight", "⚔ PvP"), ("off", "🪓 PvE")], view, lambda v: (setattr(self, "ovw_view", v), self.render()), small=True).pack(side="left")
+        Seg(top, [("fight", "⚔ PvP"), ("off", "🪓 PvE")], view, lambda v: (setattr(self, "ovw_view", v), setattr(self, "ovw_metric", None), self.render()), small=True).pack(side="left")
         tk.Label(top, text="  " + T("ovw_view_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 8)).pack(side="left")
         vt = tk.BooleanVar(value=test)
         Toggle(top, "🧪 " + T("ovw_test"), vt, lambda: (setattr(self, "ovw_test", vt.get()), self.render())).pack(side="right")
-        rr = tk.Frame(body, bg=C["bg"]); rr.pack(fill="x", pady=(0, px(4)))
-        for i, r_ in enumerate(self.OVW_RANGES):
-            lab = T(r_).split(" (")[0].replace("Letzte ", "").replace("Last ", "")
-            Chip(rr, lab, rk == r_ and not test, lambda r_=r_: (self.cfg.__setitem__("marches_range", r_), save_cfg(self.cfg), setattr(self, "ovw_test", False), self.render())).pack(side="left", padx=(0, px(4)))
+        for row in self.OVW_RANGES:                          # Zeitraum in 2 Reihen
+            rr = tk.Frame(body, bg=C["bg"]); rr.pack(fill="x", pady=(0, px(4)))
+            for r_ in row:
+                lab = T(r_).split(" (")[0].replace("Letzte ", "").replace("Last ", "")
+                Chip(rr, lab, rk == r_ and not test, lambda r_=r_: (self.cfg.__setitem__("marches_range", r_), save_cfg(self.cfg), setattr(self, "ovw_test", False), self.render())).pack(side="left", padx=(0, px(4)))
         if rk == "r_since" and not test:
-            sr = tk.Frame(body, bg=C["bg"]); sr.pack(fill="x", pady=(px(2), px(4)))
-            tk.Label(sr, text=T("ov_since2"), bg=C["bg"], fg=C["muted"], font=(FONT, 9)).pack(side="left")
-            vs = tk.StringVar(value=self.cfg.get("marches_since", ""))
-            es = entry(sr, vs, 16); es.pack(side="left", padx=px(6), ipady=3)
-
-            def done(_e=None):
-                if vs.get().strip() and parse_since(vs.get()) is None:
-                    return
-                self.cfg["marches_since"] = vs.get().strip(); save_cfg(self.cfg); self.render()
-            es.bind("<Return>", done)
-            Btn(sr, "✔", done, "ghost", small=True).pack(side="left")
-        self.focus_bar(body, C["bg"]).pack(fill="x", pady=(px(6), px(10)))
+            self.since_fields(body, C["bg"], self.cfg.get("marches_since", ""),
+                              lambda txt: (self.cfg.__setitem__("marches_since", txt), save_cfg(self.cfg), self.render())).pack(anchor="w", pady=(px(2), px(6)))
         with self.scanner.lock:
             bs = list(self.scanner.battles.values())
             GATHER_REF["boss"] = dict(self.scanner.bosses)
@@ -5650,41 +5735,65 @@ class App:
         acc_since_ = (self.cfg.get("acc_since") or {}).get(str(self.focus_id())) if self.focus_id() else None
         if acc_since_ and acc_since_ > since and not test:
             since = acc_since_
+        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
         F = lambda v: fmt_num(v, lang)
-        ratio = lambda a, b: ("%.2f" % (a / b)).replace(".", "," if lang == "de" else ".") if b else "–"
+        metric = getattr(self, "ovw_metric", None)
         if pve:
             ps, avg = pve_stats(bs, ids, 0, since)
-            rows = [{"k": k, "n": v["n"], "barbs": v["today"], "chain": v["avg"], "lvl": v["lvl"], "last": v["last"]} for k, v in ps.items() if v["n"] or test]
             ap = pve_ap(bs, ids, since)
+            per = ap["per"]
+            rows = [{"k": k, "n": v["n"], "barbs": v["today"], "chain": v["avg"], "lvl": v["lvl"], "last": v["last"],
+                     "forts": (per.get(k) or {}).get("forts", 0)} for k, v in ps.items() if v["n"] or test]
+            for k, p in per.items():                         # Maersche, die nur Forts gemacht haben
+                if p.get("forts") and k and k[0] and not any(r["k"] == k for r in rows):
+                    rows.append({"k": k, "n": 0, "barbs": 0, "chain": 0, "lvl": 0, "last": 0, "forts": p["forts"]})
             tot = sum(r["barbs"] for r in rows)
+            ap_d, ap_a = pve_ap(bs, ids, day), pve_ap(bs, ids, 0)
         else:
             ms = march_stats(bs, ids, since)
             rows = [dict(v, k=k) for k, v in ms.items() if v["n"] > 0]
-            tot = {k: sum(r.get(k, 0) for r in rows) for k in ("kp", "kills", "acc", "dead", "sev", "edead", "esev", "own", "en", "n")}
+            tot = {k: sum(r.get(k, 0) for r in rows) for k in ("kp", "kills", "acc", "dead", "sev", "edead", "esev", "own", "en", "ekp", "n")}
         if test:                                             # Testmodus: einfach die letzten Maersche zeigen
             rows.sort(key=lambda r: -(r.get("last") or 0)); rows = rows[:7]
-        rows.sort(key=lambda r: -(r.get("barbs") if pve else r.get("kp", 0)))
-        # --- Zeitstrahl
-        self.timeline(body, bs, ids, since, pve)
-        # --- Kennzahlen
+        # --- Kennzahlen (anklicken = Maersche zeigen nur diesen Wert)
         kp_ = tk.Frame(body, bg=C["bg"]); kp_.pack(fill="x", pady=(px(10), 0))
         if pve:
-            cards = [kpi(kp_, "🪓 " + T("ovw_barbs"), F(tot), T("mt_meta_m", m=len(rows)), value_col=C["gold"]),
-                     kpi(kp_, "🏯 " + T("ovw_forts"), F(ap.get("kahar", 0))),
-                     kpi(kp_, "🗡 " + T("src_baulur"), F(boss_sum(ids, since)["n"])),
-                     kpi(kp_, "🔗 " + T("ovw_chains"), ("%.1f" % avg).replace(".", "," if lang == "de" else ".") if avg else "–", T("ovw_chain_meta"))]
+            spec = [("barbs", "🪓 " + T("ovw_barbs"), F(tot), T("ovw_today_all", d=F(pve_ap(bs, ids, day)["kills"]), a=F(ap_a["kills"])), C["gold"]),
+                    ("forts", "🏯 " + T("ovw_forts"), F(ap["forts"]), T("ovw_today_all", d=F(ap_d["forts"]), a=F(ap_a["forts"])), "#fb923c"),
+                    (None, "🗡 " + T("src_baulur"), F(boss_sum(ids, since)["n"]), T("ovw_today_all", d=F(boss_sum(ids, day)["n"]), a=F(boss_sum(ids, 0)["n"])), None),
+                    ("chain", "🔗 " + T("ovw_chains"), ("%.1f" % avg).replace(".", "," if lang == "de" else ".") if avg else "–", T("ovw_chain_meta"), None)]
         else:
-            cards = [kpi(kp_, "⚔ " + T("mt_total_kp"), F(tot["kp"]), T("mt_meta_kp", n=tot["n"], m=len(rows)), value_col=C["gold"]),
-                     kpi(kp_, "★ " + T("mt_acc"), F(tot["acc"]), value_col="#c084fc"),
-                     kpi(kp_, "☠ " + T("mt_dead"), F(tot["dead"]), "%s %s" % (ratio(tot["edead"], tot["dead"]), T("mt_ratio")),
-                         C["good"] if tot["edead"] >= tot["dead"] else C["bad"]),
-                     kpi(kp_, "⚖ " + T("mt_trade"), ratio(tot["en"], tot["own"]), T("mt_trade_l"), C["good"] if tot["en"] >= tot["own"] else C["bad"])]
+            tr = trade_of(tot)
+            spec = [("kp", "⚔ " + T("mt_total_kp"), F(tot["kp"]), T("mt_meta_kp", n=tot["n"], m=len(rows)), C["gold"]),
+                    ("acc", "★ " + T("mt_acc"), F(tot["acc"]), "", "#c084fc"),
+                    ("dead", "☠ " + T("mt_dead"), F(tot["dead"]), "", None),
+                    ("trade", "⚖ " + T("mt_trade"), fmt_trade(tr), T("tk_" + TRADE_FMT.get("kind", "loss")), C["good"] if (tr or 0) >= 1 else C["bad"])]
+        cards = []
+        for key, lab, val, meta, vcol in spec:
+            c_ = kpi(kp_, lab + ("  ✓" if key and key == metric else ""), val, meta, value_col=vcol)
+            if key:
+                def pick(_e=None, key=key):
+                    self.ovw_metric = None if getattr(self, "ovw_metric", None) == key else key
+                    self.render()
+                for w_ in [c_] + list(c_.winfo_children()) + [x for ch in c_.winfo_children() for x in ch.winfo_children()] + \
+                          [y for ch in c_.winfo_children() for x in ch.winfo_children() for y in x.winfo_children()]:
+                    try:
+                        w_.bind("<Button-1>", pick); w_.configure(cursor="hand2")
+                    except tk.TclError:
+                        pass
+            cards.append(c_)
         responsive(kp_, cards, 4, 760)
         hd = tk.Frame(body, bg=C["bg"]); hd.pack(fill="x", pady=(px(16), px(8)))
-        tk.Label(hd, text=T("ovw_marches") + ("  ·  🧪 " + T("ovw_test_s") if test else ""), bg=C["bg"], fg=C["text"], font=(FONT, 13, "bold")).pack(side="left")
-        tk.Label(hd, text=T("mt_hint"), bg=C["bg"], fg=C["dim"], font=(FONT, 8)).pack(side="right")
-        self.mtab = MarchTable(body, self, pve)
-        self.mtab.pack(fill="both", expand=True)
+        tk.Label(hd, text=T("ovw_marches") + ("  ·  🧪 " + T("ovw_test_s") if test else "") + ("  ·  " + T("ovw_only") if metric else ""),
+                 bg=C["bg"], fg=C["text"], font=(FONT, 13, "bold")).pack(side="left")
+        tk.Label(hd, text=T("ovw_click_hint"), bg=C["bg"], fg=C["dim"], font=(FONT, 8)).pack(side="right")
+        if metric and pve and metric not in ("barbs", "forts", "chain"):
+            metric = None
+        if metric and not pve and metric not in ("kp", "acc", "dead", "trade"):
+            metric = None
+        rows.sort(key=lambda r: -((r.get(metric) or 0) if metric and metric != "trade" else (r.get("barbs") if pve else r.get("kp", 0)) or 0))
+        self.mtab = MarchTable(body, self, pve, metric)
+        self.mtab.pack(fill="x")
         self.mtab.set(rows)
 
     def timeline(self, body, bs, ids, since, pve):
@@ -5790,7 +5899,7 @@ class App:
             tk.Label(sc.inner, text=T("no_acc"), bg=C["bg"], fg=C["dim"], font=(FONT, 10), wraplength=560, justify="left").pack(anchor="w", pady=20)
         kcol = {"main": C["gold"], "alt": "#7dd3fc", "pilot": "#c4b5fd"}
         def grp_of(pid):
-            if (links.get(str(pid)) or {}).get("kind") == "pilot":
+            if self.is_pilot(pid):
                 return "pilots"
             return "farms" if self.is_farm(pid) else "mains"
         GO = {"mains": 0, "pilots": 1, "farms": 2}
@@ -5876,7 +5985,11 @@ class App:
                 r = tot.get(tuple(c.get("h") or ()))
                 if r:
                     c["tkp"], c["tacc"] = r["kp"], r["acc"]
-                    c["ttr"] = (r["en"] / r["own"]) if r["own"] else (None if not r["en"] else float("inf"))
+                    c["ttr"] = trade_of(r)
+        try:
+            self.burn_auto_check(bs)
+        except Exception as e:
+            log("burn auto: %s" % e)
         newest = cards[0] if cards else None
         old = self._feed[0]["id"] if self._feed else None
         self._feed = cards
@@ -5970,13 +6083,12 @@ class App:
                 gh[k] = acc_since(bs, ids, since)
             elif k in ("barb", "fort"):
                 ap = pve_ap(bs, ids, since)
-                gh[k] = ap["kills"] if k == "barb" else ap["kahar"]
+                gh[k] = ap["kills"] if k == "barb" else ap["forts"]
             else:
                 gh[k] = gems_total(ids, since)
         self._goal_have = gh
         ln = next((x for x in self.cfg.get("links", []) if act and str(x["governor_id"]) == str(act)), None)
-        has_main = any(x.get("kind") == "main" for x in self.cfg.get("links", []))
-        if (ln and ln.get("kind") == "pilot") or (not ln and act and has_main and not self.is_farm(act)):   # gerade pilotierter Account (z. B. Saif, Dane): Main ist gebunden, andere ID am PC = Pilot -> Bilanz heute
+        if act and self.is_pilot(act):                        # gerade pilotierter Account (z. B. Saif): Bilanz heute – auch ohne Bindung
             self._pilot = (self.acc_name(str(act)), kp_since(bs, {act}, day), acc_since(bs, {act}, day))
         else:
             self._pilot = None
@@ -6049,8 +6161,8 @@ class App:
 
     def lead_card(self, body):
         T = self.t
-        o, c = card(body, "📢 " + T("lead_title")); o.pack(fill="x", pady=(px(14), 0))
-        tk.Label(c, text=T("lead_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
+        o, c = card(body, "📢 " + T("lm_title")); o.pack(fill="x", pady=(px(14), 0))
+        tk.Label(c, text=T("lm_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
         vo = tk.BooleanVar(value=self.sw_get("lead"))
         Toggle(c, T("lead_on"), vo, lambda: self.sw_set("lead", vo.get())).pack(anchor="w")
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(6), 0))
@@ -6285,9 +6397,11 @@ class App:
         elif act in ("hk_flag", "hk_fort"):
             self.burn_start(act[3:])
         elif act.startswith("hk_t"):
-            self.timer_toggle(int(act[4:]))                # gleiche Taste nochmal = Timer stoppen
+            if int(act[4:]) < len(self.timer_presets()):
+                self.timer_toggle(int(act[4:]))            # gleiche Taste nochmal = Timer stoppen
         elif act.startswith("hk_g"):
-            self.timer_toggle("g" + act[4:])
+            if int(act[4:]) < len(self.gem_presets()):
+                self.timer_toggle("g" + act[4:])
         elif act == "hk_compact":
             self.compact = not self.compact
             self.apply_windows(); self.flash("🗗 " + self.t("compact_on" if self.compact else "compact_off"))
@@ -6316,8 +6430,17 @@ class App:
     def set_focus(self, f):
         self.cfg["overlay"]["focus"] = f; save_cfg(self.cfg); self._sig = None; self._web_due = 0
         self.overlay._drawn = None
-        if self.page in ("ov", "home"):
+        self.side_acc_draw()
+        if self.page in ("ov", "home", "marches", "pve", "acc"):
             self.render()
+
+    def is_pilot(self, gid):
+        """Pilot = als Pilot verknuepft ODER (Main ist gebunden) jede andere ID am PC, die keine Farm ist – wie auf der Website."""
+        ln = next((x for x in self.cfg.get("links", []) if str(x["governor_id"]) == str(gid)), None)
+        if ln:
+            return ln.get("kind") == "pilot"
+        has_main = any(x.get("kind") == "main" for x in self.cfg.get("links", []))
+        return bool(gid) and has_main and not self.is_farm(gid)
 
     def is_farm(self, gid):
         """Farm = als Farm verknuepft ODER Mails kommen aus MuMu (und nicht als Main/Pilot verknuepft)."""
@@ -6391,6 +6514,24 @@ class App:
                     items.append((gid, "   %s %s" % (ico.get(kinds.get(gid) or ("main" if gid == mg else ("alt" if gid in farms else "")), "👤"), self.acc_name(gid))))
         return items
 
+    def side_acc_draw(self):
+        """Account-Auswahl in der linken Leiste (ueberall sichtbar)."""
+        fr = getattr(self, "side_acc", None)
+        if fr is None:
+            return
+        f = str(self.cfg["overlay"].get("focus", "auto"))
+        items = self.acc_items()
+        key = (f, tuple((str(v), t) for v, t in items), self.cfg.get("lang"))
+        if key == getattr(self, "_side_acc_key", None):
+            return
+        self._side_acc_key = key
+        for w in fr.winfo_children():
+            w.destroy()
+        tk.Label(fr, text=self.t("acc_focus"), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w")
+        cur = next((t for v, t in items if str(v) == f), f)
+        cur = cur if len(cur) <= 18 else cur[:17] + "…"
+        DropDown(fr, cur, items, f, self.set_focus).pack(anchor="w", pady=(px(2), 0))
+
     def focus_bar(self, parent, bg):
         """Aufklappfeld: welcher Charakter wird gezaehlt (Standard: Main)."""
         T, f = self.t, str(self.cfg["overlay"].get("focus", "auto"))
@@ -6432,7 +6573,9 @@ class App:
         T, mc = self.t, self.cfg["markers"]
         sub = getattr(self, "mk_sub", "list")
         tabs = tk.Frame(body, bg=C["bg"]); tabs.pack(fill="x", pady=(0, px(10)))
-        Seg(tabs, [("list", T("al_tab_list")), ("runes", T("al_tab_runes")), ("set", T("al_tab_set")), ("lead", T("al_tab_lead"))], sub,
+        if sub == "lead":
+            sub = self.mk_sub = "list"                       # v1.8: Schnell-Texte stehen jetzt im Reiter „Leadership“
+        Seg(tabs, [("list", T("al_tab_list")), ("runes", T("al_tab_runes")), ("set", T("al_tab_set"))], sub,
             lambda v: (setattr(self, "mk_sub", v), self.render())).pack(side="left")
         if sub == "snd":
             sc = Scroll(body, C["bg"]); sc.pack(fill="both", expand=True)
@@ -6524,7 +6667,8 @@ class App:
         o, c = card(body, "⌨ " + T("hk_title")); o.pack(fill="x")
         tk.Label(c, text=T("hk_set_info2"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
         ok = set(getattr(self, "_hotkeys_ok", None) or [])
-        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(7)] + ["hk_flag", "hk_fort"]), (T("hk_g_gems"), ["hk_g%d" % i for i in range(7)])]
+        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(len(self.timer_presets()))] + ["hk_flag", "hk_fort"]),
+                  (T("hk_g_gems"), ["hk_g%d" % i for i in range(len(self.gem_presets()))])]
         for gl, acts in groups:
             if not self.fold_head(c, "hk:" + gl[:12], gl, C["card"]):
                 continue
@@ -6549,7 +6693,7 @@ class App:
         Btn(c, "↺ " + T("hk_reset_all"), self.reset_hotkeys, "ghost", small=True).pack(anchor="w", pady=(px(10), 0))
 
     def page_pve(self, body):
-        """Eigener Reiter: Trial-Bosse, Edelsteine (gesammelt + Bosse), Speed-ups, War Frenzy."""
+        """Eigener Reiter: Edelsteine, Speed-ups, Kahar, War Frenzy (Baulurs stehen in der Uebersicht)."""
         T, lang, ac = self.t, self.cfg["lang"], self.cfg["alerts"]
         ids = getattr(self, "_ids_cur", None)
         with self.scanner.lock:
@@ -6574,33 +6718,9 @@ class App:
         sums = [boss_sum(ids, s_) for _c, s_ in cols]
         gat = [gather_sum(GATHER_REF["d"], ids, s_).get("gems", 0) for _c, s_ in cols]
         ls = [loot_sum(ids, s_) for _c, s_ in cols]
-        # Baulurs (Ironhand Baulur + Miser Khaolak) – andere Trial-Bosse (Bargha …) zaehlen nicht
-        o, c = card(body, "👹 " + T("boss_title")); o.pack(fill="x")
-        tk.Label(c, text=T("boss_info2"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w")
-        rows = [("👹 " + n, [str(s_["by"].get(n, 0)) for s_ in sums], C["text"]) for n in ("Ironhand Baulur", "Miser Khaolak")]
-        rows.append(("Σ " + T("boss_all"), [str(s_["n"]) for s_ in sums], C["gold"]))
-        table(c, rows)
-        # Trial of Kau Karuak
-        o, c = card(body, "🗿 " + T("kar_title")); o.pack(fill="x", pady=(px(12), 0))
-        tk.Label(c, text=T("kar_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w")
-        kar = [e for e in GATHER_REF.get("loot", {}).values() if e["src"] == "karuak" and (ids is None or e.get("pid") in ids)]
-
-        def kcol(f, s_):
-            return [e for e in kar if e["t"] >= s_ and f(e)]
-        krows = [("⭐ " + T("kar_lvl"), ["L%d" % max(e.get("lvl", 0) for e in kcol(lambda e: 1, s_)) if kcol(lambda e: 1, s_) else "–" for _c, s_ in cols], C["gold"]),
-                 ("✔ " + T("kar_n"), [str(len(kcol(lambda e: 1, s_))) for _c, s_ in cols], C["text"])]
-        for lab, keysx in (("🪙 " + T("kar_coin"), ("2_234",)), ("🔑 " + T("kar_key"), ("2_910", "2_911", "2_912")),
-                           ("⚡ " + T("kar_cspeed"), ("2_190", "2_567")), ("📘 " + T("kar_tome"), ("2_147", "2_148"))):
-            krows.append((lab, [fmt_num(sum(v for e in kcol(lambda e: 1, s_) for k, v in (e.get("it") or {}).items() if k in keysx), lang) for _c, s_ in cols], C["text"]))
-        krows.append(("💠 " + T("kar_crys"), [fmt_num(sum(e.get("crys", 0) for e in kcol(lambda e: 1, s_)), lang) for _c, s_ in cols], C["text"]))
-        table(c, krows)
-        if kar:
-            lt = max(kar, key=lambda e: e["t"])
-            tk.Label(c, text=T("kar_last", t=time.strftime("%d.%m. %H:%M", time.localtime(lt["t"])), l=lt.get("lvl", 0), d=(lt.get("diff") or "").title()),
-                     bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(4), 0))
-        # Edelsteine aus allen Quellen
-        o, c = card(body, "💎 " + T("gem_title")); o.pack(fill="x", pady=(px(12), 0))
-        SRC = [("barb", "🪓", "src_barb"), ("fort", "🏯", "src_fort"), ("kahar", "👹", "src_kahar"), ("baulur", "🗡", "src_baulur"), ("karuak", "🗿", "src_karuak")]
+        # Edelsteine (zuerst) – Sammeln, Barbaren, Forts, Baulurs
+        o, c = card(body, "💎 " + T("gem_title")); o.pack(fill="x")
+        SRC = [("barb", "🪓", "src_barb"), ("fort", "🏯", "src_fort"), ("baulur", "🗡", "src_baulur")]
         grows = [("🌾 " + T("gem_gat"), [fmt_num(v, lang) for v in gat], C["text"])]
         for k, ico, lab in SRC:
             grows.append(("%s %s" % (ico, T(lab)), [fmt_num(l_["gems"].get(k, 0), lang) for l_ in ls], C["text"]))
@@ -6608,17 +6728,24 @@ class App:
         table(c, grows)
         self.chips_row_cfg(c, "Σ " + T("gem_src"), self.cfg, "gems_src", ["gather", "loot", "both"], lambda v: T("gs_" + v), "both", self.pve_changed)
         tk.Label(c, text=T("gem_src_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(px(4), 0))
-        # Speed-ups aus allen Quellen
+        # Speed-ups: Heilung, Universal, Training (Bau/Forschung nur auf der Website)
         o, c = card(body, "⏩ " + T("spd_title")); o.pack(fill="x", pady=(px(12), 0))
         comb = self.cfg.get("speed_mode", "sep") == "comb"
-        cats = ([("heal+uni", "❤+🌐", "sp_hu")] if comb else [("heal", "❤", "sp_heal"), ("uni", "🌐", "sp_uni")]) + [("train", "🪖", "sp_train"), ("build", "🔨", "sp_build"), ("research", "📜", "sp_research")]
+        cats = ([("heal+uni", "❤+🌐", "sp_hu")] if comb else [("heal", "❤", "sp_heal"), ("uni", "🌐", "sp_uni")]) + [("train", "🪖", "sp_train")]
 
         def spv(l_, k):
             return l_["sp"].get("heal", 0) + l_["sp"].get("uni", 0) if k == "heal+uni" else l_["sp"].get(k, 0)
-        table(c, [("%s %s" % (ico, T(lab)), [fmt_days(spv(l_, k)) if spv(l_, k) else "0" for l_ in ls], C["gold"] if k in ("heal", "uni", "heal+uni") else C["text"])
+        table(c, [("%s %s" % (ico, T(lab)), [fmt_days(spv(l_, k)) if spv(l_, k) else "0" for l_ in ls], C["gold"] if k != "train" else C["text"])
                   for k, ico, lab in cats])
         self.chips_row_cfg(c, "⏩ " + T("sp_mode"), self.cfg, "speed_mode", ["sep", "comb"], lambda v: T("spm_" + v), "sep", self.pve_changed)
-        tk.Label(c, text=T("spd_info2"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(px(4), 0))
+        tk.Label(c, text=T("spd_info3"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(px(4), 0))
+        # Kahar
+        with self.scanner.lock:
+            bs_ = list(self.scanner.battles.values())
+        aps = [pve_ap(bs_, ids, s_) for _c, s_ in cols]
+        o, c = card(body, "👹 Kahar"); o.pack(fill="x", pady=(px(12), 0))
+        table(c, [("👹 " + T("kh_n"), [fmt_num(a_["kahar"], lang) for a_ in aps], C["gold"]),
+                  ("💎 " + T("src_kahar") + " · " + T("gem_title"), [fmt_num(l_["gems"].get("kahar", 0), lang) for l_ in ls], C["text"])])
         # War Frenzy
         o, c = card(body, "🔥 War Frenzy"); o.pack(fill="x", pady=(px(12), 0))
         tk.Label(c, text=T("fr_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
@@ -6639,24 +6766,11 @@ class App:
         # Gems-Timer: 7 Felder, jede Zeit selbst (haengt vom Kommandanten ab)
         c = Card(body, "💎 " + T("gt_title")); c.pack(fill="x", pady=(px(12), 0))
         tk.Label(c.body, text=T("gt_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
-        for i in range(7):
-            self.timer_row(c.body, "g%d" % i)
-        # Flagge / Festung brennt
-        o, c = card(body, "🔥 " + T("burn_title")); o.pack(fill="x", pady=(px(12), 0))
-        tk.Label(c, text=T("burn_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
-        for kind, ico in (("flag", "🔥"), ("fort", "🏯")):
-            r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=px(3))
-            Btn(r, "%s %s" % (ico, T("burn_" + kind + "_n")), lambda kind=kind: self.burn_start(kind), small=True).pack(side="left")
-            vv = tk.StringVar(value=fmt_dur(self.burn_secs(kind)))
-            e = entry(r, vv, 7, center=True); e.pack(side="left", padx=(px(10), px(2)))
-            tk.Label(r, text="⌨ " + (hotkey_combos(self, "hk_" + kind) or ["–"])[0], bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left", padx=(px(10), 0))
-
-            def sv(_e=None, kind=kind, vv=vv):
-                sec = parse_dur(vv.get())
-                if sec:
-                    self.cfg["burn_%s_s" % kind] = sec; save_cfg(self.cfg)
-                vv.set(fmt_dur(self.burn_secs(kind)))
-            e.bind("<Return>", sv); e.bind("<FocusOut>", sv)
+        if self.fold_head(c.body, "tm:gems", T("tm_g_gems", n=len(self.gem_presets())), C["card"], small=True):
+            for i in range(len(self.gem_presets())):
+                self.timer_row(c.body, "g%d" % i)
+            self.timer_add_row(c.body, True)
+        Btn(body, "📢 " + T("burn_moved"), lambda: self.go("lead"), "ghost", small=True).pack(anchor="w", pady=(px(12), 0))
         tk.Label(body, text="🪟 " + T("tm_ov_moved"), bg=C["bg"], fg=C["dim"], font=(FONT, 9)).pack(anchor="w", pady=(px(12), 0))
         Btn(body, "🪟 " + T("tm_ov"), lambda: (setattr(self, "ov_sub", "tmov"), self.go("ov")), "ghost", small=True).pack(anchor="w", pady=(px(4), 0))
 
@@ -7017,6 +7131,61 @@ class App:
             b = tk.Frame(f, bg=C["card"]); b.pack(fill="x", pady=(px(8), 0))
             Btn(b, "📋 " + T("mk_copy"), lambda m=m: self.copy_xy(m), small=True).pack(side="left")
             Btn(b, "✕", lambda m=m: (self.del_marker(m.get("key")), self.render()), "ghost", small=True).pack(side="left", padx=(px(6), 0))
+
+    def page_lead(self, body):
+        """Reiter Leadership: Flagge/Festung brennt (auch automatisch), Schnell-Texte fuer Marker, Leadership-Nachrichten."""
+        T = self.t
+        o, c = card(body, "🔥 " + T("burn_title")); o.pack(fill="x")
+        tk.Label(c, text=T("burn_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
+        for kind, ico in (("flag", "🔥"), ("fort", "🏯")):
+            r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=px(3))
+            Btn(r, "%s %s" % (ico, T("burn_" + kind + "_n")), lambda kind=kind: self.burn_start(kind), small=True).pack(side="left")
+            vv = tk.StringVar(value=fmt_dur(self.burn_secs(kind)))
+            e = entry(r, vv, 7, center=True); e.pack(side="left", padx=(px(10), px(2)))
+            tk.Label(r, text="⌨ " + (hotkey_combos(self, "hk_" + kind) or ["–"])[0], bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left", padx=(px(10), 0))
+
+            def sv(_e=None, kind=kind, vv=vv):
+                sec = parse_dur(vv.get())
+                if sec:
+                    self.cfg["burn_%s_s" % kind] = sec; save_cfg(self.cfg)
+                vv.set(fmt_dur(self.burn_secs(kind)))
+            e.bind("<Return>", sv); e.bind("<FocusOut>", sv)
+        va = tk.BooleanVar(value=bool(self.cfg.get("burn_auto", True)))
+        Toggle(c, "🤖 " + T("burn_auto"), va, lambda: (self.cfg.__setitem__("burn_auto", va.get()), save_cfg(self.cfg))).pack(anchor="w", pady=(px(8), 0))
+        tk.Label(c, text=T("burn_auto_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w")
+        runs = [r for r in self.timers_run() if r.get("burn")]
+        if runs:
+            tk.Label(c, text=T("burn_running"), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(10), px(2)))
+        for r in runs:
+            row = tk.Frame(c, bg=C["card2"], padx=px(10), pady=px(4)); row.pack(fill="x", pady=px(2))
+            st_ = r.get("end", 0) - r.get("len", 0)
+            tk.Label(row, text="%s %s" % (r.get("i", "🔥"), r.get("n", "")), bg=C["card2"], fg=C["text"], font=(FONT, 10, "bold")).pack(side="left")
+            tk.Label(row, text="  %s %s · %s" % (T("burn_since"), datetime.fromtimestamp(st_).strftime("%d.%m. %H:%M"),
+                                                 T("lead_in", t=fmt_dur(max(0, r["end"] - time.time())))), bg=C["card2"], fg=C["dim"], font=(FONT, 9)).pack(side="left")
+            Btn(row, "■", lambda r=r: (self.timer_stop(r["p"]), self.render()), "ghost", small=True).pack(side="right")
+            if r.get("xy"):
+                Btn(row, "📋 X:%d Y:%d" % tuple(r["xy"]), lambda r=r: (self.root.clipboard_clear(), self.root.clipboard_append("X:%d Y:%d" % tuple(r["xy"])),
+                                                                    self.flash("📋 X:%d Y:%d" % tuple(r["xy"]))), "ghost", small=True).pack(side="right", padx=(0, px(6)))
+        self.page_leadership(body)
+        self.lead_card(body)
+
+    def burn_auto_check(self, bs):
+        """Automatisch: Kampf gegen ein Gebaeude (keine Spieler, kein NPC) und danach 0 Gegner uebrig -> Flagge brennt, Timer mit Koordinaten."""
+        if not self.cfg.get("burn_auto", True):
+            return
+        seen = self.__dict__.setdefault("_burn_seen", set())
+        for b in sorted(bs, key=lambda b: -b["t"])[:30]:
+            if b["id"] in seen or time.time() - b["t"] > 900 or b["t"] < self.started - 60:
+                continue
+            seen.add(b["id"])
+            hit = [f for f in b["fights"] if len(f) > 18 and not f[0] and not f[14] and not f[12] and f[18] == 0 and (f[6] or f[7] or f[1])]
+            if not hit:
+                continue
+            xy = tuple(b.get("xy") or ()) or None
+            if xy and any(r.get("burn") and tuple(r.get("xy") or ()) == xy for r in self.timers_run()):
+                continue
+            log("flagge brennt (auto): %s %s" % (b["id"], xy))
+            self.burn_start("flag", xy=xy)
 
     def page_leadership(self, body):
         """Schnell-Texte fuer Marker: einmal eintragen, dann mit einem Klick kopieren und im Spiel einfuegen."""
@@ -7417,13 +7586,11 @@ class App:
             except tk.TclError:
                 pass
 
-    def pos_card(self, body):
+    def pos_card(self, body, which=None):
         T = self.t
         o, c = card(body, "📐 " + T("pos_title")); o.pack(fill="x", pady=(px(14), 0))
         tk.Label(c, text=T("pos_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(8)))
-        sub = getattr(self, "pos_which", "march")
-        Seg(c, [("ov", T("pos_ov")), ("march", T("pos_march")), ("feed", T("pos_feed")), ("tm", T("pos_tm"))], sub,
-            lambda v: (setattr(self, "pos_which", v), self.render())).pack(anchor="w", pady=(0, px(10)))
+        sub = which or getattr(self, "pos_which", "march")
         row = tk.Frame(c, bg=C["card"]); row.pack(fill="x")
         # 3x3 Raster: Ecke / Mitte waehlen
         g = tk.Frame(row, bg=C["card"]); g.pack(side="left", padx=(0, px(24)))
@@ -7472,9 +7639,7 @@ class App:
         o, c = card(body, "📏 " + T("size_title", w=T({"ov": "pos_ov", "march": "pos_march", "feed": "pos_feed", "tm": "pos_tm"}[sub]))); o.pack(fill="x", pady=(px(14), 0))
         redr = lambda: (setattr(self.overlay, "_drawn", None), self.overlay.draw())
         if sub == "ov":
-            self.slider_row(c, "🔠 " + T("ov_size"), "size", 8, 22, 11, "", redr)
-            self.slider_row(c, "↔ " + T("ov_width"), "width_add", -60, 200, 0, "px", redr)
-            self.slider_row(c, "↕ " + T("opt_spacing"), "spacing", 0, 40, 5, "px", redr)
+            o.destroy(); return                              # Haupt-Overlay: Groesse steht schon oben unter Aussehen
         elif sub == "march":
             self.slider_row(c, "🖼 " + T("icon_px"), "march_icon_px", 20, 80, int(ov.get("icon_px", 40)), "px", lambda: self.march.draw(True), live=False)
             self.slider_row(c, "↕ " + T("march_gap"), "march_gap", 40, 250, 96, "px", lambda: self.march.draw(True))
@@ -7484,15 +7649,13 @@ class App:
         else:
             self.slider_row(c, "🖼 " + T("icon_px"), "feed_icon_px", 20, 80, int(ov.get("icon_px", 40)), "px", lambda: self.feed.draw(True), live=False)
             self.slider_row(c, "↕ " + T("feed_gap"), "feed_gap", 0, 30, 6, "px", lambda: self.feed.draw(True))
-        tk.Label(c, text="◐ " + T("alpha_moved"), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(8), 0))
 
     def page_ov(self, body):
         T = self.t
         mr = tk.Frame(body, bg=C["bg"]); mr.pack(fill="x", pady=(0, px(8)))
         tk.Label(mr, text=T("mode_edit"), bg=C["bg"], fg=C["muted"], font=(FONT, 9)).pack(side="left", padx=(0, px(8)))
         Seg(mr, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off"))], self.mode(), self.set_mode, small=True).pack(side="left")
-        self.switch_bar(body, C["bg"]).pack(fill="x", pady=(0, px(8)))
-        self.focus_bar(body, C["bg"]).pack(fill="x", pady=(0, px(10)))
+        self.switch_bar(body, C["bg"]).pack(fill="x", pady=(0, px(10)))
         # 2 Ebenen: Oberkategorie (Anzeige, Werte, Maersche, Feed, Position) -> Unterpunkte
         top = getattr(self, "ov_sub", "view")
         if top not in self.OV_TREE:
@@ -7510,7 +7673,6 @@ class App:
         _k, _l, fn, keep = next(x for x in subs if x[0] == cur)
         rr = tk.Frame(body, bg=C["bg"]); rr.pack(fill="x")
         Btn(rr, "↺ " + T("reset_tab"), lambda: self.reset_tab(cur), "ghost", small=True).pack(side="right")
-        tk.Label(rr, text="✨ " + T("live_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 8)).pack(side="left")
         before = list(body.winfo_children())
         getattr(self, fn)(body)
         if keep is not None:                                 # nur die Karten dieses Unterpunkts zeigen
@@ -7519,16 +7681,17 @@ class App:
                 if i not in keep:
                     w.destroy()
 
+    # Oben: Display (Haupt-Overlay), Maersche, Feed, Pop-ups, Timer – darunter je Fenster: Allgemein, Werte, Zeitraum, Aussehen (+ Position)
     OV_TREE_L = [
-        ("view", "ovc_view", [("gen", "ovs_gen", "_ov_view_gen", None), ("range", "ovs_range", "_ov_view_range", None),
-                              ("mods", "ovs_mods", "_ov_view_extra", [0]), ("look", "ovs_look", "_ov_view_extra", [1])]),
-        ("vals", "ovc_vals", [("vals", "ovs_vals", "_ov_vals_win", None), ("order", "ovs_order", "_ov_vals", [1]),
-                              ("goals", "ovs_goals", "_ov_vals", [2])]),
-        ("march", "ovc_march", [("march", "ovc_march", "_ov_march", [0])]),
-        ("feed", "ovc_feed", [("feed", "ovc_feed", "_ov_modules", [0]), ("perf", "ovs_perf", "_ov_modules", [2])]),
-        ("pops", "ovc_pops", [("pops", "ovc_pops", "_ov_popups", None)]),
-        ("tmov", "ovc_tm", [("tmov", "ovc_tm", "_ov_timer", None)]),
-        ("pos", "ovc_pos", [("pos", "ovc_pos", "pos_card", None)]),
+        ("view", "ovc_view", [("gen", "ovs_gen", "_ov_view_gen", None), ("vals", "ovs_vals", "_ov_vals", [0]), ("order", "ovs_order", "_ov_vals", [1]),
+                              ("goals", "ovs_goals", "_ov_vals", [2]), ("range", "ovs_range", "_ov_range_main", None),
+                              ("mods", "ovs_mods", "_ov_view_extra", [0]), ("look", "ovs_look", "_ov_look_main", None)]),
+        ("march", "ovc_march", [("march", "ovs_gen", "_ov_march", [0]), ("mvals", "ovs_vals", "_ov_march", [1]),
+                                ("mrange", "ovs_range", "_ov_range_march", None), ("mlook", "ovs_look", "_ov_look_march", None)]),
+        ("feed", "ovc_feed", [("feed", "ovs_gen", "_ov_modules", [0]), ("fvals", "ovs_vals", "_ov_modules", [1]),
+                              ("perf", "ovs_perf", "_ov_modules", [2]), ("flook", "ovs_look", "_ov_look_feed", None)]),
+        ("pops", "ovc_pops", [("pops", "ovs_gen", "_ov_popups", None), ("plook", "ovs_look", "_ov_look_pops", None)]),
+        ("tmov", "ovc_tm", [("tmov", "ovs_gen", "_ov_timer", [0]), ("tvals", "ovs_vals", "_ov_vals_tm", None), ("tlook", "ovs_look", "_ov_look_tm", None)]),
     ]
     OV_TREE = {k: subs for k, _l, subs in OV_TREE_L}
 
@@ -7623,7 +7786,8 @@ class App:
             step(0)
 
     def ov_touch(self, key):
-        """Welches Fenster gehoert zu dieser Einstellung? -> kurz blinken."""
+        """v1.8: kein Blinken mehr beim Aendern – nur beim Einschalten in der Fenster-Leiste (sw_set)."""
+        return
         k = str(key)
         if k.startswith(("march", "hero_one", "trade_fmt", "alpha_march")):
             w = "march"
@@ -7640,9 +7804,12 @@ class App:
     # Zuruecksetzen je Reiter: welche Einstellungen gehoeren dazu ("*" = alles mit diesem Anfang)
     RESET_KEYS = {
         "gen": ["show", "march", "feed", "tm_win", "lock_*", "locked", "source", "style"],
-        "range": ["range", "since", "march_range", "march_since"],
+        "range": ["range", "since"],
+        "mrange": ["march_range", "march_since"], "mvals": ["march_vals", "march_pve_vals"], "mlook": ["alpha_march", "march_icon_px", "march_gap"],
+        "fvals": ["feed_fields"], "flook": ["alpha_feed", "feed_icon_px", "feed_gap"], "plook": ["alpha_toast"],
+        "tvals": ["tm_hide"], "tlook": ["alpha_tm", "tm_size", "tm_width"],
         "mods": ["mod_off", "show_clock", "mk_mode", "ball_n"],
-        "look": ["icons", "mk_coords", "spacing", "size", "width_add", "mode_badge", "alpha", "alpha_*"],
+        "look": ["icons", "mk_coords", "spacing", "size", "width_add", "mode_badge", "alpha"],
         "vals": ["metrics", "metric_*", "mcol", "march_vals", "march_pve_vals", "feed_fields", "tm_hide"],
         "order": ["metrics", "metric_*", "mcol"],
         "goals": ["g2_*"],
@@ -7688,6 +7855,15 @@ class App:
         self.render()
 
     def _ov_view_gen(self, body):
+        T, ov = self.t, self.cfg["overlay"]
+        self._ov_gen_cards(body)
+        before = list(body.winfo_children())                 # roter Bildschirmrand (Timer-Ablauf) gehoert zur Anzeige
+        self._ov_timer(body)
+        for i, w in enumerate([w for w in body.winfo_children() if w not in before]):
+            if i != 1:
+                w.destroy()
+
+    def _ov_gen_cards(self, body):
         T, ov = self.t, self.cfg["overlay"]
         o, c = card(body, "🪟 " + T("gen_wins")); o.pack(fill="x", pady=(px(10), 0))
         tk.Label(c, text=T("gen_wins_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
@@ -7737,41 +7913,82 @@ class App:
             lab = T("r_like_main") if not rk else T(rk).split(" (")[0]
             ch = Chip(chips, lab, (ov.get(rkey) or "") == rk, lambda rk=rk: pick(rk))
             ch.grid(row=i // 6, column=i % 6, padx=(0, px(4)), pady=px(2), sticky="we"); rch[rk] = ch
-        r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
-        tk.Label(r, text=T("ov_since2"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(side="left")
-        vs = tk.StringVar(value=ov.get(skey, ""))
-        es = entry(r, vs, 16); es.pack(side="left", padx=px(6), ipady=3)
-        st = tk.Label(r, text="", bg=C["card"], fg=C["dim"], font=(FONT, 8)); st.pack(side="left")
+        tk.Label(c, text=T("ov_since2"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w", pady=(px(8), px(2)))
 
-        def done(_e=None):
-            t = vs.get().strip()
-            if t and parse_since(t) is None:
-                st.config(text="✖ " + T("since_bad"), fg=C["bad"]); return
-            ov[skey] = t; st.config(text="✔" if t else "", fg=C["good"])
-            if t:
-                pick("r_since")
-            else:
-                save_cfg(self.cfg); after()
-        es.bind("<Return>", done); es.bind("<FocusOut>", done)
-        Btn(r, "🕒 " + T("since_now"), lambda: (vs.set(datetime.now().strftime("%d.%m.%Y %H:%M")), done()), "ghost", small=True).pack(side="left", padx=(px(6), 0))
-        tk.Label(c, text=T("since_fmt"), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(2), 0))
+        def set_since(txt):
+            ov[skey] = txt
+            pick("r_since")
+        self.since_fields(c, C["card"], ov.get(skey, ""), set_since).pack(anchor="w")
         return rch
 
-    def _ov_view_range(self, body):
-        T, ov = self.t, self.cfg["overlay"]
+    def _ov_range_main(self, body):
+        T = self.t
         main_after = lambda: (setattr(self, "_sig", None), setattr(self.overlay, "_drawn", None), self.overlay.draw())
         o, c = card(body, "🪟 " + T("range_main")); o.pack(fill="x", pady=(px(10), 0))
         self.range_chips = self.range_block(c, "range", "since", main_after)
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(10), 0))
         Btn(r, "↺  " + T("ov_reset"), self.reset_session, "ghost", small=True).pack(side="left")
         tk.Label(r, text=T("session_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(480), justify="left").pack(side="left", padx=(px(10), 0))
-        o, c = card(body, "⚔ " + T("range_march")); o.pack(fill="x", pady=(px(14), 0))
+
+    def _ov_range_march(self, body):
+        T, ov = self.t, self.cfg["overlay"]
+        o, c = card(body, "⚔ " + T("range_march")); o.pack(fill="x", pady=(px(10), 0))
         self.range_block(c, "march_range", "march_since", lambda: (self._sig_reset(), self.march.draw(True)), True)
 
         def all_same():
             ov.pop("march_range", None); ov.pop("march_since", None); save_cfg(self.cfg)
             self._sig_reset(); self.render()
-        Btn(body, "⇉ " + T("range_all"), all_same, "ghost", small=True).pack(anchor="w", pady=(px(10), 0))
+        Btn(c, "⇉ " + T("range_all"), all_same, "ghost", small=True).pack(anchor="w", pady=(px(10), 0))
+
+    def _ov_look_main(self, body):
+        before = list(body.winfo_children())
+        self._ov_view_extra(body)
+        new = [w for w in body.winfo_children() if w not in before]
+        for i, w in enumerate(new):
+            if i != 1:
+                w.destroy()
+        self.pos_card(body, "ov")
+
+    def _ov_look_win(self, body, w, akey):
+        """Aussehen eines Fensters: Durchsichtigkeit + Position & Groesse."""
+        T, ov = self.t, self.cfg["overlay"]
+        o, c = card(body, "🎨 " + T("look_title")); o.pack(fill="x", pady=(px(10), 0))
+        r = tk.Frame(c, bg=C["card"]); r.pack(fill="x")
+        tk.Label(r, text="◐ " + T("ov_alpha"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
+        Slider(r, float(ov.get(akey, ov.get("alpha", 0.85))), 0.2, 1.0, lambda v: self.set_alpha_of(akey, v, False),
+               lambda v: self.set_alpha_of(akey, v, True), width=260, fmt=lambda v: "%d %%" % round(v * 100)).pack(side="left")
+        if w:
+            self.pos_card(body, w)
+
+    def _ov_look_march(self, body):
+        self._ov_look_win(body, "march", "alpha_march")
+
+    def _ov_look_feed(self, body):
+        self._ov_look_win(body, "feed", "alpha_feed")
+
+    def _ov_look_tm(self, body):
+        self._ov_look_win(body, "tm", "alpha_tm")
+
+    def _ov_look_pops(self, body):
+        T = self.t
+        self._ov_look_win(body, None, "alpha_toast")
+        o, c = card(body, "📐 " + T("pos_title")); o.pack(fill="x", pady=(px(14), 0))
+        tk.Label(c, text=T("pops_pos_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
+        Btn(c, "✥ " + T("toast_place"), self.toast.place_mode, "ghost", small=True).pack(anchor="w")
+
+    def _ov_vals_tm(self, body):
+        T = self.t
+        o, c = card(body, "📊 " + T("tm_vals")); o.pack(fill="x", pady=(px(10), 0))
+        hide = list(self.cfg["overlay"].get("tm_hide") or [])
+        g = tk.Frame(c, bg=C["card"]); g.pack(anchor="w")
+
+        def tg(k):
+            h = list(self.cfg["overlay"].get("tm_hide") or [])
+            h.remove(k) if k in h else h.append(k)
+            self.cfg["overlay"]["tm_hide"] = h; save_cfg(self.cfg); self.tm_draw_all(True)
+        for i, (k, lab) in enumerate((("tm", "edge_tm"), ("gem", "edge_gem"), ("burn", "edge_burn"))):
+            v = tk.BooleanVar(value=k not in hide)
+            Toggle(g, T(lab), v, lambda k=k: tg(k)).grid(row=0, column=i, sticky="w", padx=(0, px(24)))
 
     def _ov_view_extra(self, body):
         T, ov = self.t, self.cfg["overlay"]
@@ -7824,7 +8041,7 @@ class App:
         vb = tk.BooleanVar(value=self.cfg["overlay"].get("mode_badge", True))
         Toggle(c, T("mode_badge"), vb, lambda: (self.set_opt("mode_badge", vb.get()), redr())).pack(anchor="w", pady=(px(8), 0))
         tk.Label(c, text="◐ " + T("ov_alpha"), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(12), 0))
-        for key, lab in (("alpha", "sw_main"), ("alpha_march", "sw_march"), ("alpha_feed", "sw_feed"), ("alpha_tm", "sw_tm"), ("alpha_toast", "al_toast")):
+        for key, lab in (("alpha", "sw_main"),):
             r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(2), 0))
             tk.Label(r, text=T(lab), bg=C["card"], fg=C["text"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
             cur = float(ov.get(key, ov.get("alpha", 0.85)))
@@ -8056,7 +8273,9 @@ class App:
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
         vo = tk.BooleanVar(value=ov.get("hero_one", False))
         Toggle(r, T("hero_one"), vo, lambda: (self.set_opt("hero_one", vo.get()), redraw_all())).pack(anchor="w")
-        self.chips_row(c, "⚖ " + T("trade_fmt"), "trade_fmt", ["pct", "ratio"], lambda v: T("tf_" + v), redraw_all)
+        if self.mode() == "fight":                            # Trades nur bei PvP
+            self.chips_row(c, "⚖ " + T("trade_kind"), "trade_kind", ["loss", "kp"], lambda v: T("tk_" + v), lambda: (TRADE_FMT.update(kind=self.cfg["overlay"].get("trade_kind", "loss")), self._sig_reset(), redraw_all()))
+            self.chips_row(c, "⚖ " + T("trade_fmt"), "trade_fmt", ["pct", "ratio"], lambda v: T("tf_" + v), redraw_all)
         tk.Label(c, text=T("streak_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(2), 0))
         self.chips_row(c, T("march_kind"), "march_kind", ["auto", "pvp", "pve"], lambda v: T("mk_" + v),
                        lambda: (self._sig_reset(), self.march.draw(True)))
@@ -8196,15 +8415,20 @@ class App:
     def _ov_vals_main(self, body):
         T, ov = self.t, self.cfg["overlay"]
         o, c = card(body, T("card_values")); o.pack(fill="both", expand=True, pady=(14, 0))
-        grid = tk.Frame(c, bg=C["card"]); grid.pack(anchor="w", fill="x")
         self.metric_chips = {}
-        for col, (title, keys) in enumerate((("⚔ " + T("mode_fight"), M_FIGHT), ("🪓 " + T("mode_off"), M_OFF))):   # 2 Spalten, Wichtigstes oben
-            f = tk.Frame(grid, bg=C["card"]); f.grid(row=0, column=col, sticky="nw", padx=(0, px(16)))
-            tk.Label(f, text=title, bg=C["card"], fg=C["gold"] if (col == 0) == (self.mode() == "fight") else C["muted"],
-                     font=(FONT, 10, "bold")).pack(anchor="w", pady=(0, px(4)))
-            for k in keys:
-                ch = Chip(f, "%s  %s" % (ICONS.get(k, ""), T(k)), k in ov["metrics"], lambda k=k: self.toggle_metric(k))
-                ch.configure(width=px(250)); ch.pack(anchor="w", pady=px(2)); self.metric_chips[k] = ch
+        cur = self.mode()
+        for mo in (cur, "off" if cur == "fight" else "fight"):        # aktueller Modus zuerst
+            tk.Label(c, text=("⚔ " if mo == "fight" else "🪓 ") + T("mode_" + mo), bg=C["card"], fg=C["gold"] if mo == cur else C["muted"],
+                     font=(FONT, 11, "bold")).pack(anchor="w", pady=(px(8), px(2)))
+            for gm, gk, keys in M_GROUPS:
+                if gm != mo:
+                    continue
+                gb = tk.Frame(c, bg=C["card2"], padx=px(10), pady=px(6)); gb.pack(fill="x", pady=px(3))
+                tk.Label(gb, text=T(gk), bg=C["card2"], fg=C["text"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(0, px(4)))
+                gr = tk.Frame(gb, bg=C["card2"]); gr.pack(anchor="w")
+                for i, k in enumerate(keys):
+                    ch = Chip(gr, "%s  %s" % (ICONS.get(k, ""), T(k)), k in ov["metrics"], lambda k=k: self.toggle_metric(k))
+                    ch.grid(row=i // 3, column=i % 3, sticky="w", padx=(0, px(4)), pady=px(2)); self.metric_chips[k] = ch
         tk.Label(c, text=T("ov_hint"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=600, justify="left").pack(anchor="w", pady=(10, 0))
         # Reihenfolge
         o, c = card(body, "↕ " + T("order_title")); o.pack(fill="x", pady=(14, 0))
@@ -8265,7 +8489,6 @@ class App:
         self.ap_card(body)
         self.archive_card(body)
         self.discord_card(body)
-        self.lead_card(body)
         # --- MuMu-Farmen (Android-Emulator) per ADB
         o, c = card(body, "📱 " + T("mumu_title")); o.pack(fill="x", pady=(px(14), 0))
         tk.Label(c, text=T("mumu_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
@@ -8659,10 +8882,10 @@ class App:
         b = max(bs, key=lambda b: b["t"], default=None)
         return tuple(b["xy"]) if b and time.time() - b["t"] < 3600 else None
 
-    def burn_start(self, kind):
-        """Gegnerische Flagge (20 Min.) / Festung brennt -> Countdown mit Koordinaten des letzten PvP-Kampfes."""
+    def burn_start(self, kind, xy=None):
+        """Gegnerische Flagge (20 Min.) / Festung brennt -> Countdown mit Koordinaten (automatisch: aus dem Bericht, sonst letzter PvP-Kampf)."""
         secs = self.burn_secs(kind)
-        xy = self.last_pvp_xy()
+        xy = xy or self.last_pvp_xy()
         nm = self.t("burn_" + kind + "_n") + (" X:%d Y:%d" % xy if xy else "")
         run = self.timers_run()
         run.append({"p": "%s_%d" % (kind, int(time.time())), "n": nm, "i": "🔥" if kind == "flag" else "🏯", "end": time.time() + secs,
@@ -8671,7 +8894,7 @@ class App:
         self.flash("%s %s · %s" % ("🔥" if kind == "flag" else "🏯", nm, self.fmt_left(secs)))
         self.overlay._drawn = None; self.overlay.draw()
         self.apply_windows(); self.tm_draw_all(True)
-        if self.page == "tm":
+        if self.page in ("tm", "lead"):
             self.render()
 
     def edge_alarm(self, kind):
@@ -8892,7 +9115,7 @@ class App:
         self._tm_labels = {}
         if not edit:                                         # Startseite: nur Knoepfe
             r = tk.Frame(c.body, bg=C["card"]); r.pack(anchor="w")
-            keys = list(range(7)) + ["g%d" % i for i in range(7)]
+            keys = list(range(len(self.timer_presets()))) + ["g%d" % i for i in range(len(self.gem_presets()))]
             for n_, k in enumerate(keys):
                 p = self.preset_of(k)
                 Chip(r, "▶ %s %s" % (p.get("i", "💎" if isinstance(k, str) else "⏱"), p["n"]), any(x["p"] == k for x in self.timers_run()),
@@ -8900,8 +9123,35 @@ class App:
             if self.timers_run():
                 Btn(c.body, "■ " + T("tm_stop_all"), lambda: self.timer_stop(None), "ghost", small=True).pack(anchor="w", pady=(px(6), 0))
             return
-        for i in range(7):
+        if not self.fold_head(c.body, "tm:norm", T("tm_g_norm", n=len(self.timer_presets())), C["card"], small=True):
+            return
+        for i in range(len(self.timer_presets())):
             self.timer_row(c.body, i)
+        self.timer_add_row(c.body, False)
+
+    def timer_add_row(self, parent, gem):
+        """＋ eigenen Timer hinzufuegen (bis TM_MAX) · 🗑 den zuletzt hinzugefuegten wieder entfernen (die ersten 7 bleiben)."""
+        T = self.t
+        lst = self.gem_presets() if gem else self.timer_presets()
+        r = tk.Frame(parent, bg=C["card"]); r.pack(anchor="w", pady=(px(6), 0))
+
+        def add():
+            if len(lst) >= TM_MAX:
+                return
+            lst.append(json.loads(json.dumps(GEM_DEFAULT[0])) if gem else {"n": "Timer %d" % (len(lst) + 1), "i": "⏱", "m": 10, "s": 600})
+            if gem:
+                lst[-1]["n"] = "Gems %d" % len(lst)
+            save_cfg(self.cfg); self.render()
+
+        def rem():
+            if len(lst) > 7:
+                k = ("g%d" % (len(lst) - 1)) if gem else len(lst) - 1
+                self.timer_stop(k) if any(x["p"] == k for x in self.timers_run()) else None
+                lst.pop(); save_cfg(self.cfg); self.render()
+        Btn(r, "＋ " + T("tm_add_g" if gem else "tm_add"), add, "ghost", small=True).pack(side="left")
+        if len(lst) > 7:
+            Btn(r, "🗑 " + T("tm_del_last"), rem, "ghost", small=True).pack(side="left", padx=(px(6), 0))
+        tk.Label(r, text="  %d / %d" % (len(lst), TM_MAX), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left")
 
     def timer_row(self, parent, key):
         """Normaler Timer: Zeichen, Name, Zeit, ▶ ■, Restzeit, Taste.
@@ -9022,7 +9272,7 @@ class App:
             self.banner.hide(); self.border.hide()
 
     # ---------- Modus: Fight (KvK) / Offseason – je Modus ein eigenes, festes Overlay ----------
-    SHARED_OV = ("focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "count_pilot")
+    SHARED_OV = ("focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "trade_kind", "count_pilot")
 
     def mumu_loop(self):
         """Hintergrund: alle X Minuten die MuMu-Farmen spiegeln (nur wenn eingeschaltet und MuMu laeuft)."""
@@ -9291,6 +9541,7 @@ class App:
                 nm, self.scanner.new_markers = self.scanner.new_markers, []
                 ver = self.scanner.ver
             TRADE_FMT["v"], TRADE_FMT["lang"] = ov.get("trade_fmt", "pct"), self.cfg.get("lang", "de")
+            TRADE_FMT["kind"] = ov.get("trade_kind", "loss")
             STREAK_GAP["v"] = int(ov.get("streak_gap", 1800) or 1800)
             AP_COST.update(self.cfg.get("ap_cost") or {})
             GEMS_SRC["v"], GEMS_SRC["speed"] = self.cfg.get("gems_src", "both"), self.cfg.get("speed_mode", "sep")
