@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.2"
+APP_VERSION = "1.8.3"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -3530,7 +3530,11 @@ class Scroll(tk.Frame):
 
         def wfit(e):
             if self._wj:
-                self.cv.after_cancel(self._wj)
+                self.cv.after_cancel(self._wj); self._wj = None
+            if not getattr(self, "_fitted", False) and e.width > 1:     # erstes Mal sofort -> Seite ist beim Zeigen schon fertig umgebrochen
+                self._fitted = True
+                self.cv.itemconfigure(self.win, width=e.width)
+                return
             self._wj = self.cv.after(30, lambda w=e.width: (setattr(self, "_wj", None), self.cv.itemconfigure(self.win, width=w)))
         self.cv.bind("<Configure>", wfit)
         Scroll._live.append(self)
@@ -5685,7 +5689,11 @@ class App:
                     except tk.TclError:
                         pass
             if ok:
-                fr.place(relx=0, rely=0, relwidth=1, relheight=1); fr.lift()
+                fr.place(relx=0, rely=0, relwidth=1, relheight=1, x=0); fr.lift()
+                try:
+                    self.main.update_idletasks()
+                except tk.TclError:
+                    pass
                 if cur is not None and cur is not fr:
                     if any(f is cur for f in pc.values()):
                         self._hide_page(cur)             # andere gemerkte Seite -> verstecken
@@ -5716,13 +5724,10 @@ class App:
                     pass
         self._rstate = state
         # 3) neue Seite unsichtbar bauen (liegt unter der alten), dann auf einmal zeigen -> kein Flackern
+        # v1.8.2: ausserhalb des sichtbaren Bereichs bauen – unter Windows malen Kinder einer "darunter" liegenden
+        # Seite sonst schon waehrend des Aufbaus ueber die alte Seite (Titel/Teile tauchen vorher auf).
         new = tk.Frame(self.main, bg=C["bg"])
-        new.place(relx=0, rely=0, relwidth=1, relheight=1)
-        if cur is not None:
-            try:
-                new.lower(cur)
-            except tk.TclError:
-                pass
+        new.place(relx=0, rely=0, relwidth=1, relheight=1, x=-30000)
         key, ico, lab, sub = next(p for p in PAGES if p[0] == self.page)
         hd = tk.Frame(new, bg=C["bg"]); hd.pack(fill="x", padx=px(30), pady=(px(26), px(14)))
         tk.Label(hd, text=self.t(lab), bg=C["bg"], fg=C["text"], font=(FONT, 20, "bold")).pack(anchor="w")
@@ -5737,10 +5742,20 @@ class App:
             getattr(self, "page_" + key)(body)
         finally:
             try:
-                self.main.update_idletasks()             # Groessen ausrechnen, solange die Seite noch verdeckt ist
+                self.main.update_idletasks()             # Groessen ausrechnen + Zeilen umbrechen, solange die Seite noch unsichtbar ist
             except tk.TclError:
                 pass
-            new.lift()
+            if keep and any(keep):                       # Scroll-Position schon vor dem Zeigen setzen -> kein Springen
+                try:
+                    for sc, f in zip(self._page_scrolls(new), keep):
+                        sc.cv.configure(scrollregion=sc.cv.bbox("all")); sc.cv.yview_moveto(f)
+                except tk.TclError:
+                    pass
+            new.place_configure(x=0); new.lift()
+            try:
+                self.main.update_idletasks()             # fertige Seite einmal komplett zeichnen, erst dann die alte weg
+            except tk.TclError:
+                pass
             if cur is not None and cur is not new:
                 old_page = next((k for k, f in pc.items() if f is cur), None)
                 if nav and old_page:
@@ -5755,13 +5770,7 @@ class App:
                 pc[key] = new
                 self.__dict__.setdefault("_pstamp", {})[key] = self.page_stamp(key)
         self._owners_keys = tuple(sorted(self.scanner.owners))
-        if keep and any(keep):
-            def restore(keep=keep, new=new):
-                scs = self._page_scrolls(new)
-                self.main.update_idletasks()
-                for sc, f in zip(scs, keep):
-                    sc.cv.configure(scrollregion=sc.cv.bbox("all")); sc.cv.yview_moveto(f)
-            restore()
+        pass
 
     def _hide_page(self, fr):
         try:
