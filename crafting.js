@@ -612,8 +612,35 @@ window.RokMods.crafting = (R) => {
     </div>`;
   }
 
+  // ================= App-Sync (WizFanClubApp) =================
+  // Kurzfassung für die Desktop-App: Gear-Sets (Stufe, Refine %, gecrittet), Blaupausen und Kalender-Termine.
+  // Landet über R.LS (Key rok_scanner_app_sync) automatisch in public.user_state – die App liest sie über /api/uploader?action=appsync.
+  let appSyncT = null, appSyncLast = '';
+  function appSyncPublish() {
+    clearTimeout(appSyncT);
+    appSyncT = setTimeout(() => { try {
+      const st = gearStock();
+      const sets = gear.sets.map(s => {
+        let pct = null, bpNeed = 0, bpHave = 0;
+        try { const g = goalCalc(s, st); pct = g.pct; bpNeed = +(g.calc.need?.bp || 0); } catch {}
+        const slots = GEAR_SLOTS.map(sl => { const v = s.ist[sl.k] || {}, z = s.ziel[sl.k] || {}, it = gItem(v.item);
+          try { if (z.item) bpHave += bpInv(z.item); } catch {}
+          return { s: sl.k, n: it?.name || '', t: +v.tier || 0, r: +v.refine || 0, rar: v.rarity || '', crit: (+v.refine || 0) >= 100 }; });
+        return { id: s.id, name: s.name, char: s.char || '', pct: pct == null ? null : Math.round(pct * 1000) / 10,
+          crit: slots.filter(x => x.crit && x.n).length, slots, bp_need: Math.round(bpNeed * 10) / 10, bp_have: Math.round(bpHave * 10) / 10 };
+      });
+      let cal = []; try { cal = (R.calAllEvents?.(60) || []).slice(0, 60); } catch {}
+      let bpev = []; try { bpev = bpEvents().filter(e => e.off >= 0 && e.off <= 60).slice(0, 30).map(e => ({ type: e.type, date: e.date, item: e.item ? (gItem(e.item)?.name || '') : '', spins: e.spins || 0, frag: Math.round(e.frag || 0) })); } catch {}
+      const out = { v: 1, sets, cal, bpev };
+      const j = JSON.stringify(out);
+      if (j !== appSyncLast) { appSyncLast = j; R.LS.set('rok_scanner_app_sync', JSON.stringify({ ...out, t: Date.now() })); }
+    } catch (e) { console.warn('App-Sync', e); } }, 1500);
+  }
+  R.appSyncPublish = appSyncPublish;
+  setTimeout(() => { try { appSyncPublish(); } catch {} }, 8000);   // auch ohne den Gear-Reiter zu öffnen
   function renderGearMain() {
     const set = activeSet();
+    appSyncPublish();
     renderCraftHist();
     R.$('gearSetSel').innerHTML = gear.sets.map(s => `<option value="${R.esc(s.id)}"${s.id === set.id ? ' selected' : ''}>${R.esc(s.name)}</option>`).join('');
     renderScLink(set);
@@ -1712,7 +1739,7 @@ window.RokMods.crafting = (R) => {
       sync: o.sync && typeof o.sync === 'object' ? o.sync : {} };
     Object.entries(o.inv || {}).forEach(([k, v]) => { st.inv[k] = { bp: num(v.bp), bpc: num(v.bpc), fr: num(v.fr), frc: num(v.frc) }; });
     return (bpState.c = st); }
-  function bpSave() { bpVer++; R.LS.set(GEAR_BP, JSON.stringify(bpState())); }
+  function bpSave() { bpVer++; R.LS.set(GEAR_BP, JSON.stringify(bpState())); try { appSyncPublish(); } catch {} }
   // Bestand eines Items in Fragmenten (BP und BP-Kisten ×30 + Fragmente + Fragment-Kisten)
   function bpInvFr(item) { const st = bpState(), v = st.inv[item]; return v ? (v.bp + v.bpc) * BP_FRAG + v.fr + v.frc * st.fpc : 0; }
   const bpInv = (item) => bpInvFr(item) / BP_FRAG;

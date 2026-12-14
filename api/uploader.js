@@ -16,8 +16,16 @@
 //    GET  stats   ?since=<unix>&pvp=1&pilot=0  -> Summen wie in My Data (fuers Overlay)
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
 //    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
+//    POST loot    {loot, barb}        -> Beute (rok_loot) + Barbaren-Tagessummen (rok_barb_daily, Marsch *, src app)
+//    GET  lead_me                     -> {ok} darf diese ID Leadership-Nachrichten senden? (Tabelle lead_access)
+//    POST lead_send {text, sub, secs, test}  -> Nachricht mit Countdown an alle Apps (test = nur an mich)
+//    GET  appsync                     -> Gear-Sets, Blaupausen, Kalender (von der Website, user_state.app_sync)
+//    POST mention {key, text, norm, x, y}  -> Name im Marker? Einmal (egal wie viele Apps ihn sehen) in Discord posten + Person markieren
+//    GET  mention_me                  -> eigene Discord-Einstellung
+//    POST mention_reg {on, discord_id, name} -> „Ich wurde erwähnt → Discord“ an/aus (nur Main-Name in normalen Buchstaben)
 //
 // Benoetigt in Vercel → Settings → Environment Variables: SUPABASE_SERVICE_ROLE_KEY (optional SUPABASE_URL)
+// Für Discord-Erwähnungen zusätzlich: DISCORD_WEBHOOK_MENTION (Webhook-URL des gewünschten Kanals)
 
 const crypto = require('crypto');
 
@@ -248,11 +256,13 @@ module.exports = async (req, res) => {
         .map((r) => ({ ...r, account: mine.get(String(r.player_id)) || String(r.account || r.self_name || r.player_id).slice(0, 60) }));
       // 🕹️ Pilot: Kämpfe eines als „pilot“ gebundenen Accounts bekommen den Piloten (Profil-ID + Name) dazu.
       // Die Kämpfe zählen beim gesteuerten Account (player_id); pilot_gov zeigt, wer gesteuert hat.
-      const pl = LK.filter((x) => x.kind === 'pilot').map((x) => String(x.governor_id));
-      let me = null; if (pl.length) { try { me = ((await rest('GET', `leaderboard?user_id=eq.${u.id}&select=username,governor_id`)) || [])[0] || null; } catch { me = null; } }
+      // 12/2026: Die App ist an deinen Main gebunden → JEDER andere Account, der an diesem PC gespielt wird, gilt automatisch als gepilotet
+      // (kein „Ich pilotiere ihn“ mehr nötig). Nicht als Pilot zählen: dein Profil-Main + alles, was du als Main/Zweitaccount gebunden hast.
+      let me = null; try { me = ((await rest('GET', `leaderboard?user_id=eq.${u.id}&select=username,governor_id`)) || [])[0] || null; } catch { me = null; }
       const pGov = me ? gidOf(me.governor_id) : null, pName = me ? String(me.username || '').slice(0, 40) : null;
-      const isP = (r) => pl.includes(String(r.player_id));
-      const rowsP = ok.map((r) => isP(r) ? { ...r, pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: !pend.has(String(r.player_id)) } : r);
+      const own = new Set(LK.filter((x) => x.kind !== 'pilot').map((x) => String(x.governor_id))); if (pGov) own.add(String(pGov));
+      const isP = (r) => own.size > 0 && !own.has(String(r.player_id));   // ohne eigenen Main nichts als Pilot markieren
+      const rowsP = ok.map((r) => isP(r) ? { ...r, pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: true } : r);
       // ignore-duplicates: hat dein PC-Uploader den Kampf schon gespeichert, bleibt seine Zeile unveraendert (kein Doppelt, kein Ueberschreiben)
       // fehlt in Supabase eine neue Spalte (SQL noch nicht ausgeführt), wird sie weggelassen statt dass der Upload scheitert
       const put = async (arr) => { let cur = arr; for (let i = 0; i < 6; i++) { try { await rest('POST', 'rok_battles?on_conflict=mail_id,opponent_id', cur, 'resolution=ignore-duplicates,return=minimal'); return; }
@@ -262,25 +272,125 @@ module.exports = async (req, res) => {
       if (rowsP.length) { const G = new Map(); rowsP.forEach((r) => { const k = Object.keys(r).sort().join(','); (G.get(k) || G.set(k, []).get(k)).push(r); }); for (const arr of G.values()) await put(arr); }
       // schon vorhandene Zeilen (z. B. vom Uploader des Besitzers) nachträglich als gepilotet markieren
       const byAcc = new Map(); rowsP.filter((r) => r.pilot_user).forEach((r) => { const k = String(r.player_id); if (!byAcc.has(k)) byAcc.set(k, new Set()); byAcc.get(k).add(String(r.mail_id)); });
-      for (const [pid, ms] of byAcc) { if (pend.has(pid)) continue; const ids = [...ms].filter((m) => /^[\w-]+$/.test(m)).slice(0, 150);
-        if (ids.length) await rest('PATCH', `rok_battles?player_id=eq.${+pid}&mail_id=in.(${ids.join(',')})&pilot_user=is.null`, { pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: !pend.has(pid) }).catch(() => {}); }
+      for (const [pid, ms] of byAcc) { const ids = [...ms].filter((m) => /^[\w-]+$/.test(m));
+        for (let i = 0; i < ids.length; i += 150) await rest('PATCH', `rok_battles?player_id=eq.${+pid}&mail_id=in.(${ids.slice(i, i + 150).join(',')})&pilot_user=is.null`, { pilot_gov: pGov ? +pGov : null, pilot_name: pName, pilot_user: u.id, pilot_ok: true }).catch(() => {}); }
       const ok2 = rowsP;
       if (ok2.some((r) => r.is_pvp)) await liveKp(u.id).catch(() => {});   // Kill Points im Leaderboard automatisch mitziehen (höchstens alle 10 min)
       return res.json({ ok: true, saved: ok2.length, piloted: ok2.filter((r) => r.pilot_user).length, skipped: rows.length - ok2.length });
     }
-    if (action === 'heat') {                                    // 🗺️ feste Heatmap-Punkte (rok_heat_points): nur Ort, Karte, Zeit – wird nie aufgeräumt
+    if (action === 'heat') {                                    // 🗺️ feste Heatmap-Punkte (rok_heat_points) – gleiches Format wie Uploader v34, wird nie aufgeräumt
       const pts = Array.isArray(body.points) ? body.points.slice(0, 1000) : [];
-      const int = (v, lo, hi) => { if (v === null || v === undefined || v === '') return null; const n = Math.round(+v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
-      const ok = pts.filter((p) => p && +p.player_id > 0 && p.mail_id && p.t && !Number.isNaN(Date.parse(p.t))).map((p) => ({
-        player_id: +p.player_id, mail_id: String(p.mail_id).slice(0, 40), opp: String(p.opp ?? '').slice(0, 40), t: String(p.t).slice(0, 30),
+      const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v)) ? null : +v;
+      const int = (v, lo, hi) => { const n = num(v); return n == null ? null : Math.max(lo, Math.min(hi, Math.round(n))); };
+      const ok = pts.filter((p) => p && +p.player_id > 0 && p.mail_id && p.t && !Number.isNaN(Date.parse(p.t)) && num(p.x) != null && num(p.y) != null).map((p) => ({
+        mail_id: String(p.mail_id).slice(0, 40), opp: String(p.opp ?? '').slice(0, 40), player_id: +p.player_id, t: String(p.t).slice(0, 30),
         server_id: int(p.server_id, 0, 2e9), map_role: p.map_role ? String(p.map_role).slice(0, 16) : null,
-        x: int(p.x, -1000, 30000), y: int(p.y, -1000, 30000), cx: int(p.cx, -1000, 30000), cy: int(p.cy, -1000, 30000),
-        kind: ['pvp', 'npc', 'boss'].includes(p.kind) ? p.kind : 'npc', npc_btype: int(p.npc_btype, 0, 32767), npc_type: int(p.npc_type, 0, 2e9),
-        lvl: int(p.lvl, 0, 32767), won: p.won ? 1 : 0, name: p.name ? String(p.name).slice(0, 40) : null,
-      })).filter((p) => p.x != null && p.y != null);
+        x: num(p.x), y: num(p.y), cx: num(p.cx), cy: num(p.cy), kind: int(p.kind, 0, 2e9) || 0, lv: int(p.lv, 0, 32767), grp: int(p.grp, 0, 32767), pvp: !!p.pvp,
+      }));
       // ignore-duplicates: ein Punkt, der schon da ist, bleibt wie er ist (mehrfach senden schadet nicht)
-      if (ok.length) await rest('POST', 'rok_heat_points?on_conflict=player_id,mail_id,opp', ok, 'resolution=ignore-duplicates,return=minimal');
+      if (ok.length) await rest('POST', 'rok_heat_points?on_conflict=mail_id,opp', ok, 'resolution=ignore-duplicates,return=minimal');
       return res.json({ ok: true, saved: ok.length, skipped: pts.length - ok.length });
+    }
+    if (action === 'loot') {                                    // 🎁 Beute aus der App – wie Uploader v34: rok_loot + Barbaren-Tagessummen (rok_barb_daily, Marsch „*“, src „app“)
+      const LK = (await links(u.id)) || [];
+      const mine = new Map(LK.filter((x) => x.status === 'ok' || x.kind === 'pilot').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
+      const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v)) ? null : +v;
+      const int = (v) => { const n = num(v); return n == null ? null : Math.round(n); };
+      // wie bei den Kämpfen: Beute von JEDEM Account speichern, der an diesem PC gespielt wird (auch gepilotete, z. B. Saif / Dane)
+      let L = (Array.isArray(body.loot) ? body.loot.slice(0, 2000) : []).filter((r) => r && r.mail_id && r.idx != null && +r.player_id > 0).map((r) => ({
+        account: String(mine.get(String(r.player_id)) || r.account || r.player_id).slice(0, 60), mail_id: String(r.mail_id).slice(0, 40), idx: String(r.idx).slice(0, 40), player_id: +r.player_id,
+        got_at: r.got_at && !Number.isNaN(Date.parse(r.got_at)) ? String(r.got_at).slice(0, 30) : null, source: r.source ? String(r.source).slice(0, 20) : null,
+        event_name: r.event_name ? String(r.event_name).slice(0, 60) : null, item_type: int(r.item_type), item_id: int(r.item_id), amount: int(r.amount) || 0,
+        npc_btype: int(r.npc_btype), npc_level: int(r.npc_level),
+      }));
+      // Mail schon da (z. B. vom Python-Uploader mit anderem Account-Namen)? Dann nicht noch einmal speichern -> nichts doppelt
+      const mids = [...new Set(L.map((r) => r.mail_id))].filter((m) => /^[\w-]+$/.test(m));
+      for (let i = 0; i < mids.length; i += 150) {
+        const have = (await rest('GET', `rok_loot?select=mail_id,account&mail_id=in.(${mids.slice(i, i + 150).join(',')})`)) || [];
+        const other = new Set(have.filter((h) => !L.some((r) => r.mail_id === h.mail_id && r.account === h.account)).map((h) => h.mail_id));
+        if (other.size) L = L.filter((r) => !other.has(r.mail_id));
+      }
+      const day = /^\d{4}-\d{2}-\d{2}$/;
+      let B = (Array.isArray(body.barb) ? body.barb.slice(0, 1000) : []).filter((r) => r && +r.player_id > 0 && day.test(String(r.day)) && r.loot && typeof r.loot === 'object').map((r) => {
+        const loot = {}; for (const [k, v] of Object.entries(r.loot).slice(0, 300)) if (/^-?\d+_-?\d+$/.test(k) && Array.isArray(v)) loot[k] = v.slice(0, 4).map((x) => int(x) || 0);
+        return { player_id: +r.player_id, day: String(r.day), march: '*', src: 'app', account: null, hero1: null, hero2: null, n: 0, chains: [], wounded: 0, severe: 0, dead: 0, loot, updated_at: new Date().toISOString() };
+      });
+      // Tag hat schon eine Beute-Summe vom Python-Uploader (src „up“)? Dann gilt die – App-Zeile nicht speichern
+      if (B.length) {
+        const pids = [...new Set(B.map((r) => r.player_id))], days = [...new Set(B.map((r) => r.day))];
+        const up = (await rest('GET', `rok_barb_daily?select=player_id,day&march=eq.*&src=eq.up&player_id=in.(${pids.join(',')})&day=in.(${days.join(',')})`)) || [];
+        const hasUp = new Set(up.map((x) => x.player_id + '|' + x.day));
+        B = B.filter((r) => !hasUp.has(r.player_id + '|' + r.day));
+      }
+      if (L.length) await rest('POST', 'rok_loot?on_conflict=account,mail_id,idx', L, 'resolution=merge-duplicates,return=minimal');
+      if (B.length) await rest('POST', 'rok_barb_daily?on_conflict=player_id,day,march,src', B, 'resolution=merge-duplicates,return=minimal');
+      return res.json({ ok: true, loot: L.length, barb_days: B.length });
+    }
+    // ---------- 📣 Discord: Name im Marker ----------
+    const plain = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/ı/g, 'i').replace(/ʀ/g, 'r').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+    if (action === 'mention_me') {
+      const r = ((await rest('GET', `discord_names?user_id=eq.${u.id}&select=name,discord_id,on_off`)) || [])[0] || null;
+      return res.json({ ok: true, reg: r });
+    }
+    if (action === 'mention_reg') {
+      const name = plain(body.name).slice(0, 30), did = String(body.discord_id || '').replace(/\D/g, '').slice(0, 25);
+      if (body.on && (name.length < 3 || did.length < 15)) return res.status(400).json({ error: 'Name (mind. 3 Buchstaben) und Discord-ID (Zahl) nötig.' });
+      await rest('POST', 'discord_names?on_conflict=user_id', [{ user_id: u.id, name, discord_id: did || null, on_off: !!body.on, updated_at: now() }], 'resolution=merge-duplicates,return=minimal');
+      return res.json({ ok: true });
+    }
+    if (action === 'mention') {
+      const key = String(body.key || '').replace(/[^\w.|:-]/g, '').slice(0, 120);
+      const norm = String(body.norm || plain(body.text)).replace(/[^a-z0-9]/g, '').slice(0, 300);
+      if (!key || !norm) return res.json({ ok: true, hit: 0 });
+      // Namen aller, die „Ich wurde erwähnt → Discord“ an haben (kurz zwischengespeichert)
+      const NC = globalThis.__wfcNames || (globalThis.__wfcNames = { t: 0, d: [] });
+      if (Date.now() - NC.t > 120000) { NC.d = (await rest('GET', 'discord_names?on_off=eq.true&select=name,discord_id')) || []; NC.t = Date.now(); }
+      const hits = NC.d.filter((x) => x.name && x.name.length >= 3 && x.discord_id && norm.includes(x.name));
+      if (!hits.length) return res.json({ ok: true, hit: 0 });
+      // nur EINMAL posten, egal wie viele Apps denselben Marker sehen: Schlüssel = Marker (Ort + Text + 5-Min.-Fenster)
+      const ins = await rest('POST', 'discord_mentions?on_conflict=key', [{ key, names: hits.map((h) => h.name).join(','), at: now() }], 'resolution=ignore-duplicates,return=representation');
+      if (!Array.isArray(ins) || !ins.length) return res.json({ ok: true, hit: hits.length, dup: true });
+      const hook = process.env.DISCORD_WEBHOOK_MENTION || '';
+      if (!hook) return res.json({ ok: true, hit: hits.length, nohook: true });
+      const txt = String(body.text || '').replace(/[@`]/g, '').slice(0, 150);
+      const xy = Number.isFinite(+body.x) && Number.isFinite(+body.y) ? ` · X ${Math.round(+body.x)} Y ${Math.round(+body.y)}` : '';
+      const ids = [...new Set(hits.map((h) => String(h.discord_id)))];
+      await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: `📣 ${ids.map((i) => `<@${i}>`).join(' ')} – du wurdest im Marker erwähnt: „${txt}“${xy}`, allowed_mentions: { users: ids } }) }).catch(() => {});
+      return res.json({ ok: true, hit: hits.length, posted: true });
+    }
+    // ---------- 📢 Leadership (nur freigegebene Governor-IDs aus public.lead_access) ----------
+    const leadIds = async () => {
+      const mine = new Set(((await links(u.id)) || []).filter((x) => x.status === 'ok' && x.kind !== 'pilot').map((x) => String(x.governor_id)));
+      const prof = gidOf((await userName(u.id)).profile_gov); if (prof) mine.add(prof);
+      if (!mine.size) return [];
+      const rows = (await rest('GET', `lead_access?governor_id=in.(${[...mine].map((g) => +g).join(',')})&select=governor_id,kingdom`)) || [];
+      return rows;
+    };
+    if (action === 'lead_me') {
+      try { const r = await leadIds(); return res.json({ ok: r.length > 0, ids: r.map((x) => String(x.governor_id)) }); }
+      catch (e) { return res.json({ ok: false, missing: true }); }       // Tabelle noch nicht angelegt
+    }
+    if (action === 'lead_send') {
+      const r = await leadIds();
+      if (!r.length) return res.status(403).json({ error: 'Deine ID ist nicht für Leadership freigegeben.' });
+      const text = String(body.text || '').replace(/[<>]/g, '').trim().slice(0, 80);
+      if (!text) return res.status(400).json({ error: 'Kein Text.' });
+      const secs = Math.max(0, Math.min(6 * 3600, Math.round(+body.secs || 0)));
+      const row = { title: text, body: String(body.sub || '').replace(/[<>]/g, '').slice(0, 120) || null,
+        ends_at: secs ? new Date(Date.now() + secs * 1000).toISOString() : null, kingdom: r[0].kingdom || null,
+        sender_gov: +r[0].governor_id, target_gov: body.test ? +r[0].governor_id : null };
+      await rest('POST', 'leader_msgs', [row], 'return=minimal');
+      return res.json({ ok: true });
+    }
+    // ---------- 🛡 Gear, Blaupausen, Kalender von der Website (Kurzfassung aus user_state, Key app_sync) ----------
+    if (action === 'appsync') {
+      const st = ((await rest('GET', `user_state?user_id=eq.${u.id}&select=data`)) || [])[0];
+      const d = st && st.data ? st.data : {};
+      let v = d.app_sync || null;
+      if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
+      return res.json({ ok: true, sync: v });
     }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {
