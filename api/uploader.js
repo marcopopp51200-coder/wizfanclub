@@ -17,6 +17,9 @@
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
 //    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
 //    POST loot    {loot, barb}        -> Beute (rok_loot) + Barbaren-Tagessummen (rok_barb_daily, Marsch *, src app)
+//    GET  lead_me                     -> {ok} darf diese ID Leadership-Nachrichten senden? (Tabelle lead_access)
+//    POST lead_send {text, sub, secs, test}  -> Nachricht mit Countdown an alle Apps (test = nur an mich)
+//    GET  appsync                     -> Gear-Sets, Blaupausen, Kalender (von der Website, user_state.app_sync)
 //    POST mention {key, text, norm, x, y}  -> Name im Marker? Einmal (egal wie viele Apps ihn sehen) in Discord posten + Person markieren
 //    GET  mention_me                  -> eigene Discord-Einstellung
 //    POST mention_reg {on, discord_id, name} -> „Ich wurde erwähnt → Discord“ an/aus (nur Main-Name in normalen Buchstaben)
@@ -356,6 +359,38 @@ module.exports = async (req, res) => {
       await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: `📣 ${ids.map((i) => `<@${i}>`).join(' ')} – du wurdest im Marker erwähnt: „${txt}“${xy}`, allowed_mentions: { users: ids } }) }).catch(() => {});
       return res.json({ ok: true, hit: hits.length, posted: true });
+    }
+    // ---------- 📢 Leadership (nur freigegebene Governor-IDs aus public.lead_access) ----------
+    const leadIds = async () => {
+      const mine = new Set(((await links(u.id)) || []).filter((x) => x.status === 'ok' && x.kind !== 'pilot').map((x) => String(x.governor_id)));
+      const prof = gidOf((await userName(u.id)).profile_gov); if (prof) mine.add(prof);
+      if (!mine.size) return [];
+      const rows = (await rest('GET', `lead_access?governor_id=in.(${[...mine].map((g) => +g).join(',')})&select=governor_id,kingdom`)) || [];
+      return rows;
+    };
+    if (action === 'lead_me') {
+      try { const r = await leadIds(); return res.json({ ok: r.length > 0, ids: r.map((x) => String(x.governor_id)) }); }
+      catch (e) { return res.json({ ok: false, missing: true }); }       // Tabelle noch nicht angelegt
+    }
+    if (action === 'lead_send') {
+      const r = await leadIds();
+      if (!r.length) return res.status(403).json({ error: 'Deine ID ist nicht für Leadership freigegeben.' });
+      const text = String(body.text || '').replace(/[<>]/g, '').trim().slice(0, 80);
+      if (!text) return res.status(400).json({ error: 'Kein Text.' });
+      const secs = Math.max(0, Math.min(6 * 3600, Math.round(+body.secs || 0)));
+      const row = { title: text, body: String(body.sub || '').replace(/[<>]/g, '').slice(0, 120) || null,
+        ends_at: secs ? new Date(Date.now() + secs * 1000).toISOString() : null, kingdom: r[0].kingdom || null,
+        sender_gov: +r[0].governor_id, target_gov: body.test ? +r[0].governor_id : null };
+      await rest('POST', 'leader_msgs', [row], 'return=minimal');
+      return res.json({ ok: true });
+    }
+    // ---------- 🛡 Gear, Blaupausen, Kalender von der Website (Kurzfassung aus user_state, Key app_sync) ----------
+    if (action === 'appsync') {
+      const st = ((await rest('GET', `user_state?user_id=eq.${u.id}&select=data`)) || [])[0];
+      const d = st && st.data ? st.data : {};
+      let v = d.app_sync || null;
+      if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
+      return res.json({ ok: true, sync: v });
     }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {
