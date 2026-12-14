@@ -2672,6 +2672,12 @@ window.RokApp = () => {
   // Gems → wie viele Spins (Gratis-Spins mitgezählt, günstigste Kombination); Spins → Gems
   R.eggSpinsForGems = (gems, k = 'egg') => { const ev = evByK(k); if (!ev || ev.type !== 'spin') return 0; let n = 0; while (n < 1000 && spinCost(n + 1, ev) <= gems) n++; return n; };
   R.eggGemsForSpins = (n, k = 'egg') => { const ev = evByK(k); return ev && ev.type === 'spin' ? spinCost(n, ev) : 0; };
+  // App (WizFanClubApp): alle Kalender-Termine der nächsten Tage (Egg, Hammer, MTG …) – für den Kalender in der App
+  R.calAllEvents = (days = 60) => { try { const plan = allPlan();
+    return GEM_EV.flatMap(ev => calOcc(ev.k, dayPlus(0), dayPlus(days)).map(o => { const p = plan.find(x => x.k === ev.k && x.date === o.date);
+      return { k: ev.k, name: ev.name, date: o.date, days: ev.days || 1, rot: o.rot || '', planned: p ? (typeof p.val === 'number' ? p.val : +p.val || 0) : null }; }))
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  } catch (e) { console.warn('Kalender für die App nicht lesbar', e); return []; } };
   R.gemCalEvents = (k, days = 366) => { try { const plan = allPlan();
     return calOcc(k, dayPlus(0), dayPlus(days)).map(o => { const p = plan.find(x => x.k === k && x.date === o.date); return { date: o.date, rot: o.rot || '', planned: p ? (typeof p.val === 'number' ? p.val : +p.val || 0) : null }; });
   } catch (e) { console.warn('Gems-Kalender nicht lesbar', e); return []; } };
