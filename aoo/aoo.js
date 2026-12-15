@@ -1699,9 +1699,59 @@
       mUp = { ok: X.upOk(M.al.map((a) => a.tag).join(' vs ')) }; mList = null; selM = M.id; loadMatches();
     } catch (e) { mUp = { err: (e && e.message) || String(e) }; render(); }
   }
+  // Replay-Ordner hochladen: Dateien nach Match gruppieren, im Browser entschlüsseln, umrechnen, speichern
+  const rpKey = (f) => String(f.name || '').split('_')[1] || '';
+  async function uploadReplay(files) {
+    const X = MX();
+    files = Array.from(files || []).filter((f) => /_\d+_d$/.test(String(f.name || '')));
+    if (!files.length) { mUp = { err: X.rpNone }; render(); return; }
+    const sb = db(); if (!sb) { mUp = { err: X.upLogin }; render(); return; }
+    mUp = { st: X.upRead }; render();
+    const G = {}; files.forEach((f) => { const k = rpKey(f); (G[k] = G[k] || []).push(f); });
+    const ids = Object.keys(G), have = new Set((mList || []).map((m) => String(m.folder || '')).filter(Boolean));
+    const ok = [], skip = [], bad = []; let lastId = '';
+    try {
+      await loadScript('/aoo/aoo-import.js');
+      await loadScript('/aoo/aoo-replay.js');
+      if (!window.AooReplay) throw new Error(X.rpMiss);
+    } catch (e) { mUp = { err: X.rpMiss }; render(); return; }
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i], pre = ids.length > 1 ? `${X.rpMatch} ${i + 1}/${ids.length}: ` : '';
+      if (have.has(id)) { skip.push(id); continue; }
+      try {
+        const r = await window.AooReplay.read(G[id], (t) => { mUp = { st: pre + t }; render(); });
+        mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20));
+        const M = window.AooImport.convert((n) => (r && r.sheets && r.sheets[n]) || null);
+        if (!M.al || M.al.length < 2 || !M.pl.length) throw new Error(X.rpBad);
+        M.kind = 'watched'; M.src = 'replay'; if (!M.folder) M.folder = id;
+        mUp = { st: pre + X.upSave }; render();
+        const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data: M });
+        if (q.error) throw new Error(/aoo_matches|42P01|does not exist|schema cache/i.test(q.error.message || '') ? X.upNoTable : q.error.message);
+        ok.push(M.al.map((a) => a.tag).join(' vs ')); lastId = M.id; have.add(id);
+      } catch (e) { bad.push(`${id}: ${(e && e.message) || e}`); }
+    }
+    const msg = [ok.length ? X.upOk(ok.join(', ')) : '', skip.length ? X.rpSkip(skip.length) : '', bad.length ? X.rpErr + ' ' + bad.join(' · ') : ''].filter(Boolean).join(' — ');
+    mUp = ok.length || skip.length ? { ok: msg, warn: bad.length > 0 } : { err: msg || X.rpBad };
+    if (ok.length) { mList = null; if (ok.length === 1) selM = lastId; loadMatches(); } else render();
+  }
+  // Ordner per Drag & Drop: alle Dateien (auch Unterordner) einsammeln
+  async function dropFiles(dt) {
+    const out = [], items = Array.from((dt && dt.items) || []);
+    const ents = items.map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter(Boolean);
+    if (!ents.length) return Array.from((dt && dt.files) || []);
+    const walk = (en) => new Promise((ok) => {
+      if (en.isFile) { en.file((f) => { out.push(f); ok(); }, () => ok()); return; }
+      if (!en.isDirectory) return ok();
+      const rd = en.createReader(), all = [];
+      const more = () => rd.readEntries(async (list) => { if (!list.length) { for (const c of all) await walk(c); ok(); return; } all.push(...list); more(); }, () => ok());
+      more();
+    });
+    for (const en of ents) await walk(en);
+    return out;
+  }
   const MX = () => lang() === 'de' ? {
     title: 'Matches', info: 'Match antippen, dann kommen alle Daten.', ownM: 'Eigene Matches', ownInfo: 'Aus den Kampfberichten unserer Spieler – kommt später automatisch über die App.', watched: 'Angeschaute Matches', watchedInfo: 'Aus Replay-Daten (abrecords), selbst hochgeladen.',
-    up: '📤 Match hochladen (Excel)', upInfo: 'Excel aus den Replay-Daten wählen (Deutsch oder Englisch). Wird im Browser umgerechnet und für alle gespeichert.', upRead: 'Lese Datei …', upCalc: 'Rechne um … (große Dateien brauchen 10–30 Sek.)', upSave: 'Speichere …', upOk: (n) => `Gespeichert: ${n}`, upBad: 'Das sieht nicht nach einer AoO-Replay-Excel aus.', upLogin: 'Bitte einloggen.', upNoTable: 'Die Tabelle aoo_matches fehlt noch in Supabase – bitte das SQL ausführen.', upPc: 'Am PC hochladen – die Datei ist groß.', del: 'löschen', delQ: 'Dieses Match für alle löschen?',
+    up: '📄 oder Excel', rpUp: '📁 Replay-Ordner hochladen', rpDrop: 'oder Ordner hier reinziehen', upInfo: 'Ordner aus save\\abrecords wählen – ein Match-Unterordner oder gleich den ganzen abrecords-Ordner (dann werden alle Matches einzeln eingelesen, schon vorhandene übersprungen). Alles wird im Browser entschlüsselt, nur das Ergebnis wird für alle gespeichert.', rpNone: 'Keine Replay-Dateien gefunden (Namen wie „1578_578602611405257_0_d“). Bitte einen Ordner aus save\\abrecords wählen.', rpMiss: 'aoo/aoo-replay.js fehlt auf der Website.', rpBad: 'Kein vollständiges AoO-Replay.', rpMatch: 'Match', rpSkip: (n) => `${n} schon vorhanden, übersprungen`, rpErr: 'Fehler:', upRead: 'Lese Datei …', upCalc: 'Rechne um … (große Dateien brauchen 10–30 Sek.)', upSave: 'Speichere …', upOk: (n) => `Gespeichert: ${n}`, upBad: 'Das sieht nicht nach einer AoO-Replay-Excel aus.', upLogin: 'Bitte einloggen.', upNoTable: 'Die Tabelle aoo_matches fehlt noch in Supabase – bitte das SQL ausführen.', upPc: 'Am PC hochladen.', del: 'löschen', delQ: 'Dieses Match für alle löschen?',
     layers: 'Ebenen', lBld: 'Gebäude', lFF: 'Feldkämpfe', lBF: 'Gebäudekämpfe', lSt: 'Marsch-Startpunkte / TP', lCity: 'Städte (Ende)', lRt: 'Weg', pickPl: 'Spieler für Weg & Startpunkte …', toMap: '🗺️ Weg auf der Karte', joins: 'Wer kam dazu (Kampf-Ereignisse)', pairsEq: 'Ausrüstung je Paar',
     loli: 'Aus Lolis Kampfberichten', replay: 'Aus Replay-Daten', rec: 'Aufnahme (abrecords)', open: 'öffnen', back: '← alle Matches', win: 'Sieg', lose: 'Niederlage',
     tOver: 'Überblick', tPl: 'Spieler', tMap: 'Karte & Ereignisse', tCmd: 'Kommandanten', tRep: 'Berichte', score: 'Punkte', players: 'Spieler', kw: 'Kampfwert', top: 'oben (Iset)', bot: 'unten (Seth)',
@@ -1709,7 +1759,7 @@
     all: 'Alle', search: 'Spieler suchen …', formation: 'Formation', heroes: 'Kommandanten', gear: 'Ausrüstung', insc: 'Rüstungswerte', used: 'Genutzte Paare', mList: 'Märsche', rList: 'Kampfberichte', none: 'Keine Einträge.',
     events: 'Ereignisse', caps: 'Gebäude erobert / übernommen', bld: 'Gebäude', own: 'gehört', time: 'Zeit', vs: 'gegen', start: 'Start', end: 'Ende', min: 'Min.', lead: 'Führung', gap: 'Abstand', note: 'Kampfwert = vermutlich getötete/verwundete Gegner (Bedeutung nicht bestätigt). Kampfberichte gibt es im Replay nur für Kämpfe an Gebäuden.' } : {
     title: 'Matches', info: 'Tap a match to see all data.', ownM: 'Own matches', ownInfo: 'From our players’ battle reports – will come automatically via the app later.', watched: 'Watched matches', watchedInfo: 'From replay data (abrecords), uploaded by you.',
-    up: '📤 Upload match (Excel)', upInfo: 'Choose the Excel from the replay data (German or English). It is converted in the browser and saved for everyone.', upRead: 'Reading file …', upCalc: 'Converting … (big files take 10–30 s)', upSave: 'Saving …', upOk: (n) => `Saved: ${n}`, upBad: 'This does not look like an AoO replay Excel.', upLogin: 'Please log in.', upNoTable: 'The table aoo_matches is still missing in Supabase – please run the SQL.', upPc: 'Upload on a PC – the file is big.', del: 'delete', delQ: 'Delete this match for everyone?',
+    up: '📄 or Excel', rpUp: '📁 Upload replay folder', rpDrop: 'or drag the folder here', upInfo: 'Choose a folder from save\\abrecords – one match subfolder or the whole abrecords folder (then every match is read separately, existing ones are skipped). Everything is decoded in the browser, only the result is saved for everyone.', rpNone: 'No replay files found (names like “1578_578602611405257_0_d”). Please choose a folder from save\\abrecords.', rpMiss: 'aoo/aoo-replay.js is missing on the website.', rpBad: 'Not a complete AoO replay.', rpMatch: 'Match', rpSkip: (n) => `${n} already there, skipped`, rpErr: 'Errors:', upRead: 'Reading file …', upCalc: 'Converting … (big files take 10–30 s)', upSave: 'Saving …', upOk: (n) => `Saved: ${n}`, upBad: 'This does not look like an AoO replay Excel.', upLogin: 'Please log in.', upNoTable: 'The table aoo_matches is still missing in Supabase – please run the SQL.', upPc: 'Upload on a PC.', del: 'delete', delQ: 'Delete this match for everyone?',
     layers: 'Layers', lBld: 'Buildings', lFF: 'Field fights', lBF: 'Building fights', lSt: 'March start points / TP', lCity: 'Cities (end)', lRt: 'Route', pickPl: 'Player for route & start points …', toMap: '🗺️ Route on the map', joins: 'Who joined (battle events)', pairsEq: 'Equipment per pair',
     loli: 'From Loli’s battle reports', replay: 'From replay data', rec: 'Recording (abrecords)', open: 'open', back: '← all matches', win: 'Win', lose: 'Loss',
     tOver: 'Overview', tPl: 'Players', tMap: 'Map & events', tCmd: 'Commanders', tRep: 'Reports', score: 'Score', players: 'Players', kw: 'Combat value', top: 'top (Iset)', bot: 'bottom (Seth)',
@@ -1739,11 +1789,15 @@
     const gm = (games || []).map((g) => card('data-aoo-gosub="games"', '🎬', (g.alliances || []).map((a) => esc(a.tag)).join(' vs '), `${new Date(g.start).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' })} · ${X.rec}`, `<span class="text-xs text-slate-400">${X.open} →</span>`)).join('');
     const ownDb = (mList || []).filter((M) => M.kind === 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', esc(M.title), esc(M.date), '')).join('');
     const sec = (ic, tt, inf) => `<div class="pt-2"><div class="font-display text-lg text-gold-300">${ic} ${tt}</div><div class="text-[11px] text-slate-400">${inf}</div></div>`;
-    const upBox = `<div class="panel rounded-2xl p-3 border border-dashed border-gold-500/40">
-        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-500/90 hover:bg-gold-400 text-ink-950 text-sm font-semibold cursor-pointer">${X.up}<input type="file" accept=".xlsx" data-aoo-mup class="hidden"></label>
+    const busy = mUp && mUp.st;
+    const upBox = `<div data-aoo-drop class="panel rounded-2xl p-3 border-2 border-dashed border-gold-500/40 transition">
+        <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-500/90 hover:bg-gold-400 text-ink-950 text-sm font-semibold ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}">${X.rpUp}<input type="file" webkitdirectory directory multiple data-aoo-rpup class="hidden"></label>
+        <span class="text-xs text-slate-400">${X.rpDrop}</span>
+        <label class="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:border-gold-500/60'}">${X.up}<input type="file" accept=".xlsx" data-aoo-mup class="hidden"></label></div>
         <div class="mt-1 text-[11px] text-slate-400">${X.upInfo} ${X.upPc}</div>
         ${mNoTable ? `<div class="mt-1 text-[11px] text-amber-300">${X.upNoTable}</div>` : ''}
-        ${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}</div>`;
+        ${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.warn ? 'text-amber-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${busy ? '⏳ ' : ''}${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}</div>`;
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">⚔️ ${X.title}</div><div class="text-[11px] text-slate-400">${X.info}</div></div>
       ${sec('🛡️', X.ownM, X.ownInfo)}
       ${m0 ? card('data-aoo-gosub="stats"', '🤖', esc(m0.title), `${esc(m0.start)} · ${X.loli}`, `<span class="text-xs text-slate-400">${X.open} →</span>`) : ''}${ownDb}
@@ -2012,6 +2066,7 @@
       if (x.matches('[data-aoo-heatp]')) { heatP = x.value; selC = null; repaintMap(); return; }
       if (x.matches('[data-aoo-side]') && isLead && st) { st.side = x.value; changed(); repaintMap(); return; }
       if (x.matches('[data-aoo-mup]') && x.files && x.files[0]) { uploadMatch(x.files[0]); return; }
+      if (x.matches('[data-aoo-rpup]') && x.files && x.files.length) { uploadReplay(x.files); return; }
       if (x.matches('[data-aoo-mroutesel]')) { mRoute = x.value; if (mRoute) mT = [0, 60]; render(); return; }
       if (x.matches('[data-aoo-mt0],[data-aoo-mt1]')) { const v = +x.value; if (x.matches('[data-aoo-mt0]')) mT = [Math.min(v, mT[1]), mT[1]]; else mT = [mT[0], Math.max(v, mT[0])]; render(); return; }
       if (x.matches('[data-aoo-prof]')) { profP = x.value; LS.set('aoo_prof', profP); render(); return; }
@@ -2043,6 +2098,11 @@
       if (x.dataset.aooMb) { const [k, i] = x.dataset.aooMb.split(':'); const p = findP(k); if (!p) return; p.m[i].b = x.value; changed(); return; }
       if (x.dataset.aooMn) { const [k, i] = x.dataset.aooMn.split(':'); const p = findP(k); if (!p) return; p.m[i].n = x.value.trim(); changed(); }
     });
+    const dz = (e) => e.target.closest && e.target.closest('[data-aoo-drop]');
+    el.addEventListener('dragover', (e) => { const z = dz(e); if (!z) return; e.preventDefault(); z.classList.add('border-gold-400', 'bg-gold-500/10'); });
+    el.addEventListener('dragleave', (e) => { const z = dz(e); if (z && !z.contains(e.relatedTarget)) z.classList.remove('border-gold-400', 'bg-gold-500/10'); });
+    el.addEventListener('drop', async (e) => { const z = dz(e); if (!z) return; e.preventDefault(); z.classList.remove('border-gold-400', 'bg-gold-500/10'); if (mUp && mUp.st) return;
+      const fs = await dropFiles(e.dataTransfer); if (fs.length === 1 && /\.xlsx$/i.test(fs[0].name)) uploadMatch(fs[0]); else uploadReplay(fs); });
     el.addEventListener('input', (e) => {
       const tr = e.target.closest('[data-aoo-tfrom],[data-aoo-tto]');
       if (tr) { stopPlay(); const v = Number(tr.value); if (tr.matches('[data-aoo-tfrom]')) tFrom = Math.min(v, tTo); else tTo = Math.max(v, tFrom); paintTime(); return; }
