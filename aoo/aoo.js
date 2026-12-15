@@ -163,10 +163,16 @@
       return o;
     });
     s.lanes = s.lanes || {}; s.side = s.side === 'top' || s.side === 'bot' ? s.side : '';
-    s.split = s.split === '3' ? '3' : '5'; s.zones = s.zones || {}; s.bt = s.bt || {}; s.mf = s.mf || {}; s.mid = Array.isArray(s.mid) ? s.mid : []; s.etp = Array.isArray(s.etp) ? s.etp : []; s.otp = s.otp || {};
+    s.split = s.split === '3' ? '3' : '5'; s.zones = s.zones || {}; s.bt = s.bt || {}; s.mf = s.mf || {}; s.mid = Array.isArray(s.mid) ? s.mid : []; s.etp = normEtp(s.etp); s.otp = s.otp || {};
     return s;
   }
   const uid = () => Math.random().toString(36).slice(2, 10);
+  function normEtp(e) {   // Entry-TP: 3 Plätze vorne + 7×4 Raster (28)
+    const sl = (x) => ({ p: (x && x.p) || '', c: (x && x.c) || '' });
+    if (Array.isArray(e)) return { f: [0, 1, 2].map(() => sl()), g: Array.from({ length: 28 }, (_, i) => sl(e[i])) };
+    e = e || {};
+    return { f: [0, 1, 2].map((i) => sl((e.f || [])[i])), g: Array.from({ length: 28 }, (_, i) => sl((e.g || [])[i])) };
+  }
   async function loadState(force) {
     if (stLoading || (dirty && !force)) return;
     stLoading = true;
@@ -460,7 +466,7 @@
     tpNoData: 'keine Berichte von diesem Spieler', tpRemove: 'TP löschen', tpOf: 'TP', path: 'Weg laut Berichten', spawn: 'Start', min: 'Min.',
     pAll: 'Alle Spieler', pOwn: 'Eigene', pEnemy: 'Gegner', time: 'Zeit', play: '▶ Abspielen', pause: '⏸ Pause', reset: '↺', fAll: 'Alle', fGar: 'Garnisonen', fRally: 'Rallys',
     fillers: (n, m) => `${n} Füller · ${m} Märsche`, show: 'anzeigen', hide: 'ausblenden', lead: 'Leader', arm: 'Armaments', gear: 'Ausrüstung', joinedLate: 'kam nach',
-    base: 'Basis', baseTop: 'Basis oben (Iset)', baseBot: 'Basis unten (Seth)', ours: 'unsere', theirs: 'Gegner', side: 'Wir starten', sTop: 'oben', sBot: 'unten', auto: 'automatisch erkannt', baseFights: 'Kämpfe nahe der Basis', cmp: 'Leader-Vergleich', gTiers: 'Iconic-Stufen gesamt', gSpec: 'Teile mit Spezialisierung', gNote: 'Ausrüstungswerte ohne Crit (Crit steht nicht im Kampfbericht) · römische Zahl = Iconic-Stufe · Symbol = Spezialisierung', midZ: 'Mitte', selPl: 'Spieler', etpTitle: 'Entry-TP-Reihenfolge', etpNone: 'Noch keine Reihenfolge eingetragen.', etpShort: 'Entry-TP', name: 'Name', red: 'Rot', blue: 'Blau', slot: 'Platz', otpTitle: 'Obelisk-TP', otpInfo: 'Zeit = Restzeit auf der Match-Uhr (z. B. 45:30) oder leer = sofort. Grün/rot nach den Stadt-Koordinaten aus den Berichten.', now: 'sofort', tooEarly: 'zu früh', noRepS: 'keine Berichte', markOk: 'richtig', tasksOf: 'Aufgaben von', swTot: 'Truppen gesamt', garInfo: 'Unsere Garnisonen: 🔴 von Rally angegriffen · 🟡 geswarmt (kleine Märsche bis zur Swarm-Grenze)', cap: 'eingenommen', lostB: 'verloren', heldB: 'gehalten', bTitle: 'Gebäude eingenommen / verloren', bInfo: 'Laut Berichten: eingenommen = eigene Rally hat gewonnen · verloren = eigene Garnison ist gefallen.', hSwarm: 'Swarm', swMax: 'Swarm bis', zones: 'Zonen', halfOwn: 'unsere Hälfte · Garnisonen', halfEn: 'Gegner-Hälfte · Rallys', ztInfo: (n) => `Märsche je Zone im Zeitabschnitt · 🟢 eigene (aus den Berichten von ${n}) · 🔴 verschiedene Gegner-Märsche`, swTitle: 'Swarm an diesem Gebäude', swOwn: 'unser Swarm', swEn: 'Gegner-Swarm', marchesN: (n) => `${n} Märsche`, us: 'Wir', them: 'Gegner', diff: 'Unterschied', cTroops: 'Truppen', cLv: 'Level', cStars: 'Sterne', cAw: 'Erwacht', cSk: 'Skill-Punkte', cAtk: 'Armament Angriff', cDef: 'Armament Verteidigung', cHp: 'Armament Gesundheit', cOther: 'Armament sonstige', noOpp: 'Gegner-Leader nicht im Bericht', enFill: (n, m) => `+${n} Füller · ${m} Märsche`, split: 'Einteilung', s5: '5 Lanes', s3: '3 Bereiche', zone: 'Bereich', zN: ['', 'Oben', 'Mitte', 'Unten'], bteam: 'Besetzt von', bteamAuto: 'wie Lane/Bereich', blds: 'Gebäude', insc: 'Inschriften' } : {
+    base: 'Basis', baseTop: 'Basis oben (Iset)', baseBot: 'Basis unten (Seth)', ours: 'unsere', theirs: 'Gegner', side: 'Wir starten', sTop: 'oben', sBot: 'unten', auto: 'automatisch erkannt', baseFights: 'Kämpfe nahe der Basis', cmp: 'Leader-Vergleich', otpTeam: 'Teamfarben', otpChk: 'Richtig/Falsch', otpMove: 'Plätze verschieben', otpFix: 'Fertig (fest)', otpAuto: 'automatisch anordnen', front: 'vorne', etpInfo: 'Vorne 3 Plätze, dahinter 7 × 4. Farbe pro Platz: Rot/Blau (Seite) oder Teamfarbe.', gTiers: 'Iconic-Stufen gesamt', gSpec: 'Teile mit Spezialisierung', gNote: 'Ausrüstungswerte ohne Crit (Crit steht nicht im Kampfbericht) · römische Zahl = Iconic-Stufe · Symbol = Spezialisierung', midZ: 'Mitte', selPl: 'Spieler', etpTitle: 'Entry-TP-Reihenfolge', etpNone: 'Noch keine Reihenfolge eingetragen.', etpShort: 'Entry-TP', name: 'Name', red: 'Rot', blue: 'Blau', slot: 'Platz', otpTitle: 'Obelisk-TP', otpInfo: 'Zeit = Restzeit auf der Match-Uhr (z. B. 45:30) oder leer = sofort. Grün/rot nach den Stadt-Koordinaten aus den Berichten.', now: 'sofort', tooEarly: 'zu früh', noRepS: 'keine Berichte', markOk: 'richtig', tasksOf: 'Aufgaben von', swTot: 'Truppen gesamt', garInfo: 'Unsere Garnisonen: 🔴 von Rally angegriffen · 🟡 geswarmt (kleine Märsche bis zur Swarm-Grenze)', cap: 'eingenommen', lostB: 'verloren', heldB: 'gehalten', bTitle: 'Gebäude eingenommen / verloren', bInfo: 'Laut Berichten: eingenommen = eigene Rally hat gewonnen · verloren = eigene Garnison ist gefallen.', hSwarm: 'Swarm', swMax: 'Swarm bis', zones: 'Zonen', halfOwn: 'unsere Hälfte · Garnisonen', halfEn: 'Gegner-Hälfte · Rallys', ztInfo: (n) => `Märsche je Zone im Zeitabschnitt · 🟢 eigene (aus den Berichten von ${n}) · 🔴 verschiedene Gegner-Märsche`, swTitle: 'Swarm an diesem Gebäude', swOwn: 'unser Swarm', swEn: 'Gegner-Swarm', marchesN: (n) => `${n} Märsche`, us: 'Wir', them: 'Gegner', diff: 'Unterschied', cTroops: 'Truppen', cLv: 'Level', cStars: 'Sterne', cAw: 'Erwacht', cSk: 'Skill-Punkte', cAtk: 'Armament Angriff', cDef: 'Armament Verteidigung', cHp: 'Armament Gesundheit', cOther: 'Armament sonstige', noOpp: 'Gegner-Leader nicht im Bericht', enFill: (n, m) => `+${n} Füller · ${m} Märsche`, split: 'Einteilung', s5: '5 Lanes', s3: '3 Bereiche', zone: 'Bereich', zN: ['', 'Oben', 'Mitte', 'Unten'], bteam: 'Besetzt von', bteamAuto: 'wie Lane/Bereich', blds: 'Gebäude', insc: 'Inschriften' } : {
     heat: 'Heatmap', hOff: 'Off', hAll: 'All fights', hRally: 'Rallies', hGar: 'Garrisons', tp: 'Plan TP', tpPick: 'Choose player …', tpHint: 'Choose a player, then tap the map or a building.', tpShow: 'Show TPs',
     inMatch: 'In the match (from the reports)', noMatch: 'No fight at this building in the reports.', og: 'Own garrison', or: 'Own rally', er: 'Enemy rally', eg: 'Enemy garrison (attacked)',
     held: 'held', lost: 'lost', unk: 'unclear', win: 'win', fail: 'failed', members: 'Members', vs: 'vs', size: 'Size', fights: 'fights', minutes: 'minute', near: 'at', field: 'open field',
@@ -468,7 +474,7 @@
     tpNoData: 'no reports from this player', tpRemove: 'Delete TP', tpOf: 'TP', path: 'Path from the reports', spawn: 'Start', min: 'min',
     pAll: 'All players', pOwn: 'Own', pEnemy: 'Enemy', time: 'Time', play: '▶ Play', pause: '⏸ Pause', reset: '↺', fAll: 'All', fGar: 'Garrisons', fRally: 'Rallies',
     fillers: (n, m) => `${n} fillers · ${m} marches`, show: 'show', hide: 'hide', lead: 'Leader', arm: 'Armaments', gear: 'Equipment', joinedLate: 'joined after',
-    base: 'Base', baseTop: 'Base top (Iset)', baseBot: 'Base bottom (Seth)', ours: 'ours', theirs: 'enemy', side: 'We start', sTop: 'top', sBot: 'bottom', auto: 'detected automatically', baseFights: 'Fights near the base', cmp: 'Leader comparison', gTiers: 'Iconic tiers total', gSpec: 'Pieces with specialization', gNote: 'Equipment values without crit (crit is not in the battle report) · roman number = iconic tier · icon = specialization', midZ: 'Middle', selPl: 'Player', etpTitle: 'Entry teleport order', etpNone: 'No order entered yet.', etpShort: 'Entry TP', name: 'Name', red: 'Red', blue: 'Blue', slot: 'Slot', otpTitle: 'Obelisk TP', otpInfo: 'Time = time left on the match clock (e.g. 45:30) or empty = right away. Green/red from the city coordinates in the reports.', now: 'right away', tooEarly: 'too early', noRepS: 'no reports', markOk: 'correct', tasksOf: 'Tasks of', swTot: 'total troops', garInfo: 'Our garrisons: 🔴 hit by a rally · 🟡 swarmed (small marches up to the swarm limit)', cap: 'captured', lostB: 'lost', heldB: 'held', bTitle: 'Buildings captured / lost', bInfo: 'From the reports: captured = own rally won · lost = own garrison fell.', hSwarm: 'Swarm', swMax: 'Swarm up to', zones: 'Zones', halfOwn: 'our half · garrisons', halfEn: 'enemy half · rallies', ztInfo: (n) => `Marches per zone in the time range · 🟢 own (from ${n}'s reports) · 🔴 different enemy marches`, swTitle: 'Swarm at this building', swOwn: 'our swarm', swEn: 'enemy swarm', marchesN: (n) => `${n} marches`, us: 'Us', them: 'Enemy', diff: 'Difference', cTroops: 'Troops', cLv: 'Level', cStars: 'Stars', cAw: 'Awakened', cSk: 'Skill points', cAtk: 'Armament attack', cDef: 'Armament defense', cHp: 'Armament health', cOther: 'Armament other', noOpp: 'Enemy leader not in the report', enFill: (n, m) => `+${n} fillers · ${m} marches`, split: 'Split', s5: '5 lanes', s3: '3 zones', zone: 'Zone', zN: ['', 'Top', 'Middle', 'Bottom'], bteam: 'Held by', bteamAuto: 'same as lane/zone', blds: 'Buildings', insc: 'Inscriptions' };
+    base: 'Base', baseTop: 'Base top (Iset)', baseBot: 'Base bottom (Seth)', ours: 'ours', theirs: 'enemy', side: 'We start', sTop: 'top', sBot: 'bottom', auto: 'detected automatically', baseFights: 'Fights near the base', cmp: 'Leader comparison', otpTeam: 'Team colours', otpChk: 'Right/wrong', otpMove: 'Move slots', otpFix: 'Done (fixed)', otpAuto: 'arrange automatically', front: 'front', etpInfo: 'Front 3 slots, behind them 7 × 4. Colour per slot: red/blue (side) or team colour.', gTiers: 'Iconic tiers total', gSpec: 'Pieces with specialization', gNote: 'Equipment values without crit (crit is not in the battle report) · roman number = iconic tier · icon = specialization', midZ: 'Middle', selPl: 'Player', etpTitle: 'Entry teleport order', etpNone: 'No order entered yet.', etpShort: 'Entry TP', name: 'Name', red: 'Red', blue: 'Blue', slot: 'Slot', otpTitle: 'Obelisk TP', otpInfo: 'Time = time left on the match clock (e.g. 45:30) or empty = right away. Green/red from the city coordinates in the reports.', now: 'right away', tooEarly: 'too early', noRepS: 'no reports', markOk: 'correct', tasksOf: 'Tasks of', swTot: 'total troops', garInfo: 'Our garrisons: 🔴 hit by a rally · 🟡 swarmed (small marches up to the swarm limit)', cap: 'captured', lostB: 'lost', heldB: 'held', bTitle: 'Buildings captured / lost', bInfo: 'From the reports: captured = own rally won · lost = own garrison fell.', hSwarm: 'Swarm', swMax: 'Swarm up to', zones: 'Zones', halfOwn: 'our half · garrisons', halfEn: 'enemy half · rallies', ztInfo: (n) => `Marches per zone in the time range · 🟢 own (from ${n}'s reports) · 🔴 different enemy marches`, swTitle: 'Swarm at this building', swOwn: 'our swarm', swEn: 'enemy swarm', marchesN: (n) => `${n} marches`, us: 'Us', them: 'Enemy', diff: 'Difference', cTroops: 'Troops', cLv: 'Level', cStars: 'Stars', cAw: 'Awakened', cSk: 'Skill points', cAtk: 'Armament attack', cDef: 'Armament defense', cHp: 'Armament health', cOther: 'Armament other', noOpp: 'Enemy leader not in the report', enFill: (n, m) => `+${n} fillers · ${m} marches`, split: 'Split', s5: '5 lanes', s3: '3 zones', zone: 'Zone', zN: ['', 'Top', 'Middle', 'Bottom'], bteam: 'Held by', bteamAuto: 'same as lane/zone', blds: 'Buildings', insc: 'Inscriptions' };
   let heatMode = ['off', 'all', 'rally', 'gar', 'swarm'].includes(LS.get('aoo_heat', 'all')) ? LS.get('aoo_heat', 'all') : 'all', selC = null, tpPlayer = '', showTp = LS.get('aoo_tpshow', '1') === '1';
   let selPl = '', swThr = Number(LS.get('aoo_swthr', '350000')) || 350000, heatP = '', tFrom = 0, tTo = 60, playT = null, evF = 'all', openF = {}, selBase = null;
   // Basen (Startpunkte) auf dem Kartenbild
@@ -691,20 +697,24 @@
   }
   // ---- 75 Entry-TP-Reihenfolge (Leitung trägt ein)
   const ETPC = { r: '#e06666', b: '#6d9eeb' };
+  // Farbe eines Platzes: r/b = rote/blaue Seite, A–J = Teamfarbe
+  const slotCol = (c) => (c === 'r' ? ETPC.r : c === 'b' ? ETPC.b : c && LETTERS.includes(c) ? teamCol(c) : '#94a3b8');
   function etpHtml(X) {
-    const dis = !isLead, L = st.etp;
-    const dl = `<datalist id="aooPl">${st.players.map((p) => `<option value="${esc(p.name)}">`).join('')}</datalist>`;
-    return `<div class="mt-3 text-[11px] font-bold uppercase tracking-wider text-gold-300">🚀 ${X.etpTitle}</div>
-      <div class="mt-2 grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2">${L.map((e, i) => `<div class="flex flex-col items-center gap-1">
-          <div class="w-full rounded-lg bg-slate-100 text-ink-950 text-center text-xs font-bold px-1 py-1.5 truncate shadow" translate="no">${esc(e.p || '—')}</div>
-          <div class="px-3 rounded text-white text-sm font-extrabold" style="background:${ETPC[e.c] || ETPC.r}">${i + 1}</div></div>`).join('') || `<div class="col-span-full text-xs text-slate-500">${X.etpNone}</div>`}</div>
-      ${dis ? '' : `${dl}<div class="mt-3 space-y-1">${L.map((e, i) => `<div class="flex items-center gap-1.5">
-          <b class="w-6 text-right text-xs tabular-nums" style="color:${ETPC[e.c] || ETPC.r}">${i + 1}</b>
-          <input list="aooPl" data-aoo-etpn="${i}" value="${esc(e.p || '')}" placeholder="${X.name}" class="flex-1 min-w-0 rounded-md bg-ink-950 border border-ink-700 px-2 py-1 text-xs">
-          <button type="button" data-aoo-etpc="${i}" class="px-2 py-1 rounded-md text-[11px] font-bold text-white" style="background:${ETPC[e.c] || ETPC.r}">${e.c === 'b' ? X.blue : X.red}</button>
-          <button type="button" data-aoo-etpup="${i}" class="px-1.5 py-1 rounded-md border border-ink-600 text-xs">↑</button>
-          <button type="button" data-aoo-etpdel="${i}" class="px-1.5 py-1 rounded-md text-red-300 text-xs">✕</button></div>`).join('')}
-        <button type="button" data-aoo-etpadd class="mt-1 px-3 py-1.5 rounded-lg bg-gold-500/90 text-ink-950 text-xs font-semibold">+ ${X.slot}</button></div>`}`;
+    const dis = !isLead, E = st.etp;
+    const colOpts = [['', '—'], ['r', X.red], ['b', X.blue]].concat(LETTERS.slice(0, st.teams).split('').map((L) => [L, 'Team ' + L]));
+    const card = (x, key, num) => `<div class="flex flex-col items-center gap-1 min-w-0">
+        ${dis ? `<div class="w-full rounded-md bg-slate-100 text-ink-950 text-center text-[11px] font-bold px-1 py-1.5 truncate shadow" translate="no">${esc(x.p || (key.startsWith('g') && num === 28 ? 'N/A' : '—'))}</div>`
+          : `<input list="aooPl" data-aoo-etpn="${key}" value="${esc(x.p)}" placeholder="—" class="w-full rounded-md bg-slate-100 text-ink-950 text-center text-[11px] font-bold px-1 py-1.5 shadow focus:outline-none focus:ring-2 focus:ring-gold-400">`}
+        ${dis ? `<div class="px-3 rounded text-white text-xs font-extrabold" style="background:${slotCol(x.c)}">${num}</div>`
+          : `<select data-aoo-etpc="${key}" class="w-full min-w-0 appearance-none text-center rounded text-white text-[10.5px] font-extrabold px-0.5 py-0.5 border-0 truncate" style="background:${slotCol(x.c)}">${colOpts.map(([v, l]) => `<option value="${v}" ${v === x.c ? 'selected' : ''} style="background:#0b0d12">${num}${v ? ' ' + esc(v === 'r' || v === 'b' ? l : v) : ''}</option>`).join('')}</select>`}</div>`;
+    return `<div class="mt-3 rounded-xl p-2 sm:p-3" style="background:#d2b183">
+      <div class="inline-block rounded-lg px-4 py-1.5 text-white font-extrabold text-sm shadow" style="background:#e69138">🚀 ${X.etpTitle}</div>
+      ${dis ? '' : `<datalist id="aooPl">${st.players.map((p) => `<option value="${esc(p.name)}">`).join('')}</datalist>`}
+      <div class="mt-3 grid grid-cols-7 gap-1.5 sm:gap-2">
+        <div class="col-start-4">${card(E.f[0], 'f0', 1)}</div>
+        <div class="col-start-3 row-start-2">${card(E.f[1], 'f1', 2)}</div><div class="col-start-5 row-start-2">${card(E.f[2], 'f2', 3)}</div></div>
+      ${[0, 1, 2, 3].map((r) => `<div class="mt-2 pt-2 ${r ? 'border-t-2 border-dashed border-ink-950/70' : ''} grid grid-cols-7 gap-1.5 sm:gap-2">${E.g.slice(r * 7, r * 7 + 7).map((x, i) => card(x, 'g' + (r * 7 + i), r * 7 + i + 1)).join('')}</div>`).join('')}
+      <div class="mt-2 text-[10px] text-ink-950/70">${X.etpInfo}</div></div>`;
   }
   // ---- 77 Obelisk-TP
   const parseClock = (v) => { v = String(v || '').trim().toLowerCase(); if (!v || /^(jetzt|now|sofort|0)$/.test(v)) return 0; const m = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(v); return m ? Math.max(0, 60 - (Number(m[1]) + (Number(m[2] || 0) / 60))) : 0; };
@@ -720,21 +730,26 @@
     return hit[0] < plan - 1.5 ? 'early' : 'ok';
   }
   function otpState(bid) { const b = bById(bid), L = (st && st.otp[bid]) || []; const r = L.map((x) => otpCheck(b, x)).filter(Boolean); return !r.length ? null : r.every((x) => x === 'ok') ? 'ok' : 'bad'; }
+  let otpEdit = false, otpMode = LS.get('aoo_otpmode', 'team') === 'chk' ? 'chk' : 'team', otpDrag = null;
   function otpHtml(b, X, t) {
     const L = st.otp[b.id] || [], dis = !isLead, W = 340, cx = W / 2, cy = W / 2;
-    const pos = (i) => { const inner = i < 8, k = inner ? i : i - 8, n = inner ? Math.min(8, L.length) : Math.max(1, L.length - 8), r = inner ? 82 : 140, a = -Math.PI / 2 + k / n * Math.PI * 2 + (inner ? 0 : Math.PI / n); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
-    const SC = { ok: '#34d399', early: '#f87171', bad: '#f87171' };
-    const svg = `<svg viewBox="0 0 ${W} ${W}" class="w-full max-w-sm mx-auto"><circle cx="${cx}" cy="${cy}" r="${L.length > 8 ? 168 : 112}" fill="#eef2f7" fill-opacity=".07"/>
+    const pos = (i) => { const x = L[i]; if (x && Number.isFinite(x.x) && Number.isFinite(x.y)) return [x.x, x.y];
+      const inner = i < 5, k = inner ? i : i - 5, n = inner ? Math.min(5, L.length) : Math.max(1, L.length - 5), r = inner ? 82 : 146, a = -Math.PI / 2 + k / n * Math.PI * 2 + (inner ? 0 : Math.PI / Math.max(5, n)); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+    const SC = { ok: '#34d399', early: '#f87171', bad: '#f87171' }, chk = otpMode === 'chk';
+    const svg = `<svg data-aoo-otpsvg="${b.id}" viewBox="0 0 ${W} ${W}" class="w-full max-w-sm mx-auto ${otpEdit ? 'touch-none' : ''}"><circle cx="${cx}" cy="${cy}" r="${L.length > 5 ? 168 : 112}" fill="#eef2f7" fill-opacity=".07"/>
       <circle cx="${cx}" cy="${cy}" r="26" fill="#f59e0b"/><text x="${cx}" y="${cy + 9}" text-anchor="middle" font-size="26">🗼</text>
-      ${L.map((x, i) => { const [px, py] = pos(i), p = playerByName(x.p), col = p && p.team ? teamCol(p.team) : '#94a3b8', ck = otpCheck(b, x);
-        return `<g><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="30" fill="${col}" fill-opacity=".25" stroke="${ck ? SC[ck] : '#000'}" stroke-width="${ck ? 5 : 2}" ${ck ? 'stroke-dasharray="0"' : 'stroke-dasharray="4 3"'}/>
-          <rect x="${(px - 12).toFixed(1)}" y="${(py - 40).toFixed(1)}" width="24" height="16" rx="4" fill="${col}"/><text x="${px.toFixed(1)}" y="${(py - 28).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#0b0d12">${i + 1}</text>
-          <text x="${px.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${esc((x.p || '—').slice(0, 11))}</text>
-          ${x.t ? `<text x="${px.toFixed(1)}" y="${(py + 17).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#fde68a" stroke="#000" stroke-width="3" paint-order="stroke">${esc(x.t)}</text>` : ''}</g>`; }).join('')}</svg>`;
+      ${L.map((x, i) => { const [px, py] = pos(i), p = playerByName(x.p), ck = otpCheck(b, x), tcol = p && p.team ? teamCol(p.team) : '#94a3b8', col = chk ? (ck ? SC[ck] : '#64748b') : tcol;
+        return `<g data-aoo-otpslot="${b.id}:${i}" transform="translate(${px.toFixed(1)},${py.toFixed(1)})" style="${otpEdit ? 'cursor:grab' : ''}"><circle r="30" fill="${col}" fill-opacity="${chk ? .45 : .3}" stroke="${!chk && ck ? SC[ck] : '#000'}" stroke-width="${!chk && ck ? 5 : 2}" ${ck || chk ? '' : 'stroke-dasharray="4 3"'}/>
+          <rect x="-12" y="-40" width="24" height="16" rx="4" fill="${col}"/><text y="-28" text-anchor="middle" font-size="11" font-weight="800" fill="#0b0d12">${i + 1}</text>
+          <text y="3" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${esc((x.p || '—').slice(0, 11))}</text>
+          ${x.t ? `<text y="17" text-anchor="middle" font-size="10" font-weight="700" fill="#fde68a" stroke="#000" stroke-width="3" paint-order="stroke">${esc(x.t)}</text>` : ''}</g>`; }).join('')}</svg>`;
+    const tools = `<div class="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11px]">
+      <div class="flex gap-0.5 p-0.5 rounded-md bg-ink-900 border border-ink-700"><button type="button" data-aoo-otpmode="team" aria-pressed="${!chk}" class="seg-btn rounded px-2 py-0.5 font-semibold">${X.otpTeam}</button><button type="button" data-aoo-otpmode="chk" aria-pressed="${chk}" class="seg-btn rounded px-2 py-0.5 font-semibold">${X.otpChk}</button></div>
+      ${dis ? '' : `<button type="button" data-aoo-otpedit class="px-2 py-0.5 rounded-md border font-semibold ${otpEdit ? 'border-gold-400 bg-gold-500/20 text-gold-200' : 'border-ink-600 text-slate-300'}">${otpEdit ? '✓ ' + X.otpFix : '✥ ' + X.otpMove}</button>${L.some((x) => Number.isFinite(x.x)) ? `<button type="button" data-aoo-otpreset="${b.id}" class="px-2 py-0.5 rounded-md border border-ink-600 text-slate-400">↺ ${X.otpAuto}</button>` : ''}`}</div>`;
     const dl = `<datalist id="aooPl2">${st.players.map((p) => `<option value="${esc(p.name)}">`).join('')}</datalist>`;
     return `<div class="mt-3 rounded-xl border border-gold-500/30 bg-ink-950/60 p-2">
       <div class="text-[11px] font-bold uppercase tracking-wider text-gold-300">🗼 ${X.otpTitle}</div>
-      <div class="text-[10px] text-slate-500">${X.otpInfo}</div>${svg}
+      <div class="text-[10px] text-slate-500">${X.otpInfo}</div>${svg}${tools}
       <div class="mt-1 space-y-1">${L.map((x, i) => { const ck = otpCheck(b, x);
         return `<div class="flex flex-wrap items-center gap-1.5 text-xs"><b class="w-5 text-right tabular-nums">${i + 1}</b>
           ${dis ? `<span class="flex-1 text-slate-100" translate="no">${esc(x.p || '—')}</span><span class="text-gold-200 tabular-nums">${esc(x.t || X.now)}</span>`
@@ -769,10 +784,10 @@
   }
   function myTasks(t) {
     const p = selPl && findP(selPl); if (!p) return '';
-    const X = TX(), eI = st.etp.findIndex((e) => e.p && playerByName(e.p) === p);
+    const X = TX(), eAll = st.etp.f.map((e, i) => ['f', i, e]).concat(st.etp.g.map((e, i) => ['g', i, e])), eH = eAll.find(([, , e]) => e.p && playerByName(e.p) === p);
     let tp = null; Object.entries(st.otp || {}).forEach(([bid, L]) => L.forEach((x, i) => { if (!tp && x.p && playerByName(x.p) === p) tp = { b: bById(bid), x, n: i + 1 }; }));
     return `<div class="panel rounded-2xl p-3 sm:p-4 mb-3"><div class="font-display text-lg text-gold-300">📋 ${X.tasksOf} <span translate="no">${esc(p.name)}</span> ${p.team ? `<span class="text-sm" style="color:${teamCol(p.team)}">Team ${p.team}</span>` : ''}${p.mid ? ` <span class="text-sm" style="color:${MID_COL}">+ ${t.midT}</span>` : ''}</div>
-      <div class="mt-1 flex flex-wrap gap-2 text-xs">${eI >= 0 ? `<span class="px-2 py-1 rounded-lg text-white font-bold" style="background:${ETPC[st.etp[eI].c] || ETPC.r}">🚀 ${X.etpShort} #${eI + 1}</span>` : ''}
+      <div class="mt-1 flex flex-wrap gap-2 text-xs">${eH ? `<span class="px-2 py-1 rounded-lg text-white font-bold" style="background:${slotCol(eH[2].c)}">🚀 ${X.etpShort} ${eH[0] === 'f' ? X.front + ' ' : ''}#${eH[1] + 1}</span>` : ''}
         ${tp && tp.b ? `<span class="px-2 py-1 rounded-lg bg-ink-900 border border-gold-500/40 text-gold-200">🗼 ${esc(bName(tp.b, t))} · #${tp.n} · ${esc(tp.x.t || X.now)}</span>` : ''}</div>
       <div class="mt-2 space-y-1.5">${p.m.slice(0, p.marches).map((m, i) => `<div class="rounded-lg bg-ink-950/70 border border-ink-700 px-2 py-1.5">
         <div class="text-sm"><b class="text-slate-400">M${i + 1}</b> · <b class="text-white">${t['t_' + m.t]}</b>${m.b && bById(m.b) ? ` → ${esc(bName(bById(m.b), t))}` : ''}${m.t === 'rally' ? ` <span class="text-[11px] text-orange-300">(${m.rm === 'start' ? t.rmStart : t.rmAlways})</span>` : ''}</div>
@@ -1663,6 +1678,15 @@
   const fv = (f, n) => { const x = f.querySelector(`[name="${n}"]`); return x ? x.value : ''; };
   function findP(k) { return st && st.players.find((p) => p.k === k); }
   function bind(el) {
+    const svgPt = (svg, ev) => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [Math.max(30, Math.min(310, q.x)), Math.max(40, Math.min(310, q.y))]; };
+    el.addEventListener('pointerdown', (e) => {
+      const g = otpEdit && isLead && e.target.closest('[data-aoo-otpslot]'); if (!g) return;
+      const svg = g.ownerSVGElement; e.preventDefault(); try { g.setPointerCapture(e.pointerId); } catch (x) {}
+      otpDrag = { g, svg, key: g.dataset.aooOtpslot };
+    });
+    el.addEventListener('pointermove', (e) => { if (!otpDrag) return; const [x, y] = svgPt(otpDrag.svg, e); otpDrag.g.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); otpDrag.pos = [x, y]; });
+    const endDrag = () => { if (!otpDrag) return; const d = otpDrag; otpDrag = null; if (!d.pos || !st) return; const [b, i] = d.key.split(':'); const s1 = (st.otp[b] || [])[+i]; if (!s1) return; s1.x = Math.round(d.pos[0]); s1.y = Math.round(d.pos[1]); changed(); };
+    el.addEventListener('pointerup', endDrag); el.addEventListener('pointercancel', endDrag);
     el.addEventListener('click', (e) => {
       const s = e.target.closest('[data-aoo-sub]');
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
@@ -1703,12 +1727,15 @@
       const fs2 = e.target.closest('[data-aoo-fside]'); if (fs2) { fSide = fs2.dataset.aooFside; render(); return; }
       if (isLead && st) {
         if (e.target.closest('[data-aoo-etpadd]')) { st.etp.push({ p: '', c: 'r' }); changed(); repaintMap(); return; }
-        const ec = e.target.closest('[data-aoo-etpc]'); if (ec) { const x = st.etp[+ec.dataset.aooEtpc]; x.c = x.c === 'b' ? 'r' : 'b'; changed(); repaintMap(); return; }
+        const ec = e.target.closest('button[data-aoo-etpc]'); if (ec) { const x = st.etp[+ec.dataset.aooEtpc]; x.c = x.c === 'b' ? 'r' : 'b'; changed(); repaintMap(); return; }
         const eu = e.target.closest('[data-aoo-etpup]'); if (eu) { const i = +eu.dataset.aooEtpup; if (i > 0) { const y = st.etp.splice(i, 1)[0]; st.etp.splice(i - 1, 0, y); changed(); repaintMap(); } return; }
         const ed = e.target.closest('[data-aoo-etpdel]'); if (ed) { st.etp.splice(+ed.dataset.aooEtpdel, 1); changed(); repaintMap(); return; }
         const oa = e.target.closest('[data-aoo-otpadd]'); if (oa) { (st.otp[oa.dataset.aooOtpadd] = st.otp[oa.dataset.aooOtpadd] || []).push({ p: '', t: '', ok: false }); changed(); repaintMap(); return; }
         const od = e.target.closest('[data-aoo-otpdel]'); if (od) { const [b, i] = od.dataset.aooOtpdel.split(':'); st.otp[b].splice(+i, 1); if (!st.otp[b].length) delete st.otp[b]; changed(); repaintMap(); return; }
       }
+      const om = e.target.closest('[data-aoo-otpmode]'); if (om) { otpMode = om.dataset.aooOtpmode; LS.set('aoo_otpmode', otpMode); repaintMap(); return; }
+      if (e.target.closest('[data-aoo-otpedit]')) { otpEdit = !otpEdit; repaintMap(); return; }
+      const orr = e.target.closest('[data-aoo-otpreset]'); if (orr && isLead && st) { (st.otp[orr.dataset.aooOtpreset] || []).forEach((x) => { delete x.x; delete x.y; }); changed(); repaintMap(); return; }
       if (e.target.closest('[data-aoo-test]')) { testMode = !testMode; LS.set('aoo_test', testMode ? '1' : ''); applyTest(); heatCache = []; selC = null; chSel = null; render(); return; }
       if (e.target.closest('[data-aoo-gall]')) { gAll = !gAll; render(); return; }
       const chm = e.target.closest('[data-aoo-chm]'); if (chm) { chMode = chm.dataset.aooChm; LS.set('aoo_chart', chMode); chSel = null; render(); return; }
@@ -1762,7 +1789,8 @@
       if (x.matches('[data-aoo-trmin]')) { trMin = Number(x.value); render(); return; }
       if (x.matches('[data-aoo-swthr]')) { swThr = Number(x.value); LS.set('aoo_swthr', String(swThr)); selC = null; render(); return; }
       if (st && isLead) {
-        if (x.dataset.aooEtpn != null) { st.etp[+x.dataset.aooEtpn].p = x.value.trim(); changed(); repaintMap(); return; }
+        if (x.dataset.aooEtpn != null) { const k = x.dataset.aooEtpn; (k[0] === 'f' ? st.etp.f : st.etp.g)[+k.slice(1)].p = x.value.trim(); changed(); repaintMap(); return; }
+        if (x.dataset.aooEtpc != null && x.tagName === 'SELECT') { const k = x.dataset.aooEtpc; (k[0] === 'f' ? st.etp.f : st.etp.g)[+k.slice(1)].c = x.value; changed(); repaintMap(); return; }
         if (x.dataset.aooOtpp) { const [b, i] = x.dataset.aooOtpp.split(':'); st.otp[b][+i].p = x.value.trim(); changed(); repaintMap(); return; }
         if (x.dataset.aooOtpt) { const [b, i] = x.dataset.aooOtpt.split(':'); st.otp[b][+i].t = x.value.trim(); changed(); repaintMap(); return; }
         if (x.dataset.aooOtpok) { const [b, i] = x.dataset.aooOtpok.split(':'); st.otp[b][+i].ok = x.checked; changed(); repaintMap(); return; }
