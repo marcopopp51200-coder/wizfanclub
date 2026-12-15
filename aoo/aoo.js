@@ -12,10 +12,10 @@
 
   // ---------- Einstellungen ----------
   const PLAN_ID = '1Aex6iogRE-642ZLOnsaBseCQixx5deFicFtwj-QYvUM';   // aktueller Plan (Google Slides) – neuer Link = nur diese ID tauschen
-  const GAMES_URL = 'aoo-games.json';
-  const FILL_URL = 'aoo-filling.json';
-  const STATS_URL = 'aoo-stats.json';
-  const MAP_URL = 'aoo-map.jpg';
+  const GAMES_URL = '/aoo/aoo-games.json';
+  const FILL_URL = '/aoo/aoo-filling.json';
+  const STATS_URL = '/aoo/aoo-stats.json';
+  const MAP_URL = '/aoo/aoo-map.jpg';
   const MAP_W = 1600, MAP_H = 1142;
   const LETTERS = 'ABCDEFGHIJ';
   const TEAM_COL = ['#60a5fa', '#f87171', '#34d399', '#fbbf24', '#a78bfa', '#f472b6', '#22d3ee', '#fb923c', '#a3e635', '#e5e7eb'];
@@ -37,6 +37,10 @@
   // Lane-Grenzen (Linien wie auf der Vorlage): Punkt + Steigung
   const LINES = [{ x: 849, y: 185, k: 0.7246 }, { x: 462, y: 202, k: 0.767 }, { x: 392, y: 427, k: 0.752 }, { x: 177, y: 519, k: 0.924 }];
   const LANE_LBL = [[1480, 80], [1460, 790], [1120, 835], [45, 300], [60, 1060]];
+  // 3 Bereiche: Linien von Außenposten (Iset) zu Außenposten (Seth)
+  const SEG3 = [[[550, 183], [1262, 696]], [[284, 323], [997, 883]]];
+  const LINES3 = SEG3.map(([a, b]) => ({ x: a[0], y: a[1], k: (b[1] - a[1]) / (b[0] - a[0]) }));
+  const ZONE_LBL = [[1330, 110], [1180, 840], [110, 1040]];
 
   const I18N = {
     de: {
@@ -49,7 +53,7 @@
       fPlayers: 'Spieler-Übersicht', fFills: 'Märsche gefüllt', fEvents: 'Einsätze', fLate: 'davon spät', fAssigned: 'eingeteilt', fRate: 'Quote eingeteilt',
       fLegAssigned: 'eingeteilt (Plan)', fLeg2: '2+ Märsche', fLegLate: 'spät (Regel oben; +Sek. & Truppen beim Ankommen)', fLegOk: 'gehalten / gewonnen', fLegBad: 'verloren / gescheitert',
       fTotal: 'Summe', fTime: 'Zeit', fSit: 'Lage', fRes: 'Ergebnis', fAll: 'Alle Seiten', fShowAll: 'Alle Spieler anzeigen', fShowLess: 'Weniger anzeigen',
-      fRes_Held: 'Gehalten', fRes_Lost: 'Verloren', fRes_Win: 'Sieg', fRes_Fail: 'Gescheitert', fNoSec: 'Keine Einträge.', fFill1: 'Marsch gefüllt', fLateRule: 'Spät =', fL_p25: 'noch < 25 % Truppen drin', fL_k100: 'noch < 100k Truppen drin', fL_s10: 'später als 10 s', fL_s20: 'später als 20 s', fL_rep: 'jede Sekunde nach Start', 'fRes_?': 'unklar',
+      fRes_Held: 'Gehalten', fRes_Lost: 'Verloren', fRes_Win: 'Sieg', fRes_Fail: 'Gescheitert', fNoSec: 'Keine Einträge.', fFill1: 'Marsch gefüllt', fLateRule: 'Spät =', fLateInfo: 'spät = nach dem ersten Treffer angekommen', fL_p25: 'noch < 25 % Truppen drin', fL_k100: 'noch < 100k Truppen drin', fL_s10: 'später als 10 s', fL_s20: 'später als 20 s', fL_rep: 'jede Sekunde nach Start', 'fRes_?': 'unklar',
       planHint: 'Kommt direkt aus Google Slides – Änderungen sind nach „Neu laden“ da.',
       openNew: 'Neuer Tab ↗', reload: '↻ Neu laden', full: '⛶ Vollbild', exitFull: '✕ Vollbild beenden', slide: 'Folie',
       myTasks: 'Meine Aufgaben', namePh: 'Name oder Code (z. B. 3A) …', find: 'Suchen',
@@ -85,7 +89,7 @@
       fPlayers: 'Player overview', fFills: 'Marches filled', fEvents: 'Fights', fLate: 'of them late', fAssigned: 'assigned', fRate: 'Assigned rate',
       fLegAssigned: 'assigned (plan)', fLeg2: '2+ marches', fLegLate: 'late (joined while being hit)', fLegOk: 'held / won', fLegBad: 'lost / failed',
       fTotal: 'Total', fTime: 'Time', fSit: 'Situation', fRes: 'Result', fAll: 'All sides', fShowAll: 'Show all players', fShowLess: 'Show less',
-      fRes_Held: 'Held', fRes_Lost: 'Lost', fRes_Win: 'Win', fRes_Fail: 'Fail', fNoSec: 'No entries.', fFill1: 'march filled', fLateRule: 'Late =', fL_p25: '< 25 % troops left', fL_k100: '< 100k troops left', fL_s10: 'later than 10 s', fL_s20: 'later than 20 s', fL_rep: 'any second after start', 'fRes_?': 'unclear',
+      fRes_Held: 'Held', fRes_Lost: 'Lost', fRes_Win: 'Win', fRes_Fail: 'Fail', fNoSec: 'No entries.', fFill1: 'march filled', fLateRule: 'Late =', fLateInfo: 'late = joined after the first hit', fL_p25: '< 25 % troops left', fL_k100: '< 100k troops left', fL_s10: 'later than 10 s', fL_s20: 'later than 20 s', fL_rep: 'any second after start', 'fRes_?': 'unclear',
       planHint: 'Comes straight from Google Slides – changes appear after “Reload”.',
       openNew: 'New tab ↗', reload: '↻ Reload', full: '⛶ Fullscreen', exitFull: '✕ Exit fullscreen', slide: 'Slide',
       myTasks: 'My tasks', namePh: 'Name or code (e.g. 3A) …', find: 'Search',
@@ -114,6 +118,7 @@
   };
   const lang = () => { try { return localStorage.getItem('lang') === 'en' ? 'en' : 'de'; } catch (e) { return 'de'; } };
   const T = () => I18N[lang()];
+  const EN = () => lang() === 'en';
   const loc = () => (lang() === 'en' ? 'en-US' : 'de-DE');
   const fmt = (n) => (Number.isFinite(n) ? n.toLocaleString(loc()) : '–');
   const short = (n) => { const a = Math.abs(n || 0); if (a >= 1e6) return (n / 1e6).toLocaleString(loc(), { maximumFractionDigits: 2 }) + 'M'; if (a >= 1e3) return (n / 1e3).toLocaleString(loc(), { maximumFractionDigits: 1 }) + 'K'; return String(n || 0); };
@@ -139,7 +144,7 @@
   // =====================================================================
   //  Gemeinsamer Stand (Supabase aoo_state)
   // =====================================================================
-  const blank = () => ({ v: 1, teams: 2, players: [], lanes: {}, side: '' });
+  const blank = () => ({ v: 1, teams: 2, players: [], lanes: {}, side: '', split: '5', zones: {}, bt: {} });
   let st = null, stLoading = false, stErr = null, noTable = false, isLead = false, saveTimer = null, saveState = '', dirty = false;
   const db = () => (window.RokAuth && window.RokAuth.db ? window.RokAuth.db() : null);
   function norm(s) {
@@ -153,6 +158,7 @@
       return o;
     });
     s.lanes = s.lanes || {}; s.side = s.side === 'top' || s.side === 'bot' ? s.side : '';
+    s.split = s.split === '3' ? '3' : '5'; s.zones = s.zones || {}; s.bt = s.bt || {};
     return s;
   }
   const uid = () => Math.random().toString(36).slice(2, 10);
@@ -343,7 +349,8 @@
     const s = { n: ps.length, m: 0, types: { '': 0, garrison: 0, rally: 0, gather: 0, extra: 0 }, tr: { inf: 0, cav: 0, arc: 0, sie: 0 } };
     ps.forEach((p) => { s.m += p.marches; for (let i = 0; i < p.marches; i++) s.types[p.m[i].t || ''] = (s.types[p.m[i].t || ''] || 0) + 1; TROOPS.forEach(([k]) => { s.tr[k] += p.tr[k] || 0; }); });
     s.trTotal = TROOPS.reduce((a, [k]) => a + s.tr[k], 0);
-    s.lanes = Object.entries(st.lanes).filter(([, v]) => v === L).map(([k]) => k).sort();
+    s.lanes = Object.entries(laneMap()).filter(([, v]) => v === L).map(([k]) => k).sort();
+    s.blds = BLD.filter((b) => bTeam(b) === L);
     return s;
   }
   function teamCard(L, t) {
@@ -351,7 +358,8 @@
     const chip = (k, n) => `<span class="px-1.5 py-0.5 rounded bg-ink-950 border border-ink-700 ${k === '' && n ? 'text-amber-300' : 'text-slate-300'}">${t['t_' + k]} <b class="tabular-nums">${n}</b></span>`;
     return `<div class="rounded-xl border bg-ink-950/60 p-3" style="border-color:${c}66">
       <div class="flex items-center gap-2"><span class="w-7 h-7 rounded-lg grid place-items-center font-display font-bold text-ink-950" style="background:${c}">${L}</span>
-        <span class="font-semibold text-white">Team ${L}</span>${s.lanes.length ? `<span class="ml-auto text-[11px] text-slate-400">${t.lane} ${s.lanes.join(', ')}</span>` : ''}</div>
+        <span class="font-semibold text-white">Team ${L}</span>${s.lanes.length ? `<span class="ml-auto text-[11px] text-slate-400">${st.split === '3' ? s.lanes.map((z) => TX().zN[z]).join(', ') : t.lane + ' ' + s.lanes.join(', ')}</span>` : ''}</div>
+      ${s.blds.length ? `<div class="mt-1 text-[11px] text-slate-400">🏛️ ${TX().blds}: <span class="text-slate-200">${s.blds.map((b) => esc(bName(b, t))).join(', ')}</span></div>` : ''}
       <div class="mt-2 text-xs text-slate-300">${t.players}: <b>${s.n}</b> · ${t.marches}: <b>${s.m}</b></div>
       <div class="mt-1.5 flex flex-wrap gap-1 text-[11px]">${['garrison', 'rally', 'gather', 'extra', ''].map((k) => chip(k, s.types[k] || 0)).join('')}</div>
       <div class="mt-1.5 grid grid-cols-2 gap-x-3 text-[11px] text-slate-400">${TROOPS.map(([k, ic]) => `<span>${ic} ${t[k]}: <b class="text-slate-200 tabular-nums">${short(s.tr[k])}</b></span>`).join('')}</div>
@@ -437,7 +445,7 @@
     tpNoData: 'keine Berichte von diesem Spieler', tpRemove: 'TP löschen', tpOf: 'TP', path: 'Weg laut Berichten', spawn: 'Start', min: 'Min.',
     pAll: 'Alle Spieler', pOwn: 'Eigene', pEnemy: 'Gegner', time: 'Zeit', play: '▶ Abspielen', pause: '⏸ Pause', reset: '↺', fAll: 'Alle', fGar: 'Garnisonen', fRally: 'Rallys',
     fillers: (n, m) => `${n} Füller · ${m} Märsche`, show: 'anzeigen', hide: 'ausblenden', lead: 'Leader', arm: 'Armaments', gear: 'Ausrüstung', joinedLate: 'kam nach',
-    base: 'Basis', baseTop: 'Basis oben (Iset)', baseBot: 'Basis unten (Seth)', ours: 'unsere', theirs: 'Gegner', side: 'Wir starten', sTop: 'oben', sBot: 'unten', auto: 'automatisch erkannt', baseFights: 'Kämpfe nahe der Basis' } : {
+    base: 'Basis', baseTop: 'Basis oben (Iset)', baseBot: 'Basis unten (Seth)', ours: 'unsere', theirs: 'Gegner', side: 'Wir starten', sTop: 'oben', sBot: 'unten', auto: 'automatisch erkannt', baseFights: 'Kämpfe nahe der Basis', cmp: 'Leader-Vergleich', us: 'Wir', them: 'Gegner', diff: 'Unterschied', cTroops: 'Truppen', cLv: 'Level', cStars: 'Sterne', cAw: 'Erwacht', cSk: 'Skill-Punkte', cAtk: 'Armament Angriff', cDef: 'Armament Verteidigung', cHp: 'Armament Gesundheit', cOther: 'Armament sonstige', noOpp: 'Gegner-Leader nicht im Bericht', enFill: (n, m) => `+${n} Füller · ${m} Märsche`, split: 'Einteilung', s5: '5 Lanes', s3: '3 Bereiche', zone: 'Bereich', zN: ['', 'Oben', 'Mitte', 'Unten'], bteam: 'Besetzt von', bteamAuto: 'wie Lane/Bereich', blds: 'Gebäude', insc: 'Inschriften' } : {
     heat: 'Heatmap', hOff: 'Off', hAll: 'All fights', hRally: 'Rallies', hGar: 'Garrisons', tp: 'Plan TP', tpPick: 'Choose player …', tpHint: 'Choose a player, then tap the map or a building.', tpShow: 'Show TPs',
     inMatch: 'In the match (from the reports)', noMatch: 'No fight at this building in the reports.', og: 'Own garrison', or: 'Own rally', er: 'Enemy rally', eg: 'Enemy garrison (attacked)',
     held: 'held', lost: 'lost', unk: 'unclear', win: 'win', fail: 'failed', members: 'Members', vs: 'vs', size: 'Size', fights: 'fights', minutes: 'minute', near: 'at', field: 'open field',
@@ -445,7 +453,7 @@
     tpNoData: 'no reports from this player', tpRemove: 'Delete TP', tpOf: 'TP', path: 'Path from the reports', spawn: 'Start', min: 'min',
     pAll: 'All players', pOwn: 'Own', pEnemy: 'Enemy', time: 'Time', play: '▶ Play', pause: '⏸ Pause', reset: '↺', fAll: 'All', fGar: 'Garrisons', fRally: 'Rallies',
     fillers: (n, m) => `${n} fillers · ${m} marches`, show: 'show', hide: 'hide', lead: 'Leader', arm: 'Armaments', gear: 'Equipment', joinedLate: 'joined after',
-    base: 'Base', baseTop: 'Base top (Iset)', baseBot: 'Base bottom (Seth)', ours: 'ours', theirs: 'enemy', side: 'We start', sTop: 'top', sBot: 'bottom', auto: 'detected automatically', baseFights: 'Fights near the base' };
+    base: 'Base', baseTop: 'Base top (Iset)', baseBot: 'Base bottom (Seth)', ours: 'ours', theirs: 'enemy', side: 'We start', sTop: 'top', sBot: 'bottom', auto: 'detected automatically', baseFights: 'Fights near the base', cmp: 'Leader comparison', us: 'Us', them: 'Enemy', diff: 'Difference', cTroops: 'Troops', cLv: 'Level', cStars: 'Stars', cAw: 'Awakened', cSk: 'Skill points', cAtk: 'Armament attack', cDef: 'Armament defense', cHp: 'Armament health', cOther: 'Armament other', noOpp: 'Enemy leader not in the report', enFill: (n, m) => `+${n} fillers · ${m} marches`, split: 'Split', s5: '5 lanes', s3: '3 zones', zone: 'Zone', zN: ['', 'Top', 'Middle', 'Bottom'], bteam: 'Held by', bteamAuto: 'same as lane/zone', blds: 'Buildings', insc: 'Inscriptions' };
   let heatMode = LS.get('aoo_heat', 'all'), selC = null, tpPlayer = '', showTp = LS.get('aoo_tpshow', '1') === '1';
   let heatP = '', tFrom = 0, tTo = 60, playT = null, evF = 'all', openF = {}, selBase = null;
   // Basen (Startpunkte) auf dem Kartenbild
@@ -459,11 +467,13 @@
   function diamonds(gear, arm, X) {
     const de = lang() === 'de';
     const g = (gear || []).map((x) => `<div class="aoo-dia" title="${esc(de ? x[2] : x[1])}">${x[3] ? `<img src="/icons/gear/${esc(x[3])}.webp" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${GSLOT[x[0] - 1] || '•'}'))">` : `<span>${GSLOT[x[0] - 1] || '•'}</span>`}</div>`).join('');
-    const sum = {}; (arm || []).forEach(([, bl]) => bl.forEach((b) => { const k = de ? b[0] : b[1]; sum[k] = (sum[k] || 0) + b[2]; }));
-    const a = (arm || []).map(([slot, bl]) => `<div class="aoo-dia aoo-dia-arm" title="${esc(bl.map((b) => (de ? b[0] : b[1]) + ' +' + b[2] + '%').join(', '))}"><img src="/icons/geararnaments/anramentchest.png" alt="" loading="lazy"><b>${slot}</b></div>`).join('');
+    const IC = { y: '#facc15', b: '#60a5fa', g: '#9ca3af' };
+    const a = (arm || []).map((x) => { const [slot, , en, dn, ins] = x, nm = (de ? dn : en) || (X.arm + ' ' + slot);
+      return `<div class="flex items-center gap-2"><div class="aoo-dia aoo-dia-arm shrink-0" title="${esc(nm)}"><img src="/icons/geararnaments/anramentchest.png" alt="" loading="lazy"><b>${slot}</b></div>
+        <div class="min-w-0"><div class="text-[11px] text-slate-200 leading-tight" translate="no">${esc(nm)}</div>
+        <div class="flex flex-wrap gap-1 mt-0.5">${(ins || []).map((i) => `<span class="px-1.5 rounded text-[10px] font-semibold" style="color:${IC[i[2]] || IC.g};background:${IC[i[2]] || IC.g}1f;box-shadow:inset 0 0 0 1px ${IC[i[2]] || IC.g}66" translate="no">${esc(de ? i[1] : i[0])}</span>`).join('')}</div></div></div>`; }).join('');
     return `${g ? `<div class="mt-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.gear}</div><div class="aoo-dias">${g}</div></div>` : ''}
-      ${a ? `<div class="mt-1"><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.arm}</div><div class="aoo-dias">${a}</div>
-        <div class="text-[10px] text-slate-400 leading-snug">${Object.entries(sum).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${esc(k)} <b class="text-slate-200">+${v.toLocaleString(loc(), { maximumFractionDigits: 1 })}%</b>`).join(' · ')}</div></div>` : ''}`;
+      ${a ? `<div class="mt-1"><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.arm}</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 mt-1">${a}</div></div>` : ''}`;
   }
   function leaderHtml(L, X, label) {
     if (!L) return '';
@@ -474,13 +484,46 @@
       <div class="text-[10px] text-slate-500">${esc(infoTxt(i))}</div></div></div>${diamonds(L.gear, L.arm, X)}`;
   }
   // Füller: nur Namen, Anzahl Märsche, aufklappbar; bei eigenen mit Ankunft
-  function fillersHtml(key, d, X) {
+  function fillersHtml(key, d, X, enemy) {
     const names = d.members.map((x) => x[0]).filter((n) => !d.L || n !== d.L.name);
     const uniq = [...new Set(names)];
+    if (enemy) return uniq.length ? `<div class="mt-1 text-[11px] text-slate-500">👥 ${X.enFill(uniq.length, names.length)}</div>` : '';
     const open = !!openF[key];
     return `<button type="button" data-aoo-fopen="${esc(key)}" class="mt-1 text-[11px] text-sky-300 hover:underline">👥 ${X.fillers(uniq.length, names.length)} ${open ? '▴' : '▾'}</button>
-      ${open ? `<div class="mt-1 flex flex-wrap gap-1">${uniq.map((n) => { const cnt = names.filter((x) => x === n).length, j = d.j && d.j[n], late = j && LATE[lateRule](j);
+      ${open ? `<div class="mt-1 flex flex-wrap gap-1">${uniq.map((n) => { const cnt = names.filter((x) => x === n).length, j = d.j && d.j[n], late = j && lateJ(j);
         return `<span class="px-1.5 py-0.5 rounded-md text-[11px] ${late ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/40' : 'bg-ink-900 text-slate-200'}" translate="no">${esc(n)}${cnt > 1 ? ` <b>×${cnt}</b>` : ''}${j ? ` <span class="text-[10px] opacity-80">+${j[0]}s · ${short(j[1])}</span>` : ''}</span>`; }).join('')}</div>` : ''}`;
+  }
+  // Gegenüber eines Ereignisses: unser Leader vs. Gegner-Leader
+  const near2 = (list, d) => (list || []).filter((x) => x.b && x.b === d.b && Math.abs(x.min - d.min) <= 2).sort((a, b) => Math.abs(a.min - d.min) - Math.abs(b.min - d.min))[0] || null;
+  function pairOf(k, d) {
+    const m = match(); if (!m) return null;
+    if (k === 'og') { const o = near2(m.enemyRallies, d); return { us: d, them: o }; }
+    if (k === 'or') { const o = near2(m.enemyGarrisons, d); return { us: d, them: o }; }
+    if (k === 'er') { const o = near2(m.ownGarrisons, d); return { us: o, them: d }; }
+    if (k === 'eg') { const o = near2(m.ownRallies, d); return { us: o, them: d }; }
+    return null;
+  }
+  function armSum(L) {
+    const r = { atk: 0, def: 0, hp: 0, oth: 0 };
+    ((L && L.arm) || []).forEach((x) => (x[1] || []).forEach((b) => { const n = b[1] || ''; const k = /Attack/.test(n) ? 'atk' : /Defense/.test(n) ? 'def' : /Health/.test(n) ? 'hp' : 'oth'; r[k] += b[2]; }));
+    return r;
+  }
+  function cmpVals(d) {
+    const L = d && d.L, i = (L && L.info) || {}, a = armSum(L);
+    const sum = (v) => (v || []).reduce((x, y) => x + (Number(y) || 0), 0);
+    return { cTroops: d ? d.troops : null, cLv: L ? sum(i.lv) : null, cStars: L ? sum(i.st) : null, cAw: L ? (i.aw || []).filter(Boolean).length : null,
+      cSk: L ? sum((i.sk || []).join('').split('')) : null, cAtk: L ? a.atk : null, cDef: L ? a.def : null, cHp: L ? a.hp : null, cOther: L ? a.oth : null };
+  }
+  function cmpHtml(pair, X) {
+    if (!pair || !pair.us || !pair.them || !pair.us.L || !pair.them.L) return '';
+    const A = cmpVals(pair.us), B = cmpVals(pair.them);
+    const f = (k, v) => v == null ? '–' : k === 'cTroops' ? short(v) : /^c(Atk|Def|Hp|Other)$/.test(k) ? v.toLocaleString(loc(), { maximumFractionDigits: 1 }) + '%' : String(v);
+    const rows = ['cTroops', 'cLv', 'cStars', 'cAw', 'cSk', 'cAtk', 'cDef', 'cHp', 'cOther'].filter((k) => A[k] != null && B[k] != null && (A[k] || B[k])).map((k) => {
+      const d = A[k] - B[k], col = Math.abs(d) < 1e-9 ? 'text-slate-400' : d > 0 ? 'text-emerald-300' : 'text-red-300';
+      const ds = Math.abs(d) < 1e-9 ? '=' : (d > 0 ? '+' : '−') + f(k, Math.abs(d)).replace(/^-/, '');
+      return `<tr class="border-t border-ink-800"><td class="py-0.5 pr-2 text-slate-400">${X[k]}</td><td class="py-0.5 px-1 text-right text-slate-100 tabular-nums">${f(k, A[k])}</td><td class="py-0.5 px-1 text-right text-red-100 tabular-nums">${f(k, B[k])}</td><td class="py-0.5 pl-1 text-right font-bold tabular-nums ${col}">${ds}</td></tr>`; }).join('');
+    return `<div class="mt-2 rounded-lg bg-ink-900/70 border border-ink-700 px-2 py-1.5"><div class="text-[10px] font-bold uppercase tracking-wider text-gold-300">⚖️ ${X.cmp}</div>
+      <table class="w-full text-[11px] mt-1"><thead><tr class="text-[10px] text-slate-500"><th></th><th class="text-right px-1 font-semibold text-emerald-200" translate="no">${X.us} · ${esc(pair.us.L.name)}</th><th class="text-right px-1 font-semibold text-red-200" translate="no">${X.them} · ${esc(pair.them.L.name)}</th><th class="text-right pl-1">${X.diff}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   // Erfolg aus unserer Sicht: true = grün, false = rot, null = grau
   function evOk(e) {
@@ -549,9 +592,11 @@
     const title = { og: X.og, or: X.or, er: X.er, eg: X.eg }[e.k];
     return `<div class="rounded-lg bg-ink-950/70 border-l-4 px-2 py-1.5" style="border-color:${col}">
       <div class="flex flex-wrap items-baseline justify-between gap-1"><div class="text-xs text-slate-200">${ic} <b class="tabular-nums">${esc(d.t)}</b> <span class="text-slate-500">(${X.min} ${d.min})</span> · ${title}</div><div class="text-xs">${res}</div></div>
-      <div class="text-[11px] text-slate-400">${X.size} <b class="text-white">${short(d.troops)}</b>${d.enemy && d.enemy.length ? ` · ${X.vs} <span class="text-red-200" translate="no">${esc(d.enemy.slice(0, 3).join(', '))}</span>` : ''}</div>
+      ${(() => { const pr = pairOf(e.k, d), en = e.k === 'er' || e.k === 'eg', opp = pr && (en ? pr.us : pr.them);
+        return `<div class="text-[11px] text-slate-400">${X.size} <b class="text-white">${short(d.troops)}</b>${!en && opp && opp.L ? ` · ${X.vs} <span class="text-red-200" translate="no">${esc(opp.L.name)}</span>` : ''}${en && opp && opp.L ? ` · ${X.vs} <span class="text-emerald-200" translate="no">${esc(opp.L.name)}</span>` : ''}</div>
       ${leaderHtml(d.L, X)}
-      ${fillersHtml(key || (e.k + d.t), d, X)}
+      ${fillersHtml(key || (e.k + d.t), d, X, en)}
+      ${cmpHtml(pr, X)}`; })()}
     </div>`;
   }
 
@@ -565,19 +610,30 @@
     }
     return out;
   }
-  function lanePoly(n) {   // n = 1..5
+  const is3 = () => st && st.split === '3';
+  const LNS = () => (is3() ? LINES3 : LINES);
+  const laneMap = () => (is3() ? st.zones : st.lanes);
+  const laneNo = (b) => (is3() ? 1 + LINES3.filter((L) => b.y - 22 > lineY(L, b.x)).length : b.lane);
+  const bTeam = (b) => (st.bt && st.bt[b.id]) || laneMap()[laneNo(b)] || '';
+  const laneLbl = (b, t) => (is3() ? TX().zone + ' ' + TX().zN[laneNo(b)] : t.lane + ' ' + b.lane);
+  function lanePoly(n) {   // n = 1..5 (bzw. 1..3)
+    const LL = LNS(), N = LL.length + 1;
     let p = [[0, 0], [MAP_W, 0], [MAP_W, MAP_H], [0, MAP_H]];
-    if (n > 1) p = clip(p, LINES[n - 2], true);
-    if (n < 5) p = clip(p, LINES[n - 1], false);
+    if (n > 1) p = clip(p, LL[n - 2], true);
+    if (n < N) p = clip(p, LL[n - 1], false);
     return p.map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' ');
   }
   const garOf = (bid) => { const r = []; st.players.forEach((p) => { for (let i = 0; i < p.marches; i++) if (p.m[i].t === 'garrison' && p.m[i].b === bid) r.push({ p, i }); }); return r; };
   function mapSvg(t) {
-    const lanes = [1, 2, 3, 4, 5].map((n) => { const L = st.lanes[n]; return L ? `<polygon points="${lanePoly(n)}" fill="${teamCol(L)}" fill-opacity=".16"/>` : ''; }).join('');
-    const lines = LINES.map((L) => `<line x1="0" y1="${lineY(L, 0)}" x2="${MAP_W}" y2="${lineY(L, MAP_W)}" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-dasharray="18 12"/>`).join('');
-    const labels = LANE_LBL.map(([x, y], i) => { const L = st.lanes[i + 1]; const c = L ? teamCol(L) : '#1f2937';
+    const LM = laneMap(), NL = LNS().length + 1;
+    const lanes = Array.from({ length: NL }, (_, i) => i + 1).map((n) => { const L = LM[n]; return L ? `<polygon points="${lanePoly(n)}" fill="${teamCol(L)}" fill-opacity=".16"/>` : ''; }).join('');
+    const lines = is3() ? SEG3.map(([a, b], i) => { const L = LINES3[i];
+        return `<line x1="0" y1="${lineY(L, 0)}" x2="${MAP_W}" y2="${lineY(L, MAP_W)}" stroke="#fff" stroke-opacity=".22" stroke-width="3" stroke-dasharray="10 14"/>
+        <line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fff" stroke-opacity=".8" stroke-width="7" stroke-dasharray="26 12" stroke-linecap="round"/>`; }).join('')
+      : LINES.map((L) => `<line x1="0" y1="${lineY(L, 0)}" x2="${MAP_W}" y2="${lineY(L, MAP_W)}" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-dasharray="18 12"/>`).join('');
+    const labels = (is3() ? ZONE_LBL : LANE_LBL).map(([x, y], i) => { const L = LM[i + 1]; const c = L ? teamCol(L) : '#1f2937';
       return `<g transform="translate(${x},${y})"><rect x="-38" y="-30" width="${L ? 120 : 76}" height="60" rx="14" fill="${c}" fill-opacity="${L ? .95 : .8}" stroke="#000" stroke-opacity=".3"/>
-        <text x="0" y="12" text-anchor="middle" font-size="34" font-weight="800" fill="${L ? '#0b0d12' : '#fff'}">${i + 1}</text>
+        <text x="0" y="12" text-anchor="middle" font-size="34" font-weight="800" fill="${L ? '#0b0d12' : '#fff'}">${is3() ? ['', '▲', '■', '▼'][i + 1] : i + 1}</text>
         ${L ? `<text x="52" y="12" text-anchor="middle" font-size="30" font-weight="800" fill="#0b0d12">${L}</text>` : ''}</g>`; }).join('');
     const X = TX();
     heatCache = heatList();
@@ -594,13 +650,14 @@
         <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="16" fill="${ck.ok ? '#34d399' : '#f87171'}" stroke="#000" stroke-width="3"/>`; }
       return `${extra}<g transform="translate(${x},${y})"><path d="M0 0 L-16 -34 A20 20 0 1 1 16 -34 Z" fill="${col}" stroke="#000" stroke-width="3"/>
         <text x="0" y="-62" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" stroke="#000" stroke-width="6" paint-order="stroke">${esc(p.name)}</text></g>`; }).join('') : '';
-    const blds = BLD.map((b) => { const g = garOf(b.id).length, L = st.lanes[b.lane], c = L ? teamCol(L) : '#f5c542', on = selB === b.id;
+    const blds = BLD.map((b) => { const g = garOf(b.id).length, L = bTeam(b), c = L ? teamCol(L) : '#f5c542', on = selB === b.id, own = st.bt && st.bt[b.id];
       const ev = bldEvents(b.id), cnt = (k) => ev.filter((e) => e.k === k).length;
-      const own = cnt('og') + cnt('or'), en = cnt('er') + cnt('eg');
+      const oc = cnt('og') + cnt('or'), en = cnt('er') + cnt('eg');
       const badge = ev.length ? `<g transform="translate(${b.x},${b.y + 34})"><rect x="-58" y="-20" width="116" height="34" rx="12" fill="#0b0d12" fill-opacity=".85" stroke="#f5c542" stroke-opacity=".5"/>
-        <text x="0" y="6" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">${own ? '🛡️' + own : ''}${own && en ? ' ' : ''}${en ? '🎯' + en : ''}</text></g>` : '';
+        <text x="0" y="6" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">${oc ? '🛡️' + oc : ''}${oc && en ? ' ' : ''}${en ? '🎯' + en : ''}</text></g>` : '';
       return `<g data-aoo-b="${b.id}" class="aoo-bld" style="cursor:pointer">
         <circle cx="${b.x}" cy="${b.y - 22}" r="${on ? 52 : 44}" fill="${c}" fill-opacity="${on ? .35 : .12}" stroke="${c}" stroke-width="${on ? 6 : 4}" stroke-opacity=".9"/>
+        ${own ? `<g transform="translate(${b.x - 40},${b.y - 64})"><rect x="-22" y="-22" width="44" height="44" rx="10" fill="${c}" stroke="#0b0d12" stroke-width="3"/><text y="10" text-anchor="middle" font-size="28" font-weight="800" fill="#0b0d12">${own}</text></g>` : ''}
         ${g ? `<g transform="translate(${b.x + 38},${b.y - 62})"><circle r="22" fill="#f5c542" stroke="#0b0d12" stroke-width="3"/><text y="9" text-anchor="middle" font-size="26" font-weight="800" fill="#0b0d12">${g}</text></g>` : ''}
         ${badge}
       </g>`; }).join('');
@@ -641,11 +698,12 @@
           return `<div class="text-xs rounded-lg bg-ink-950/70 px-2 py-1.5"><b class="text-white" translate="no">${esc(p.name)}</b> → ${nb ? esc(bName(nb, t)) : X.field}
             ${!ck || ck.nodata ? `<span class="text-slate-500">· ${X.tpNoData}</span>` : ck.ok ? `<b class="text-emerald-300">· ✓ ${X.tpOk}</b>` : `<b class="text-red-300">· ✕ ${X.tpBad} (${X.tpOff(ck.d)})</b>`}</div>`; }).join('') : `<div class="text-xs text-slate-500">${X.noTp}</div>`}</div>`;
     }
-    const L = st.lanes[b.lane], gar = garOf(b.id), dis = !isLead;
+    const L = bTeam(b), gar = garOf(b.id), dis = !isLead;
     const trSum = (p) => TROOPS.reduce((a, [k]) => a + (p.tr[k] || 0), 0);
     let h = `<div class="flex items-start justify-between gap-2"><div><div class="font-display text-xl text-gold-300">${esc(bName(b, t))}</div>
-      <div class="text-xs text-slate-400">${t.lane} ${b.lane}${L ? ` · <b style="color:${teamCol(L)}">Team ${L}</b>` : ''}</div></div>
+      <div class="text-xs text-slate-400">${laneLbl(b, t)}${L ? ` · <b style="color:${teamCol(L)}">Team ${L}</b>` : ''}</div></div>
       <button type="button" data-aoo-bclose class="px-2 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">✕</button></div>
+      <label class="mt-2 flex items-center gap-2 text-xs text-slate-300">🚩 ${X.bteam}: ${sel(`data-aoo-bt="${b.id}"`, [['', X.bteamAuto + (laneMap()[laneNo(b)] ? ' (' + laneMap()[laneNo(b)] + ')' : '')]].concat(LETTERS.slice(0, st.teams).split('').map((x) => [x, 'Team ' + x])), (st.bt && st.bt[b.id]) || '', dis)}</label>
       <div class="mt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">🛡️ ${t.garrison} (${gar.length})</div>
       <div class="mt-1 space-y-1">${gar.length ? gar.map(({ p, i }) => `<div class="flex items-center gap-2 rounded-lg bg-ink-950/70 border border-ink-700 px-2 py-1.5 text-sm">
           ${p.team ? `<span class="text-[10px] font-bold px-1 rounded text-ink-950" style="background:${teamCol(p.team)}">${p.team}</span>` : ''}
@@ -712,8 +770,9 @@
     return `
       ${noTable ? `<div class="text-xs rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-200 px-3 py-2">${t.noTable}</div>` : ''}
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-sm text-slate-300">${t.laneTeams}:</span>
-        ${[1, 2, 3, 4, 5].map((n) => `<label class="flex items-center gap-1 text-xs text-slate-400">${t.lane} ${n} ${sel(`data-aoo-lane="${n}"`, teamOpts(t), st.lanes[n] || '', dis)}</label>`).join('')}
+        <label class="flex items-center gap-1 text-xs text-slate-300">${X.split}: ${sel('data-aoo-split', [['5', X.s5], ['3', X.s3]], st.split, dis)}</label>
+        ${is3() ? [1, 2, 3].map((n) => `<label class="flex items-center gap-1 text-xs text-slate-400">${X.zN[n]} ${sel(`data-aoo-zone="${n}"`, teamOpts(t), st.zones[n] || '', dis)}</label>`).join('')
+          : [1, 2, 3, 4, 5].map((n) => `<label class="flex items-center gap-1 text-xs text-slate-400">${t.lane} ${n} ${sel(`data-aoo-lane="${n}"`, teamOpts(t), st.lanes[n] || '', dis)}</label>`).join('')}
         <button type="button" data-aoo-full="aooMapWrap" class="ml-auto px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">${t.full}</button>
         <span data-aoo-save class="text-xs text-slate-400"></span>
       </div>
@@ -749,8 +808,9 @@
   // =====================================================================
   let fill = null, fillErr = false, fillLoading = false;
   let fRep = LS.get('aoo_frep', ''), fSide = 'all', fQ = '', fAllP = false, lateRule = LS.get('aoo_late', 'p25');
+  const lateJ = (j) => !!j && j[0] > 0;   // spät = nach dem ersten Treffer angekommen
   const LATE = { rep: (j) => true, s10: (j) => j[0] > 10, s20: (j) => j[0] > 20, p25: (j) => j[2] > 0 && j[1] / j[2] < 0.25, k100: (j) => j[1] < 100000 };
-  const isLate = (r, n) => (r.j && r.j[n]) ? LATE[lateRule](r.j[n]) : r.late.includes(n);
+  const isLate = (r, n) => (r.j && r.j[n]) ? lateJ(r.j[n]) : (r.late || []).includes(n);
   function loadFill() {
     if (fillLoading) return; fillLoading = true; fillErr = false;
     fetch(FILL_URL + '?v=' + Date.now()).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -778,15 +838,15 @@
     const th = sec.cols.map((n, j) => `<th class="p-0 align-bottom"><div class="aoo-vth ${sec.assigned[j] ? 'bg-sky-500/25 text-sky-100' : 'text-slate-300'} ${hit(n) ? 'ring-2 ring-gold-400 text-gold-200' : ''}" title="${esc(n)}">${esc(n)}</div></th>`).join('');
     const rows = sec.rows.map((r) => `<tr class="border-t border-ink-800">
         <td class="aoo-sticky px-2 py-1.5 whitespace-nowrap"><div class="text-xs font-semibold text-slate-200">${esc(r.l)} <span class="text-slate-500 font-normal tabular-nums">${esc(r.t)}</span></div>
-          <div class="text-[10px] text-slate-400 max-w-[9.5rem] truncate" title="${esc(r.s)}">${esc(r.s)}</div></td>
+          <div class="text-[10px] text-slate-400 max-w-[9.5rem] truncate" title="${esc(EN() && r.s_en ? r.s_en : r.s)}">${esc(EN() && r.s_en ? r.s_en : r.s)}</div></td>
         <td class="px-1 py-1.5 text-center"><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${r.r === '?' ? 'bg-ink-800 text-slate-400' : r.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}">${esc(t['fRes_' + r.r] || r.r)}</span></td>
         ${sec.cols.map((n) => { const v = r.c[n] || 0, late = isLate(r, n), j = r.j && r.j[n];
           return `<td class="text-center tabular-nums text-xs py-1.5 ${hit(n) ? 'bg-gold-500/10' : ''}">${v ? `<span class="inline-grid place-items-center w-6 h-6 rounded-md ${late ? 'bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/50' : 'bg-ink-800 text-slate-100'} ${v >= 2 ? 'font-extrabold text-gold-300' : ''}">${v}</span>${j ? `<div class="text-[9px] leading-tight mt-0.5 ${late ? 'text-amber-200' : 'text-slate-500'}">+${j[0]}s<br>${short(j[1])}</div>` : ''}` : '<span class="text-ink-700">·</span>'}</td>`; }).join('')}
       </tr>`).join('');
     return `<div class="panel rounded-2xl p-3 sm:p-4">
       <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-        <div><div class="font-display text-lg text-gold-300">${sec.kind === 'atk' ? '⚔️' : '🛡️'} ${esc(sec.b && bById(sec.b) ? (sec.kind === 'atk' ? 'Rally → ' + bName(bById(sec.b), t) : bName(bById(sec.b), t) + ' – ' + t.garrison) : sec.title)}</div>
-          <div class="text-[11px] text-slate-400">${esc(sec.sub || '')}</div></div>
+        <div><div class="font-display text-lg text-gold-300">${sec.kind === 'atk' ? '⚔️' : '🛡️'} ${esc(sec.b && bById(sec.b) ? (sec.kind === 'atk' ? 'Rally → ' + bName(bById(sec.b), t) : bName(bById(sec.b), t) + ' – ' + t.garrison) : ((EN() && sec.title_en) || sec.title))}</div>
+          <div class="text-[11px] text-slate-400">${esc((EN() && sec.sub_en) || sec.sub || '')}</div></div>
         <div class="flex gap-1 text-[11px]"><span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">✓ ${wins}</span><span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 font-bold">✕ ${sec.rows.length - wins - unk}</span>${unk ? `<span class="px-2 py-0.5 rounded-full bg-ink-800 text-slate-400 font-bold">? ${unk}</span>` : ''}</div>
       </div>
       ${sec.rows.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="text-sm border-separate border-spacing-0">
@@ -809,10 +869,10 @@
     const chip = (attr, on, l) => `<button type="button" ${attr} aria-pressed="${on}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap">${l}</button>`;
     return `
       <div class="flex gap-1.5 overflow-x-auto pb-1">${fill.map((r) => chip(`data-aoo-frep="${esc(r.id)}"`, r.id === rep.id, (r.src === 'reports' ? '🤖 ' : '📄 ') + esc(r.title))).join('')}</div>
-      <div class="text-[11px] text-slate-400 -mt-2">${esc(rep.note || '')}</div>
+      <div class="text-[11px] text-slate-400 -mt-2">${esc((EN() && rep.note_en) || rep.note || '')}</div>
       <div class="flex flex-wrap items-center gap-2">
         ${rep.sides.length > 1 ? `<div class="flex gap-1 p-1 rounded-lg bg-ink-950 border border-ink-700 overflow-x-auto">${chip('data-aoo-fside="all"', fSide === 'all', t.fAll)}${rep.sides.map((s) => chip(`data-aoo-fside="${esc(s.name)}"`, fSide === s.name, esc(s.name))).join('')}</div>` : ''}
-        ${rep.sides.some((sd) => sd.sections.some((sc) => sc.rows.some((r) => r.j))) ? `<label class="flex items-center gap-1 text-xs text-slate-300">⏰ ${t.fLateRule} ${sel('data-aoo-late', [['p25', t.fL_p25], ['k100', t.fL_k100], ['s10', t.fL_s10], ['s20', t.fL_s20], ['rep', t.fL_rep]], lateRule, false)}</label>` : ''}
+        <span class="text-[11px] text-amber-200/90">⏰ ${t.fLateInfo}</span>
         <input data-aoo-fq value="${esc(fQ)}" placeholder="${t.fSearch}" class="flex-1 min-w-[10rem] rounded-lg bg-ink-950 border border-ink-700 px-3 py-1.5 text-sm focus:outline-none focus:border-gold-500/60">
       </div>
       <div class="panel rounded-2xl p-3 sm:p-4">
@@ -904,11 +964,11 @@
       <div><div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">🛡️ ${L.oG}</div><div class="space-y-1">${(m.ownGarrisons || []).map((g) => `<div class="rounded-lg bg-ink-950/60 px-2 py-1.5">
           <div class="flex items-baseline justify-between gap-2"><span class="text-sm text-slate-100">${esc(g.t)} · ${esc(bn(g.b))}</span><span class="text-xs">${g.held === true ? `<b class="text-emerald-300">✓ ${L.held}</b>` : g.held === false ? `<b class="text-red-300">✕ ${L.lost}</b>` : L.unk}</span></div>
           <div class="text-[11px] text-slate-400">${short(g.troops)} · ${L.kpO} ${ratioB(g.kp, g.kpLost, true)} · ${L.sev} ${short(g.sevThem)}/${short(g.sev)}</div>
-          ${leaderHtml(g.L, TX())}${fillersHtml('aog' + g.t, g, TX())}</div>`).join('') || '–'}</div></div>
+          ${leaderHtml(g.L, TX())}${fillersHtml('aog' + g.t, g, TX())}${cmpHtml(pairOf('og', g), TX())}</div>`).join('') || '–'}</div></div>
       <div><div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">⚔️ ${L.oR}</div><div class="space-y-1">${(m.ownRallies || []).map((r) => `<div class="rounded-lg bg-ink-950/60 px-2 py-1.5">
           <div class="flex items-baseline justify-between gap-2"><span class="text-sm text-slate-100">${esc(r.t)} · → ${esc(bn(r.b))}</span><span class="text-[11px] text-slate-400">${short(r.troops)}</span></div>
           <div class="text-[11px] text-slate-400">${L.kpO} ${ratioB(r.kp, r.kpLost, true)} · ${L.sev} ${short(r.sevThem)}/${short(r.sev)}</div>
-          ${leaderHtml(r.L, TX())}${fillersHtml('aor' + r.t, r, TX())}</div>`).join('') || '–'}</div></div>
+          ${leaderHtml(r.L, TX())}${fillersHtml('aor' + r.t, r, TX())}${cmpHtml(pairOf('or', r), TX())}</div>`).join('') || '–'}</div></div>
       ${vs.length ? `<div><div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">🥊 ${L.vsT}</div><div class="space-y-1">${vs.map((v) => `<div class="rounded-lg bg-ink-950/60 px-2 py-1.5 text-[11px] text-slate-300">
           <div class="text-slate-400">${esc(v.t)}</div><div translate="no">${esc(v.a)}</div><div class="text-slate-500">${lang() === 'de' ? 'gegen' : 'vs'}</div><div translate="no">${esc(v.b)}</div>
           <div class="mt-0.5">${v.res} ${L.kpO} ${v.r}</div></div>`).join('')}</div></div>` : ''}
@@ -924,7 +984,7 @@
                                  : [...(frKind !== 'rally' ? (m.enemyGarrisons || []) : []), ...(frKind !== 'gar' ? (m.enemyRallies || []) : [])];
     const P = {};
     src.forEach((g) => { const names = g.members.map((x) => x[0]).filter((n) => !g.L || n !== g.L.name); const seen = new Set();
-      names.forEach((n) => { const x = (P[n] = P[n] || { n, f: 0, e: 0, late: 0 }); x.f++; if (!seen.has(n)) { seen.add(n); x.e++; const j = g.j && g.j[n]; if (j && LATE[lateRule](j)) x.late++; } }); });
+      names.forEach((n) => { const x = (P[n] = P[n] || { n, f: 0, e: 0, late: 0 }); x.f++; if (!seen.has(n)) { seen.add(n); x.e++; const j = g.j && g.j[n]; if (j && lateJ(j)) x.late++; } }); });
     const rows = Object.values(P).sort((a, b) => b.f - a.f || b.e - a.e), mx = Math.max(1, ...rows.map((r) => r.f));
     const b = (attr, on, l) => `<button type="button" ${attr} aria-pressed="${on}" class="seg-btn rounded-md px-2.5 py-1 text-[11px] font-semibold">${l}</button>`;
     return `<div class="panel rounded-2xl p-3 sm:p-4">
@@ -998,7 +1058,8 @@
             <span class="text-[11px] text-slate-400">${t.sRallySize} <b class="text-white">${short(r.troops)}</b></span></div>
           ${r.b && bById(r.b) ? `<div class="text-xs text-slate-400">→ ${esc(bName(bById(r.b), t))}</div>` : ''}
           ${leaderHtml(r.L, TX())}
-          ${fillersHtml('aer' + r.t + r.lead, r, TX())}
+          ${fillersHtml('aer' + r.t + r.lead, r, TX(), true)}
+          ${cmpHtml(pairOf('er', r), TX())}
         </div>`).join('')}</div>
         ${rl.length > 4 ? tog('er', t, rl.length) : ''}
       </div>
@@ -1006,9 +1067,10 @@
         <div class="font-display text-lg text-gold-300 mb-2">🚩 ${t.sORallies}</div>
         ${m.ownRallies.map((r) => `<div class="rounded-xl bg-ink-950/60 border border-ink-700 p-2.5 space-y-1.5">
           <div class="flex flex-wrap justify-between gap-2 text-sm"><span>🕘 ${esc(r.t)} <span class="text-slate-500">(${t.sMin} ${r.min})</span></span><span class="text-[11px] text-slate-400">${t.sRallySize} <b class="text-white">${short(r.troops)}</b></span></div>
-          <div class="text-[11px] text-slate-400">${t.sHitVs}: <span class="text-red-200" translate="no">${esc(r.enemy.join(', '))}</span></div>
+          ${(() => { const pr = pairOf('or', r); return pr && pr.them && pr.them.L ? `<div class="text-[11px] text-slate-400">${t.sHitVs}: <span class="text-red-200" translate="no">${esc(pr.them.L.name)}</span></div>` : ''; })()}
           ${leaderHtml(r.L, TX())}
           ${fillersHtml('aor2' + r.t, r, TX())}
+          ${cmpHtml(pairOf('or', r), TX())}
         </div>`).join('')}</div>` : ''}
       ${cmdSection(m, t, T)}
       ${fillRank(m, t)}
@@ -1187,13 +1249,15 @@
     el.addEventListener('change', (e) => {
       const x = e.target;
       if (x.matches('[data-aoo-gadd] [name="p"]')) { fillMarchSelect(x.form); return; }
-      if (x.matches('[data-aoo-late]')) { lateRule = x.value; LS.set('aoo_late', lateRule); render(); return; }
       if (x.matches('[data-aoo-tpshow]')) { showTp = x.checked; LS.set('aoo_tpshow', showTp ? '1' : '0'); repaintMap(); return; }
       if (x.matches('[data-aoo-tpp]')) { tpPlayer = x.value; render(); return; }
       if (x.matches('[data-aoo-heatp]')) { heatP = x.value; selC = null; repaintMap(); return; }
       if (x.matches('[data-aoo-side]') && isLead && st) { st.side = x.value; changed(); repaintMap(); return; }
       if (!st || !isLead) return;
       if (x.matches('[data-aoo-teams]')) { st.teams = Number(x.value); changed(); render(); return; }
+      if (x.matches('[data-aoo-split]')) { st.split = x.value === '3' ? '3' : '5'; changed(); render(); return; }
+      if (x.matches('[data-aoo-zone]')) { st.zones[x.dataset.aooZone] = x.value; if (!x.value) delete st.zones[x.dataset.aooZone]; changed(); repaintMap(); return; }
+      if (x.matches('[data-aoo-bt]')) { st.bt[x.dataset.aooBt] = x.value; if (!x.value) delete st.bt[x.dataset.aooBt]; changed(); repaintMap(); return; }
       if (x.matches('[data-aoo-lane]')) { st.lanes[x.dataset.aooLane] = x.value; if (!x.value) delete st.lanes[x.dataset.aooLane]; changed(); repaintMap(); return; }
       if (x.dataset.aooPf) {
         const [k, f] = x.dataset.aooPf.split(':'); const p = findP(k); if (!p) return;
