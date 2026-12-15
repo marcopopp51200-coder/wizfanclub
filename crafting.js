@@ -404,7 +404,7 @@ window.RokMods.crafting = (R) => {
     order: gear.sets.flatMap(s => s.prio.order.map(k => k.startsWith('ms:') ? k : s.id + '|' + k)),
     ms: gear.sets.flatMap(s => s.prio.ms) });
   const activeSet = () => gear.sets.find(s => s.id === gear.active) || gear.sets[0]; R.activeSet = activeSet;
-  const saveGear = () => { activeSet().updated = Date.now(); R.LS.set(GEAR_SETS, JSON.stringify(gear)); };
+  const saveGear = () => { activeSet().updated = Date.now(); R.LS.set(GEAR_SETS, JSON.stringify(gear)); try { appSyncPublish(); } catch {} };
   let gearOpt = { rate: 50, gold: null, crystal: null };      // gold/crystal = eigener Bestand (für Ziele), null = nicht angegeben
   try { const o = JSON.parse(R.LS.get(GEAR_OPT, '{}'));
     if (o && o.rate != null) gearOpt.rate = Math.min(100, gNum(o.rate));
@@ -624,14 +624,16 @@ window.RokMods.crafting = (R) => {
         let pct = null, bpNeed = 0, bpHave = 0;
         try { const g = goalCalc(s, st); pct = g.pct; bpNeed = +(g.calc.need?.bp || 0); } catch {}
         const slots = GEAR_SLOTS.map(sl => { const v = s.ist[sl.k] || {}, z = s.ziel[sl.k] || {}, it = gItem(v.item);
-          try { if (z.item) bpHave += bpInv(z.item); } catch {}
-          return { s: sl.k, n: it?.name || '', t: +v.tier || 0, r: +v.refine || 0, rar: v.rarity || '', crit: (+v.refine || 0) >= 100 }; });
-        return { id: s.id, name: s.name, char: s.char || '', pct: pct == null ? null : Math.round(pct * 1000) / 10,
+          let bp = null; try { const bi = z.item || v.item; if (bi) { bp = Math.round(bpInv(bi) * 10) / 10; if (z.item) bpHave += bp; } } catch {}
+          return { s: sl.k, n: it?.name || '', ic: it?.icon || '', t: +v.tier || 0, r: +v.refine || 0, rar: it?.rarity || v.rarity || '',
+            crit: (+v.refine || 0) >= 100, bp, x: sl.x, y: sl.y }; });
+        return { id: s.id, name: s.name, char: s.char || '', main: !!s.main, pct: pct == null ? null : Math.round(pct * 1000) / 10,
           crit: slots.filter(x => x.crit && x.n).length, slots, bp_need: Math.round(bpNeed * 10) / 10, bp_have: Math.round(bpHave * 10) / 10 };
       });
       let cal = []; try { cal = (R.calAllEvents?.(60) || []).slice(0, 60); } catch {}
       let bpev = []; try { bpev = bpEvents().filter(e => e.off >= 0 && e.off <= 60).slice(0, 30).map(e => ({ type: e.type, date: e.date, item: e.item ? (gItem(e.item)?.name || '') : '', spins: e.spins || 0, frag: Math.round(e.frag || 0) })); } catch {}
-      const out = { v: 1, sets, cal, bpev };
+      const groups = (gear.groups || []).map(g => ({ id: g.id, name: g.name, members: (g.members || []).filter(id => gear.sets.some(x => x.id === id)) })).filter(g => g.members.length);
+      const out = { v: 2, sets, groups, cal, bpev };
       const j = JSON.stringify(out);
       if (j !== appSyncLast) { appSyncLast = j; R.LS.set('rok_scanner_app_sync', JSON.stringify({ ...out, t: Date.now() })); }
     } catch (e) { console.warn('App-Sync', e); } }, 1500);
@@ -2472,7 +2474,7 @@ window.RokMods.crafting = (R) => {
   }
   const setsMsg = (t, ok = true) => R.flash(R.$('setsMsg'), R.esc(t), ok);
   const uniqName = (base) => { let name = base.slice(0, 40), n = 2; while (gear.sets.some(x => x.name.toLowerCase() === name.toLowerCase())) name = `${base.slice(0, 34)} (${n++})`; return name; };
-  const gearSaveAll = () => { R.LS.set(GEAR_SETS, JSON.stringify(gear)); cloudSave(); };
+  const gearSaveAll = () => { R.LS.set(GEAR_SETS, JSON.stringify(gear)); cloudSave(); try { appSyncPublish(); } catch {} };
   R.$('craftSetsPane')?.addEventListener('change', async (ev) => {
     const t = ev.target;
     if (t.matches('[data-gx-add]') && t.value) { const g = gear.groups.find(x => x.id === t.dataset.gxAdd); if (g && !g.members.includes(t.value)) g.members.push(t.value); gearSaveAll(); renderSets(); return; }

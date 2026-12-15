@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.4"
+APP_VERSION = "1.8.5"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -529,6 +529,8 @@ def summarize(mail):
            "par": str(_parent_of(mail, c) or mail.get("id")),       # Battle Streak: alle Teil-Berichte haengen am Hauptbericht
            "cno": int(mail.get("childNo") or 0),                      # Teil-Nr. in der Streak (1, 2, 3 …)
            "h": [me.get("HId") or 0, me.get("HId2") or 0]}                      # eigene Kommandanten (= welcher Marsch)
+    if c.get("Role") == "dungeon" and str(c.get("RoomId") or "").isdigit() and int(c.get("RoomId")) > 0:
+        out["aoo"] = int(c.get("RoomId"))                    # v1.8.5: Ark of Osiris (eigene Instanz-Karte, RoomId = Match)
     for a in (c.get("Attacks") or {}).values():
         if not isinstance(a, dict):
             continue
@@ -3210,6 +3212,10 @@ TXT["de"].update({"bk_title": "Backup", "bk_info": "Die App sichert einmal am Ta
 TXT["en"].update({"bk_title": "Backup", "bk_info": "Once a day the app backs up your settings and the cache (last 7 days). If something breaks, “Restore” brings everything back at once – without reading everything again.", "bk_now": "Back up now", "bk_open": "Open folder", "bk_count": "{n} backups", "bk_done": "Backup saved", "bk_err": "Backup failed – see app_log.txt", "bk_restore": "Restore", "bk_restore_q": "Restore backup “{f}”? The current state is backed up first. Then the app closes – just start it again.", "bk_restored": "Restored. The app closes now – please start it again.", "search_ph": "Search … (Enter)", "search_none": "Nothing found", "su_title": "Setup", "su_s1": "Language", "su_s2": "Connect website", "su_s3": "Game & main", "su_s4": "Overlay", "su_lang": "Which language should the app use?", "su_conn": "Connect the app to your website account – then your battles go to the website and your main is detected automatically.", "su_folders": "Where is your game? The app searches by itself – if not found, add the folder “Rise of Kingdoms Game”.", "su_main": "Your main: {n}", "su_nomain": "Your main is bound automatically once you are connected and the ID is in your website profile.", "su_ov": "Should the overlay run in the game? You can switch PvP or PvE at the top any time.", "su_back": "Back", "su_next": "Next", "su_done": "Done", "su_skip": "Skip"})
 TXT["de"].update({"mod_notes_s": "Notizen", "mod_gear_s": "Gear-Sets"})
 TXT["en"].update({"mod_notes_s": "Notes", "mod_gear_s": "Gear sets"})
+TXT["de"].update({"grp_plan": "Planer", "gks_kp": "KP", "gks_acc": "Acclaim", "gks_barb": "Barbs", "gks_gems": "Gems", "gks_fort": "Forts", "cal_cd": "Countdown", "cal_cd_stop": "Countdown aus", "cal_cd_on": "Countdown läuft im Timer-Fenster", "cal_cd_off": "Countdown entfernt", "aoo_all": "Alle", "aoo_kvk": "Ohne Ark of Osiris", "aoo_only": "🏛 Ark of Osiris ({n} Matches)", "aoo_title": "Ark of Osiris – Matches", "aoo_none": "Keine Ark-of-Osiris-Kämpfe gefunden. Ältere Mails bekommen die Markierung erst nach „Alle Mails neu auswerten“ (Settings).", "aoo_reports": "Berichte", "aoo_count": "Ark-of-Osiris-Kämpfe in Overlay-Werten mitzählen", "sw_gear": "Gear", "sw_notes": "Notizen", "ovc_gear": "🛡 Gear", "ovc_notes": "📝 Notizen", "gw_title": "Gear-Fenster", "gw_info": "Deine Gear-Sets von der Website als Raute wie im Spiel: Helm oben, Brust, Waffe links / Handschuhe rechts, Beine, Accessoires, Schuhe unten. Unten I–V = Stufe, roter Punkt = gecrittet, sonst Refine in %. Darunter die Blaupausen je Teil.", "gw_on": "Gear-Fenster anzeigen", "gw_src": "Welche Sets", "gw_auto": "Gruppe mit Main", "gw_pick": "Selbst wählen", "gw_max": "Höchstens", "gw_bp": "Blaupausen unter jedem Set", "gw_compact": "Kompakt (kleine Bilder, ohne Blaupausen)", "gw_legend": "Rechtsklick aufs Fenster: Gruppe wechseln, neu laden, ausblenden. Taste: Hotkeys → Gear-Fenster. Gruppen legst du auf der Website unter Gear → Sets an.", "gear_win_none": "Keine Gear-Sets – auf der Website unter Gear eintragen und „Sync“ drücken.", "nw_title": "Notizen-Fenster", "nw_info": "Jede Notiz kannst du einzeln zeigen: aus, im Haupt-Overlay (Anzeige) oder im eigenen Notizen-Fenster. Das Fenster erscheint, sobald eine Notiz auf „Fenster“ steht.", "nw_on": "Notizen-Fenster anzeigen", "nw_max": "Punkte je Notiz", "ns_lbl": "Zeigen:", "ns_off": "Aus", "ns_ov": "Overlay", "ns_win": "Fenster", "note_all_done": "alles erledigt", "notes_win_none": "Keine Notiz auf „Fenster“", "hk_gear_l": "Gear-Fenster an/aus", "hk_notes_l": "Notizen-Fenster an/aus"})
+TXT["en"].update({"grp_plan": "Planner", "gks_kp": "KP", "gks_acc": "Acclaim", "gks_barb": "Barbs", "gks_gems": "Gems", "gks_fort": "Forts", "cal_cd": "Countdown", "cal_cd_stop": "Countdown off", "cal_cd_on": "Countdown runs in the timer window", "cal_cd_off": "Countdown removed", "aoo_all": "All", "aoo_kvk": "Without Ark of Osiris", "aoo_only": "🏛 Ark of Osiris ({n} matches)", "aoo_title": "Ark of Osiris – matches", "aoo_none": "No Ark of Osiris battles found. Older mails only get the tag after “Re-read all mails” (Settings).", "aoo_reports": "reports", "aoo_count": "Count Ark of Osiris battles in overlay values", "sw_gear": "Gear", "sw_notes": "Notes", "ovc_gear": "🛡 Gear", "ovc_notes": "📝 Notes", "gw_title": "Gear window", "gw_info": "Your gear sets from the website as a diamond like in game: helmet on top, chest, weapon left / gloves right, legs, accessories, boots at the bottom. I–V at the bottom = tier, red dot = crit, otherwise refine in %. Below: blueprints per piece.", "gw_on": "Show gear window", "gw_src": "Which sets", "gw_auto": "Group with main", "gw_pick": "Pick myself", "gw_max": "At most", "gw_bp": "Blueprints below each set", "gw_compact": "Compact (small pictures, no blueprints)", "gw_legend": "Right-click the window: switch group, reload, hide. Hotkey: Hotkeys → Gear window. Create groups on the website under Gear → Sets.", "gear_win_none": "No gear sets – add them on the website under Gear and press “Sync”.", "nw_title": "Notes window", "nw_info": "Show each note separately: off, in the main overlay (Display) or in its own notes window. The window appears as soon as a note is set to “Window”.", "nw_on": "Show notes window", "nw_max": "Items per note", "ns_lbl": "Show:", "ns_off": "Off", "ns_ov": "Overlay", "ns_win": "Window", "note_all_done": "all done", "notes_win_none": "No note set to “Window”", "hk_gear_l": "Gear window on/off", "hk_notes_l": "Notes window on/off"})
+TXT["de"].update({"note_info": "Listen zum Abhaken – z. B. „Gear“: 1. Schuhe, 2. Hose. „Zeigen“: Aus, im Haupt-Overlay oder im eigenen Notizen-Fenster (Overlay → Notizen)."})
+TXT["en"].update({"note_info": "Checklists – e.g. “Gear”: 1. boots, 2. legs. “Show”: off, in the main overlay or in its own notes window (Overlay → Notes)."})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -3505,10 +3511,57 @@ class EntryBox(tk.Canvas):
         self.e.bind("<FocusIn>", lambda e=None: (setattr(self, "focus", True), self.draw()))
         self.e.bind("<FocusOut>", lambda e=None: (setattr(self, "focus", False), self.draw()), add="+")
         super().bind("<Configure>", lambda e=None: self.draw())
+        # v1.8.5: alles, was mit Enter gespeichert wird, speichert auch beim Wegklicken / Seitenwechsel
+        self.var, self.auto, self._ret, self._fo = var, True, [], False
+        self._last = self._get()
+        self.e.bind("<FocusOut>", lambda e=None: self.commit(), add="+")
+        EntryBox.LIVE.add(self)
+        self.e.bind("<Destroy>", lambda e=None: EntryBox.LIVE.discard(self), add="+")
         self.draw()
 
+    LIVE = set()
+
+    def _get(self):
+        try:
+            return self.var.get()
+        except Exception:
+            return None
+
     def bind(self, seq=None, fn=None, add=None):
+        if seq == "<Return>" and fn:
+            self._ret.append(fn)
+            r = self.e.bind(seq, fn, add="+")
+            self.e.bind(seq, lambda e=None: setattr(self, "_last", self._get()), add="+")
+            return r
+        if seq == "<FocusOut>":
+            self._fo = True                                  # Feld speichert schon selbst beim Wegklicken
+            r = self.e.bind(seq, fn, add="+")
+            self.e.bind(seq, lambda e=None: setattr(self, "_last", self._get()), add="+")
+            return r
         return self.e.bind(seq, fn, add="+")
+
+    def commit(self, force=False):
+        """Wert geaendert, aber nicht mit Enter bestaetigt -> jetzt speichern (wie Enter)."""
+        if not self.auto or not self._ret or (self._fo and not force):
+            return
+        v = self._get()
+        if v is None or v == self._last:
+            return
+        self._last = v
+        for fn in list(self._ret):
+            try:
+                fn(None)
+            except Exception as ex:
+                log("entry commit: %s" % ex)
+
+    @staticmethod
+    def commit_all():
+        for b in list(EntryBox.LIVE):
+            try:
+                if b.winfo_exists():
+                    b.commit(True)
+            except Exception:
+                pass
 
     def draw(self):
         self.delete("bgr")
@@ -4880,6 +4933,242 @@ class FeedWin(Float):
             y += ch + gap
 
 
+class GearIcons:
+    """v1.8.5: Gear-Bilder von der Website (webp) -> PNG im Cache (DATA/gear_icons), im Hintergrund geladen."""
+    RAR = {"legendary": "#e8b13a", "epic": "#a855f7", "elite": "#3b82f6", "advanced": "#22c55e", "normal": "#6b7280"}
+
+    def __init__(self, app):
+        self.app, self.img, self.busy, self.bad = app, {}, set(), set()
+        self.dir = os.path.join(DATA, "gear_icons")
+
+    def path(self, ic, size):
+        stem = re.sub(r"[^a-z0-9_]+", "_", os.path.splitext(os.path.basename(str(ic)))[0].lower())[:60]
+        return os.path.join(self.dir, "%s_%d.png" % (stem, size))
+
+    def get(self, ic, size):
+        """PhotoImage oder None (dann wird gerade geladen bzw. nicht verfuegbar)."""
+        if not ic or str(ic).startswith("data:"):
+            return None
+        k = (ic, size)
+        if k in self.img:
+            return self.img[k]
+        f = self.path(ic, size)
+        if os.path.exists(f):
+            try:
+                self.img[k] = tk.PhotoImage(file=f)
+                return self.img[k]
+            except tk.TclError:
+                self.img[k] = None
+                return None
+        if k not in self.busy and ic not in self.bad:
+            self.busy.add(k)
+            threading.Thread(target=self._load, args=(ic, size, f), daemon=True).start()
+        return None
+
+    def _load(self, ic, size, f):
+        try:
+            from PIL import Image
+            import io
+            src = os.path.join(self.dir, "src_" + os.path.basename(f).rsplit("_", 1)[0] + ".bin")
+            if os.path.exists(src):
+                raw = open(src, "rb").read()
+            else:
+                url = str(ic) if str(ic).startswith("http") else self.app.cfg.get("api_base", "https://wiz-fanclub.vercel.app").rstrip("/") + \
+                    urllib.parse.quote("/" + str(ic).lstrip("/"))
+                req = urllib.request.Request(url, headers={"User-Agent": "WizFanClubApp/" + APP_VERSION})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    raw = r.read(2_000_000)
+                os.makedirs(self.dir, exist_ok=True)
+                open(src, "wb").write(raw)
+            im = Image.open(io.BytesIO(raw)).convert("RGBA")
+            im.thumbnail((size, size), Image.LANCZOS)
+            bg = Image.new("RGBA", (size, size), (17, 23, 37, 255))     # auf Kartenfarbe legen (keine halbtransparenten Kanten)
+            bg.alpha_composite(im, ((size - im.width) // 2, (size - im.height) // 2))
+            os.makedirs(self.dir, exist_ok=True)
+            bg.convert("RGB").save(f, "PNG")
+        except Exception as ex:
+            self.bad.add(ic)
+            log("gear icon %s: %s" % (ic, ex))
+        finally:
+            self.busy.discard((ic, size))
+            try:
+                self.app.root.after(0, lambda: self.app.gearwin.draw(True))
+            except Exception:
+                pass
+
+
+class GearWin(Float):
+    """v1.8.5: Gear-Overlay – je Charakter eine Raute wie im Spiel (Helm oben, Schuhe unten), Stufe I–V, rot = gecrittet, darunter Blaupausen."""
+    POS = {"helm": (0, 0), "chest": (0, 2), "weapon": (-1, 3), "gloves": (1, 3), "legs": (0, 4), "acc1": (-1, 5), "acc2": (1, 5), "boots": (0, 6)}
+    SHORT = {"de": {"helm": "Helm", "chest": "Brust", "weapon": "Waffe", "gloves": "Hand", "legs": "Bein", "acc1": "Acc1", "acc2": "Acc2", "boots": "Schuh"},
+             "en": {"helm": "Helm", "chest": "Chest", "weapon": "Weapon", "gloves": "Gloves", "legs": "Legs", "acc1": "Acc1", "acc2": "Acc2", "boots": "Boots"}}
+
+    def sets(self):
+        return self.app.gear_win_sets()
+
+    def draw(self, force=False):
+        if not self.win:
+            return
+        app, ov = self.app, self.app.cfg["overlay"]
+        sets = self.sets()
+        s_ = int(ov.get("gear_px", 40))
+        compact = ov.get("gear_compact", False)
+        if compact:
+            s_ = max(22, int(s_ * 0.62))
+        show_bp = ov.get("gear_bp", True) and not compact
+        key = (json.dumps(sets, sort_keys=True, default=str)[:20000], s_, compact, show_bp, app.cfg["lang"], len(app.gearicons.img))
+        if key == self._drawn and not force:
+            return
+        self._drawn = key
+        S = px(s_)
+        hx, uy = S * 1.08, S * 0.56                          # waagrechter Abstand, halbe Rauten-Stufe
+        colw = int(hx * 2 + S + px(14))
+        P = px(10)
+        head_h = px(30 if not compact else 18)
+        dia_h = int(uy * 6 + S)
+        sh = self.SHORT.get(app.cfg["lang"], self.SHORT["en"])
+        bp_lines = []
+        for st in sets:
+            parts = ["%s %s" % (sh.get(x.get("s"), x.get("s")), fmt_dec(x.get("bp"), app.cfg["lang"]).rstrip("0").rstrip(",.") or "0")
+                     for x in st.get("slots") or [] if x.get("n") and x.get("bp")]
+            lines, cur = [], ""
+            for p_ in parts:
+                t_ = (cur + " · " + p_) if cur else p_
+                if len(t_) > max(14, colw // px(6)):
+                    lines.append(cur); cur = p_
+                else:
+                    cur = t_
+            if cur:
+                lines.append(cur)
+            bp_lines.append(lines if show_bp else [])
+        nbl = max([len(x) for x in bp_lines] + [0])
+        bp_h = (px(14) + nbl * px(13)) if nbl else 0
+        n = max(1, len(sets))
+        W = P * 2 + n * colw
+        H = P * 2 + head_h + dia_h + bp_h
+        self.frame(W, H, 14)
+        cv = self.cv
+        if not sets:
+            self.frame(px(240), px(60), 14)
+            cv.create_text(px(120), px(30), text=app.t("gear_win_none"), fill=C["dim"], font=(FONT, 9), width=px(220), justify="center")
+            return
+        for i, st in enumerate(sets):
+            x0 = P + i * colw
+            cx = x0 + colw / 2
+            if i:
+                cv.create_line(x0, P + px(4), x0, H - P - px(4), fill="#1c2436")
+            name = (st.get("name") or "Set")[:16]
+            pct = st.get("pct")
+            cv.create_text(cx, P + px(2), text=("⭐ " if st.get("main") else "") + name, anchor="n", fill=C["gold"], font=(FONT, 9 if not compact else 8, "bold"))
+            if not compact:
+                n_it = len([x for x in st.get("slots") or [] if x.get("n")])
+                cv.create_text(cx, P + px(16), text="🔴 %d/%d%s" % (st.get("crit", 0), n_it, ("  ·  %d %%" % round(pct)) if pct is not None else ""),
+                               anchor="n", fill=C["muted"], font=(FONT, 8))
+            top = P + head_h
+            by_s = {x.get("s"): x for x in st.get("slots") or []}
+            for sk, (gx, gy) in self.POS.items():
+                x = by_s.get(sk) or {}
+                lx, ly = cx + gx * hx - S / 2, top + gy * uy
+                col = GearIcons.RAR.get(str(x.get("rar") or "").lower(), "#374151") if x.get("n") else "#1f2937"
+                rrect(cv, lx, ly, lx + S, ly + S, px(6), fill="#111725", outline=col, width=2)
+                if not x.get("n"):
+                    cv.create_text(lx + S / 2, ly + S / 2, text=sh.get(sk, sk)[:4], fill="#374151", font=(FONT, 7))
+                    continue
+                im = app.gearicons.get(x.get("ic"), max(16, S - px(6)))
+                if im:
+                    cv.create_image(lx + S / 2, ly + S / 2, image=im); cv._imgs.append(im)
+                else:
+                    cv.create_text(lx + S / 2, ly + S / 2 - px(3), text=(x.get("n") or "?")[:6], fill=C["muted"], font=(FONT, 7), width=S - px(4), justify="center")
+                tr = app.ROMAN.get(int(x.get("t") or 0), "")
+                if tr and tr != "–":
+                    fz = 7 if S < px(34) else 8
+                    tw = px(6 + 5 * len(tr))
+                    rrect(cv, lx + S / 2 - tw / 2, ly + S - px(12), lx + S / 2 + tw / 2, ly + S - px(1), px(3), fill="#0b0e16", outline="")
+                    cv.create_text(lx + S / 2, ly + S - px(6), text=tr, fill="#fde68a", font=(FONT, fz, "bold"))
+                r_ = int(x.get("r") or 0)
+                if r_ >= 100:
+                    cv.create_oval(lx + S - px(11), ly + px(2), lx + S - px(2), ly + px(11), fill="#ef4444", outline="#7f1d1d")
+                elif r_ > 0:
+                    rrect(cv, lx + S - px(25), ly + px(1), lx + S - px(1), ly + px(12), px(3), fill="#0b0e16", outline="")
+                    cv.create_text(lx + S - px(13), ly + px(6), text="%d%%" % r_, fill="#fca5a5", font=(FONT, 7, "bold"))
+            if bp_lines[i]:
+                yb = top + dia_h + px(6)
+                cv.create_text(cx, yb, text="📜 BP", anchor="n", fill=C["muted"], font=(FONT, 7, "bold"))
+                for j, ln in enumerate(bp_lines[i]):
+                    cv.create_text(cx, yb + px(12) + j * px(13), text=ln, anchor="n", fill=C["text"], font=(FONT, 8))
+
+    def menu(self, e):
+        T, app = self.app.t, self.app
+        m = tk.Menu(self.win, tearoff=0, bg=C["card"], fg=C["text"], activebackground=C["gold_dim"], activeforeground=C["gold"])
+        grps = (app.sync_data().get("groups") or [])
+        cur = app.cfg["overlay"].get("gear_grp", "")
+        for g in grps:
+            m.add_radiobutton(label="🧩 " + str(g.get("name") or "Set"), value=g.get("id"), variable=tk.StringVar(value=cur),
+                              command=lambda g=g: app.gear_pick_grp(g.get("id")))
+        if grps:
+            m.add_separator()
+        m.add_command(label="↻ " + T("sync_now"), command=lambda: app.sync_fetch(True))
+        m.add_command(label="✕ " + T("menu_hide"), command=lambda: app.sw_set("gear", False))
+        m.add_command(label=T("menu_main"), command=app.show_main)
+        m.tk_popup(e.x_root, e.y_root)
+
+
+class NotesWin(Float):
+    """v1.8.5: eigenes Notizen-Fenster fuer alle Notizen mit Anzeige „Eigenes Fenster“."""
+    def draw(self, force=False):
+        if not self.win:
+            return
+        app, ov = self.app, self.app.cfg["overlay"]
+        notes = [n for n in app.notes() if app.note_show(n) == "win"]
+        fs = int(ov.get("notes_size", 9))
+        Wd = px(int(ov.get("notes_width", 240)))
+        key = (json.dumps(notes, sort_keys=True), fs, Wd, app.cfg["lang"])
+        if key == self._drawn and not force:
+            return
+        self._drawn = key
+        P, lh = px(10), px(fs + 8)
+        rows = []
+        for n in notes:
+            its = n.get("items") or []
+            open_ = [i for i in its if not i.get("done")]
+            rows.append(("h", "📝 " + (n.get("title") or "").upper(), "%d/%d" % (len(its) - len(open_), len(its))))
+            mx = int(ov.get("notes_max", 8))
+            for it in open_[:mx]:
+                rows.append(("i", "%d. %s" % (its.index(it) + 1, it.get("t", "")), ""))
+            if len(open_) > mx:
+                rows.append(("i", "… +%d" % (len(open_) - mx), ""))
+            if not open_:
+                rows.append(("i", "✔ " + app.t("note_all_done"), ""))
+            rows.append(("gap", "", ""))
+        if rows:
+            rows.pop()
+        H = P * 2 + sum(px(6) if r[0] == "gap" else lh for r in rows) if rows else px(50)
+        self.frame(Wd, H, 14)
+        cv = self.cv
+        if not rows:
+            cv.create_text(Wd / 2, H / 2, text=app.t("notes_win_none"), fill=C["dim"], font=(FONT, 9))
+            return
+        y = P
+        for kind, a, b in rows:
+            if kind == "gap":
+                y += px(6); continue
+            if kind == "h":
+                cv.create_text(P, y, text=a[:30], anchor="nw", fill="#fde68a", font=(FONT, fs, "bold"))
+                cv.create_text(Wd - P, y, text=b, anchor="ne", fill=C["dim"], font=(FONT, fs - 1, "bold"))
+            else:
+                ch = max(6, int((Wd - P * 3) / px(fs * 0.62)))
+                cv.create_text(P + px(6), y, text=a[:ch], anchor="nw", fill=C["text"], font=(FONT, fs))
+            y += lh
+
+    def menu(self, e):
+        T, app = self.app.t, self.app
+        m = tk.Menu(self.win, tearoff=0, bg=C["card"], fg=C["text"], activebackground=C["gold_dim"], activeforeground=C["gold"])
+        m.add_command(label="📝 " + T("tab_notes"), command=lambda: (app.show_main(), app.go("notes")))
+        m.add_command(label="✕ " + T("menu_hide"), command=lambda: app.sw_set("notesw", False))
+        m.add_command(label=T("menu_main"), command=app.show_main)
+        m.tk_popup(e.x_root, e.y_root)
+
+
 class TimerWin(Float):
     """Eigenes Timer-Overlay: laufende Timer als Zahl, Balken oder beides. Ziehen = verschieben, Rechtsklick = Timer starten/stoppen.
     only = None: alle Timer in einem Fenster · only = Timer-Nr.: nur dieser Timer (jeder Timer einzeln verschiebbar)."""
@@ -5361,7 +5650,7 @@ class ScreenBorder:
 
 # ---------------------------------------------------------------- Tastenkuerzel (funktionieren auch im Spiel)
 TM_MAX = 15                       # v1.8: bis zu 15 normale Timer und 15 Gems-Timer (eigene hinzufuegen)
-HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact"), ("M", "hk_sound")] + \
+HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact"), ("M", "hk_sound"), ("G", "hk_gear"), ("N", "hk_notes")] + \
           [(str(i + 1) if i < 7 else "", "hk_t%d" % i) for i in range(TM_MAX)] + \
           [("F", "hk_flag"), ("B", "hk_fort")] + [("", "hk_g%d" % i) for i in range(TM_MAX)]          # Gems-Timer: ohne Standard-Taste
 TIMER_DEFAULT = [{"n": "Farm", "i": "🌾", "m": 90}, {"n": "RSS", "i": "🌾", "m": 120}, {"n": "Timer", "i": "⏱", "m": 10},
@@ -5486,6 +5775,9 @@ PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_mar
          ("set", "⚙", "tab_set_gen", "sub_set"), ("hk", "⌨", "tab_hk", "sub_hk"), ("snd", "🔊", "tab_snd", "sub_snd"),
          ("acc", "👤", "tab_acc", "sub_acc"), ("conn", "🔗", "tab_conn", "sub_conn")]
 SET_GROUP = ("set", "hk", "snd", "acc")      # v1.8.4: aufklappbare Gruppe „Settings“ in der linken Leiste
+PLAN_GROUP = ("tm", "notes", "cal", "gear")  # v1.8.5: aufklappbare Gruppe „Planer“
+NAV_GROUPS = [("_plangrp", "📋", "grp_plan", PLAN_GROUP, "mk"), ("_setgrp", "⚙", "tab_set", SET_GROUP, "lead")]   # (Kopf, Icon, Text, Seiten, steht nach)
+IN_GROUP = {k: g[0] for g in NAV_GROUPS for k in g[3]}
 NAV_HIDDEN = {"conn"}             # Verbinden erreicht man ueber die Startseite
 
 
@@ -5501,6 +5793,17 @@ class App:
         MONO = pick_font(self.root, "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Courier")
         TITLE = pick_font(self.root, "Cinzel", "Trajan Pro", "Georgia", "Times")
         self.root.title("Wiz fan Club App")
+
+        def _click_away(ev):                                 # v1.8.5: Klick neben ein Feld -> Feld verliert Fokus -> speichert
+            w = ev.widget
+            try:
+                if not isinstance(w, (tk.Entry, tk.Text, tk.Spinbox)) and str(w.focus_get()) != str(w):
+                    fw = w.focus_get()
+                    if isinstance(fw, (tk.Entry, tk.Text)) and w.winfo_toplevel() == fw.winfo_toplevel():
+                        w.winfo_toplevel().focus_set()
+            except Exception:
+                pass
+        self.root.bind_all("<Button-1>", _click_away, add="+")
         self.root.geometry("%dx%d" % (px(1000), px(660)))
         self.root.minsize(px(920), px(600))
         self.root.configure(bg=C["bg"])
@@ -5531,6 +5834,9 @@ class App:
         self.feed = FeedWin(self, "feed")
         self.march = MarchWin(self, "march")
         self.tmwin = TimerWin(self, "tm")
+        self.gearicons = GearIcons(self)
+        self.gearwin = GearWin(self, "gear")                 # v1.8.5: Gear-Overlay
+        self.noteswin = NotesWin(self, "notesw")             # v1.8.5: Notizen-Fenster
         self.edge = EdgeFlash(self)
         self.compact = False
         self.toast = Toast(self)
@@ -5726,7 +6032,9 @@ class App:
         eq.bind("<FocusIn>", fin); eq.bind("<FocusOut>", fout)
         eq.bind("<Return>", lambda e: self.search_popup(eq, vq.get()))
         self.nav = {}
-        navf = tk.Frame(side, bg=C["side"]); navf.pack(fill="x")
+        nsc = Scroll(side, C["side"])                         # v1.8.5: Reiter-Liste mit dem Mausrad scrollbar
+        self._nav_sc = nsc
+        navf = tk.Frame(nsc.inner, bg=C["side"]); navf.pack(fill="x")
         self._navf = navf
 
         def mk(key, txt, sub=False, cmd=None):
@@ -5738,16 +6046,15 @@ class App:
             self.nav[key] = {"cv": cv, "txt": txt, "hover": False, "sub": sub}
             return cv
         for key, ico, lab, _sub in PAGES:
-            if key in NAV_HIDDEN or key in SET_GROUP:
+            if key in NAV_HIDDEN:
                 continue
-            mk(key, "%s   %s" % (ico, T(lab)))
-        mk("_setgrp", "", cmd=self._toggle_setgrp)
-        for key, ico, lab, _sub in PAGES:
-            if key in SET_GROUP:
-                mk(key, "%s   %s" % (ico, T(lab)), sub=True)
+            mk(key, "%s   %s" % (ico, T(lab)), sub=key in IN_GROUP)
+        for gk, _gi, _gl, _gp, _ga in NAV_GROUPS:
+            mk(gk, "", cmd=lambda gk=gk: self._toggle_grp(gk))
         self._nav_layout()
         foot = Card(side, pad=12, fill=C["card"], radius=14)
         foot.pack(side="bottom", fill="x", padx=px(12), pady=px(14))
+        nsc.pack(fill="both", expand=True)
         self.side_user = tk.Label(foot.body, text="", bg=C["card"], fg=C["text"], font=(FONT, 9, "bold"), anchor="w", justify="left", wraplength=px(170))
         self.side_user.pack(anchor="w")
         self.status = tk.Label(foot.body, text="", bg=C["card"], fg=C["dim"], font=(FONT, 8), anchor="w", justify="left", wraplength=px(170))
@@ -5763,33 +6070,44 @@ class App:
         self.main.pack(side="left", fill="both", expand=True)
         self.render()
 
-    def _toggle_setgrp(self):
-        self._setgrp_open = not self._setgrp_is_open()
+    def _toggle_grp(self, gk):
+        self.__dict__.setdefault("_grp_open", {})[gk] = not self._grp_is_open(gk)
         self._nav_layout()
 
+    def _toggle_setgrp(self):
+        self._toggle_grp("_setgrp")
+
+    def _grp_is_open(self, gk):
+        v = self.__dict__.get("_grp_open", {}).get(gk)
+        return (IN_GROUP.get(getattr(self, "page", "home")) == gk) if v is None else v
+
     def _setgrp_is_open(self):
-        v = getattr(self, "_setgrp_open", None)
-        return (getattr(self, "page", "home") in SET_GROUP) if v is None else v
+        return self._grp_is_open("_setgrp")
 
     def _nav_layout(self):
         """Leiste neu anordnen: Leadership nur mit Freigabe, Settings-Gruppe auf/zu."""
         if not getattr(self, "nav", None):
             return
-        op = self._setgrp_is_open()
         for k, n in self.nav.items():
             n["cv"].pack_forget()
+
+        def put_group(gk, gi, gl, pages):
+            op = self._grp_is_open(gk)
+            g = self.nav[gk]
+            g["txt"] = "%s   %s   %s" % (gi, self.t(gl), "▾" if op else "▸")
+            g["cv"].pack(fill="x", padx=px(12), pady=(px(4), px(1)))
+            if op:
+                for key in pages:
+                    if key in self.nav:
+                        self.nav[key]["cv"].pack(fill="x", padx=(px(30), px(12)), pady=px(1))
+        after = {g[4]: g for g in NAV_GROUPS}
         for key, _i, _l, _s in PAGES:
-            if key in NAV_HIDDEN or key in SET_GROUP or key not in self.nav:
+            if key in NAV_HIDDEN or key in IN_GROUP or key not in self.nav:
                 continue
-            if key == "lead" and not self.lead_ok():
-                continue
-            self.nav[key]["cv"].pack(fill="x", padx=px(12), pady=px(1))
-        g = self.nav["_setgrp"]
-        g["txt"] = "⚙   %s   %s" % (self.t("tab_set"), "▾" if op else "▸")
-        g["cv"].pack(fill="x", padx=px(12), pady=(px(6), px(1)))
-        if op:
-            for key in SET_GROUP:
-                self.nav[key]["cv"].pack(fill="x", padx=(px(30), px(12)), pady=px(1))
+            if not (key == "lead" and not self.lead_ok()):
+                self.nav[key]["cv"].pack(fill="x", padx=px(12), pady=px(1))
+            if key in after:
+                g = after[key]; put_group(g[0], g[1], g[2], g[3])
         for k in self.nav:
             self._draw_nav(k)
 
@@ -5798,7 +6116,7 @@ class App:
         w, h = cv.winfo_width(), int(cv["height"])
         if w < 4:
             return
-        act = k == self.page or (k == "_setgrp" and self.page in SET_GROUP and not self._setgrp_is_open())
+        act = k == self.page or (k in ("_setgrp", "_plangrp") and IN_GROUP.get(self.page) == k and not self._grp_is_open(k))
         cv.delete("all")
         if act or n["hover"]:
             rrect(cv, 1, 1, w - 1, h - 1, px(12), fill=C["gold_dim"] if act else C["card"], outline=C["gold2"] if act else "")
@@ -5808,8 +6126,9 @@ class App:
         self.nav[k]["hover"] = on; self._draw_nav(k)
 
     def go(self, page):
-        if page in SET_GROUP and not self._setgrp_is_open():
-            self._setgrp_open = True
+        EntryBox.commit_all()                                # v1.8.5: ungespeicherte Eingaben vor dem Seitenwechsel sichern
+        if page in IN_GROUP and not self._grp_is_open(IN_GROUP[page]):
+            self.__dict__.setdefault("_grp_open", {})[IN_GROUP[page]] = True
             self.page = page
             self._nav_layout()
         self.page = page
@@ -6348,6 +6667,17 @@ class App:
         ids = getattr(self, "_ids_cur", None)
         if test or getattr(self, "demo", False):             # Testmodus: Beispieldaten fuer jeden gleich
             bs, ids = demo_battles(), None
+        aom = self.cfg.get("ovw_aoo", "all")
+        if not pve:                                          # v1.8.5: Ark of Osiris getrennt ansehen
+            ar = Flow(body, C["bg"], gap=6); ar.pack(fill="x", pady=(px(2), px(4)))
+            n_aoo = len({b.get("aoo") for b in bs if b.get("aoo") and (ids is None or b["pid"] in ids)})
+            for k_, lab_ in (("all", T("aoo_all")), ("kvk", T("aoo_kvk")), ("aoo", T("aoo_only", n=n_aoo))):
+                ar.add(Chip(ar, lab_, aom == k_, lambda k_=k_: (self.cfg.__setitem__("ovw_aoo", k_), save_cfg(self.cfg), self.render())))
+            if aom == "kvk":
+                bs = [b for b in bs if not b.get("aoo")]
+            elif aom == "aoo":
+                bs = [b for b in bs if b.get("aoo")]
+                self.aoo_matches(body, bs, ids)
         since = self.range_since(rk, self.cfg.get("marches_since"))
         acc_since_ = (self.cfg.get("acc_since") or {}).get(str(self.focus_id())) if self.focus_id() else None
         if acc_since_ and acc_since_ > since and not (test or getattr(self, "demo", False)):
@@ -6483,6 +6813,7 @@ class App:
         tk.Label(right, text=T("code").upper(), bg=C["card"], fg=C["muted"], font=(FONT, 8, "bold")).pack(anchor="w")
         self.v_code = tk.StringVar()
         e = entry(right, self.v_code, 8, big=True, center=True); e.pack(ipady=6, pady=4)
+        e.auto = False                                       # Koppeln nur mit Enter / Knopf
         e.bind("<Return>", lambda _e: self.pair())
         self.v_code.trace_add("write", lambda *_: self.v_code.get() != self.v_code.get().upper()[:6] and self.v_code.set(self.v_code.get().upper()[:6]))
         self.btn_pair = Btn(right, T("pair"), self.pair, width=e.winfo_reqwidth()); self.btn_pair.pack(pady=(px(6), 0))
@@ -7054,7 +7385,7 @@ class App:
 
     def set_clickthrough(self, on):
         self.cfg["overlay"]["clickthrough"] = on; save_cfg(self.cfg)
-        for f in [self.overlay, self.feed, self.march] + self.tm_windows():
+        for f in [self.overlay, self.feed, self.march, self.gearwin, self.noteswin] + self.tm_windows():
             if f.win:
                 if f is self.overlay:
                     f._win_style()
@@ -7072,12 +7403,15 @@ class App:
             self.set_clickthrough(not ov.get("clickthrough", False))
         elif act in ("hk_flag", "hk_fort"):
             self.burn_start(act[3:])
-        elif act.startswith("hk_t"):
+        elif act.startswith("hk_t") and act[4:].isdigit():
             if int(act[4:]) < len(self.timer_presets()):
                 self.timer_toggle(int(act[4:]))            # gleiche Taste nochmal = Timer stoppen
-        elif act.startswith("hk_g"):
+        elif act.startswith("hk_g") and act[4:].isdigit():
             if int(act[4:]) < len(self.gem_presets()):
                 self.timer_toggle("g" + act[4:])
+        elif act in ("hk_gear", "hk_notes"):                 # v1.8.5: Gear-/Notizen-Fenster ein/aus
+            k = "gear" if act == "hk_gear" else "notesw"
+            self.sw_set(k, not self.sw_get(k))
         elif act == "hk_sound":                              # v1.8.4: alle Toene an/aus
             ac = self.cfg["alerts"]
             ac["sound_on"] = not ac.get("sound_on", True); SOUND_MASTER["on"] = ac["sound_on"]; save_cfg(self.cfg)
@@ -7199,8 +7533,40 @@ class App:
         return items
 
     def cur_battles(self):
-        """Berichte fuer Anzeige/Rechnen – im Testmodus die Beispiel-Berichte."""
-        return demo_battles() if getattr(self, "demo", False) else self.scanner.battle_list()
+        """Berichte fuer Anzeige/Rechnen – im Testmodus die Beispiel-Berichte. Ark of Osiris optional ausblenden."""
+        if getattr(self, "demo", False):
+            return demo_battles()
+        bl = self.scanner.battle_list()
+        if self.cfg["overlay"].get("aoo_count", True):
+            return bl
+        k = (id(bl), len(bl))
+        if getattr(self, "_noaoo", (None,))[0] != k:
+            self._noaoo = (k, [b for b in bl if not b.get("aoo")])
+        return self._noaoo[1]
+
+    def aoo_matches(self, body, bs, ids):
+        """Ark of Osiris: eine Zeile je Match (RoomId) mit KP, Toten, Trade."""
+        T, lang = self.t, self.cfg["lang"]
+        M = {}
+        for b in bs:
+            if not b.get("aoo") or (ids is not None and b["pid"] not in ids):
+                continue
+            m = M.setdefault(b["aoo"], {"t0": b["t"], "t1": b["t"], "kp": 0, "dead": 0, "sev": 0, "ekp": 0, "edead": 0, "esev": 0, "n": 0, "acc": set()})
+            m["t0"], m["t1"] = min(m["t0"], b["t"]), max(m["t1"], b["t"]); m["n"] += 1; m["acc"].add(b.get("name") or "")
+            for f in b["fights"]:
+                m["kp"] += f[1]; m["ekp"] += f[2]; m["dead"] += f[3]; m["sev"] += f[4]; m["edead"] += f[6]; m["esev"] += f[7]
+        o, c = card(body, "🏛 " + T("aoo_title")); o.pack(fill="x", pady=(px(6), px(4)))
+        if not M:
+            tk.Label(c, text=T("aoo_none"), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w"); return
+        F = lambda v: fmt_num(v, lang)
+        for rid, m in sorted(M.items(), key=lambda kv: -kv[1]["t1"]):
+            r = tk.Frame(c, bg=C["card2"], padx=px(10), pady=px(5)); r.pack(fill="x", pady=px(2))
+            tk.Label(r, text="%s  ·  Match %s" % (datetime.fromtimestamp(m["t0"]).strftime("%a %d.%m. %H:%M"), rid), bg=C["card2"], fg=C["gold"],
+                     font=(FONT, 9, "bold")).pack(side="left")
+            tr = fmt_trade(trade_of({"en": m["edead"] + m["esev"], "own": m["dead"] + m["sev"], "kp": m["kp"], "ekp": m["ekp"]}))
+            tk.Label(r, text="   ⚔ %s KP  ·  💀 %s  ·  ⚖ %s  ·  %d %s  ·  %s" % (F(m["kp"]), F(m["dead"]), tr, m["n"], T("aoo_reports"),
+                                                                       ", ".join(sorted(x for x in m["acc"] if x))[:40]),
+                     bg=C["card2"], fg=C["text"], font=(FONT, 9)).pack(side="left")
 
     def set_demo(self, on):
         """🧪 Testmodus: alle Overlay-Fenster und die Uebersicht zeigen Beispieldaten. Echte Daten/Einstellungen bleiben unveraendert."""
@@ -7374,16 +7740,16 @@ class App:
         o, c = card(body, "⌨ " + T("hk_title")); o.pack(fill="x")
         tk.Label(c, text=T("hk_set_info2"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
         ok = set(getattr(self, "_hotkeys_ok", None) or [])
-        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact", "hk_sound"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(len(self.timer_presets()))] + ["hk_flag", "hk_fort"]),
+        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact", "hk_sound", "hk_gear", "hk_notes"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(len(self.timer_presets()))] + ["hk_flag", "hk_fort"]),
                   (T("hk_g_gems"), ["hk_g%d" % i for i in range(len(self.gem_presets()))])]
         for gl, acts in groups:
             if not self.fold_head(c, "hk:" + gl[:12], gl, C["card"]):
                 continue
             for act in acts:
                 r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=px(3))
-                if act.startswith("hk_t"):
+                if act.startswith("hk_t") and act[4:].isdigit():
                     pp = self.timer_presets()[int(act[4:])]; lab_ = "%s %s" % (pp.get("i", "⏱"), pp["n"])
-                elif act.startswith("hk_g"):
+                elif act.startswith("hk_g") and act[4:].isdigit():
                     pp = self.gem_presets()[int(act[4:])]; lab_ = "💎 %s" % pp["n"]
                 else:
                     lab_ = T(act + "_l")
@@ -7959,7 +8325,7 @@ class App:
             v = tk.StringVar(value=txt)
             e = entry(r, v, 36); e.pack(side="left", fill="x", expand=True)
             e.bind("<FocusOut>", lambda _e, i=i, v=v: self.set_snippet(i, v.get()))
-            e.bind("<Return>", lambda _e, i=i, v=v: (self.set_snippet(i, v.get()), self.copy_text(v.get())))
+            e.bind("<Return>", lambda _e, i=i, v=v: (self.set_snippet(i, v.get()), _e is not None and self.copy_text(v.get())))
             Btn(r, "📋 " + T("mk_copy"), lambda v=v, i=i: (self.set_snippet(i, v.get()), self.copy_text(v.get())), small=True).pack(side="left", padx=(px(8), 0))
             Btn(r, "✕", lambda i=i: self.del_snippet(i), "ghost", small=True).pack(side="left", padx=(px(6), 0))
         Btn(c, "+ " + T("lead_add"), self.add_snippet, "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
@@ -8304,10 +8670,10 @@ class App:
         ov = self.cfg["overlay"]
         if which == "ov":                     # gespeicherte Position (wird beim Ziehen und per Knopf aktualisiert)
             return int(ov.get("x", 60)), int(ov.get("y", 60))
-        return {"feed": self.feed, "tm": self.tmwin}.get(which, self.march).pos()
+        return self.float_of(which).pos()
 
     def _pos_size(self, which):
-        w = self.overlay.win if which == "ov" else {"feed": self.feed, "tm": self.tmwin}.get(which, self.march).win
+        w = self.overlay.win if which == "ov" else self.float_of(which).win
         if w:
             w.update_idletasks()
             return w.winfo_width(), w.winfo_height()
@@ -8333,7 +8699,7 @@ class App:
                 self.overlay.win.geometry("+%d+%d" % (x, y))
         else:
             ov["pos_" + which] = [x, y]
-            f = {"feed": self.feed, "tm": self.tmwin}.get(which, self.march)
+            f = self.float_of(which)
             if f.win:
                 f.win.geometry("+%d+%d" % (x, y))
         save_cfg(self.cfg)
@@ -8402,6 +8768,11 @@ class App:
         if sub == "march":
             self.slider_row(c, "🖼 " + T("icon_px"), "march_icon_px", 20, 80, int(ov.get("icon_px", 40)), "px", lambda: self.march.draw(True), live=False)
             self.slider_row(c, "↕ " + T("march_gap"), "march_gap", 40, 250, 96, "px", lambda: self.march.draw(True))
+        elif sub == "gear":
+            self.slider_row(c, "🖼 " + T("icon_px"), "gear_px", 26, 72, 40, "px", lambda: self.gearwin.draw(True), live=False)
+        elif sub == "notesw":
+            self.slider_row(c, "🔠 " + T("ov_size"), "notes_size", 7, 16, 9, "", lambda: self.noteswin.draw(True))
+            self.slider_row(c, "↔ " + T("ov_width"), "notes_width", 160, 460, 240, "px", lambda: self.noteswin.draw(True))
         elif sub == "tm":
             self.slider_row(c, "🔠 " + T("ov_size"), "tm_size", 8, 20, 10, "", lambda: self.tm_draw_all(True))
             self.slider_row(c, "↔ " + T("ov_width"), "tm_width", 140, 420, 220, "px", lambda: self.tm_draw_all(True))
@@ -8457,13 +8828,16 @@ class App:
         ("feed", "ovc_feed", [("feed", "ovs_gen", "_ov_modules", [0]), ("fvals", "ovs_vals", "_ov_modules", [1]), ("flook", "ovs_look", "_ov_look_feed", None)]),
         ("pops", "ovc_pops", [("pops", "ovs_gen", "_ov_popups", None), ("plook", "ovs_look", "_ov_look_pops", None), ("ppos", "pp_pos", "_ov_pos_pops", None)]),
         ("tmov", "ovc_tm", [("tmov", "ovs_gen", "_ov_timer", [0]), ("tvals", "ovs_vals", "_ov_vals_tm", None), ("tlook", "ovs_look", "_ov_look_tm", None)]),
+        ("gearw", "ovc_gear", [("gearg", "ovs_gen", "_ov_gear", None), ("gearl", "ovs_look", "_ov_look_gear", None)]),
+        ("notew", "ovc_notes", [("noteg", "ovs_gen", "_ov_notesw", None), ("notel", "ovs_look", "_ov_look_notesw", None)]),
     ]
     OV_TREE = {k: subs for k, _l, subs in OV_TREE_L}
 
     # ---------- Overlay-Seite: Fenster-Leiste, Allgemein, Zeitraum, Was anzeigen, Aussehen ----------
-    WIN_KEY = {"ov": "show", "march": "march", "feed": "feed", "tm": "tm_win"}
-    WIN_DEF = {"ov": True, "march": False, "feed": True, "tm": True}
+    WIN_KEY = {"ov": "show", "march": "march", "feed": "feed", "tm": "tm_win", "gear": "gear_win", "notesw": "notes_win"}
+    WIN_DEF = {"ov": True, "march": False, "feed": True, "tm": True, "gear": False, "notesw": True}
     SW_ITEMS = [("ov", "🪟", "sw_main"), ("march", "⚔", "sw_march"), ("feed", "📰", "sw_feed"), ("tm", "⏱", "sw_tm"),
+                ("gear", "🛡", "sw_gear"), ("notesw", "📝", "sw_notes"),
                 ("lead", "📢", "sw_lead"), ("pop", "💬", "sw_pop"), ("click", "🖱", "sw_click")]
 
     def sw_get(self, k):
@@ -8517,7 +8891,10 @@ class App:
         m.add_cascade(label="🪟 " + T("sw_title").rstrip(":"), menu=sm)
 
     def win_of(self, w):
-        return {"ov": self.overlay, "march": self.march, "feed": self.feed, "tm": self.tmwin}.get(w)
+        return {"ov": self.overlay, "march": self.march, "feed": self.feed, "tm": self.tmwin, "gear": self.gearwin, "notesw": self.noteswin}.get(w)
+
+    def float_of(self, which):
+        return {"feed": self.feed, "tm": self.tmwin, "gear": self.gearwin, "notesw": self.noteswin}.get(which, self.march)
 
     def ov_blink(self, w, force=False):
         """Live-Vorschau: das betroffene Fenster blinkt kurz gelb auf, wenn man seine Einstellung aendert."""
@@ -8644,7 +9021,7 @@ class App:
         o, c = card(body, "🪟 " + T("gen_wins")); o.pack(fill="x", pady=(px(10), 0))
         tk.Label(c, text=T("gen_wins_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
         g = tk.Frame(c, bg=C["card"]); g.pack(anchor="w")
-        for i, (w, lab) in enumerate((("ov", "sw_main"), ("march", "sw_march"), ("feed", "sw_feed"), ("tm", "sw_tm"))):
+        for i, (w, lab) in enumerate((("ov", "sw_main"), ("march", "sw_march"), ("feed", "sw_feed"), ("tm", "sw_tm"), ("gear", "sw_gear"), ("notesw", "sw_notes"))):
             tk.Label(g, text=T(lab), bg=C["card"], fg=C["text"], font=(FONT, 10, "bold"), width=14, anchor="w").grid(row=i, column=0, sticky="w", pady=px(3))
             vs = tk.BooleanVar(value=self.sw_get(w))
             Toggle(g, T("ov_show_s"), vs, lambda w=w, vs=vs: self.sw_set(w, vs.get())).grid(row=i, column=1, sticky="w", padx=(0, px(24)))
@@ -8663,6 +9040,8 @@ class App:
         for sv in ("web", "local"):
             ch = Chip(r, T("src_" + sv), ov.get("source", "web") == sv, lambda sv=sv: self.set_source(sv))
             ch.pack(side="left", padx=(0, px(4))); self.src_chips[sv] = ch
+        va = tk.BooleanVar(value=ov.get("aoo_count", True))      # v1.8.5: Ark of Osiris mitzaehlen?
+        Toggle(c, "🏛 " + T("aoo_count"), va, lambda: (self.set_opt("aoo_count", va.get()), self._sig_reset())).pack(anchor="w", pady=(px(8), 0))
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
         tk.Label(r, text=T("ov_style"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
         self.style_chips = {}
@@ -8732,7 +9111,7 @@ class App:
         tk.Label(r, text="◐ " + T("ov_alpha"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
         Slider(r, float(ov.get(akey, ov.get("alpha", 0.85))), 0.2, 1.0, lambda v: self.set_alpha_of(akey, v, False),
                lambda v: self.set_alpha_of(akey, v, True), width=260, fmt=lambda v: "%d %%" % round(v * 100)).pack(side="left")
-        if w in ("march", "feed", "tm"):
+        if w in ("march", "feed", "tm", "gear", "notesw"):
             self.size_rows(c, w)                             # Groesse direkt unter Deckkraft, ueber Position
         if w:
             self.pos_card(body, w)
@@ -8745,6 +9124,97 @@ class App:
 
     def _ov_look_tm(self, body):
         self._ov_look_win(body, "tm", "alpha_tm")
+
+    def _ov_look_gear(self, body):
+        self._ov_look_win(body, "gear", "alpha_gear")
+
+    def _ov_look_notesw(self, body):
+        self._ov_look_win(body, "notesw", "alpha_notesw")
+
+    # ---------- v1.8.5: Gear-Overlay + Notizen-Fenster ----------
+    def gear_win_sets(self):
+        """Welche Charaktere im Gear-Fenster stehen: gewaehlte Gruppe, eigene Auswahl oder automatisch die Gruppe mit dem Main (max. 7)."""
+        ov, sd = self.cfg["overlay"], self.sync_data()
+        sets = [x for x in sd.get("sets") or [] if isinstance(x, dict)]
+        by = {x.get("id"): x for x in sets}
+        grps = sd.get("groups") or []
+        src, out = ov.get("gear_grp", ""), []
+        if src == "_pick":
+            out = [by[i] for i in ov.get("gear_win_ids") or [] if i in by]
+        elif src:
+            g = next((g for g in grps if g.get("id") == src), None)
+            out = [by[i] for i in (g or {}).get("members") or [] if i in by]
+        if not out:
+            main = next((x for x in sets if x.get("main")), None)
+            g = next((g for g in grps if main and main.get("id") in (g.get("members") or [])), None)
+            out = [by[i] for i in g.get("members") or [] if i in by] if g else ([main] if main else sets[:1])
+        return out[:max(1, min(7, int(ov.get("gear_max", 7))))]
+
+    def gear_pick_grp(self, gid):
+        self.cfg["overlay"]["gear_grp"] = gid or ""; save_cfg(self.cfg); self.gearwin.draw(True)
+        if self.page == "ov":
+            self.render()
+
+    def _ov_gear(self, body):
+        T, ov, sd = self.t, self.cfg["overlay"], self.sync_data()
+        o, c = card(body, "🛡 " + T("gw_title")); o.pack(fill="x", pady=(px(10), 0))
+        tk.Label(c, text=T("gw_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(8)))
+        vw = tk.BooleanVar(value=self.sw_get("gear"))
+        Toggle(c, T("gw_on"), vw, lambda: (self.sw_set("gear", vw.get()), self.render())).pack(anchor="w")
+        if not (sd.get("sets") or []):
+            tk.Label(c, text=T("gear_none"), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(px(8), 0))
+            return
+        cur = ov.get("gear_grp", "")
+        r = Flow(c, C["card"], gap=6, vgap=4); r.pack(fill="x", pady=(px(10), 0))
+        r.add(tk.Label(r, text=T("gw_src"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w"))
+        opts = [("", "⭐ " + T("gw_auto"))] + [(g.get("id"), "🧩 " + str(g.get("name") or "Set")) for g in sd.get("groups") or []] + [("_pick", "✋ " + T("gw_pick"))]
+        for k, lab in opts:
+            r.add(Chip(r, lab, cur == k, lambda k=k: self.gear_pick_grp(k)))
+        if cur == "_pick":
+            ids = list(ov.get("gear_win_ids") or [])
+            r2 = Flow(c, C["card"], gap=6, vgap=4); r2.pack(fill="x", pady=(px(8), 0))
+            for st in sd.get("sets") or []:
+                sid = st.get("id")
+
+                def tg(sid=sid):
+                    l_ = list(self.cfg["overlay"].get("gear_win_ids") or [])
+                    l_.remove(sid) if sid in l_ else l_.append(sid)
+                    self.cfg["overlay"]["gear_win_ids"] = l_[:7]; save_cfg(self.cfg); self.gearwin.draw(True); self.render()
+                r2.add(Chip(r2, ("⭐ " if st.get("main") else "") + str(st.get("name") or "Set"), sid in ids, tg))
+        self.chips_row(c, T("gw_max"), "gear_max", [1, 2, 3, 4, 5, 6, 7], str, lambda: self.gearwin.draw(True))
+        vb = tk.BooleanVar(value=ov.get("gear_bp", True))
+        Toggle(c, T("gw_bp"), vb, lambda: (self.set_opt("gear_bp", vb.get()), self.gearwin.draw(True))).pack(anchor="w", pady=(px(8), 0))
+        vc = tk.BooleanVar(value=ov.get("gear_compact", False))
+        Toggle(c, T("gw_compact"), vc, lambda: (self.set_opt("gear_compact", vc.get()), self.gearwin.draw(True))).pack(anchor="w", pady=(px(4), 0))
+        tk.Label(c, text=T("gw_legend"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(660), justify="left").pack(anchor="w", pady=(px(8), 0))
+
+    def note_show(self, n):
+        v = n.get("show")
+        if v not in ("off", "ov", "win"):
+            v = "ov" if n.get("ov") else "off"
+        return v
+
+    def _ov_notesw(self, body):
+        T, ov = self.t, self.cfg["overlay"]
+        o, c = card(body, "📝 " + T("nw_title")); o.pack(fill="x", pady=(px(10), 0))
+        tk.Label(c, text=T("nw_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(8)))
+        vw = tk.BooleanVar(value=self.sw_get("notesw"))
+        Toggle(c, T("nw_on"), vw, lambda: (self.sw_set("notesw", vw.get()), self.render())).pack(anchor="w")
+        self.chips_row(c, T("nw_max"), "notes_max", [3, 5, 8, 12, 20], str, lambda: self.noteswin.draw(True))
+        for n in self.notes():
+            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(6), 0))
+            tk.Label(r, text="📝 " + (n.get("title") or "")[:30], bg=C["card"], fg=C["text"], font=(FONT, 9, "bold"), width=24, anchor="w").pack(side="left")
+            Seg(r, [("off", T("ns_off")), ("ov", T("ns_ov")), ("win", T("ns_win"))], self.note_show(n),
+                lambda v, n=n: self.set_note_show(n, v), small=True).pack(side="left")
+
+    def set_note_show(self, n, v):
+        n["show"] = v; n["ov"] = v == "ov"
+        save_cfg(self.cfg); self._sig_reset()
+        self.apply_windows(); self.noteswin.draw(True)
+        try:
+            self.overlay._drawn = None; self.overlay.draw()
+        except Exception:
+            pass
 
     def _ov_look_pops(self, body):
         self._ov_look_win(body, None, "alpha_toast")
@@ -9707,14 +10177,14 @@ class App:
     def goal_per_txt(self, k):
         ov, T = self.cfg["overlay"], self.t
         per = ov.get("g2_%s_p" % k, "d")
-        txt = T("gp_" + per)
+        txt = T("gp_" + per)                                   # v1.8.5 kurz: „Week/Mon“, „Month/10.“, „ab 18:30“
         if per == "w":
-            txt += " " + T("goal_from") + " " + T("wd_%d" % (int(ov.get("goal_wday", 0) or 0) % 7))
+            txt += "/" + T("wd_%d" % (int(ov.get("goal_wday", 0) or 0) % 7))
         elif per == "m":
-            txt += " " + T("goal_from") + " %d." % min(28, max(1, int(ov.get("goal_mday", 1) or 1)))
+            txt += "/%d." % min(28, max(1, int(ov.get("goal_mday", 1) or 1)))
         r = float(ov.get("g2_%s_r" % k, 0) or 0)
         if r > self.goal_start(per):
-            txt += " · " + T("goal_since") + " " + time.strftime("%d.%m. %H:%M", time.localtime(r))
+            txt += " · " + T("goal_from") + " " + time.strftime("%H:%M" if time.time() - r < 86400 else "%d.%m.", time.localtime(r))
         return txt
 
     def ov_goals(self):
@@ -9725,7 +10195,7 @@ class App:
         for k, ico, col, _o, _c in self.GOALS2.get(self.mode(), []):
             g = int(ov.get("g2_" + k, 0) or 0)
             if g:
-                out.append((g, gh.get(k, 0), "%s %s · %s" % (ico, T("gk_" + k), self.goal_per_txt(k)), col))
+                out.append((g, gh.get(k, 0), "%s %s · %s" % (ico, T("gks_" + k), self.goal_per_txt(k)), col))
         return out
 
     # =================== v1.8.4: Notizen, Erinnerungen, Kalender, Gear (von der Website) ===================
@@ -9764,8 +10234,9 @@ class App:
         et.bind("<Return>", st); et.bind("<FocusOut>", st)
         done_n = sum(1 for i in n.get("items", []) if i.get("done"))
         hd.add(tk.Label(hd, text="%d/%d" % (done_n, len(n.get("items", []))), bg=C["card"], fg=C["dim"], font=(FONT, 9, "bold")))
-        vo = tk.BooleanVar(value=bool(n.get("ov")))
-        hd.add(Toggle(hd, T("note_ov"), vo, lambda: (n.__setitem__("ov", vo.get()), save_cfg(self.cfg), self._sig_reset())), px(10))
+        hd.add(tk.Label(hd, text=T("ns_lbl"), bg=C["card"], fg=C["muted"], font=(FONT, 9)), px(10))
+        hd.add(Seg(hd, [("off", T("ns_off")), ("ov", T("ns_ov")), ("win", T("ns_win"))], self.note_show(n),
+                   lambda v, n=n: (self.set_note_show(n, v), self.render()), small=True))
 
         def delete():
             if messagebox.askyesno("Wiz fan Club", T("note_del_q", n=n.get("title", ""))):
@@ -9797,6 +10268,7 @@ class App:
         ar = tk.Frame(o, bg=C["card"]); ar.pack(fill="x", pady=(px(6), 0))
         vn = tk.StringVar()
         en = entry(ar, vn, 40); en.pack(side="left", fill="x", expand=True)
+        en.auto = False
 
         def add_item(_e=None):
             t = vn.get().strip()
@@ -9853,7 +10325,7 @@ class App:
                     fired.add(key + "_pre")
                     run = self.timers_run()
                     if r.get("ov", True) and not any(x.get("p") == "rem_" + key for x in run):
-                        run.append({"p": "rem_" + key, "n": "⏰ " + r.get("n", ""), "i": "⏰", "end": nx, "len": max(1, nx - now), "done": 0, "rem": 1})
+                        run.append({"p": "rem_" + key, "n": r.get("n", ""), "i": "⏰", "end": nx, "len": max(1, nx - now), "done": 0, "rem": 1})
                         self.cfg["timers_run"] = run; changed = True
                     self.alert_sound("timer")
                     self.popup("timer", "⏰", r.get("n", ""), T("rem_in", t=fmt_dur(nx - now)), "#38bdf8")
@@ -10041,11 +10513,31 @@ class App:
             tk.Label(row, text="  " + "  ·  ".join(info), bg=row["bg"], fg=C["muted"], font=(FONT, 9)).pack(side="left")
             tk.Label(row, text=T("cal_today") if off == 0 else T("cal_in", n=off), bg=row["bg"], fg=C["dim"], font=(FONT, 8)).pack(side="right")
 
-            def to_rem(e=e, d=d):
-                self.reminders().append({"id": "r%d" % int(time.time() * 1000), "n": "%s %s" % (icons.get(e.get("k"), "🎪"), e.get("name", "")),
-                                         "wd": [], "date": d.isoformat(), "time": "00:05", "pre": 60, "on": True, "ov": True})
-                save_cfg(self.cfg); self.flash("⏰ " + T("rem_added")); self.render()
-            Btn(row, "⏰", to_rem, "ghost", small=True).pack(side="right", padx=(0, px(6)))
+            pk = "cal_%s_%s" % (e.get("k"), d.isoformat())
+            on_ = any(x.get("p") == pk for x in self.timers_run())
+
+            def to_cd(e=e, d=d, pk=pk, on_=on_):
+                """v1.8.5: sofort Countdown bis zum Event-Start im Timer-Overlay (nochmal klicken = weg); kurz vorher Ton + Pop-up."""
+                run = self.timers_run()
+                if on_:
+                    run = [x for x in run if x.get("p") != pk]
+                    self.flash("⏰ " + T("cal_cd_off"))
+                else:
+                    end = datetime.combine(d, datetime.min.time()).timestamp()
+                    if end <= time.time():
+                        end = time.time() + 60
+                    run.append({"p": pk, "n": e.get("name", ""), "i": icons.get(e.get("k"), "🎪"), "end": end, "len": max(1, end - time.time()), "done": 0, "cal": 1})
+                    self.reminders().append({"id": "rc_" + pk, "n": e.get("name", ""), "wd": [], "date": d.isoformat(), "time": "00:00", "pre": 60, "on": True, "ov": False})
+                    self.flash("⏰ " + T("cal_cd_on"))
+                if on_:
+                    self.cfg["reminders"] = [x for x in self.reminders() if x.get("id") != "rc_" + pk]
+                self.cfg["timers_run"] = run; save_cfg(self.cfg)
+                try:
+                    self.apply_windows(); self.tm_draw_all(True)
+                except Exception:
+                    pass
+                self.render()
+            Btn(row, "⏰ " + (T("cal_cd_stop") if on_ else T("cal_cd")), to_cd, "gold" if on_ else "ghost", small=True).pack(side="right", padx=(0, px(6)))
         self.rem_card(body)
 
     def ov_extra_lines(self, now):
@@ -10053,7 +10545,7 @@ class App:
         T, out = self.t, []
         if self.mod_on("notes"):
             for n in self.notes():
-                if not n.get("ov"):
+                if self.note_show(n) != "ov":
                     continue
                 its = n.get("items") or []
                 open_ = [i for i in its if not i.get("done")]
@@ -10293,6 +10785,8 @@ class App:
     @staticmethod
     def fmt_left(sec):
         sec = max(0, int(sec))
+        if sec >= 86400:                                     # v1.8.5: lange Countdowns (Kalender) als „5 T 14 h“
+            return "%d T %d h" % (sec // 86400, (sec % 86400) // 3600)
         return ("%d:%02d:%02d" % (sec // 3600, (sec % 3600) // 60, sec % 60)) if sec >= 3600 else ("%d:%02d" % (sec // 60, sec % 60))
 
     def timer_lines(self, full=False):
@@ -10504,6 +10998,8 @@ class App:
         cpk = ov.get("compact_keep") or ["tm", "march"]
         self.overlay.show(on and ov.get("show", True) and (not cp or "ov" in cpk))
         self.feed.show(on and ov.get("feed", True) and (not cp or "feed" in cpk)); self.march.show(on and ov.get("march", False) and (not cp or "march" in cpk))
+        self.gearwin.show(on and ov.get("gear_win", False) and self.mod_on("gear") and (not cp or "gear" in cpk))
+        self.noteswin.show(on and ov.get("notes_win", True) and any(self.note_show(n) == "win" for n in self.notes()) and (not cp or "notesw" in cpk))
         tm_on = on and ov.get("tm_win", True) and (not cp or "tm" in cpk)
         split = ov.get("tm_split", False)                    # jeder Timer im eigenen Fenster (einzeln verschiebbar)
         self.tmwin.show(tm_on and not split and bool(self.timers_run()))
@@ -10520,7 +11016,7 @@ class App:
             self.banner.hide(); self.border.hide()
 
     # ---------- Modus: Fight (KvK) / Offseason – je Modus ein eigenes, festes Overlay ----------
-    SHARED_OV = ("focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "trade_kind", "count_pilot")
+    SHARED_OV = ("focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "trade_kind", "count_pilot", "aoo_count")
 
     def mumu_loop(self):
         """Hintergrund: alle X Minuten die MuMu-Farmen spiegeln (nur wenn eingeschaltet und MuMu laeuft)."""
@@ -10622,7 +11118,8 @@ class App:
     def set_alpha_of(self, key, a, save):
         """Deckkraft eines einzelnen Fensters (live beim Schieben, gespeichert beim Loslassen)."""
         self.cfg["overlay"][key] = a
-        w = {"alpha": self.overlay.win, "alpha_march": self.march.win, "alpha_feed": self.feed.win, "alpha_tm": self.tmwin.win}.get(key)
+        w = {"alpha": self.overlay.win, "alpha_march": self.march.win, "alpha_feed": self.feed.win, "alpha_tm": self.tmwin.win,
+             "alpha_gear": self.gearwin.win, "alpha_notesw": self.noteswin.win}.get(key)
         ws = [w] + ([x.win for x in getattr(self, "tm_split", {}).values()] if key == "alpha_tm" else [])
         for w in ws:
             if w:
@@ -10876,8 +11373,10 @@ class App:
                 self.update_modules(ids, since, sig_changed)          # neu, wenn Berichte fertig werden – sonst alle 30 s
             self.overlay.update(self._vals)
             self.feed.draw(); self.march.draw()
+            if self._ticks % 3 == 0:
+                self.gearwin.draw(); self.noteswin.draw()
             if self._ticks % 2 == 0:
-                self.feed.keep_top(); self.march.keep_top()
+                self.feed.keep_top(); self.march.keep_top(); self.gearwin.keep_top(); self.noteswin.keep_top()
                 for w_ in self.tm_windows():
                     w_.keep_top()
             if self._ticks % 5 == 0:
