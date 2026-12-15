@@ -1708,7 +1708,7 @@
     const sb = db(); if (!sb) { mUp = { err: X.upLogin }; render(); return; }
     mUp = { st: X.upRead }; render();
     const G = {}; files.forEach((f) => { const k = rpKey(f); (G[k] = G[k] || []).push(f); });
-    const ids = Object.keys(G), have = new Set((mList || []).map((m) => String(m.folder || '')).filter(Boolean));
+    const ids = Object.keys(G), have = new Set((mList || []).filter((m) => m.x).map((m) => String(m.folder || '')).filter(Boolean));
     const ok = [], skip = [], bad = []; let lastId = '';
     try {
       await loadScript('/aoo/aoo-import.js');
@@ -1724,6 +1724,7 @@
         const M = window.AooImport.convert((n) => (r && r.sheets && r.sheets[n]) || null);
         if (!M.al || M.al.length < 2 || !M.pl.length) throw new Error(X.rpBad);
         M.kind = 'watched'; M.src = 'replay'; if (!M.folder) M.folder = id;
+        try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk) || undefined; } } catch (e) { console.warn('AoO-Analyse', e); }
         mUp = { st: pre + X.upSave }; render();
         const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data: M });
         if (q.error) throw new Error(/aoo_matches|42P01|does not exist|schema cache/i.test(q.error.message || '') ? X.upNoTable : q.error.message);
@@ -1784,8 +1785,10 @@
     const card = (attr, icon, title, sub, right) => `<button type="button" ${attr} class="w-full text-left rounded-2xl panel p-3 sm:p-4 hover:border-gold-500/60 border border-ink-700 transition">
       <div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="font-display text-lg text-gold-300">${icon} ${title}</div><div class="text-[11px] text-slate-400">${sub}</div></div><div class="text-right">${right}</div></div></button>`;
     const m0 = stats && stats[0], A = window.RokAuth, me = A && A.myId ? A.myId() : null;
-    const rp = (mList || []).filter((M) => M.kind !== 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${esc(a.tag)}</span>`).join(' vs '), `${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${X.replay}`,
-      `<div class="font-display text-xl tabular-nums">${M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${fmt(a.score)}</span>`).join(' <span class="text-slate-500">:</span> ')}</div><div class="text-[11px] text-slate-400">🏆 ${esc((M.al.find((a) => a.win || /Sieg|win|victory/i.test(a.res)) || {}).tag || '–')}</div>`)).join('');
+    const W = WX();
+    const delB = (M) => (M.dbBy && (M.dbBy === me || isLead) ? ` <span role="button" tabindex="0" data-aoo-mdel="${esc(M.id)}" title="${W.delT}" class="inline-flex items-center justify-center ml-1 w-7 h-7 rounded-lg border border-ink-600 bg-ink-950/80 text-sm hover:border-red-400">${W.del}</span>` : '');
+    const rp = (mList || []).filter((M) => M.kind !== 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${esc(a.tag)}</span>`).join(' vs '), `${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}`,
+      `<div class="font-display text-xl tabular-nums">${M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${fmt(a.score)}</span>`).join(' <span class="text-slate-500">:</span> ')}</div><div class="text-[11px] text-slate-400">🏆 ${esc((M.al.find((a) => a.win || /Sieg|win|victory/i.test(a.res)) || {}).tag || '–')}${delB(M)}</div>`)).join('');
     const gm = (games || []).map((g) => card('data-aoo-gosub="games"', '🎬', (g.alliances || []).map((a) => esc(a.tag)).join(' vs '), `${new Date(g.start).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' })} · ${X.rec}`, `<span class="text-xs text-slate-400">${X.open} →</span>`)).join('');
     const ownDb = (mList || []).filter((M) => M.kind === 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', esc(M.title), esc(M.date), '')).join('');
     const sec = (ic, tt, inf) => `<div class="pt-2"><div class="font-display text-lg text-gold-300">${ic} ${tt}</div><div class="text-[11px] text-slate-400">${inf}</div></div>`;
@@ -1798,12 +1801,10 @@
         <div class="mt-1 text-[11px] text-slate-400">${X.upInfo} ${X.upPc}</div>
         ${mNoTable ? `<div class="mt-1 text-[11px] text-amber-300">${X.upNoTable}</div>` : ''}
         ${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.warn ? 'text-amber-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${busy ? '⏳ ' : ''}${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}</div>`;
-    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">⚔️ ${X.title}</div><div class="text-[11px] text-slate-400">${X.info}</div></div>
-      ${sec('🛡️', X.ownM, X.ownInfo)}
-      ${m0 ? card('data-aoo-gosub="stats"', '🤖', esc(m0.title), `${esc(m0.start)} · ${X.loli}`, `<span class="text-xs text-slate-400">${X.open} →</span>`) : ''}${ownDb}
-      ${sec('👀', X.watched, X.watchedInfo)}
+    void m0; void ownDb; void gm; void sec;
+    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">👀 ${X.watched}</div><div class="text-[11px] text-slate-400">${X.watchedInfo} ${X.info}</div></div>
       ${me ? upBox : ''}
-      ${mList ? rp : `<div class="py-6 text-center text-sm text-slate-400">${t.loading}</div>`}${gm}`;
+      ${mList ? rp || `<div class="py-6 text-center text-sm text-slate-400">${W.none}</div>` : `<div class="py-6 text-center text-sm text-slate-400">${t.loading}</div>`}`;
   }
   function mPlayers(M) {   // alle Werte je Spieler zusammenführen
     const P = {}; const g = (n, tag) => (P[n] = P[n] || { n, tag, pts: 0, kw: 0, kp: 0, enSev: 0, ownSev: 0, heal: 0, fights: 0, power: 0, marches: 0, loss: 0, pid: '' });
@@ -1818,11 +1819,12 @@
       return `<div class="rounded-2xl panel p-3 border-2" style="border-color:${ALC[i]}88"><div class="flex items-baseline justify-between gap-2"><div class="min-w-0"><div class="font-display text-lg truncate" style="color:${ALC[i]}">${w ? '🏆 ' : ''}${esc(a.tag)}</div><div class="text-[11px] text-slate-400 truncate">${esc(a.name)}</div></div>
         <div class="font-display text-2xl tabular-nums text-white">${fmt(a.score)}</div></div>
         <div class="mt-1 text-[11px] text-slate-400">${w || a.win ? `<b class="text-emerald-300">${X.win}</b>` : `<b class="text-red-300">${X.lose}</b>`} · ${a.n} ${X.players} · ${X.kw} ${short(a.kw)}${a.side ? ' · ' + (a.side === 'top' ? X.top : X.bot) : ''}</div></div>`; }).join('')}</div>`;
-    const body = mTab === 'pl' ? mPlHtml(M, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mOverHtml(M, X);
+    const W = WX();
+    const body = mTab === 'pl' ? mPlHtml(M, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mMarchHtml(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mOverHtml(M, X);
     const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
-        <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${X.replay}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}</div></div>
-      ${head}<div class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 overflow-x-auto">${tb('over', '📊 ' + X.tOver)}${tb('pl', '👥 ' + X.tPl)}${tb('map', '🗺️ ' + X.tMap)}${tb('cmd', '🧠 ' + X.tCmd)}${tb('rep', '📜 ' + X.tRep)}</div>${body}
+        <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}</div></div>
+      ${head}<div class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 overflow-x-auto">${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🧭 ' + W.tMarch)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + X.tPl)}${tb('map', '🗺️ ' + X.tMap)}${tb('cmd', '🧠 ' + X.tCmd)}${tb('rep', '📜 ' + X.tRep)}</div>${body}
       <p class="text-[10px] text-slate-500">${X.note}</p>`;
   }
   function mChart(M, X) {
@@ -1830,7 +1832,7 @@
     const m0 = tl[0][0], m1 = tl[tl.length - 1][0], mx = Math.max(1, ...tl.map((r) => Math.max(r[2], r[3])));
     const x = (m) => L + (m - m0) / Math.max(1, m1 - m0) * (W - L - R), y = (v) => bot - v / mx * (bot - top);
     let g = ''; [0, .5, 1].forEach((f) => { g += `<line x1="${L}" x2="${W - R}" y1="${y(mx * f)}" y2="${y(mx * f)}" stroke="#2e3a55" stroke-dasharray="3 4"/><text x="${L - 4}" y="${y(mx * f) + 4}" text-anchor="end" font-size="10" fill="#64748b">${short(mx * f)}</text>`; });
-    tl.forEach((r, i) => { if (i % 3 === 0 || i === tl.length - 1) g += `<text x="${x(r[0])}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">${esc(r[1])}</text>`; });
+    let lastL = -1e9; const gapL = Math.max(1, (m1 - m0) / 8); tl.forEach((r, i) => { if ((r[0] - lastL >= gapL && m1 - r[0] >= gapL * 0.6) || i === tl.length - 1) { lastL = r[0]; g += `<text x="${x(r[0])}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">${esc(r[1])}</text>`; } });
     [2, 3].forEach((k, i) => { g += `<polyline points="${tl.map((r) => x(r[0]).toFixed(1) + ',' + y(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[i]}" stroke-width="3" stroke-linejoin="round"/>`;
       const lr = tl[tl.length - 1]; g += `<circle cx="${x(lr[0])}" cy="${y(lr[k])}" r="4" fill="${ALC[i]}"/>`; });
     const last = tl[tl.length - 1], gap = last[3] - last[2];
@@ -1930,21 +1932,253 @@
   }
 
   // =====================================================================
+  //  👀 Watched: Auswertungen aus dem Replay-Ordner (M.x – beim Hochladen berechnet)
+  // =====================================================================
+  const WX = () => lang() === 'de' ? {
+    aOwn: 'Own', aOwnD: 'Planung, Filling & Auswertungen aus unseren Berichten (später über die App)', aW: 'Watched', aWD: 'Replays hochladen: Mitte, Marsch-Linien, Zeitleisten, Lanes',
+    tMid: 'Mitte', tTl: 'Zeitleisten', tLanes: 'Lanes & Märsche', tMarch: 'Marsch-Linien', tFill: 'Filling',
+    needFolder: 'Diese Auswertung gibt es nur, wenn das Match als Replay-Ordner hochgeladen wurde (nicht per Excel). Einfach den Ordner nochmal hochladen.',
+    viaFolder: '📁 aus Ordner', viaExcel: '📄 aus Excel (ohne Mitte/Linien)',
+    midWin: 'Mittelkampf', midNone: 'In diesem Replay wurde kein richtiger Mittelkampf erkannt (zu wenig Treffer in der Mitte).', hitsMin: 'Treffer pro Minute in der Mitte (markiert = Mittelkampf)',
+    overall: 'Gesamt-Score Mitte', eng: 'Engagement', afk: 'Aktivität (Anti-AFK)', rage: 'Wutkontrolle', aoe: 'Flächenschaden (AoE)',
+    engD: (p, a, m, b) => `${p}% der Spieler stiegen innerhalb von 5 Min. ein · erster ${a} · Mitte ${m} · letzter ${b}`,
+    afkD: (p, s) => `${p}% der Zeit mit Gegner in Reichweite ohne Angriff und ohne Bewegung (${s})`, rageD: (w, l) => `${w} von ${l} Märschen in der Mitte vernichtet (Wut weg)`, aoeD: (a, c, r) => `Ø ${a} Ziele pro Flächenskill (Ziel ${r}) · ${c} Auslösungen`,
+    midTr: 'Truppen in der Mitte (je Minute)', plTable: 'Spieler in der Mitte', cEng: 'Einstieg', cDiff: 'Δ zum Team', cAfk: 'AFK %', cLives: 'Märsche', cWiped: 'vernichtet', cCasts: 'Flächenskills', cAvg: 'Ø Ziele', cHits: 'Treffer', cMin: 'Min. Mitte', cScore: 'Score',
+    how: 'So wird gerechnet', howTxt: 'Mittelkampf = Minuten mit vielen Treffern in der Zone M (Raster). Engagement = Anteil der Spieler, deren erster Treffer in der Mitte im besten 5-Minuten-Fenster liegt. AFK = Sekunden mit Gegner in Reichweite (≈14 Felder), in denen der Marsch weder angreift noch sich bewegt. Wutkontrolle = Anteil der Märsche in der Mitte, die NICHT vernichtet wurden (vernichtet = danach ein trauriger Marsch mit 0 Truppen; Wut ist dann weg). Flächenschaden = Skill-Effekte, die mehrere Gegner gleichzeitig treffen; Ø Ziele verglichen mit 5. Gesamt = Mittelwert der vier Werte. Wut selbst steht nicht im Replay – Wutkontrolle ist eine Annäherung.',
+    skills: 'Map-Skills', caps: 'Eroberungen', score: 'Punkteverlauf', tlInfo: 'Punkte antippen bzw. darüberfahren für Details.',
+    lanes: 'Märsche pro Lane', lanesD: 'Märsche, die in der Zone gekämpft haben · Spieler · Treffer', marches: 'Märsche', players: 'Spieler', hits: 'Treffer',
+    sad: 'Traurige (0 Truppen) & frische Märsche', sadD: 'oben = frisch rausgekommen · unten = traurig (0 Truppen)', fresh: 'frisch', sadL: 'traurig', sadTop: 'Am häufigsten auf 0', speed: 'Marschgeschwindigkeit', spMed: 'Ø Tempo', spMax: 'max.', spN: 'Märsche', pair: 'Paar',
+    pick: 'Spieler wählen …', allRoutes: '🔥 Alle Wege', allTeams: 'Alle', play: '▶ Abspielen', pause: '⏸ Pause', range: 'Zeitraum', lives: 'Märsche dieses Spielers', start: 'Start', end: 'Ende', dur: 'Dauer', dist: 'Strecke', fightT: 'Kampfzeit', fights: 'Kämpfe', troops: 'Truppen', wiped: 'vernichtet 💀', alive: 'überlebt', tiles: 'Felder', speedU: 'Tempo',
+    legend: 'Linie: grün = viele Truppen → gelb → rot = wenig · gestrichelt = TP/Sprung · ⚔️ Kampf · 💀 vernichtet', pbInfo: 'Abspielen zeigt alle Märsche im Zeitraffer (Größe = Truppen); Gebäude färben sich mit.',
+    fillT: 'Wer hat womit gefüllt', fillD: 'Aus den Kampf-Ereignissen an Gebäuden (wer kam dazu, mit welchem Paar und wie vielen Truppen).', fillSum: 'Füller-Rangliste', fills: 'Füllungen', topPair: 'meist genutztes Paar', avgTr: 'Ø Truppen', none: 'Keine Einträge.', del: '🗑️', delT: 'Match löschen'
+  } : {
+    aOwn: 'Own', aOwnD: 'Planning, filling & analyses from our reports (later via the app)', aW: 'Watched', aWD: 'Upload replays: mid, march lines, timelines, lanes',
+    tMid: 'Mid', tTl: 'Timelines', tLanes: 'Lanes & marches', tMarch: 'March lines', tFill: 'Filling',
+    needFolder: 'This analysis only exists if the match was uploaded as a replay folder (not via Excel). Just upload the folder again.',
+    viaFolder: '📁 from folder', viaExcel: '📄 from Excel (no mid/lines)',
+    midWin: 'Mid fight', midNone: 'No real mid fight was detected in this replay (too few hits in the middle).', hitsMin: 'Hits per minute in the middle (marked = mid fight)',
+    overall: 'Overall mid score', eng: 'Engagement', afk: 'Activity (anti-AFK)', rage: 'Rage control', aoe: 'AoE effectiveness',
+    engD: (p, a, m, b) => `${p}% of players engaged within 5 min · first ${a} · median ${m} · last ${b}`,
+    afkD: (p, s) => `${p}% of the time with an enemy in range without attacking or moving (${s})`, rageD: (w, l) => `${w} of ${l} marches in the middle wiped (rage lost)`, aoeD: (a, c, r) => `Ø ${a} targets per AoE skill (goal ${r}) · ${c} casts`,
+    midTr: 'Troops in the middle (per minute)', plTable: 'Players in the middle', cEng: 'Engage', cDiff: 'Δ to team', cAfk: 'AFK %', cLives: 'Marches', cWiped: 'wiped', cCasts: 'AoE skills', cAvg: 'Ø targets', cHits: 'Hits', cMin: 'Min. mid', cScore: 'Score',
+    how: 'How it is calculated', howTxt: 'Mid fight = minutes with many hits in zone M (grid). Engagement = share of players whose first hit in the middle lies in the best 5-minute window. AFK = seconds with an enemy in range (≈14 tiles) where the march neither attacks nor moves. Rage control = share of marches in the middle that were NOT wiped (wiped = followed by a sad march with 0 troops; rage is lost). AoE = skill effects hitting several enemies at once; Ø targets compared with 5. Overall = average of the four. Rage itself is not in the replay – rage control is an approximation.',
+    skills: 'Map skills', caps: 'Captures', score: 'Score over time', tlInfo: 'Tap or hover the dots for details.',
+    lanes: 'Marches per lane', lanesD: 'Marches that fought in the zone · players · hits', marches: 'Marches', players: 'Players', hits: 'Hits',
+    sad: 'Sad (0 troops) & fresh marches', sadD: 'top = fresh march out · bottom = sad (0 troops)', fresh: 'fresh', sadL: 'sad', sadTop: 'Most often at 0', speed: 'March speed', spMed: 'Ø speed', spMax: 'max', spN: 'Marches', pair: 'Pair',
+    pick: 'Choose player …', allRoutes: '🔥 All routes', allTeams: 'All', play: '▶ Play', pause: '⏸ Pause', range: 'Time range', lives: 'Marches of this player', start: 'Start', end: 'End', dur: 'Duration', dist: 'Distance', fightT: 'Fight time', fights: 'Fights', troops: 'Troops', wiped: 'wiped 💀', alive: 'survived', tiles: 'tiles', speedU: 'Speed',
+    legend: 'Line: green = many troops → yellow → red = few · dashed = TP/jump · ⚔️ fight · 💀 wiped', pbInfo: 'Play shows all marches in fast motion (size = troops); buildings change colour too.',
+    fillT: 'Who filled with what', fillD: 'From the battle events at buildings (who joined, with which pair and how many troops).', fillSum: 'Filler ranking', fills: 'Fills', topPair: 'most used pair', avgTr: 'Ø troops', none: 'No entries.', del: '🗑️', delT: 'Delete match'
+  };
+  let wPl = '', wPairs = null, wAll = false, wTeam = '', wT = null, wLife = -1, pbT = null, pbTimer = null, wMs = 9;
+  const ZNAME = { 1: 'TD', 2: 'TC', 3: 'M', 4: 'TB', 5: 'TA' };
+  // Uhrzeit aus Sekunden seit Aufnahme-Start
+  const clk = (M, s) => { const m = /^(\d+):(\d+):(\d+)/.exec((M.x && M.x.c0) || ''); if (!m) return Math.round(s / 60) + "'"; let t = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + Math.round(s); t = ((t % 86400) + 86400) % 86400; return String(Math.floor(t / 3600)).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0'); };
+  const minClk = (M, m) => { if (M.x && M.x.c0) return clk(M, m * 60); const r = (M.tl || []).find((q) => q[0] === m); return r ? r[1] : m + "'"; };
+  const noX = (W) => `<div class="panel rounded-2xl p-4 text-sm text-slate-300">📁 ${W.needFolder}</div>`;
+  const trCol = (f) => (f == null || f < 0 ? '#94a3b8' : f > 0.66 ? '#34d399' : f > 0.33 ? '#facc15' : f > 0 ? '#f87171' : '#64748b');
+  const tIdx = (M, tag) => Math.max(0, M.al.findIndex((a) => a.tag === tag));
+  const LVC = new WeakMap();
+  function lives(M) { // gespeicherte Märsche entpacken
+    const x = M.x; if (!x) return []; if (LVC.has(x)) return LVC.get(x);
+    const L = x.lv.map((r, i) => { const [pl, c1, c2, sp, mx, wiped, f, F] = r; const P = []; for (let k = 0; k < f.length; k += 4) P.push([f[k], f[k + 1], f[k + 2], f[k + 3] < 0 ? null : f[k + 3] * 100]);
+      const tag = (x.pl[pl] || [])[1]; return { i, pl, n: (x.pl[pl] || [])[0], tag, t: tIdx(M, tag), c1, c2, sp, mx: mx * 100, wiped: !!wiped, P, F: F || [], a: P[0][0], b: P[P.length - 1][0] }; });
+    LVC.set(x, L); return L;
+  }
+  const lifeAt = (l, s) => { const P = l.P; if (s < l.a || s > l.b) return null; let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] <= s) lo = m; else hi = m; }
+    const A = P[lo], B = P[hi], f = B[0] > A[0] ? (s - A[0]) / (B[0] - A[0]) : 0; return [A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f, A[3]]; };
+  const wMapSvg = (inner, extra = "") => `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="block w-full h-auto" ${extra}><image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>${inner}</svg>`;
+  const teamChips = (M, W) => { const c = (v, l) => `<button type="button" data-aoo-mal="${esc(v)}" aria-pressed="${mAl === v}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${l}</button>`;
+    return `<div class="flex gap-1 p-0.5 rounded-lg bg-ink-950 border border-ink-700 w-max">${c('', W.allTeams)}${M.al.map((a, i) => c(a.tag, `<span style="color:${ALC[i]}">${esc(a.tag)}</span>`)).join('')}</div>`; };
+  const bar = (v, c) => `<div class="h-2 rounded bg-ink-800 overflow-hidden"><div class="h-full rounded" style="width:${Math.max(0, Math.min(100, v))}%;background:${c}"></div></div>`;
+  const scCol = (v) => (v >= 75 ? '#34d399' : v >= 50 ? '#facc15' : '#f87171');
+
+  // ---------- 🎯 Mitte ----------
+  function mMidHtml(M, W) {
+    const x = M.x; if (!x) return noX(W);
+    const D = x.mid; if (!D.on) return `<div class="panel rounded-2xl p-4 text-sm text-slate-300">${W.midNone}</div>`;
+    const pm = D.perMin.map((v) => v || 0), mx = Math.max(1, ...pm), CW = 900, CH = 130, bw = (CW - 30) / Math.max(1, pm.length);
+    const hitsSvg = `<svg viewBox="0 0 ${CW} ${CH + 18}" class="w-full h-auto">${pm.map((v, m) => { const h = (v / mx) * (CH - 10), on = m * 60 >= D.a && m * 60 < D.b;
+      return `<rect x="${(25 + m * bw).toFixed(1)}" y="${(CH - h).toFixed(1)}" width="${Math.max(1, bw - 1.5).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${on ? '#f5c542' : '#475569'}"><title>${minClk(M, m)} · ${v}</title></rect>${m % 5 === 0 ? `<text x="${(25 + m * bw + bw / 2).toFixed(1)}" y="${CH + 13}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>` : ''}`; }).join('')}</svg>`;
+    const card = (T, i) => { const c = ALC[i];
+      const row = (l, v, d) => `<div class="space-y-0.5"><div class="flex justify-between text-[11px]"><span class="text-slate-300">${l}</span><b class="tabular-nums" style="color:${scCol(v)}">${v}</b></div>${bar(v, scCol(v))}<div class="text-[10px] text-slate-500">${d}</div></div>`;
+      return `<div class="rounded-2xl panel p-3 border-2 space-y-2" style="border-color:${c}88"><div class="flex items-baseline justify-between"><b class="font-display text-lg" style="color:${c}">${esc(T.tag)}</b><span class="text-[11px] text-slate-400">${T.n} ${W.players}</span></div>
+        <div class="flex items-center gap-3"><div class="font-display text-4xl tabular-nums" style="color:${scCol(T.all)}">${T.all}</div><div class="text-[11px] text-slate-400">${W.overall}</div></div>
+        ${row('⏱️ ' + W.eng, T.eng, W.engD(T.eng, T.e0 != null ? clk(M, T.e0) : '–', T.eMed != null ? clk(M, T.eMed) : '–', T.e1 != null ? clk(M, T.e1) : '–'))}
+        ${row('💤 ' + W.afk, T.afk, W.afkD(100 - T.afk, `${Math.round(T.afkSec / 60)} / ${Math.round(T.nearSec / 60)} Min.`))}
+        ${row('🔥 ' + W.rage, T.rage, W.rageD(T.wiped, T.lives))}
+        ${row('💥 ' + W.aoe, T.aoe, W.aoeD(T.aoeAvg, T.casts, D.ref))}</div>`; };
+    // Truppen in der Mitte
+    const tr = D.tr, tmx = Math.max(1, ...tr.map((r) => Math.max(r[1], r[2]))), TW = 900, TH = 200, n = Math.max(1, tr.length - 1);
+    const tx = (m) => 34 + (m / n) * (TW - 44), ty = (v) => TH - 8 - (v / tmx) * (TH - 20);
+    const trSvg = `<svg viewBox="0 0 ${TW} ${TH + 16}" class="w-full h-auto"><rect x="${tx(D.a / 60).toFixed(1)}" y="4" width="${Math.max(2, tx(D.b / 60) - tx(D.a / 60)).toFixed(1)}" height="${TH - 12}" fill="#f5c542" fill-opacity=".12"/>
+      ${[0, .5, 1].map((f) => `<text x="30" y="${(ty(tmx * f) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${short(tmx * f)}</text>`).join('')}
+      ${[1, 2].map((k) => `<polyline points="${tr.map((r) => tx(r[0]).toFixed(1) + ',' + ty(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[k - 1]}" stroke-width="2.5"/>`).join('')}
+      ${tr.filter((r) => r[0] % 5 === 0).map((r) => ` <text x="${tx(r[0]).toFixed(1)}" y="${TH + 11}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, r[0])}</text>`).join('')}</svg>`;
+    // Spieler-Tabelle
+    const cols = [[1, W.cEng], [2, W.cDiff], [3, W.cAfk], [4, W.cLives], [5, W.cWiped], [6, W.cCasts], [7, W.cAvg], [8, W.cHits], [10, W.cMin], [9, W.cScore]];
+    let R = D.rows.map((r) => ({ r, n: x.pl[r[0]][0], tag: x.pl[r[0]][1] })).filter((o) => !mAl || o.tag === mAl);
+    const asc = wMs === 1 || wMs === 3 || wMs === 5; R.sort((a, b) => { const va = a.r[wMs], vb = b.r[wMs]; if (va == null) return 1; if (vb == null) return -1; return asc ? (wMs === 2 ? Math.abs(va) - Math.abs(vb) : va - vb) : vb - va; });
+    const cell = (o, k) => { const v = o.r[k]; if (v == null) return '–'; if (k === 1) return clk(M, v); if (k === 2) return (v > 0 ? '+' : '') + v + 's'; if (k === 3) return `<span style="color:${v > 30 ? '#f87171' : v > 15 ? '#facc15' : '#34d399'}">${v}%</span>`; if (k === 9) return `<b style="color:${scCol(v)}">${v}</b>`; if (k === 5) return v ? `<span class="text-red-300">${v}</span>` : '0'; return fmt(v); };
+    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="flex flex-wrap items-baseline justify-between gap-2"><div class="font-display text-lg text-gold-300">🎯 ${W.midWin}: ${clk(M, D.a)}–${clk(M, D.b)}</div><div class="text-[11px] text-slate-400">${Math.round((D.b - D.a) / 60)} Min.</div></div><div class="text-[11px] text-slate-400 mt-1">${W.hitsMin}</div>${hitsSvg}</div>
+      <div class="grid gap-3 sm:grid-cols-2">${D.teams.map(card).join('')}</div>
+      <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-1">🪖 ${W.midTr}</div>${trSvg}</div>
+      <div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}</div>
+      <div class="panel rounded-2xl p-2 overflow-x-auto"><div class="font-display text-lg text-gold-300 px-1 mb-1">👥 ${W.plTable}</div><table class="text-xs w-full border-separate border-spacing-0"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500"><th class="aoo-sticky text-left px-2 py-1">${W.players}</th>${cols.map(([k, l]) => `<th class="px-1.5 py-1 text-right whitespace-nowrap"><button type="button" data-aoo-wms="${k}" class="${wMs === k ? 'text-gold-300' : ''}">${l}${wMs === k ? ' ▾' : ''}</button></th>`).join('')}</tr></thead>
+        <tbody>${R.map((o) => `<tr class="border-t border-ink-800"><td class="aoo-sticky px-2 py-1.5 whitespace-nowrap" style="box-shadow:inset 3px 0 0 ${alCol(M, o.tag)}"><span translate="no">${esc(o.n)}</span></td>${cols.map(([k]) => `<td class="px-1.5 py-1.5 text-right tabular-nums text-slate-300">${cell(o, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <details class="panel rounded-2xl p-3 text-[11px] text-slate-400"><summary class="cursor-pointer text-sky-300">ℹ️ ${W.how}</summary><p class="mt-1">${W.howTxt}</p></details>`;
+  }
+
+  // ---------- ⏱️ Zeitleisten ----------
+  function mTlHtml(M, W) {
+    const caps = M.ev.filter((e) => isCap(e[2]) && e[3]), sk = M.sk || [];
+    const end = Math.max(1, ...(M.tl || []).map((r) => r[0]), ...caps.map((e) => e[1]), ...sk.map((r) => r[1]));
+    const TW = 900, L = 90, R = 10, rows = [[W.skills, 0], [W.skills, 1], [W.caps, 0], [W.caps, 1]], RH = 26, TH = rows.length * RH + 24;
+    const xx = (m) => L + (m / end) * (TW - L - R);
+    let g = '';
+    for (let m = 0; m <= end; m += 5) g += `<line x1="${xx(m).toFixed(1)}" x2="${xx(m).toFixed(1)}" y1="4" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m).toFixed(1)}" y="${TH - 6}" text-anchor="middle" font-size="9" fill="#64748b">${minClk(M, m)}</text>`;
+    rows.forEach(([l, ti], k) => { const y = 8 + k * RH + RH / 2, tag = M.al[ti] && M.al[ti].tag;
+      g += `<text x="4" y="${y + 3}" font-size="10" fill="${ALC[ti]}">${esc(tag)} · ${esc(l)}</text><line x1="${L}" x2="${TW - R}" y1="${y}" y2="${y}" stroke="#334155"/>`;
+      if (k < 2) sk.filter((r) => r[3] === tag).forEach((r) => { g += `<circle cx="${xx(r[1]).toFixed(1)}" cy="${y}" r="6" fill="${ALC[ti]}" stroke="#fff" stroke-width="1.5"><title>${esc(r[0])} · ${esc(r[2])} · ${esc(r[4])}</title></circle>`; });
+      else caps.filter((e) => e[3] === tag).forEach((e) => { const b = e[7] && bById(e[7]); g += `<rect x="${(xx(e[1]) - 5).toFixed(1)}" y="${y - 5}" width="10" height="10" fill="${ALC[ti]}" stroke="#fff" stroke-width="1.5" transform="rotate(45 ${xx(e[1]).toFixed(1)} ${y})"><title>${esc(e[0])} · ${b ? esc(bName(b, T())) : esc(e[4] || '')}</title></rect>`; });
+    });
+    const list = (arr, fn) => arr.length ? `<div class="space-y-0.5 max-h-64 overflow-y-auto mt-1">${arr.map(fn).join('')}</div>` : `<div class="text-xs text-slate-500">${W.none}</div>`;
+    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-1">📈 ${W.score}</div>${mChart(M, MX())}</div>
+      <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300">⏱️ ${W.tTl}</div><div class="text-[11px] text-slate-400 mb-1">${W.tlInfo}</div><div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[560px] h-auto">${g}</svg></div></div>
+      <div class="grid gap-3 lg:grid-cols-2"><details class="panel rounded-2xl p-3"><summary class="cursor-pointer font-display text-gold-300">✨ ${W.skills} (${sk.length})</summary>${list(sk, (r) => `<div class="flex gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</b><span style="color:${alCol(M, r[3])}" translate="no">${esc(r[2])}</span><span class="text-slate-200">${esc(r[4])}</span></div>`)}</details>
+        <details class="panel rounded-2xl p-3"><summary class="cursor-pointer font-display text-gold-300">🏳️ ${W.caps} (${caps.length})</summary>${list(caps, (e) => { const b = e[7] && bById(e[7]); return `<div class="flex gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400">${esc(String(e[0]).slice(0, 5))}</b><b style="color:${alCol(M, e[3])}">${esc(e[3])}</b><span class="text-slate-200">${b ? esc(bName(b, T())) : esc(e[4] || '')}</span><span class="text-slate-500">${esc(evInfo(e[2])[1])}</span></div>`; })}</details></div>`;
+  }
+
+  // ---------- 🛣️ Lanes, traurige/frische Märsche, Tempo ----------
+  function mLanesHtml(M, W) {
+    const x = M.x; if (!x) return noX(W);
+    const order = [5, 4, 3, 2, 1], LN = order.map((z) => x.lanes.find((r) => r[0] === z) || [z, 0, 0, 0, 0, 0, 0]), lm = Math.max(1, ...LN.map((r) => Math.max(r[1], r[2])));
+    const lanes = `<div class="space-y-1.5">${LN.map((r) => `<div class="grid grid-cols-[2.6rem_1fr] gap-2 items-center"><b class="font-display text-gold-200">${ZNAME[r[0]]}</b><div class="space-y-0.5">${[0, 1].map((i) => `<div class="flex items-center gap-2 text-[11px]"><div class="h-3 rounded" style="width:${Math.round((r[1 + i] / lm) * 70)}%;min-width:${r[1 + i] ? 3 : 0}px;background:${ALC[i]}"></div><span class="tabular-nums text-slate-300 whitespace-nowrap">${r[1 + i]} ${W.marches} · ${r[3 + i]} ${W.players} · ${short(r[5 + i])} ${W.hits}</span></div>`).join('')}</div></div>`).join('')}</div>`;
+    const S = x.sad, sm = Math.max(1, ...S.map((r) => Math.max(r[1] + r[2], r[3] + r[4]))), SW = 900, SH = 200, mid = SH / 2, bw = (SW - 30) / Math.max(1, S.length);
+    let sg = `<line x1="25" x2="${SW}" y1="${mid}" y2="${mid}" stroke="#475569"/>`;
+    S.forEach((r, m) => { const x0 = 25 + m * bw; let up = 0, dn = 0;
+      [0, 1].forEach((i) => { const hf = (r[3 + i] / sm) * (mid - 8), hs = (r[1 + i] / sm) * (mid - 8);
+        if (hf) sg += `<rect x="${x0.toFixed(1)}" y="${(mid - up - hf).toFixed(1)}" width="${Math.max(1, bw - 1.5).toFixed(1)}" height="${hf.toFixed(1)}" fill="${ALC[i]}"><title>${minClk(M, m)} · ${esc(M.al[i].tag)} · ${r[3 + i]} ${W.fresh}</title></rect>`;
+        if (hs) sg += `<rect x="${x0.toFixed(1)}" y="${(mid + dn).toFixed(1)}" width="${Math.max(1, bw - 1.5).toFixed(1)}" height="${hs.toFixed(1)}" fill="${ALC[i]}" fill-opacity=".55" stroke="${ALC[i]}"><title>${minClk(M, m)} · ${esc(M.al[i].tag)} · ${r[1 + i]} ${W.sadL}</title></rect>`;
+        up += hf; dn += hs; });
+      if (m % 5 === 0) sg += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${SH + 11}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`; });
+    const tot = [0, 1].map((i) => [S.reduce((a, r) => a + r[3 + i], 0), S.reduce((a, r) => a + r[1 + i], 0)]);
+    const sadTop = x.sadP.map((v, i) => [i, v]).filter((q) => q[1] && (!mAl || x.pl[q[0]][1] === mAl)).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const sp = x.speed.filter((r) => !mAl || x.pl[r[0]][1] === mAl).slice(0, 40);
+    return `<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}</div>
+      <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300">🛣️ ${W.lanes}</div><div class="text-[11px] text-slate-400 mb-2">${W.lanesD}</div>${lanes}</div>
+      <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300">😢 ${W.sad}</div><div class="text-[11px] text-slate-400">${W.sadD}</div>
+        <div class="flex flex-wrap gap-3 text-[11px] mt-1">${M.al.map((a, i) => `<span style="color:${ALC[i]}"><b>${esc(a.tag)}</b> · ${tot[i][0]} ${W.fresh} · ${tot[i][1]} ${W.sadL}</span>`).join('')}</div>
+        <svg viewBox="0 0 ${SW} ${SH + 14}" class="w-full h-auto">${sg}</svg>
+        ${sadTop.length ? `<div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${W.sadTop}</div><div class="grid sm:grid-cols-3 gap-1 mt-1">${sadTop.map(([p, v]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="truncate" style="color:${alCol(M, x.pl[p][1])}" translate="no">${esc(x.pl[p][0])}</span><b class="tabular-nums">${v}×</b></div>`).join('')}</div>` : ''}</div>
+      <div class="panel rounded-2xl p-2 overflow-x-auto"><div class="font-display text-lg text-gold-300 px-1 mb-1">🏇 ${W.speed}</div><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">${W.players}</th><th class="px-1.5">${W.pair}</th><th class="px-1.5 text-right">${W.spMed}</th><th class="px-1.5 text-right">${W.spMax}</th><th class="px-1.5 text-right">${W.spN}</th></tr></thead>
+        <tbody>${sp.map((r) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap" style="color:${alCol(M, x.pl[r[0]][1])}" translate="no">${esc(x.pl[r[0]][0])}</td><td class="px-1.5 text-slate-300" translate="no">${esc([r[1], r[2]].filter(Boolean).join(' + '))}</td><td class="px-1.5 text-right tabular-nums text-white">${r[3]}</td><td class="px-1.5 text-right tabular-nums text-slate-400">${r[4]}</td><td class="px-1.5 text-right tabular-nums text-slate-400">${r[5]}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  // ---------- 🧭 Marsch-Linien + Abspielen ----------
+  function pbLayer(M, s) {
+    const L = lives(M); let h = '';
+    const own = {}; M.ev.forEach((e) => { if (e[7] && isCap(e[2]) && e[3] && e[1] * 60 <= s) own[e[7]] = e[3]; });
+    BLD.forEach((b) => { const o = own[b.id]; if (o) h += `<circle cx="${b.x}" cy="${b.y - 22}" r="40" fill="${alCol(M, o)}" fill-opacity=".3" stroke="${alCol(M, o)}" stroke-width="5"/>`; });
+    L.forEach((l) => { if (wAll && mAl && l.tag !== mAl) return; const q = lifeAt(l, s); if (!q) return; const [ix, iy] = g2i([q[0], q[1]]); const f = q[2] != null && l.mx ? q[2] / l.mx : 0.5;
+      const sel_ = wPl && l.n === wPl; h += `<circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="${(q[2] === 0 ? 5 : 7 + 12 * Math.sqrt(Math.max(0, f))).toFixed(1)}" fill="${q[2] === 0 ? '#64748b' : ALC[l.t]}" fill-opacity="${q[2] === 0 ? .6 : .85}" stroke="${sel_ ? '#fff' : '#000'}" stroke-width="${sel_ ? 5 : 1.5}"><title>${esc(l.n)} · ${esc(l.c1)}${q[2] != null ? ' · ' + short(q[2]) : ''}</title></circle>`; });
+    return h + `<text x="${MAP_W - 20}" y="60" text-anchor="end" font-size="44" font-weight="800" fill="#fff" stroke="#000" stroke-width="8" paint-order="stroke">${clk(M, s)}</text>`;
+  }
+  function stopPb() { if (pbTimer) { clearInterval(pbTimer); pbTimer = null; } }
+  function startPb(M) {
+    stopPb(); const x = M.x; if (!x) return; const r = wT || [0, x.end]; if (pbT == null || pbT >= r[1]) pbT = r[0];
+    pbTimer = setInterval(() => { const g = rootEl && rootEl.querySelector('[data-aoo-pbl]'); if (!g || mTab !== 'march') { stopPb(); return; }
+      pbT += 10; if (pbT > r[1]) { pbT = r[1]; stopPb(); const b = rootEl.querySelector('[data-aoo-wplay]'); if (b) b.textContent = WX().play; }
+      g.innerHTML = pbLayer(M, pbT); const sl = rootEl.querySelector('[data-aoo-wpbt]'); if (sl) sl.value = pbT; }, 80);
+  }
+  function mMarchHtml(M, W) {
+    const x = M.x; if (!x) return noX(W);
+    const L = lives(M), end = x.end, R = wT || [0, end];
+    const names = [...new Set(L.map((l) => l.n + '|' + l.tag))].map((k) => k.split('|')).sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
+    const mine = wPl ? L.filter((l) => l.n === wPl) : [];
+    const pairs = [...new Set(mine.map((l) => l.c1 + '|' + l.c2))];
+    const pOn = (k) => !wPairs || wPairs.includes(k);
+    const inR = (l) => l.b >= R[0] && l.a <= R[1];
+    let lay = '';
+    if (wAll) {
+      L.forEach((l) => { if ((mAl && l.tag !== mAl) || !inR(l)) return; const pts = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1]).map((q) => g2i([q[1], q[2]])); if (pts.length < 2) return;
+        lay += `<polyline points="${pts.map((p) => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ')}" fill="none" stroke="${ALC[l.t]}" stroke-opacity=".16" stroke-width="5" stroke-linejoin="round"/>`; });
+    } else mine.forEach((l) => {
+      if (!pOn(l.c1 + '|' + l.c2) || !inR(l)) return;
+      const P = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1]); if (P.length < 2) return; const sel_ = wLife === l.i;
+      const I = P.map((q) => g2i([q[1], q[2]]));
+      for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], jump = Math.hypot(b[1] - a[1], b[2] - a[2]) > 35 && b[0] - a[0] <= 3;
+        lay += `<line x1="${I[k - 1][0].toFixed(1)}" y1="${I[k - 1][1].toFixed(1)}" x2="${I[k][0].toFixed(1)}" y2="${I[k][1].toFixed(1)}" stroke="${trCol(a[3] != null && l.mx ? a[3] / l.mx : null)}" stroke-width="${sel_ ? 9 : 6}" stroke-linecap="round" ${jump ? 'stroke-dasharray="10 10"' : ''}/>`; }
+      lay += `<polyline data-aoo-wlife="${l.i}" points="${I.map((p) => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ')}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="26" style="cursor:pointer"/>`;
+      lay += `<circle cx="${I[0][0].toFixed(1)}" cy="${I[0][1].toFixed(1)}" r="9" fill="${ALC[l.t]}" stroke="#fff" stroke-width="3"/>`;
+      l.F.forEach((f) => { if (f[0] < R[0] || f[0] > R[1]) return; const [ix, iy] = g2i([f[2], f[3]]); const tg = x.pl[f[4]];
+        lay += `<text x="${ix.toFixed(1)}" y="${(iy + 9).toFixed(1)}" text-anchor="middle" font-size="26">⚔️<title>${clk(M, f[0])}–${clk(M, f[1])}${tg ? ' · ' + esc(tg[0]) : ''}</title></text>`; });
+      if (l.wiped && l.b <= R[1]) { const e = I[I.length - 1]; lay += `<text x="${e[0].toFixed(1)}" y="${(e[1] + 12).toFixed(1)}" text-anchor="middle" font-size="34">💀</text>`; }
+    });
+    const pb = pbT != null ? `<g data-aoo-pbl>${pbLayer(M, pbT)}</g>` : '<g data-aoo-pbl></g>';
+    const em = Math.ceil(end / 60);
+    const ctl = `<div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-aoo-wall aria-pressed="${wAll}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.allRoutes}</button>${wAll ? teamChips(M, W) : ''}
+        ${wAll ? '' : sel('data-aoo-wpl', [['', W.pick]].concat(names.map(([n, tag]) => [n, `${tag} · ${n}`])), wPl, false, 'max-w-[16rem]')}
+        ${!wAll && pairs.length ? pairs.map((k) => { const [c1, c2] = k.split('|'); return `<button type="button" data-aoo-wpair="${esc(k)}" aria-pressed="${pOn(k)}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold" translate="no">${esc([c1, c2].filter(Boolean).join(' + ') || '?')}</button>`; }).join('') : ''}</div>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ ${W.range}: <b class="tabular-nums text-white">${clk(M, R[0])}–${clk(M, R[1])}</b>
+        <input type="range" min="0" max="${em}" value="${Math.floor(R[0] / 60)}" data-aoo-wt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${em}" value="${Math.ceil(R[1] / 60)}" data-aoo-wt1 class="w-24 accent-amber-400">
+        <button type="button" data-aoo-wplay class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 font-semibold">${pbTimer ? W.pause : W.play}</button>
+        <input type="range" min="${R[0]}" max="${R[1]}" step="2" value="${pbT != null ? pbT : R[0]}" data-aoo-wpbt class="w-40 accent-sky-400"></div>`;
+    // Info zum gewählten Marsch + Liste
+    let info = '';
+    if (!wAll && wPl) {
+      const one = L.find((l) => l.i === wLife);
+      const desc = (l) => { let d = 0, ft = 0; for (let k = 1; k < l.P.length; k++) d += Math.hypot(l.P[k][1] - l.P[k - 1][1], l.P[k][2] - l.P[k - 1][2]); l.F.forEach((f) => { ft += Math.max(2, f[1] - f[0]); });
+        const tr0 = (l.P.find((q) => q[3] != null) || [])[3], tr1 = l.P[l.P.length - 1][3]; return { d: Math.round(d), ft: Math.round(ft), tr0, tr1 }; };
+      if (one) { const d = desc(one); info = `<div class="panel rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+          <div class="col-span-2 sm:col-span-4 font-display text-gold-300" translate="no">🧭 ${esc(one.n)} · ${esc([one.c1, one.c2].filter(Boolean).join(' + '))}</div>
+          <div><span class="text-slate-400">${W.start}–${W.end}</span><div class="text-white tabular-nums">${clk(M, one.a)}–${clk(M, one.b)}</div></div><div><span class="text-slate-400">${W.dur}</span><div class="text-white tabular-nums">${Math.round((one.b - one.a) / 60 * 10) / 10} Min.</div></div>
+          <div><span class="text-slate-400">${W.dist}</span><div class="text-white tabular-nums">${fmt(d.d)} ${W.tiles}</div></div><div><span class="text-slate-400">${W.speedU}</span><div class="text-white tabular-nums">${one.sp || '–'}</div></div>
+          <div><span class="text-slate-400">${W.fightT}</span><div class="text-white tabular-nums">${Math.round(d.ft / 6) / 10} Min. · ${one.F.length} ${W.fights}</div></div><div><span class="text-slate-400">${W.troops}</span><div class="text-white tabular-nums">${d.tr0 != null ? short(d.tr0) : '–'} → ${d.tr1 != null ? short(d.tr1) : '–'}</div></div>
+          <div class="col-span-2"><span class="text-slate-400">Status</span><div class="${one.wiped ? 'text-red-300' : 'text-emerald-300'}">${one.wiped ? W.wiped : W.alive}</div></div></div>`; }
+      const ls = mine.filter((l) => pOn(l.c1 + '|' + l.c2)).sort((a, b) => a.a - b.a);
+      info += `<div class="panel rounded-2xl p-2"><div class="text-[10px] uppercase tracking-wider text-slate-500 px-1">${W.lives} (${ls.length})</div><div class="max-h-64 overflow-y-auto space-y-0.5 mt-1">${ls.map((l) => { const tr0 = (l.P.find((q) => q[3] != null) || [])[3], tr1 = l.P[l.P.length - 1][3];
+        return `<button type="button" data-aoo-wlife="${l.i}" class="w-full grid grid-cols-[6.5rem_1fr_auto] gap-2 text-left text-[11px] rounded px-2 py-1 ${wLife === l.i ? 'bg-gold-500/15 border border-gold-500/50' : 'bg-ink-950/60 hover:bg-ink-800'}"><span class="tabular-nums text-slate-400">${clk(M, l.a)}–${clk(M, l.b)}</span><span class="truncate" translate="no">${esc([l.c1, l.c2].filter(Boolean).join(' + '))}</span><span class="tabular-nums ${l.wiped ? 'text-red-300' : 'text-slate-300'}">${tr0 != null ? short(tr0) : '–'} → ${tr1 != null ? short(tr1) : '–'}${l.wiped ? ' 💀' : ''} · ⚔️${l.F.length}</span></button>`; }).join('')}</div></div>`;
+    }
+    return `${ctl}<div class="panel rounded-2xl p-1.5 overflow-hidden">${wMapSvg(lay + pb)}</div><div class="text-[10px] text-slate-500">${W.legend} · ${W.pbInfo}</div>${info}`;
+  }
+
+  // ---------- 🧱 Filling: wer kam womit dazu ----------
+  function mFillHtml(M, W) {
+    const q = mQ.trim().toLowerCase(), B = (M.bev || []).filter((r) => (!mAl || r[6] === mAl) && (!q || String(r[5]).toLowerCase().includes(q)));
+    if (!B.length) return `${teamChips(M, W)}<div class="panel rounded-2xl p-4 text-sm text-slate-400">${W.none}</div>`;
+    const S = {}; B.forEach((r) => { const o = (S[r[5]] = S[r[5]] || { n: r[5], tag: r[6], c: 0, tr: 0, p: {} }); o.c++; o.tr += r[8] || 0; if (r[7]) o.p[r[7]] = (o.p[r[7]] || 0) + 1; });
+    const top = Object.values(S).sort((a, b) => b.c - a.c);
+    const G = {}; B.forEach((r) => { const k = r[0] + '|' + r[1]; (G[k] = G[k] || { t: r[0], b: r[1], bid: r[2], L: [] }).L.push(r); });
+    const groups = Object.values(G).sort((a, b) => String(a.t).localeCompare(String(b.t)));
+    return `<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}<input data-aoo-mq value="${esc(mQ)}" placeholder="${MX().search}" class="flex-1 min-w-[9rem] rounded-lg bg-ink-950 border border-ink-700 px-3 py-1.5 text-sm"></div>
+      <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300">🧱 ${W.fillSum}</div><div class="text-[11px] text-slate-400 mb-2">${W.fillD}</div><div class="grid sm:grid-cols-2 gap-1">${top.slice(0, 40).map((o) => { const tp = Object.entries(o.p).sort((a, b) => b[1] - a[1])[0];
+        return `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="truncate"><b style="color:${alCol(M, o.tag)}" translate="no">${esc(o.n)}</b> <span class="text-slate-400" translate="no">${tp ? esc(tp[0]) : ''}</span></span><span class="tabular-nums text-slate-300">${o.c} ${W.fills} · Ø ${short(o.tr / o.c)}</span></div>`; }).join('')}</div></div>
+      <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏛️ ${W.fillT}</div><div class="space-y-2 max-h-[70vh] overflow-y-auto">${groups.map((g) => { const b = g.bid && bById(g.bid);
+        return `<div class="rounded-xl bg-ink-950/60 p-2"><div class="flex justify-between text-[11px]"><b class="text-slate-100">${b ? esc(bName(b, T())) : esc(g.b || '')}</b><span class="tabular-nums text-slate-400">${esc(String(g.t).slice(0, 5))}</span></div>
+          <div class="mt-1 space-y-0.5">${g.L.map((r) => `<div class="grid grid-cols-[3rem_1fr_auto] gap-2 text-[11px]"><span class="tabular-nums text-slate-500">+${r[4]}s</span><span class="truncate"><b style="color:${alCol(M, r[6])}" translate="no">${esc(r[5])}</b> <span class="text-slate-400" translate="no">${esc(r[7] || '')}</span></span><span class="tabular-nums text-slate-300">${short(r[8])}</span></div>`).join('')}</div></div>`; }).join('')}</div></div>`;
+  }
+
+  // =====================================================================
   //  Seite
   // =====================================================================
   function render() {
     if (!rootEl) return;
     const t = T();
     const btn = (k, l) => `<button type="button" data-aoo-sub="${k}" aria-pressed="${sub === k}" class="seg-btn rounded-lg px-3 sm:px-4 py-2 text-sm font-semibold transition whitespace-nowrap">${l}</button>`;
+    const W = WX(), area = sub === 'matches' ? 'watched' : 'own';
+    const acard = (k, ic, ti, de) => `<button type="button" data-aoo-area="${k}" aria-pressed="${area === k}" class="text-left rounded-2xl px-4 py-3 border transition ${area === k ? 'border-gold-300 shadow-lg shadow-gold-500/20' : 'bg-ink-950/60 border-ink-700 hover:border-gold-500/60'}" ${area === k ? 'style="background:linear-gradient(135deg,#f5c542,#c8941c)"' : ''}>
+        <div class="flex items-center gap-3"><span class="text-3xl">${ic}</span><div class="min-w-0"><div class="font-display text-xl ${area === k ? 'text-ink-950' : 'text-gold-200'}">${ti}</div><div class="text-[11px] ${area === k ? 'text-ink-900' : 'text-slate-400'}">${de}</div></div></div></button>`;
     const body = sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
         <h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>
         <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
-        <div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('profile', t.tProfile)}${btn('map', t.tMap)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('matches', t.tMatches)}${btn('games', t.tGames)}</div>
       </div>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('own', '🛡️', W.aOwn, W.aOwnD)}${acard('watched', '👀', W.aW, W.aWD)}</div>
+      ${area === 'own' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('profile', t.tProfile)}${btn('map', t.tMap)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
       ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>` : ''}
-      <div class="space-y-4">${body}</div>`;
+      <div class="space-y-4 mt-3">${body}</div>`;
     paintSave();
   }
 
@@ -1962,7 +2196,7 @@
     el.addEventListener('pointerup', endDrag); el.addEventListener('pointercancel', endDrag);
     el.addEventListener('click', (e) => {
       const s = e.target.closest('[data-aoo-sub]');
-      if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
+      if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (sub !== 'matches') LS.set('aoo_osub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
       if (e.target.closest('[data-aoo-reload]')) { const f = el.querySelector('[data-aoo-frame]'); if (f) { f.src = 'about:blank'; setTimeout(() => { f.src = planSrc(); }, 50); } loadPlan(true); return; }
       const sl = e.target.closest('[data-aoo-slide]');
       if (sl) { slideNo = Math.max(1, slideNo + Number(sl.dataset.aooSlide)); const f = el.querySelector('[data-aoo-frame]'); if (f) f.src = planSrc(); const n = el.querySelector('[data-aoo-slideno]'); if (n) n.textContent = slideNo; return; }
@@ -2012,9 +2246,15 @@
       const ml = e.target.closest('[data-aoo-mlay]'); if (ml) { mLay[ml.dataset.aooMlay] = !mLay[ml.dataset.aooMlay]; render(); return; }
       const mr = e.target.closest('[data-aoo-mroute]'); if (mr) { mRoute = mr.dataset.aooMroute; mTab = 'map'; mT = [0, 60]; render(); return; }
       const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
-      const ms = e.target.closest('[data-aoo-msel]'); if (ms) { selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
+      const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
-      const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { mTab = mt.dataset.aooMtab; render(); return; }
+      const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
+      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; if (k === 'watched') sub = 'matches'; else { sub = LS.get('aoo_osub', 'plan'); if (sub === 'matches' || !['plan', 'players', 'troops', 'profile', 'map', 'fill', 'stats', 'games'].includes(sub)) sub = 'plan'; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); } stopPb(); LS.set('aoo_sub', sub); render(); return; }
+      if (e.target.closest('[data-aoo-wall]')) { wAll = !wAll; render(); return; }
+      const wpa = e.target.closest('[data-aoo-wpair]'); if (wpa) { const M = mList && mList.find((m) => m.id === selM); const all = M ? [...new Set(lives(M).filter((l) => l.n === wPl).map((l) => l.c1 + '|' + l.c2))] : []; let S_ = wPairs ? wPairs.slice() : all.slice(); const k = wpa.dataset.aooWpair, i = S_.indexOf(k); if (i >= 0) S_.splice(i, 1); else S_.push(k); wPairs = S_.length === all.length ? null : S_; render(); return; }
+      const wl = e.target.closest('[data-aoo-wlife]'); if (wl) { const i = +wl.dataset.aooWlife; wLife = wLife === i ? -1 : i; render(); return; }
+      if (e.target.closest('[data-aoo-wplay]')) { const M = mList && mList.find((m) => m.id === selM); if (!M) return; if (pbTimer) { stopPb(); render(); } else { if (pbT == null) pbT = (wT || [0])[0]; render(); startPb(M); const b = rootEl.querySelector('[data-aoo-wplay]'); if (b) b.textContent = WX().pause; } return; }
+      const wms = e.target.closest('[data-aoo-wms]'); if (wms) { wMs = +wms.dataset.aooWms; render(); return; }
       const mso = e.target.closest('[data-aoo-msort]'); if (mso) { mSort = mso.dataset.aooMsort; render(); return; }
       const mal = e.target.closest('[data-aoo-mal]'); if (mal) { mAl = mal.dataset.aooMal; render(); return; }
       const mpl = e.target.closest('[data-aoo-mpl]'); if (mpl) { mPl = mPl === mpl.dataset.aooMpl ? '' : mpl.dataset.aooMpl; render(); return; }
@@ -2067,6 +2307,8 @@
       if (x.matches('[data-aoo-side]') && isLead && st) { st.side = x.value; changed(); repaintMap(); return; }
       if (x.matches('[data-aoo-mup]') && x.files && x.files[0]) { uploadMatch(x.files[0]); return; }
       if (x.matches('[data-aoo-rpup]') && x.files && x.files.length) { uploadReplay(x.files); return; }
+      if (x.matches('[data-aoo-wpl]')) { wPl = x.value; wPairs = null; wLife = -1; render(); return; }
+      if (x.matches('[data-aoo-wt0],[data-aoo-wt1]')) { const M = mList && mList.find((m) => m.id === selM); const end = M && M.x ? M.x.end : 3600; const r = wT || [0, end]; const v = +x.value * 60; wT = x.matches('[data-aoo-wt0]') ? [Math.min(v, r[1]), r[1]] : [r[0], Math.max(r[0], Math.min(end, v))]; if (pbT != null) pbT = Math.max(wT[0], Math.min(wT[1], pbT)); render(); return; }
       if (x.matches('[data-aoo-mroutesel]')) { mRoute = x.value; if (mRoute) mT = [0, 60]; render(); return; }
       if (x.matches('[data-aoo-mt0],[data-aoo-mt1]')) { const v = +x.value; if (x.matches('[data-aoo-mt0]')) mT = [Math.min(v, mT[1]), mT[1]]; else mT = [mT[0], Math.max(v, mT[0])]; render(); return; }
       if (x.matches('[data-aoo-prof]')) { profP = x.value; LS.set('aoo_prof', profP); render(); return; }
@@ -2104,6 +2346,8 @@
     el.addEventListener('drop', async (e) => { const z = dz(e); if (!z) return; e.preventDefault(); z.classList.remove('border-gold-400', 'bg-gold-500/10'); if (mUp && mUp.st) return;
       const fs = await dropFiles(e.dataTransfer); if (fs.length === 1 && /\.xlsx$/i.test(fs[0].name)) uploadMatch(fs[0]); else uploadReplay(fs); });
     el.addEventListener('input', (e) => {
+      const pbs = e.target.closest('[data-aoo-wpbt]');
+      if (pbs) { const M = mList && mList.find((m) => m.id === selM); if (!M) return; stopPb(); pbT = +pbs.value; const g = el.querySelector('[data-aoo-pbl]'); if (g) g.innerHTML = pbLayer(M, pbT); const b = el.querySelector('[data-aoo-wplay]'); if (b) b.textContent = WX().play; return; }
       const tr = e.target.closest('[data-aoo-tfrom],[data-aoo-tto]');
       if (tr) { stopPlay(); const v = Number(tr.value); if (tr.matches('[data-aoo-tfrom]')) tFrom = Math.min(v, tTo); else tTo = Math.max(v, tFrom); paintTime(); return; }
       const mq = e.target.closest('[data-aoo-mq]');

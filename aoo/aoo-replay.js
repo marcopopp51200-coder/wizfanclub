@@ -120,6 +120,9 @@
     const P = new Map(), score = new Map(), events = [];
     const objs = new Map(), m1023 = new Map(), p398 = new Map(), c1016 = [], c1083 = [], c1158 = [], reports = [], other = { 3606: [], 7022: [], 7533: [], 3115: [] };
     const marches = new Map(); const alInfo = new Map();
+    // Wege & Truppen je Marsch-Objekt (für Linien, Mitte-Analyse)
+    const TS = new Map(), ORD = new Map(), HER = new Map(), SPD = new Map(), EF = [];
+    const smp = (oid, ts, pos, tr, mx) => { if (oid == null || !isObj(pos)) return; const x = get(pos, '1'), y = get(pos, '2'); if (typeof x !== 'number' || typeof y !== 'number') return; let L = TS.get(oid); if (!L) { L = []; TS.set(oid, L); } L.push([ts, x, y, tr == null ? null : tr, mx == null ? null : mx]); };
     let fi = 0;
     for (const f of files) {
       fi++; say(`Datei ${fi}/${files.length} wird entschlüsselt …`); await tick();
@@ -148,14 +151,17 @@
           try { const q = pb(p[1][2]); const key = U8R.decode(q.find((x) => x[0] === 1)[2]); const kv = q.filter((x) => x[0] === 4).map((x) => U8R.decode(x[2])); const dd = new Map(); for (let i = 0; i + 1 < kv.length; i += 2) dd.set(kv[i], kv[i + 1]); events.push([ts, key, dd]); } catch (er) { /* skip */ }
         }
         // --- Teil 2: generisch entschlüsselte Nachrichten
-        if (![1016, 1083, 1158, 7019, 1023, 1024, 1026, 1036, 398, 3606, 7022, 7533, 3115].includes(ty)) continue;
+        if (![1016, 1083, 1158, 7019, 1023, 1024, 1026, 1036, 398, 3606, 7022, 7533, 3115, 1082, 1098].includes(ty)) continue;
         const dd = todict(g(b, 0)); if (falsy(dd)) continue;
         let x = get(dd, '2'); const body = x; if (!isObj(x)) x = { _: x };
-        if (ty === 1016) { const pp = or(get(x, '3'), {}); c1016.push([ts, get(x, '1'), get(x, '2'), get(pp, '1'), get(pp, '2'), get(x, '8')]); }
+        if (ty === 1082) { const t7 = or(get(x, '7'), {}), q = or(get(t7, '2'), {}); smp(get(x, '1'), ts, get(x, '4'), get(q, '2'), get(q, '3')); continue; }
+        if (ty === 1098) { smp(get(x, '1'), ts, get(x, '6'), null, null); const f4 = get(x, '4'); if (isObj(f4) && get(x, '1') !== get(x, '2')) EF.push([ts, get(x, '1'), get(x, '2'), get(f4, '1')]); continue; }
+        if (ty === 1016) { const pp = or(get(x, '3'), {}); c1016.push([ts, get(x, '1'), get(x, '2'), get(pp, '1'), get(pp, '2'), get(x, '8'), get(x, '4') || 0, get(x, '5') || 0]); smp(get(x, '1'), ts, get(x, '9'), null, null); smp(get(x, '2'), ts, get(x, '3'), null, null); }
         else if (ty === 1083) {
           const o = or(get(x, '1'), {}), r = or(get(o, '2'), {}); let path = get(r, '3'); path = Array.isArray(path) ? path : path ? [path] : [];
           const st = or(get(r, '2'), {}), tgt = path.length ? path[path.length - 1] : {}; const r7 = get(r, '7');
           c1083.push([ts, get(o, '1'), get(st, '1'), get(st, '2'), isObj(tgt) ? get(tgt, '1') : null, isObj(tgt) ? get(tgt, '2') : null, get(o, '5'), isObj(r7) ? get(r7, '1') : null]);
+          { const oid = get(o, '1'), spd = get(r, '4'), ms = get(r, '5'); if (oid != null && isObj(st) && path.length) { let L = ORD.get(oid); if (!L) { L = []; ORD.set(oid, L); } L.push([ts, typeof ms === 'number' && ms > 1e12 ? ms : ts, get(st, '1'), get(st, '2'), path.filter(isObj).map((w) => [get(w, '1'), get(w, '2')]), typeof spd === 'number' ? spd : 0]); if (typeof spd === 'number') SPD.set(oid, Math.max(SPD.get(oid) || 0, spd)); } }
         } else if (ty === 1158) c1158.push([ts, get(x, '1'), get(x, '2'), get(x, '4')]);
         else if (ty === 7019) { try { for (const r of JSON.parse(String(x['2']).replace(/([{,]\s*)"(\d+)"(\s*:)/g, '$1"#$2"$3'))) reports.push(r); } catch (er) { /* skip */ } }
         else if (ty === 398) { const q = or(get(x, '2'), {}); p398.set(get(q, '1'), q); }
@@ -167,6 +173,7 @@
             if (!objs.has(oid)) objs.set(oid, { kind: ty, typ: get(h, '2'), x: get(pos, '1'), y: get(pos, '2'), al: get(h, '6'), owner: get(o, '2'), stype: ty === 1026 ? get(o, '2') : null });
             const a7 = get(h, '7'); if (isObj(a7) && typeof get(a7, '2') === 'string' && !alInfo.has(get(a7, '1'))) alInfo.set(get(a7, '1'), { name: get(a7, '2'), tag: get(a7, '3') });
             if (ty === 1023 && isObj(get(o, '11'))) m1023.set(oid, o['11']);
+            if (ty === 1023) { const t8 = get(o, '8'); if (isObj(t8)) { const q = or(get(t8, '14'), {}); smp(oid, ts, pos, get(q, '2'), get(q, '3')); const hs = asList(get(t8, '4')).filter(isObj); if (hs.length && !HER.has(oid)) HER.set(oid, hs.map((z) => hero(get(z, '1')))); } else smp(oid, ts, pos, null, null); }
           }
         }
         // Märsche mit Truppenverlauf (wie Python full.py)
@@ -195,7 +202,41 @@
     if (t0 === null || !nMsg) throw new Error('Die Dateien enthalten keine lesbaren Replay-Daten. Ist das wirklich ein Ordner aus save\\abrecords?');
     if (!P.size || !score.size) throw new Error('Das ist kein vollständiges Ark-of-Osiris-Replay: Spieler- oder Punktedaten fehlen. Bitte ALLE Dateien des Match-Ordners auswählen.');
     say('Tabellen werden erstellt …'); await tick();
-    return build({ t0, tLast, P, score, events, objs, m1023, p398, c1016, c1083, c1158, reports, other, marches, alInfo, folder });
+    const out = build({ t0, tLast, P, score, events, objs, m1023, p398, c1016, c1083, c1158, reports, other, marches, alInfo, folder });
+    try { out.trk = tracks({ t0, P, objs, TS, ORD, HER, SPD, EF, c1016, alInfo, other }); } catch (e) { out.trk = null; }
+    return out;
+  }
+  // Wege je Marsch: Punkte aus Zustands-, Kampf- und Skill-Nachrichten + Marschbefehle (Wegpunkte mit Geschwindigkeit)
+  function tracks(S) {
+    const { t0, P, objs, TS, ORD, HER, SPD, c1016 } = S;
+    const AL = new Map(); for (const [, x] of S.other[3115]) { const a5 = get(x, '5'); for (const a of asList(isObj(a5) ? get(a5, '1') : null)) if (isObj(a) && get(a, '2') != null && !AL.has(a['2'])) AL.set(a['2'], py(get(a, '3'))); }
+    for (const [id, a] of S.alInfo) if (!AL.has(id)) AL.set(id, a.tag);
+    const sc = (ts) => Math.round((ts - t0) / 100) / 10, r1 = (v) => Math.round(v * 10) / 10;
+    const U = [];
+    for (const [oid, o] of objs) {
+      if (o.kind !== 1023 || !P.has(o.owner)) continue;
+      const pl = P.get(o.owner), L = (TS.get(oid) || []).slice();
+      // Marschbefehle: Wegpunkte mit Ankunftszeit (Strecke / Geschwindigkeit), abgeschnitten beim nächsten Befehl
+      const ords = (ORD.get(oid) || []).slice().sort((a, b) => a[0] - b[0]);
+      ords.forEach((od, i) => {
+        const [ts, ms, sx, sy, path, spd] = od, nxt = i + 1 < ords.length ? ords[i + 1][0] : Infinity;
+        if (typeof sx !== 'number' || !(spd > 0)) return;
+        let t = Math.max(ts, ms), px = sx, py_ = sy;
+        for (const [wx, wy] of path) { if (typeof wx !== 'number') continue; t += (Math.hypot(wx - px, wy - py_) / spd) * 1000; if (t >= nxt) { const f = 1 - (t - nxt) / ((Math.hypot(wx - px, wy - py_) / spd) * 1000 || 1); L.push([nxt, px + (wx - px) * f, py_ + (wy - py_) * f, null, null, 1]); break; } L.push([t, wx, wy, null, null, 1]); px = wx; py_ = wy; }
+      });
+      if (!L.length) continue;
+      L.sort((a, b) => a[0] - b[0]);
+      // ausdünnen: höchstens 1 Punkt pro 0,5 s, Truppen übernehmen
+      const p = []; let tr = null, mx = 0, last = null;
+      for (const q of L) { if (q[3] != null) { tr = q[3]; if (q[4]) mx = Math.max(mx, q[4]); }
+        const s = sc(q[0]); if (last && s - last[0] < 0.5 && Math.hypot(q[1] - last[1], q[2] - last[2]) < 1.5) { if (q[3] != null) last[3] = tr; continue; }
+        last = [s, r1(q[1]), r1(q[2]), tr]; p.push(last); }
+      const h = HER.get(oid) || [];
+      U.push({ o: oid, n: pl.name || String(o.owner), tag: AL.get(pl.al) || '', c1: h[0] || '', c2: h[1] || '', sp: r1(SPD.get(oid) || 0), mx, p });
+    }
+    const H = c1016.map(([ts, a, b, x, y, , d4, d5]) => [sc(ts), a, b, r1(x || 0), r1(y || 0), d4 || 0, d5 || 0]);
+    const E = S.EF.map(([ts, a, b, k]) => [sc(ts), a, b, k]);
+    return { v: 1, c0: tstr(t0), u: U, h: H, e: E };
   }
   function build(S) {
     const { t0, tLast, P, score, events, objs, m1023, p398, c1016, c1083, c1158, reports, other, marches, folder } = S;
