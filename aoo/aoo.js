@@ -1660,21 +1660,57 @@
   // =====================================================================
   //  ⚔️ Matches: Lolis Berichte + Replay-Auswertungen (aoo-matches.json) + Aufnahmen
   // =====================================================================
+  let mLay = { bld: true, ff: true, bf: false, st: false, city: false }, mT = [0, 60], mRoute = '';
+  const mTmax = (M) => { let mx = 1; ['ff', 'bf'].forEach((k) => Object.values(M[k] || {}).forEach((L) => L.forEach((r) => { if (r[2] > mx) mx = r[2]; }))); return mx + 1; };
   let mList = null, mErr = false, mLoading = false, selM = '', mTab = 'over', mSort = 'pts', mAl = '', mPl = '', mQ = '';
+  let mDb = [], mNoTable = false, mUp = null, EQN = null;
   function loadMatches() {
     if (mLoading) return; mLoading = true; mErr = false;
-    fetch(MATCH_URL + '?v=' + Date.now()).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then((d) => { mList = (d && d.matches) || []; }).catch(() => { mErr = true; mList = []; })
-      .finally(() => { mLoading = false; if (sub === 'matches') render(); });
+    const a = fetch(MATCH_URL + '?v=' + Date.now()).then((r) => (r.ok ? r.json() : { matches: [] })).then((d) => (d && d.matches) || []).catch(() => []);
+    const b = (async () => { const sb = db(); if (!sb) return []; try { const r = await sb.from('aoo_matches').select('id,kind,title,data,created_by,created_at').order('created_at', { ascending: false }); if (r.error) { if (/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '')) mNoTable = true; return []; } return r.data || []; } catch (e) { return []; } })();
+    Promise.all([a, b]).then(([st0, rows]) => {
+      mDb = rows; const L = rows.map((r) => Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched', dbBy: r.created_by }));
+      st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m)); });
+      mList = L;
+    }).catch(() => { mErr = true; mList = []; }).finally(() => { mLoading = false; if (sub === 'matches') render(); });
+    if (!EQN) fetch('/equipment.json').then((r) => r.json()).then((d) => { EQN = {}; (d.equipment || []).forEach((e) => { EQN[e.name_de] = e.name_en; EQN[e.name_en] = e.name_en; }); if (sub === 'matches') render(); }).catch(() => { EQN = {}; });
+  }
+  const gearSlug = (n) => { const en = (EQN && EQN[n]) || n; return String(en || '').toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
+  const gearDia = (n) => `<div class="aoo-dia" title="${esc(n)}"><img src="/icons/gear/${esc(gearSlug(n))}.webp" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','_purple.webp')}else{this.replaceWith(document.createTextNode('•'))}"></div>`;
+  // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
+  const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  async function uploadMatch(file) {
+    const X = MX();
+    mUp = { st: X.upRead }; render();
+    try {
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+      await loadScript('/aoo/aoo-import.js');
+      const buf = await file.arrayBuffer();
+      mUp = { st: X.upCalc }; render(); await new Promise((r) => setTimeout(r, 30));
+      const wb = window.XLSX.read(buf, { type: 'array', dense: true });
+      const get = (n) => (wb.Sheets[n] ? window.XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) : null);
+      const M = window.AooImport.convert(get);
+      if (!M.al || M.al.length < 2 || !M.pl.length) throw new Error(X.upBad);
+      M.kind = 'watched';
+      const sb = db(); if (!sb) throw new Error(X.upLogin);
+      mUp = { st: X.upSave }; render();
+      const r = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data: M });
+      if (r.error) throw new Error(/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '') ? X.upNoTable : r.error.message);
+      mUp = { ok: X.upOk(M.al.map((a) => a.tag).join(' vs ')) }; mList = null; selM = M.id; loadMatches();
+    } catch (e) { mUp = { err: (e && e.message) || String(e) }; render(); }
   }
   const MX = () => lang() === 'de' ? {
-    title: 'Matches', info: 'Match antippen, dann kommen alle Daten. Lolis Match kommt aus ihren Kampfberichten, die anderen aus den Replay-Dateien (abrecords).',
+    title: 'Matches', info: 'Match antippen, dann kommen alle Daten.', ownM: 'Eigene Matches', ownInfo: 'Aus den Kampfberichten unserer Spieler – kommt später automatisch über die App.', watched: 'Angeschaute Matches', watchedInfo: 'Aus Replay-Daten (abrecords), selbst hochgeladen.',
+    up: '📤 Match hochladen (Excel)', upInfo: 'Excel aus den Replay-Daten wählen (Deutsch oder Englisch). Wird im Browser umgerechnet und für alle gespeichert.', upRead: 'Lese Datei …', upCalc: 'Rechne um … (große Dateien brauchen 10–30 Sek.)', upSave: 'Speichere …', upOk: (n) => `Gespeichert: ${n}`, upBad: 'Das sieht nicht nach einer AoO-Replay-Excel aus.', upLogin: 'Bitte einloggen.', upNoTable: 'Die Tabelle aoo_matches fehlt noch in Supabase – bitte das SQL ausführen.', upPc: 'Am PC hochladen – die Datei ist groß.', del: 'löschen', delQ: 'Dieses Match für alle löschen?',
+    layers: 'Ebenen', lBld: 'Gebäude', lFF: 'Feldkämpfe', lBF: 'Gebäudekämpfe', lSt: 'Marsch-Startpunkte / TP', lCity: 'Städte (Ende)', lRt: 'Weg', pickPl: 'Spieler für Weg & Startpunkte …', toMap: '🗺️ Weg auf der Karte', joins: 'Wer kam dazu (Kampf-Ereignisse)', pairsEq: 'Ausrüstung je Paar',
     loli: 'Aus Lolis Kampfberichten', replay: 'Aus Replay-Daten', rec: 'Aufnahme (abrecords)', open: 'öffnen', back: '← alle Matches', win: 'Sieg', lose: 'Niederlage',
     tOver: 'Überblick', tPl: 'Spieler', tMap: 'Karte & Ereignisse', tCmd: 'Kommandanten', tRep: 'Berichte', score: 'Punkte', players: 'Spieler', kw: 'Kampfwert', top: 'oben (Iset)', bot: 'unten (Seth)',
     chart: 'Punkteverlauf', mvp: 'Bestwerte', troops: 'Truppenarten (Märsche)', pairs: 'Häufigste Kommandanten-Paare', skills: 'Map-Skills', pts: 'Spielerpunkte', kp: 'Kill-Punkte', enSev: 'Gegner schwer verw.', ownSev: 'Eigene schwer verw.', heal: 'Heilung', fights: 'Kämpfe', marches: 'Märsche', loss: 'Truppenverlust', power: 'Machtverlust',
     all: 'Alle', search: 'Spieler suchen …', formation: 'Formation', heroes: 'Kommandanten', gear: 'Ausrüstung', insc: 'Rüstungswerte', used: 'Genutzte Paare', mList: 'Märsche', rList: 'Kampfberichte', none: 'Keine Einträge.',
     events: 'Ereignisse', caps: 'Gebäude erobert / übernommen', bld: 'Gebäude', own: 'gehört', time: 'Zeit', vs: 'gegen', start: 'Start', end: 'Ende', min: 'Min.', lead: 'Führung', gap: 'Abstand', note: 'Kampfwert = vermutlich getötete/verwundete Gegner (Bedeutung nicht bestätigt). Kampfberichte gibt es im Replay nur für Kämpfe an Gebäuden.' } : {
-    title: 'Matches', info: 'Tap a match to see all data. Loli’s match comes from her battle reports, the others from the replay files (abrecords).',
+    title: 'Matches', info: 'Tap a match to see all data.', ownM: 'Own matches', ownInfo: 'From our players’ battle reports – will come automatically via the app later.', watched: 'Watched matches', watchedInfo: 'From replay data (abrecords), uploaded by you.',
+    up: '📤 Upload match (Excel)', upInfo: 'Choose the Excel from the replay data (German or English). It is converted in the browser and saved for everyone.', upRead: 'Reading file …', upCalc: 'Converting … (big files take 10–30 s)', upSave: 'Saving …', upOk: (n) => `Saved: ${n}`, upBad: 'This does not look like an AoO replay Excel.', upLogin: 'Please log in.', upNoTable: 'The table aoo_matches is still missing in Supabase – please run the SQL.', upPc: 'Upload on a PC – the file is big.', del: 'delete', delQ: 'Delete this match for everyone?',
+    layers: 'Layers', lBld: 'Buildings', lFF: 'Field fights', lBF: 'Building fights', lSt: 'March start points / TP', lCity: 'Cities (end)', lRt: 'Route', pickPl: 'Player for route & start points …', toMap: '🗺️ Route on the map', joins: 'Who joined (battle events)', pairsEq: 'Equipment per pair',
     loli: 'From Loli’s battle reports', replay: 'From replay data', rec: 'Recording (abrecords)', open: 'open', back: '← all matches', win: 'Win', lose: 'Loss',
     tOver: 'Overview', tPl: 'Players', tMap: 'Map & events', tCmd: 'Commanders', tRep: 'Reports', score: 'Score', players: 'Players', kw: 'Combat value', top: 'top (Iset)', bot: 'bottom (Seth)',
     chart: 'Score over time', mvp: 'Best values', troops: 'Troop types (marches)', pairs: 'Most used commander pairs', skills: 'Map skills', pts: 'Player points', kp: 'Kill points', enSev: 'Enemy sev. wounded', ownSev: 'Own sev. wounded', heal: 'Healing', fights: 'Fights', marches: 'Marches', loss: 'Troop loss', power: 'Power loss',
@@ -1683,6 +1719,11 @@
   const EVT = { 'Phase 1 Start': ['🏁', 'Phase 1 start'], 'Phase 2 Start': ['🏁', 'Phase 2 start'], 'Gebäude zuerst angegriffen (First Blood)': ['🩸', 'First blood on building'], 'Gebäude erobert': ['🏳️', 'Building captured'], 'Gebäude übernommen (vom Gegner)': ['🔄', 'Building taken from enemy'],
     'Boss-Meldung': ['🐺', 'Boss message'], 'Flaggen erscheinen bald': ['🚩', 'Flags appear soon'], 'Flaggen erschienen': ['🚩', 'Flags appeared'], 'Rune aufgenommen': ['🔷', 'Rune picked up'], 'Rune abgegeben': ['🔷', 'Rune delivered'] };
   const ALC = ['#60a5fa', '#f87171'];
+  const EVR = [[/first blood|zuerst angegriffen/i, '🩸', 'Gebäude zuerst angegriffen', 'Building first attacked'], [/übernommen|taken/i, '🔄', 'Gebäude übernommen', 'Building taken from enemy'], [/erobert|captured/i, '🏳️', 'Gebäude erobert', 'Building captured'],
+    [/phase 1/i, '🏁', 'Phase 1 Start', 'Phase 1 start'], [/phase 2/i, '🏁', 'Phase 2 Start', 'Phase 2 start'], [/boss/i, '🐺', 'Boss-Meldung', 'Boss message'], [/flag.*(soon|bald)/i, '🚩', 'Flaggen erscheinen bald', 'Flags appear soon'], [/flag/i, '🚩', 'Flaggen erschienen', 'Flags appeared'],
+    [/rune.*(aufgenommen|picked)/i, '🔷', 'Rune aufgenommen', 'Rune picked up'], [/rune/i, '🔷', 'Rune abgegeben', 'Rune delivered']];
+  const evInfo = (s) => { const r = EVR.find((x) => x[0].test(String(s || ''))); return r ? [r[1], lang() === 'de' ? r[2] : r[3]] : ['•', String(s || '')]; };
+  const isCap = (s) => /erobert|übernommen|captured|taken/i.test(String(s || ''));
   const alCol = (M, tag) => ALC[Math.max(0, M.al.findIndex((a) => a.tag === tag))] || '#94a3b8';
   function matchesHtml(t) {
     if (!mList && !mErr) loadMatches();
@@ -1692,12 +1733,22 @@
     if (selM && mList) { const M = mList.find((m) => m.id === selM); if (M) return mDash(M, t, X); }
     const card = (attr, icon, title, sub, right) => `<button type="button" ${attr} class="w-full text-left rounded-2xl panel p-3 sm:p-4 hover:border-gold-500/60 border border-ink-700 transition">
       <div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="font-display text-lg text-gold-300">${icon} ${title}</div><div class="text-[11px] text-slate-400">${sub}</div></div><div class="text-right">${right}</div></div></button>`;
-    const m0 = stats && stats[0];
-    const rp = (mList || []).map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${esc(a.tag)}</span>`).join(' vs '), `${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${X.replay}`,
-      `<div class="font-display text-xl tabular-nums">${M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${fmt(a.score)}</span>`).join(' <span class="text-slate-500">:</span> ')}</div><div class="text-[11px] text-slate-400">🏆 ${esc((M.al.find((a) => /Sieg|win/i.test(a.res)) || {}).tag || '–')}</div>`)).join('');
+    const m0 = stats && stats[0], A = window.RokAuth, me = A && A.myId ? A.myId() : null;
+    const rp = (mList || []).filter((M) => M.kind !== 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${esc(a.tag)}</span>`).join(' vs '), `${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${X.replay}`,
+      `<div class="font-display text-xl tabular-nums">${M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${fmt(a.score)}</span>`).join(' <span class="text-slate-500">:</span> ')}</div><div class="text-[11px] text-slate-400">🏆 ${esc((M.al.find((a) => a.win || /Sieg|win|victory/i.test(a.res)) || {}).tag || '–')}</div>`)).join('');
     const gm = (games || []).map((g) => card('data-aoo-gosub="games"', '🎬', (g.alliances || []).map((a) => esc(a.tag)).join(' vs '), `${new Date(g.start).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' })} · ${X.rec}`, `<span class="text-xs text-slate-400">${X.open} →</span>`)).join('');
+    const ownDb = (mList || []).filter((M) => M.kind === 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', esc(M.title), esc(M.date), '')).join('');
+    const sec = (ic, tt, inf) => `<div class="pt-2"><div class="font-display text-lg text-gold-300">${ic} ${tt}</div><div class="text-[11px] text-slate-400">${inf}</div></div>`;
+    const upBox = `<div class="panel rounded-2xl p-3 border border-dashed border-gold-500/40">
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-500/90 hover:bg-gold-400 text-ink-950 text-sm font-semibold cursor-pointer">${X.up}<input type="file" accept=".xlsx" data-aoo-mup class="hidden"></label>
+        <div class="mt-1 text-[11px] text-slate-400">${X.upInfo} ${X.upPc}</div>
+        ${mNoTable ? `<div class="mt-1 text-[11px] text-amber-300">${X.upNoTable}</div>` : ''}
+        ${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}</div>`;
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">⚔️ ${X.title}</div><div class="text-[11px] text-slate-400">${X.info}</div></div>
-      ${m0 ? card('data-aoo-gosub="stats"', '🤖', esc(m0.title), `${esc(m0.start)} · ${X.loli}`, `<span class="text-xs text-slate-400">${X.open} →</span>`) : ''}
+      ${sec('🛡️', X.ownM, X.ownInfo)}
+      ${m0 ? card('data-aoo-gosub="stats"', '🤖', esc(m0.title), `${esc(m0.start)} · ${X.loli}`, `<span class="text-xs text-slate-400">${X.open} →</span>`) : ''}${ownDb}
+      ${sec('👀', X.watched, X.watchedInfo)}
+      ${me ? upBox : ''}
       ${mList ? rp : `<div class="py-6 text-center text-sm text-slate-400">${t.loading}</div>`}${gm}`;
   }
   function mPlayers(M) {   // alle Werte je Spieler zusammenführen
@@ -1709,13 +1760,14 @@
   }
   function mDash(M, t, X) {
     const tb = (k, l) => `<button type="button" data-aoo-mtab="${k}" aria-pressed="${mTab === k}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap">${l}</button>`;
-    const head = `<div class="grid grid-cols-2 gap-2">${M.al.map((a, i) => { const w = /Sieg|win/i.test(a.res);
+    const head = `<div class="grid grid-cols-2 gap-2">${M.al.map((a, i) => { const w = a.win || /Sieg|win|victory/i.test(a.res);
       return `<div class="rounded-2xl panel p-3 border-2" style="border-color:${ALC[i]}88"><div class="flex items-baseline justify-between gap-2"><div class="min-w-0"><div class="font-display text-lg truncate" style="color:${ALC[i]}">${w ? '🏆 ' : ''}${esc(a.tag)}</div><div class="text-[11px] text-slate-400 truncate">${esc(a.name)}</div></div>
         <div class="font-display text-2xl tabular-nums text-white">${fmt(a.score)}</div></div>
-        <div class="mt-1 text-[11px] text-slate-400">${w ? `<b class="text-emerald-300">${X.win}</b>` : `<b class="text-red-300">${X.lose}</b>`} · ${a.n} ${X.players} · ${X.kw} ${short(a.kw)}${a.side ? ' · ' + (a.side === 'top' ? X.top : X.bot) : ''}</div></div>`; }).join('')}</div>`;
+        <div class="mt-1 text-[11px] text-slate-400">${w || a.win ? `<b class="text-emerald-300">${X.win}</b>` : `<b class="text-red-300">${X.lose}</b>`} · ${a.n} ${X.players} · ${X.kw} ${short(a.kw)}${a.side ? ' · ' + (a.side === 'top' ? X.top : X.bot) : ''}</div></div>`; }).join('')}</div>`;
     const body = mTab === 'pl' ? mPlHtml(M, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mOverHtml(M, X);
+    const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
-        <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${X.replay}</div></div>
+        <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${X.replay}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}</div></div>
       ${head}<div class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 overflow-x-auto">${tb('over', '📊 ' + X.tOver)}${tb('pl', '👥 ' + X.tPl)}${tb('map', '🗺️ ' + X.tMap)}${tb('cmd', '🧠 ' + X.tCmd)}${tb('rep', '📜 ' + X.tRep)}</div>${body}
       <p class="text-[10px] text-slate-500">${X.note}</p>`;
   }
@@ -1755,28 +1807,49 @@
         <tbody>${P.map((p) => `<tr class="border-t border-ink-800 cursor-pointer hover:bg-ink-800/40 ${mPl === p.n ? 'bg-gold-500/10' : ''}" data-aoo-mpl="${esc(p.n)}"><td class="aoo-sticky px-2 py-1.5 whitespace-nowrap" style="box-shadow:inset 3px 0 0 ${alCol(M, p.tag)}"><span translate="no">${esc(p.n)}</span></td>
           ${cols.map(([k]) => `<td class="px-1.5 py-1.5 text-right tabular-nums ${mSort === k ? 'text-white font-bold' : 'text-slate-300'}">${p[k] ? short(p[k]) : '–'}</td>`).join('')}</tr>${mPl === p.n ? `<tr><td colspan="${cols.length + 1}" class="p-2 bg-ink-950/70">${mPlayerCard(M, p.n, X)}</td></tr>` : ''}`).join('')}</tbody></table></div>`;
   }
+  const gNames = (g) => (g || []).map((x) => (Array.isArray(x) ? x[0] : x)).filter(Boolean);
   function mPlayerCard(M, n, X) {
     const c = M.cmd.find((r) => r[0] === n), ms = M.mar.filter((r) => r[1] === n), rs = M.rep.filter((r) => r[3] === n);
     return `<div class="grid gap-3 lg:grid-cols-2">
       <div class="space-y-2">${c ? `<div class="text-[11px]"><b class="text-slate-400">${X.formation}:</b> ${esc(c[3] || '–')}</div>
         <div class="text-[11px]"><b class="text-slate-400">${X.used}:</b> <span translate="no">${esc(c[2] || '–')}</span></div>
-        <div><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.gear}</div><div class="flex flex-wrap gap-1 mt-1">${(c[5] || []).map((g) => `<div class="aoo-dia" title="${esc(g[0])}">${g[1] ? `<img src="/icons/gear/${esc(g[1])}.webp" alt="">` : '<span>•</span>'}</div>`).join('')}</div><div class="text-[10px] text-slate-400">${(c[5] || []).map((g) => esc(g[0])).join(' · ')}</div></div>
+        <div><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.gear}</div><div class="flex flex-wrap gap-1 mt-1">${gNames(c[5]).map(gearDia).join('')}</div><div class="text-[10px] text-slate-400">${gNames(c[5]).map(esc).join(' · ')}</div></div>
+        ${(c[7] || []).length > 1 ? `<details class="text-[11px]"><summary class="cursor-pointer text-sky-300">${X.pairsEq} (${c[7].length})</summary><div class="space-y-1 mt-1">${c[7].map((pq) => `<div><div class="text-slate-300" translate="no">${esc(pq[0])}</div><div class="flex flex-wrap gap-1">${(pq[1] || []).map(gearDia).join('')}</div></div>`).join('')}</div></details>` : ''}
+        ${(M.rt && M.rt[n]) || (M.st && M.st[n]) ? `<button type="button" data-aoo-mroute="${esc(n)}" class="px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${X.toMap}</button>` : ''}
         <div class="text-[11px]"><b class="text-slate-400">${X.insc}:</b> <span class="text-slate-300">${esc(c[6] || '–')}</span></div>
         <details class="text-[11px]"><summary class="cursor-pointer text-sky-300">${X.heroes}</summary><div class="whitespace-pre-wrap text-slate-300 mt-1" translate="no">${esc(c[4] || '')}</div></details>` : `<div class="text-xs text-slate-500">${X.none}</div>`}</div>
       <div class="space-y-2"><div><div class="text-[10px] uppercase tracking-wider text-slate-500">🐎 ${X.mList} (${ms.length})</div><div class="max-h-56 overflow-y-auto space-y-0.5 mt-1">${ms.map((r) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-1.5 text-[11px] rounded bg-ink-900/70 px-1.5 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate" translate="no">${esc([r[3], r[5]].filter(Boolean).join(' + '))} · <span class="text-slate-500">${esc(r[7] || '')}</span></span><span class="tabular-nums">${short(r[8])}${r[12] ? ` <span class="text-red-300">−${short(r[12])}</span>` : ''}</span></div>`).join('') || X.none}</div></div>
         <div><div class="text-[10px] uppercase tracking-wider text-slate-500">📜 ${X.rList} (${rs.length})</div><div class="max-h-56 overflow-y-auto space-y-0.5 mt-1">${rs.map((r) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-1.5 text-[11px] rounded bg-ink-900/70 px-1.5 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate">${esc(r[1] || '')}${r[2] ? ` <span class="text-slate-500">(${esc(r[2])})</span>` : ''}</span><span class="tabular-nums">${r[15] ? '💀 ' + short(r[15]) : ''}${r[12] ? ` <span class="text-red-300">🩸${short(r[12])}</span>` : ''}</span></div>`).join('') || X.none}</div></div></div></div>`;
   }
   function mMapHtml(M, X, t) {
-    const caps = M.ev.filter((e) => e[7] && /erobert|übernommen/.test(e[2])), byB = {};
+    const caps = M.ev.filter((e) => e[7] && isCap(e[2])), byB = {};
     caps.forEach((e) => { const o = (byB[e[7]] = byB[e[7]] || { n: {}, last: '' }); o.n[e[3]] = (o.n[e[3]] || 0) + 1; o.last = e[3]; });
-    const pts = M.ev.filter((e) => e[7]);
-    const svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="block w-full h-auto"><image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>
+    const has = { ff: M.ff && Object.keys(M.ff).length, bf: M.bf && Object.keys(M.bf).length, st: M.st && Object.keys(M.st).length, city: M.city && M.city.length };
+    const lay = (k, l, on) => `<button type="button" data-aoo-mlay="${k}" aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap">${l}</button>`;
+    const plNames = [...new Set([...Object.keys(M.rt || {}), ...Object.keys(M.st || {})])].sort();
+    const tool = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-slate-300">${X.layers}:</span>${lay('bld', X.lBld, mLay.bld)}${has.ff ? lay('ff', '⚔️ ' + X.lFF, mLay.ff) : ''}${has.bf ? lay('bf', '🏛️ ' + X.lBF, mLay.bf) : ''}${has.st ? lay('st', '📍 ' + X.lSt, mLay.st) : ''}${has.city ? lay('city', '🏠 ' + X.lCity, mLay.city) : ''}</div>
+      ${has.ff || has.bf ? `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ <b class="tabular-nums text-white">${mT[0]}–${mT[1]} ${X.min}</b><input type="range" min="0" max="${mTmax(M)}" value="${mT[0]}" data-aoo-mt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${mTmax(M)}" value="${mT[1]}" data-aoo-mt1 class="w-24 accent-amber-400"></div>` : ''}
+      ${plNames.length ? `<div>${sel('data-aoo-mroutesel', [['', X.pickPl]].concat(plNames.map((n) => [n, n])), mRoute, false, 'max-w-[16rem]')}</div>` : ''}`;
+    const heatL = (D, op) => Object.entries(D || {}).map(([tag, L]) => { const c = alCol(M, tag), cell = {};
+      L.forEach(([x, y, m, n]) => { if (m < mT[0] || m > mT[1]) return; const k = Math.round(x / 16) + '|' + Math.round(y / 16); const o = (cell[k] = cell[k] || [0, 0, 0]); o[0] += x * n; o[1] += y * n; o[2] += n; });
+      return Object.values(cell).map(([sx, sy, n]) => { const [ix, iy] = g2i([sx / n, sy / n]); return `<circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="${(6 + Math.sqrt(n) * 1.6).toFixed(1)}" fill="${c}" fill-opacity="${op}" stroke="${c}" stroke-opacity=".8" stroke-width="2"/>`; }).join(''); }).join('');
+    const routeL = (() => { if (!mRoute) return ''; const p = mPlayers(M).find((q) => q.n === mRoute), c = p ? alCol(M, p.tag) : '#fff'; let h = '';
+      const R0 = (M.rt || {})[mRoute] || []; R0.forEach((r) => { if (r[0] / 60 < mT[0] || r[0] / 60 > mT[1] + 1) return; const [ax, ay] = g2i([r[3], r[4]]), [bx, by] = g2i([r[1], r[2]]); h += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="4" stroke-opacity=".75" marker-end="url(#mArr)"/>`; });
+      ((M.st || {})[mRoute] || []).forEach(([x, y, n]) => { const [ix, iy] = g2i([x, y]); h += `<g><rect x="${(ix - 13).toFixed(1)}" y="${(iy - 13).toFixed(1)}" width="26" height="26" rx="5" fill="#fff" stroke="${c}" stroke-width="5" transform="rotate(45 ${ix.toFixed(1)} ${iy.toFixed(1)})"/><text x="${ix.toFixed(1)}" y="${(iy + 7).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="800" fill="#0b0d12">${n}</text></g>`; });
+      const cy = (M.city || []).find((r) => r[0] === mRoute); if (cy) { const [ix, iy] = g2i([cy[2], cy[3]]); h += `<text x="${ix.toFixed(1)}" y="${(iy + 14).toFixed(1)}" text-anchor="middle" font-size="40">🏠</text>`; }
+      return h; })();
+    const stL = mLay.st && !mRoute ? Object.entries(M.st || {}).map(([n, L]) => { const p = mPlayers(M).find((q) => q.n === n), c = p ? alCol(M, p.tag) : '#fff';
+      return L.filter((x) => x[2] >= 2).map(([x, y, k]) => { const [ix, iy] = g2i([x, y]); return `<rect x="${(ix - 7).toFixed(1)}" y="${(iy - 7).toFixed(1)}" width="14" height="14" fill="${c}" fill-opacity=".8" stroke="#000" stroke-width="1.5" transform="rotate(45 ${ix.toFixed(1)} ${iy.toFixed(1)})"><title>${esc(n)} · ${k}×</title></rect>`; }).join(''); }).join('') : '';
+    const cityL = mLay.city ? (M.city || []).map(([n, tag, x, y]) => { const [ix, iy] = g2i([x, y]); return `<circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="9" fill="${alCol(M, tag)}" stroke="#fff" stroke-width="2"><title>${esc(n)}</title></circle>`; }).join('') : '';
+    const svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="block w-full h-auto"><defs><marker id="mArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs><image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>
+      ${mLay.ff ? heatL(M.ff, 0.35) : ''}${mLay.bf ? heatL(M.bf, 0.25) : ''}${cityL}${stL}
       ${M.al.map((a, i) => a.side ? (() => { const B = BASES[a.side]; return `<circle cx="${B.x}" cy="${B.y}" r="${B.r}" fill="${ALC[i]}" fill-opacity=".15" stroke="${ALC[i]}" stroke-width="6" stroke-dasharray="22 12"/><text x="${B.x}" y="${B.y + 12}" text-anchor="middle" font-size="40" font-weight="800" fill="#fff" stroke="#000" stroke-width="7" paint-order="stroke">${esc(a.tag)}</text>`; })() : '').join('')}
-      ${BLD.map((b) => { const o = byB[b.id], c = o ? alCol(M, o.last) : '#94a3b8';
-        return `<g><circle cx="${b.x}" cy="${b.y - 22}" r="44" fill="${c}" fill-opacity="${o ? .35 : .1}" stroke="${c}" stroke-width="5"/>${o ? `<g transform="translate(${b.x},${b.y + 30})"><rect x="-60" y="-20" width="120" height="34" rx="12" fill="#0b0d12" fill-opacity=".85"/><text y="6" text-anchor="middle" font-size="22" font-weight="800">${M.al.map((a, i) => o.n[a.tag] ? `<tspan fill="${ALC[i]}">🏳️${o.n[a.tag]} </tspan>` : '').join('')}</text></g>` : ''}</g>`; }).join('')}</svg>`;
-    const evL = M.ev.map((e) => { const T_ = EVT[e[2]] || ['•', e[2]], b = e[7] && bById(e[7]);
-      return `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-12">${esc(String(e[0]).slice(0, 5))}</b><span>${T_[0]}</span><span class="text-slate-200">${esc(lang() === 'de' ? e[2] : T_[1])}</span>${e[3] ? `<b style="color:${alCol(M, e[3])}">${esc(e[3])}</b>` : ''}${b ? `<span class="text-slate-400">· ${esc(bName(b, t))}</span>` : e[4] ? `<span class="text-slate-400">· ${esc(e[4])}</span>` : ''}</div>`; }).join('');
-    return `<div class="panel rounded-2xl p-1.5 overflow-hidden">${svg}</div>
+      ${mLay.bld ? BLD.map((b) => { const o = byB[b.id], c = o ? alCol(M, o.last) : '#94a3b8';
+        return `<g><circle cx="${b.x}" cy="${b.y - 22}" r="44" fill="${c}" fill-opacity="${o ? .35 : .1}" stroke="${c}" stroke-width="5"/>${o ? `<g transform="translate(${b.x},${b.y + 30})"><rect x="-60" y="-20" width="120" height="34" rx="12" fill="#0b0d12" fill-opacity=".85"/><text y="6" text-anchor="middle" font-size="22" font-weight="800">${M.al.map((a, i) => o.n[a.tag] ? `<tspan fill="${ALC[i]}">🏳️${o.n[a.tag]} </tspan>` : '').join('')}</text></g>` : ''}</g>`; }).join('') : ''}${routeL}</svg>`;
+    const evL = M.ev.map((e) => { const T_ = evInfo(e[2]), b = e[7] && bById(e[7]);
+      return `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-12">${esc(String(e[0]).slice(0, 5))}</b><span>${T_[0]}</span><span class="text-slate-200">${esc(T_[1])}</span>${e[3] ? `<b style="color:${alCol(M, e[3])}">${esc(e[3])}</b>` : ''}${b ? `<span class="text-slate-400">· ${esc(bName(b, t))}</span>` : e[4] ? `<span class="text-slate-400">· ${esc(e[4])}</span>` : ''}</div>`; }).join('');
+    return `${tool}<div class="panel rounded-2xl p-1.5 overflow-hidden">${svg}</div>
+      ${(M.bh || []).length ? `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏛️ ${X.bld}</div><div class="space-y-1">${M.bh.map((r) => { const b = bById(r[0]); return `<div class="text-[11px] rounded bg-ink-950/60 px-2 py-1"><div class="flex justify-between gap-2"><b class="text-slate-100">${b ? esc(bName(b, t)) : esc(r[1])}</b><span>${r[2]}× · ${X.end}: <b style="color:${alCol(M, r[5])}">${esc(r[5] || '–')}</b></span></div><div class="text-slate-400">${esc(r[6] || '')}</div></div>`; }).join('')}</div></div>` : ''}
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏳️ ${X.caps}</div><div class="grid sm:grid-cols-2 gap-1">${BLD.filter((b) => byB[b.id]).map((b) => { const o = byB[b.id]; return `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span>${esc(bName(b, t))}</span><span>${M.al.map((a, i) => `<b style="color:${ALC[i]}">${o.n[a.tag] || 0}</b>`).join(' : ')} · <span class="text-slate-400">${X.end}: </span><b style="color:${alCol(M, o.last)}">${esc(o.last)}</b></span></div>`; }).join('') || X.none}</div></div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">📜 ${X.events} (${M.ev.length})</div><div class="space-y-0.5 max-h-[60vh] overflow-y-auto">${evL}</div></div>`;
   }
@@ -1785,7 +1858,7 @@
     const chip = (v, l) => `<button type="button" data-aoo-mal="${esc(v)}" aria-pressed="${mAl === v}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${l}</button>`;
     return `<div class="flex gap-1 p-0.5 rounded-lg bg-ink-950 border border-ink-700 w-max">${chip('', X.all)}${M.al.map((a, i) => chip(a.tag, `<span style="color:${ALC[i]}">${esc(a.tag)}</span>`)).join('')}</div>
       <div class="grid gap-2 lg:grid-cols-2">${C.map((c) => `<div class="rounded-xl panel p-2.5 border-l-4" style="border-color:${alCol(M, c[1])}"><div class="flex justify-between gap-2"><b translate="no">${esc(c[0])}</b><span class="text-[11px] text-slate-400">${esc(c[3] || '')}</span></div>
-        <div class="flex flex-wrap gap-1 mt-1">${(c[5] || []).map((g) => `<div class="aoo-dia" title="${esc(g[0])}">${g[1] ? `<img src="/icons/gear/${esc(g[1])}.webp" alt="">` : '<span>•</span>'}</div>`).join('')}</div>
+        <div class="flex flex-wrap gap-1 mt-1">${gNames(c[5]).map(gearDia).join('')}</div>
         <div class="mt-1 text-[11px] text-slate-300" translate="no">${esc(String(c[2] || '').split(';').slice(0, 3).join(' ·'))}</div>
         <div class="mt-0.5 text-[10px] text-slate-500">${esc(c[6] || '')}</div></div>`).join('')}</div>`;
   }
@@ -1794,6 +1867,7 @@
     const byT = {}; M.rep.forEach((r) => { const k = r[1] || '?'; const o = (byT[k] = byT[k] || {}); const a = (o[r[4]] = o[r[4]] || { n: 0, kp: 0, sev: 0 }); a.n++; a.kp += r[15] || 0; a.sev += r[12] || 0; });
     const chip = (v, l) => `<button type="button" data-aoo-mal="${esc(v)}" aria-pressed="${mAl === v}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${l}</button>`;
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏛️ ${X.bld}</div><div class="space-y-1">${Object.entries(byT).map(([k, o]) => `<div class="grid grid-cols-[8rem_1fr] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="text-slate-200">${esc(k)}</span><span>${M.al.map((a, i) => o[a.tag] ? `<span style="color:${ALC[i]}"><b>${esc(a.tag)}</b> ${o[a.tag].n}× · 💀 ${short(o[a.tag].kp)} · 🩸 ${short(o[a.tag].sev)}</span>` : '').filter(Boolean).join(' &nbsp; ')}</span></div>`).join('')}</div></div>
+      ${(M.bev || []).length ? `<details class="panel rounded-2xl p-3 sm:p-4"><summary class="cursor-pointer font-display text-lg text-gold-300">➕ ${X.joins} (${M.bev.length})</summary><div class="mt-2 space-y-0.5 max-h-[50vh] overflow-y-auto">${M.bev.filter((r) => (!mAl || r[6] === mAl) && (!q || String(r[5]).toLowerCase().includes(q))).map((r) => `<div class="grid grid-cols-[3.4rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate"><span class="text-slate-500">${esc(r[1] || '')}</span> · <b style="color:${alCol(M, r[6])}" translate="no">${esc(r[5])}</b> <span class="text-slate-400" translate="no">${esc(r[7] || '')}</span></span><span class="tabular-nums">+${r[4]}s · ${short(r[8])}</span></div>`).join('')}</div></details>` : ''}
       <div class="flex flex-wrap items-center gap-2"><div class="flex gap-1 p-0.5 rounded-lg bg-ink-950 border border-ink-700">${chip('', X.all)}${M.al.map((a, i) => chip(a.tag, `<span style="color:${ALC[i]}">${esc(a.tag)}</span>`)).join('')}</div>
         <input data-aoo-mq value="${esc(mQ)}" placeholder="${X.search}" class="flex-1 min-w-[9rem] rounded-lg bg-ink-950 border border-ink-700 px-3 py-1.5 text-sm"></div>
       <div class="panel rounded-2xl p-2 overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">${X.time}</th><th class="px-1.5">${X.bld}</th><th class="px-1.5">${X.players}</th><th class="px-1.5">${X.heroes}</th><th class="px-1.5 text-right">${X.start}</th><th class="px-1.5 text-right">💀 KP</th><th class="px-1.5 text-right">🩸 ${X.ownSev}</th><th class="px-1.5 text-right">${X.enSev}</th></tr></thead>
@@ -1881,6 +1955,9 @@
       const om = e.target.closest('[data-aoo-otpmode]'); if (om) { otpMode = om.dataset.aooOtpmode; LS.set('aoo_otpmode', otpMode); repaintMap(); return; }
       if (e.target.closest('[data-aoo-otpedit]')) { otpEdit = !otpEdit; repaintMap(); return; }
       const orr = e.target.closest('[data-aoo-otpreset]'); if (orr && isLead && st) { (st.otp[orr.dataset.aooOtpreset] || []).forEach((x) => { delete x.x; delete x.y; }); changed(); repaintMap(); return; }
+      const ml = e.target.closest('[data-aoo-mlay]'); if (ml) { mLay[ml.dataset.aooMlay] = !mLay[ml.dataset.aooMlay]; render(); return; }
+      const mr = e.target.closest('[data-aoo-mroute]'); if (mr) { mRoute = mr.dataset.aooMroute; mTab = 'map'; mT = [0, 60]; render(); return; }
+      const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
       const ms = e.target.closest('[data-aoo-msel]'); if (ms) { selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { mTab = mt.dataset.aooMtab; render(); return; }
@@ -1934,11 +2011,14 @@
       if (x.matches('[data-aoo-tpp]')) { tpPlayer = x.value; render(); return; }
       if (x.matches('[data-aoo-heatp]')) { heatP = x.value; selC = null; repaintMap(); return; }
       if (x.matches('[data-aoo-side]') && isLead && st) { st.side = x.value; changed(); repaintMap(); return; }
-      if (!st || !isLead) return;
-      if (x.matches('[data-aoo-teams]')) { st.teams = Number(x.value); changed(); render(); return; }
+      if (x.matches('[data-aoo-mup]') && x.files && x.files[0]) { uploadMatch(x.files[0]); return; }
+      if (x.matches('[data-aoo-mroutesel]')) { mRoute = x.value; if (mRoute) mT = [0, 60]; render(); return; }
+      if (x.matches('[data-aoo-mt0],[data-aoo-mt1]')) { const v = +x.value; if (x.matches('[data-aoo-mt0]')) mT = [Math.min(v, mT[1]), mT[1]]; else mT = [mT[0], Math.max(v, mT[0])]; render(); return; }
       if (x.matches('[data-aoo-prof]')) { profP = x.value; LS.set('aoo_prof', profP); render(); return; }
       if (x.matches('[data-aoo-trmin]')) { trMin = Number(x.value); render(); return; }
       if (x.matches('[data-aoo-swthr]')) { swThr = Number(x.value); LS.set('aoo_swthr', String(swThr)); selC = null; render(); return; }
+      if (!st || !isLead) return;
+      if (x.matches('[data-aoo-teams]')) { st.teams = Number(x.value); changed(); render(); return; }
       if (st && isLead) {
         if (x.dataset.aooEtpn != null) { const k = x.dataset.aooEtpn; (k[0] === 'f' ? st.etp.f : st.etp.g)[+k.slice(1)].p = x.value.trim(); changed(); repaintMap(); return; }
         if (x.dataset.aooEtpc != null && x.tagName === 'SELECT') { const k = x.dataset.aooEtpc; (k[0] === 'f' ? st.etp.f : st.etp.g)[+k.slice(1)].c = x.value; changed(); repaintMap(); return; }
