@@ -95,6 +95,18 @@ const LCOLS = 'id,governor_id,gov_name,kind,status,verified,created_at';
 const isAdmin = async (uid) => {                               // gleiche Regel wie auf der Website: feature_access 'admin'
   try { const r = await rest('GET', `feature_access?user_id=eq.${uid}&feature=eq.admin&select=feature&limit=1`); return !!(r && r[0]); } catch { return false; }
 };
+// Freigabe „My Battles“ (Tabelle user_access, Admin-Seite „Freigaben“) – nur damit funktioniert die App
+const canBattles = async (uid) => {   // Ergebnis 2 Minuten merken (die App fragt alle 15 s)
+  const C = globalThis.__wfcAcc || (globalThis.__wfcAcc = new Map()), hit = C.get(uid);
+  if (hit && Date.now() - hit.t < 120000) return hit.v;
+  const v = await canBattles0(uid); if (C.size > 1000) C.clear(); C.set(uid, { t: Date.now(), v }); return v;
+};
+const canBattles0 = async (uid) => {
+  if (await isAdmin(uid)) return true;
+  try { const r = await rest('GET', `user_access?user_id=eq.${uid}&select=battles`); return !!(r && r[0] && r[0].battles); }
+  catch (e) { return e && (e.status === 404 || /user_access|does not exist|schema cache/i.test(e.message || '')); }   // Tabelle fehlt noch → wie bisher
+};
+const NO_BATTLES = 'Für die App (My Battles) fehlt dir die Freigabe – frag den Admin.';
 const links = (uid) => rest('GET', `governor_links?user_id=eq.${uid}&select=${LCOLS}&order=created_at`);
 const okIds = async (uid) => new Map(((await links(uid)) || []).filter((x) => x.status === 'ok').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
 const gidOf = (v) => { const s = String(v ?? '').replace(/\D/g, ''); return s && s.length <= 12 ? s : ''; };
@@ -137,6 +149,7 @@ module.exports = async (req, res) => {
       if (!u) return res.status(401).json({ error: 'Nicht eingeloggt.' });
 
       if (action === 'newcode') {
+        if (!(await canBattles(u.id))) return res.status(403).json({ error: NO_BATTLES });
         await rest('DELETE', `uploader_codes?user_id=eq.${u.id}&used=eq.false`);
         let code = '';
         for (let i = 0; i < 6; i++) code += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
@@ -213,6 +226,7 @@ module.exports = async (req, res) => {
     // ---------- App: alles weitere nur mit Geraete-Token ----------
     const u = await userFromDevice(req);
     if (!u) return res.status(401).json({ error: 'App ist nicht (mehr) verbunden. Bitte neu koppeln.' });
+    if (!(await canBattles(u.id))) return res.status(403).json({ error: NO_BATTLES });
 
     if (action === 'me') {
       const me = await userName(u.id);

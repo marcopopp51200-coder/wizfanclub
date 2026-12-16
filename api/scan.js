@@ -9,6 +9,29 @@ const MAX_IMAGES = 5;
 const MAX_TOTAL_B64 = 4_300_000; // Vercel erlaubt max. 4,5 MB pro Anfrage
 const REF_KINDS = new Set(['gear', 'gear2', 'commanders']);   // Referenztafeln aus dem Browser (nummerierte Bilder aus /icons/…)
 
+// Freigaben: nur eingeloggte Spieler mit „Alles andere“ (oder Admins) dürfen scannen – Scans kosten API-Geld.
+// Braucht SUPABASE_SERVICE_ROLE_KEY in Vercel (wie api/uploader.js). Fehlt er, läuft der Scan wie bisher ohne Prüfung.
+const GATE_URL = (process.env.SUPABASE_URL || 'https://tqkhnicaiokyckiqwvpw.supabase.co').replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+const GATE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
+async function scanGate(req) {
+  if (!GATE_KEY) return null;
+  const h = req.headers.authorization || '', jwt = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!jwt) return { code: 401, msg: 'Bitte einloggen, um zu scannen.' };
+  try {
+    const r = await fetch(`${GATE_URL}/auth/v1/user`, { headers: { apikey: GATE_KEY, Authorization: `Bearer ${jwt}` } });
+    if (!r.ok) return { code: 401, msg: 'Bitte neu einloggen, um zu scannen.' };
+    const u = await r.json(); if (!u || !u.id) return { code: 401, msg: 'Bitte neu einloggen, um zu scannen.' };
+    const H = { apikey: GATE_KEY, Authorization: `Bearer ${GATE_KEY}` };
+    const [a, f] = await Promise.all([
+      fetch(`${GATE_URL}/rest/v1/user_access?user_id=eq.${u.id}&select=rest`, { headers: H }),
+      fetch(`${GATE_URL}/rest/v1/feature_access?user_id=eq.${u.id}&feature=eq.admin&select=feature`, { headers: H })]);
+    if (!a.ok) return null;                                   // Tabelle user_access fehlt noch → wie bisher
+    const rows = await a.json().catch(() => []), adm = f.ok ? await f.json().catch(() => []) : [];
+    if ((rows[0] && rows[0].rest) || (adm && adm.length)) return null;
+    return { code: 403, msg: 'Für den Scanner fehlt dir die Freigabe – frag den Admin.' };
+  } catch (e) { return null; }
+}
+
 const INTRO = `Du analysierst Screenshots aus dem Handyspiel "Rise of Kingdoms" (Sprache der Spieloberfläche kann Deutsch, Englisch o. a. sein).`;
 
 // ---------- Ressourcen / VIP / Gems (unverändert) ----------
@@ -462,6 +485,8 @@ module.exports = async (req, res) => {
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return res.status(500).json({ error: 'Server ist nicht konfiguriert: ANTHROPIC_API_KEY fehlt in den Vercel Environment Variables.' });
+  const gate = await scanGate(req);
+  if (gate) return res.status(gate.code).json({ error: gate.msg });
 
   // Body prüfen
   let body = req.body;
