@@ -5,13 +5,14 @@
 //   👥 Spieler – Leader trägt Spieler ein (Name/ID, Märsche 1–5, Truppen), Teams A–J (2–10), Aufgabe je Marsch, Team-Übersicht
 //   🗺️ Karte   – Spielfeld in 5 Lanes, Leader gibt jeder Lane ein Team, Gebäude antippen → Garnison eintragen
 //   🎬 Spiele  – entschlüsselte Aufzeichnungen (aoo-games.json)
-// Gemeinsamer Stand: Supabase-Tabelle aoo_state (Zeile id='main'). Bearbeiten nur Admin / feature_access 'aoo_lead'.
+// Jedes Kingdom hat seine eigene Ark: Stand in aoo_state (Zeile id = Kingdom-Nummer), Matches in aoo_matches (Spalte kingdom),
+// Spiele/Filling/Statistik in aoo_files (je Kingdom). Sehen: Freigabe „Ark“ + Kingdom; Bearbeiten/Hochladen: „Ark-Leader“ (access.js).
 // Eigenständig: hängt sich nach dem Start von scanner.js (window.Rok) selbst ein – scanner.js muss nicht geändert werden.
 (function () {
   'use strict';
 
   // ---------- Einstellungen ----------
-  const PLAN_ID = '1Aex6iogRE-642ZLOnsaBseCQixx5deFicFtwj-QYvUM';   // aktueller Plan (Google Slides) – neuer Link = nur diese ID tauschen
+  const DEFAULT_PLAN = { '1903': '1Aex6iogRE-642ZLOnsaBseCQixx5deFicFtwj-QYvUM' };   // Plan (Google Slides) je Kingdom – sonst stellt der Ark-Leader den Link ein
   const GAMES_URL = '/aoo/aoo-games.json';
   const MATCH_URL = '/aoo/aoo-matches.json';
   const FILL_URL = '/aoo/aoo-filling.json';
@@ -153,6 +154,48 @@
   const blank = () => ({ v: 1, teams: 2, players: [], lanes: {}, side: '', split: '5', zones: {}, bt: {} });
   let st = null, stLoading = false, stErr = null, noTable = false, isLead = false, saveTimer = null, saveState = '', dirty = false;
   const db = () => (window.RokAuth && window.RokAuth.db ? window.RokAuth.db() : null);
+  // ---------- Kingdom: jeder sieht nur die Ark seiner Kingdoms (Admin: alle) ----------
+  let KD = '', adminKds = [];
+  const accInfo = () => (window.RokAccess ? window.RokAccess.access() : { admin: false, kingdoms: [] });
+  const kdList = () => { const a = accInfo(); let L = (a.kingdoms || []).map(String); if (a.admin) L = L.concat(adminKds); return [...new Set(L)].sort((x, y) => x - y); };
+  function pickKd() { const L = kdList(), saved = LS.get('aoo_kd', ''); KD = L.includes(saved) ? saved : (L.includes(KD) ? KD : (L[0] || '')); }
+  async function loadAdminKds() {
+    if (!accInfo().admin) return; const sb = db(); if (!sb) return;
+    try {
+      const [a, b, c] = await Promise.all([sb.from('aoo_state').select('id'), sb.from('aoo_matches').select('kingdom'), sb.from('user_access').select('kingdoms')]);
+      const L = [].concat((a.data || []).map((x) => x.id), (b.data || []).map((x) => x.kingdom), ...((c.data || []).map((x) => x.kingdoms || [])));
+      adminKds = [...new Set(L.map(String).filter((x) => /^\d{1,6}$/.test(x)))];
+      if (!KD) pickKd(); render();
+    } catch (e) {}
+  }
+  function switchKd(k) {
+    k = String(k || '').replace(/\D/g, ''); if (!k || k === KD) return;
+    if (dirty) saveNow();
+    KD = k; LS.set('aoo_kd', k); if (accInfo().admin && !adminKds.includes(k)) adminKds.push(k);
+    st = null; dirty = false; saveState = ''; planText = null; planErr = false;
+    games = null; mList = null; selM = ''; fill = null; fillRaw = null; stats = null; statsRaw = null;
+    checkLead(); loadState(true); render();
+  }
+  async function kdFile(name) {   // Spiele / Filling / Statistik des Kingdoms (früher öffentliche Dateien im Ordner aoo/)
+    const sb = db(); if (!sb || !KD) return null;
+    const r = await sb.from('aoo_files').select('data').eq('kingdom', +KD).eq('name', name).maybeSingle();
+    if (r.error) throw r.error;
+    return r.data ? r.data.data : null;
+  }
+  async function importOldFiles() {   // Admin: alte Dateien aus aoo/ einmalig in dieses Kingdom übernehmen
+    const sb = db(); if (!sb || !KD) return;
+    const L = [['games', GAMES_URL], ['matches', MATCH_URL], ['filling', FILL_URL], ['stats', STATS_URL]], ok = [], miss = [];
+    for (const [name, url] of L) {
+      try {
+        const r = await fetch(url + '?v=' + Date.now()); if (!r.ok) { miss.push(name); continue; }
+        const data = await r.json();
+        const q = await sb.from('aoo_files').upsert({ kingdom: +KD, name, data, updated_at: new Date().toISOString() });
+        if (q.error) throw q.error; ok.push(name);
+      } catch (e) { miss.push(name + ' (' + ((e && e.message) || e) + ')'); }
+    }
+    alert((EN() ? `Kingdom ${KD}: imported ${ok.join(', ') || '–'}` : `Kingdom ${KD}: übernommen ${ok.join(', ') || '–'}`) + (miss.length ? (EN() ? ` · not found: ` : ` · nicht gefunden: `) + miss.join(', ') : ''));
+    games = null; mList = null; fill = null; fillRaw = null; stats = null; statsRaw = null; render();
+  }
   function norm(s) {
     s = Object.assign(blank(), s || {});
     s.teams = Math.min(10, Math.max(2, s.teams | 0 || 2));
@@ -176,36 +219,39 @@
   }
   async function loadState(force) {
     if (stLoading || (dirty && !force)) return;
+    if (!KD) { st = norm(null); return; }
     stLoading = true;
+    const kd = KD;
     try {
       const sb = db();
       if (!sb) throw new Error('no db');
-      const r = await sb.from('aoo_state').select('data,updated_at').eq('id', 'main').maybeSingle();
+      const r = await sb.from('aoo_state').select('data,updated_at').eq('id', kd).maybeSingle();
+      if (kd !== KD) return;
       if (r.error) throw r.error;
       noTable = false; stErr = null;
       st = norm(r.data && r.data.data);
     } catch (e) {
       const msg = String(e && (e.message || e.code) || e);
       if (/aoo_state|42P01|does not exist|schema cache/i.test(msg)) noTable = true; else stErr = msg;
-      st = norm(JSON.parse(LS.get('aoo_state_local', 'null')));
+      st = norm(JSON.parse(LS.get('aoo_state_local_' + KD, 'null')));
     } finally {
       stLoading = false;
-      if (sub === 'players' || sub === 'map') render();
+      if (sub === 'players' || sub === 'map' || (sub === 'plan' && !planText)) render();
     }
   }
   function changed() {
     dirty = true; saveState = 'saving';
-    LS.set('aoo_state_local', JSON.stringify(st));
+    LS.set('aoo_state_local_' + KD, JSON.stringify(st));
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 700);
     paintSave();
   }
   async function saveNow() {
     const sb = db();
-    if (!sb || noTable) { dirty = false; saveState = noTable ? '' : 'saved'; paintSave(); return; }
+    if (!sb || noTable || !KD) { dirty = false; saveState = noTable ? '' : 'saved'; paintSave(); return; }
     try {
       const uidMe = window.RokAuth && window.RokAuth.myId ? window.RokAuth.myId() : null;
-      const r = await sb.from('aoo_state').upsert({ id: 'main', data: st, updated_at: new Date().toISOString(), updated_by: uidMe });
+      const r = await sb.from('aoo_state').upsert({ id: KD, data: st, updated_at: new Date().toISOString(), updated_by: uidMe });
       if (r.error) throw r.error;
       dirty = false; saveState = 'saved';
     } catch (e) {
@@ -223,18 +269,22 @@
   }
   function checkLead() {
     const A = window.RokAuth; if (!A) return;
-    Promise.all([A.isAdmin ? A.isAdmin() : false, A.hasFeature ? A.hasFeature('aoo_lead') : false])
-      .then(([a, l]) => { const v = !!(a || l); if (v !== isLead) { isLead = v; if (sub === 'players' || sub === 'map') render(); } }).catch(() => {});
+    const v = window.RokAccess ? window.RokAccess.isLead(KD) : false;   // Admin oder „Ark-Leader“ für dieses Kingdom
+    if (v !== isLead) { isLead = v; render(); }
   }
 
   // =====================================================================
   //  📋 Plan
   // =====================================================================
+  let planEdit = false;
   let slideNo = 1, planText = null, planErr = false, planLoading = false, planQuery = LS.get('aoo_me', '');
+  const planId = () => (st && st.planId) || DEFAULT_PLAN[KD] || '';
+  const planFromLink = (v) => { v = String(v || '').trim(); const m = v.match(/\/presentation\/d\/([A-Za-z0-9_-]{20,})/); return m ? m[1] : (/^[A-Za-z0-9_-]{20,}$/.test(v) ? v : ''); };
   function loadPlan(force) {
     if (planLoading || (planText && !force)) return;
+    if (!planId()) return;
     planLoading = true; planErr = false;
-    fetch('/api/aooplan?id=' + encodeURIComponent(PLAN_ID) + (force ? '&t=' + Date.now() : ''))
+    fetch('/api/aooplan?id=' + encodeURIComponent(planId()) + (force ? '&t=' + Date.now() : ''))
       .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then((txt) => { planText = txt; })
       .catch(() => { planErr = true; })
@@ -311,19 +361,26 @@
     return h;
   }
   function paintTasks() { const el = rootEl && rootEl.querySelector('[data-aoo-tasks]'); if (el) el.innerHTML = tasksHtml(T()); }
-  const planSrc = () => `https://docs.google.com/presentation/d/${PLAN_ID}/embed?start=false&loop=false&delayms=60000&rm=minimal#slide=${slideNo}`;
+  const planSrc = () => `https://docs.google.com/presentation/d/${planId()}/embed?start=false&loop=false&delayms=60000&rm=minimal#slide=${slideNo}`;
   function planHtml(t) {
+    const P = EN() ? { none: 'No plan set for this kingdom yet.', lead: 'Paste the Google Slides link (sharing: “Anyone with the link”):', save: 'Save plan', change: '🔗 Change plan link', wait: 'Loading …' }
+      : { none: 'Für dieses Kingdom ist noch kein Plan eingestellt.', lead: 'Google-Slides-Link einfügen (Freigabe: „Jeder mit dem Link“):', save: 'Plan speichern', change: '🔗 Plan-Link ändern', wait: 'Wird geladen …' };
+    const setForm = `<form data-aoo-planset class="flex flex-wrap items-center gap-2"><input name="plan" value="${esc(st && st.planId ? 'https://docs.google.com/presentation/d/' + st.planId + '/edit' : '')}" placeholder="https://docs.google.com/presentation/d/…" class="flex-1 min-w-[16rem] bg-ink-950 border border-ink-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-gold-500"><button class="px-3 py-2 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-sm font-semibold">${P.save}</button></form>`;
+    if (!st) return `<div class="panel rounded-2xl p-5 text-sm text-slate-400">⏳ ${P.wait}</div>`;
+    if (!planId()) return `<div class="panel rounded-2xl p-5 flex flex-col gap-3"><div class="text-sm text-slate-300">📋 ${P.none}</div>${isLead ? `<div class="text-xs text-slate-400">${P.lead}</div>${setForm}` : ''}</div>`;
     loadPlan(false);
     const arrow = (d, s) => `<button type="button" data-aoo-slide="${d}" title="${d < 0 ? '◀' : '▶'}" class="aoo-arrow shrink-0 w-10 sm:w-12 self-stretch rounded-xl border border-ink-600 bg-ink-950/80 hover:border-gold-400 hover:text-gold-300 text-2xl grid place-items-center">${s}</button>`;
     return `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-xs text-slate-400">${t.planHint}</p>
         <div class="flex gap-2">
+          ${isLead ? `<button type="button" data-aoo-planedit class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">${P.change}</button>` : ''}
           <button type="button" data-aoo-reload class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">${t.reload}</button>
           <button type="button" data-aoo-full="aooPlanWrap" class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">${t.full}</button>
-          <a href="https://docs.google.com/presentation/d/${PLAN_ID}/view" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">${t.openNew}</a>
+          <a href="https://docs.google.com/presentation/d/${planId()}/view" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">${t.openNew}</a>
         </div>
       </div>
+      ${planEdit && isLead ? `<div class="panel rounded-2xl p-3 flex flex-col gap-2"><div class="text-xs text-slate-400">${P.lead}</div>${setForm}</div>` : ''}
       <div id="aooPlanWrap" class="aoo-fs grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-3">
         <div class="aoo-fs-main flex flex-col gap-2 min-w-0">
           <div class="flex gap-2 items-stretch flex-1 min-h-0">
@@ -1117,7 +1174,7 @@
   }
   function loadFill() {
     if (fillLoading) return; fillLoading = true; fillErr = false;
-    fetch(FILL_URL + '?v=' + Date.now()).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    kdFile('filling')
       .then((d) => { fillRaw = (d && d.reports) || []; applyTest(); }).catch(() => { fillErr = true; fill = null; })
       .finally(() => { fillLoading = false; if (sub === 'fill' || sub === 'profile') render(); });
   }
@@ -1276,7 +1333,7 @@
   let stats = null, statsErr = false, statsLoading = false; const sOpen = {};
   function loadStats() {
     if (statsLoading) return; statsLoading = true; statsErr = false;
-    fetch(STATS_URL + '?v=' + Date.now()).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    kdFile('stats')
       .then((d) => { statsRaw = (d && d.matches) || []; applyTest(); }).catch(() => { statsErr = true; stats = null; })
       .finally(() => { statsLoading = false; if (sub === 'stats' || sub === 'map' || sub === 'players' || sub === 'troops' || sub === 'profile' || sub === 'matches') render(); });
   }
@@ -1596,11 +1653,11 @@
   //  🎬 Spiele (aus aoo-games.json)
   // =====================================================================
   let games = null, gamesErr = false, gamesLoading = false, gAll = false;
-  const OWN_KD = [1079];   // eigenes Königreich
+  const OWN_KD = { includes: (k) => String(k) === KD, join: () => KD };   // eigenes Kingdom = gerade gewähltes
   const openG = {}, sortBy = {}, filt = {};
   function loadGames() {
     if (gamesLoading) return; gamesLoading = true; gamesErr = false;
-    fetch(GAMES_URL + '?v=' + Date.now()).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    kdFile('games')
       .then((d) => { games = (d && d.games) || []; }).catch(() => { gamesErr = true; games = null; })
       .finally(() => { gamesLoading = false; if (sub === 'games' || sub === 'matches') render(); });
   }
@@ -1666,8 +1723,8 @@
   let mDb = [], mNoTable = false, mUp = null, EQN = null;
   function loadMatches() {
     if (mLoading) return; mLoading = true; mErr = false;
-    const a = fetch(MATCH_URL + '?v=' + Date.now()).then((r) => (r.ok ? r.json() : { matches: [] })).then((d) => (d && d.matches) || []).catch(() => []);
-    const b = (async () => { const sb = db(); if (!sb) return []; try { const r = await sb.from('aoo_matches').select('id,kind,title,data,created_by,created_at').order('created_at', { ascending: false }); if (r.error) { if (/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '')) mNoTable = true; return []; } return r.data || []; } catch (e) { return []; } })();
+    const a = kdFile('matches').then((d) => (d && d.matches) || []).catch(() => []);
+    const b = (async () => { const sb = db(); if (!sb || !KD) return []; try { const r = await sb.from('aoo_matches').select('id,kind,title,data,created_by,created_at').eq('kingdom', +KD).order('created_at', { ascending: false }); if (r.error) { if (/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '')) mNoTable = true; return []; } return r.data || []; } catch (e) { return []; } })();
     Promise.all([a, b]).then(([st0, rows]) => {
       mDb = rows; const L = rows.map((r) => Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched', dbBy: r.created_by }));
       st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m)); });
@@ -1694,9 +1751,10 @@
       M.kind = 'watched';
       const sb = db(); if (!sb) throw new Error(X.upLogin);
       mUp = { st: X.upSave }; render();
-      const r = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data: M });
+      const rid = KD + '_' + M.id;
+      const r = await sb.from('aoo_matches').upsert({ id: rid, kind: 'watched', title: M.title, data: M, kingdom: +KD });
       if (r.error) throw new Error(/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '') ? X.upNoTable : r.error.message);
-      mUp = { ok: X.upOk(M.al.map((a) => a.tag).join(' vs ')) }; mList = null; selM = M.id; loadMatches();
+      mUp = { ok: X.upOk(M.al.map((a) => a.tag).join(' vs ')) }; mList = null; selM = rid; loadMatches();
     } catch (e) { mUp = { err: (e && e.message) || String(e) }; render(); }
   }
   // Replay-Ordner hochladen: Dateien nach Match gruppieren, im Browser entschlüsseln, umrechnen, speichern
@@ -1726,9 +1784,9 @@
         M.kind = 'watched'; M.src = 'replay'; if (!M.folder) M.folder = id;
         try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk) || undefined; } } catch (e) { console.warn('AoO-Analyse', e); }
         mUp = { st: pre + X.upSave }; render();
-        const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data: M });
+        const q = await sb.from('aoo_matches').upsert({ id: KD + '_' + M.id, kind: 'watched', title: M.title, data: M, kingdom: +KD });
         if (q.error) throw new Error(/aoo_matches|42P01|does not exist|schema cache/i.test(q.error.message || '') ? X.upNoTable : q.error.message);
-        ok.push(M.al.map((a) => a.tag).join(' vs ')); lastId = M.id; have.add(id);
+        ok.push(M.al.map((a) => a.tag).join(' vs ')); lastId = KD + '_' + M.id; have.add(id);
       } catch (e) { bad.push(`${id}: ${(e && e.message) || e}`); }
     }
     const msg = [ok.length ? X.upOk(ok.join(', ')) : '', skip.length ? X.rpSkip(skip.length) : '', bad.length ? X.rpErr + ' ' + bad.join(' · ') : ''].filter(Boolean).join(' — ');
@@ -1803,7 +1861,7 @@
         ${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.warn ? 'text-amber-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${busy ? '⏳ ' : ''}${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}</div>`;
     void m0; void ownDb; void gm; void sec;
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">👀 ${X.watched}</div><div class="text-[11px] text-slate-400">${X.watchedInfo} ${X.info}</div></div>
-      ${me ? upBox : ''}
+      ${me && isLead ? upBox : ''}
       ${mList ? rp || `<div class="py-6 text-center text-sm text-slate-400">${W.none}</div>` : `<div class="py-6 text-center text-sm text-slate-400">${t.loading}</div>`}`;
   }
   function mPlayers(M) {   // alle Werte je Spieler zusammenführen
@@ -2162,8 +2220,27 @@
   // =====================================================================
   //  Seite
   // =====================================================================
+  function kdBar() {
+    const a = accInfo(), L = kdList(), K = EN() ? { kd: 'Kingdom', open: 'Open', imp: '📥 Take over old aoo/ files', lead: '✏️ Leader', view: '👁 view only' } : { kd: 'Kingdom', open: 'Öffnen', imp: '📥 Alte aoo/-Dateien übernehmen', lead: '✏️ Leader', view: '👁 nur ansehen' };
+    const pick = L.length > 1 ? `<select data-aoo-kd class="bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm font-semibold text-gold-200 focus:outline-none focus:border-gold-500">${L.map((k) => `<option value="${k}" ${k === KD ? 'selected' : ''}>${K.kd} ${k}</option>`).join('')}</select>`
+      : `<span class="px-2.5 py-1.5 rounded-lg border border-gold-500/40 text-sm font-semibold text-gold-200">${K.kd} ${esc(KD)}</span>`;
+    return `<div class="flex flex-wrap items-center gap-2">${pick}<span class="text-[11px] ${isLead ? 'text-emerald-300' : 'text-slate-500'}">${isLead ? K.lead : K.view}</span>
+      ${a.admin ? `<form data-aoo-kdopen class="flex items-center gap-1"><input name="kd" inputmode="numeric" placeholder="1234" class="w-20 bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-gold-500"><button class="px-2.5 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${K.open}</button></form>
+        <button type="button" data-aoo-import class="px-2.5 py-1.5 rounded-lg border border-ink-600 text-xs text-slate-300 hover:text-gold-300">${K.imp}</button>` : ''}</div>`;
+  }
   function render() {
     if (!rootEl) return;
+    if (!KD) {
+      pickKd();
+      if (!KD) {
+        const a = accInfo();
+        rootEl.innerHTML = `<h2 class="font-display text-3xl gold-text">🏺 ${T().title}</h2>
+          <div class="panel rounded-2xl p-6 text-sm text-slate-300">🏰 ${EN() ? 'No kingdom assigned – ask the admin to add your kingdom.' : 'Kein Kingdom zugewiesen – frag den Admin, dein Kingdom einzutragen.'}</div>
+          ${a.admin ? `<div class="panel rounded-2xl p-4">${kdBar()}</div>` : ''}`;
+        return;
+      }
+      checkLead(); loadState(true);
+    }
     const t = T();
     const btn = (k, l) => `<button type="button" data-aoo-sub="${k}" aria-pressed="${sub === k}" class="seg-btn rounded-lg px-3 sm:px-4 py-2 text-sm font-semibold transition whitespace-nowrap">${l}</button>`;
     const W = WX(), area = sub === 'matches' ? 'watched' : 'own';
@@ -2172,7 +2249,7 @@
     const body = sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
-        <h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>
+        <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
         <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
       </div>
       <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('own', '🛡️', W.aOwn, W.aOwnD)}${acard('watched', '👀', W.aW, W.aWD)}</div>
@@ -2197,6 +2274,8 @@
     el.addEventListener('click', (e) => {
       const s = e.target.closest('[data-aoo-sub]');
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (sub !== 'matches') LS.set('aoo_osub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
+      if (e.target.closest('[data-aoo-import]')) { if (confirm(EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`)) importOldFiles(); return; }
+      if (e.target.closest('[data-aoo-planedit]')) { planEdit = !planEdit; render(); return; }
       if (e.target.closest('[data-aoo-reload]')) { const f = el.querySelector('[data-aoo-frame]'); if (f) { f.src = 'about:blank'; setTimeout(() => { f.src = planSrc(); }, 50); } loadPlan(true); return; }
       const sl = e.target.closest('[data-aoo-slide]');
       if (sl) { slideNo = Math.max(1, slideNo + Number(sl.dataset.aooSlide)); const f = el.querySelector('[data-aoo-frame]'); if (f) f.src = planSrc(); const n = el.querySelector('[data-aoo-slideno]'); if (n) n.textContent = slideNo; return; }
@@ -2278,6 +2357,12 @@
       const al = e.target.closest('[data-aoo-ally]'); if (al) { const [id, a] = al.dataset.aooAlly.split(':'); filt[id] = Object.assign({ q: '' }, filt[id], { ally: Number(a) }); render(); }
     });
     el.addEventListener('submit', (e) => {
+      if (e.target.matches('[data-aoo-kdopen]')) { e.preventDefault(); const v = e.target.querySelector('[name="kd"]').value; switchKd(v); return; }
+      if (e.target.matches('[data-aoo-planset]') && isLead && st) {
+        e.preventDefault(); const id = planFromLink(e.target.querySelector('[name="plan"]').value);
+        if (!id) { alert(EN() ? 'That is not a Google Slides link.' : 'Das ist kein Google-Slides-Link.'); return; }
+        st.planId = id; planText = null; planErr = false; planEdit = false; changed(); render(); return;
+      }
       const f = e.target;
       if (f.matches('[data-aoo-find]')) { e.preventDefault(); planQuery = f.querySelector('[data-aoo-me]').value; LS.set('aoo_me', planQuery); paintTasks(); return; }
       if (f.matches('[data-aoo-add]') && isLead) {
@@ -2298,6 +2383,7 @@
       }
     });
     el.addEventListener('change', (e) => {
+      if (e.target.matches && e.target.matches('[data-aoo-kd]')) { switchKd(e.target.value); return; }
       const x = e.target;
       if (x.matches('[data-aoo-gadd] [name="p"]')) { fillMarchSelect(x.form); return; }
       if (x.matches('[data-aoo-tpshow]')) { showTp = x.checked; LS.set('aoo_tpshow', showTp ? '1' : '0'); repaintMap(); return; }
@@ -2423,7 +2509,7 @@
 
     R.VIEW_EL.aoo = 'aooView';
     if (!R.MAIN_VIEWS.includes('aoo')) R.MAIN_VIEWS.push('aoo');
-    R.viewHooks.aoo = () => { checkLead(); if (sub === 'players' || sub === 'map') loadState(false); render(); };
+    R.viewHooks.aoo = () => { if (!KD) pickKd(); checkLead(); loadState(false); loadAdminKds(); render(); };
     window.addEventListener('langchange', () => { const s = document.querySelector('[data-aoo-tab]'); if (s) s.textContent = T().tab; if (R.view === 'aoo') render(); });
     // Stand anderer Leader alle 20 s nachladen (nicht während man tippt)
     setInterval(() => {
@@ -2437,7 +2523,8 @@
   }
   async function loadStateQuiet() {
     const sb = db(); if (!sb || noTable) return;
-    try { const r = await sb.from('aoo_state').select('data').eq('id', 'main').maybeSingle(); if (!r.error && !dirty) st = norm(r.data && r.data.data); } catch (e) {}
+    if (!KD) return; const kd = KD;
+    try { const r = await sb.from('aoo_state').select('data').eq('id', kd).maybeSingle(); if (!r.error && !dirty && kd === KD) st = norm(r.data && r.data.data); } catch (e) {}
   }
 
   window.AOO = { state: () => st, findTasks: (q) => (planText ? findTasks(q) : null) };
