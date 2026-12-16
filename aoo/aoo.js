@@ -1864,7 +1864,7 @@
     if (!st && !stLoading) loadState(false);
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><div class="font-display text-xl text-gold-300">👀 ${X.watched}</div><div class="text-[11px] text-slate-400">${X.watchedInfo} ${X.info}</div></div>
         <button type="button" data-aoo-wcmp aria-pressed="${wCmp}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.cmpBtn}</button></div></div>
-      ${wCmp ? cmpHtml(W, X) : ''}
+      ${wCmp ? wCmpHtml(W, X) : ''}
       ${me && isLead ? upBox : ''}
       ${mList ? rp || `<div class="py-6 text-center text-sm text-slate-400">${W.none}</div>` : `<div class="py-6 text-center text-sm text-slate-400">${t.loading}</div>`}
       ${mList ? cmdListHtml(W) : ''}`;
@@ -2543,7 +2543,7 @@
   }
 
   // ---------- 🆚 Vergleich ----------
-  function teamStats(M, ti) {
+  function wTeamStats(M, ti) {
     const a = M.al[ti] || {}, tag = a.tag, o = {};
     o.score = a.score || 0; o.kw = a.kw || 0;
     if (M.x && (M.x.mid.fights || []).length) { const sv = wFi; wFi = -1; const A = midAgg(M); wFi = sv; const t = A.teams[ti]; o.midAll = t.all; o.eng = t.eng; o.afkS = t.afk; o.rage = t.rage; o.aoe = t.aoe; o.afkMin = Math.round(t.afkSec / 60); }
@@ -2554,21 +2554,21 @@
       o.idle = Math.round(x.pl.reduce((s, p, i) => s + (p[1] === tag ? (x.idleP[i] || [0])[0] : 0), 0) / 60); o.late = x.pl.reduce((s, p, i) => s + (p[1] === tag ? x.lateP[i] || 0 : 0), 0); }
     return o;
   }
-  function cmpHtml(W, X) {
+  function wCmpHtml(W, X) {
     const L = (mList || []).filter((m) => m.kind !== 'own'); const opt = [['', W.cmpPick]].concat(L.map((m) => [m.id, `${m.date} · ${m.al.map((a) => a.tag).join(' vs ')}`]));
     const A = L.find((m) => m.id === wCmpA), B = L.find((m) => m.id === wCmpB);
     const tSel = (M, attr, v) => (M ? sel(attr, M.al.map((a, i) => [String(i), a.tag]), String(v)) : '');
     const cats = Object.keys(W.cats).map((k) => `<button type="button" data-aoo-wcmpcat="${k}" aria-pressed="${wCmpCats.includes(k)}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold">${W.cats[k]}</button>`).join('');
     let body = `<div class="text-xs text-slate-400">${W.cmpNo}</div>`;
     if (A && B) {
-      const a = teamStats(A, wCmpTa), b = teamStats(B, wCmpTb);
-      const MET = { score: [['score', X.pts || 'Punkte', 1], ['kw', 'Kampfwert', 1]], mid: [['midAll', W.overall, 1], ['eng', W.eng, 1], ['rage', W.rage, 1], ['aoe', W.aoe, 1]], afk: [['afkS', W.afk, 1], ['afkMin', 'AFK ' + W.min, -1]],
+      const a = wTeamStats(A, wCmpTa), b = wTeamStats(B, wCmpTb);
+      const MET = { score: [['score', lang() === 'de' ? 'Punkte' : 'Score', 1], ['kw', 'Kampfwert', 1]], mid: [['midAll', W.overall, 1], ['eng', W.eng, 1], ['rage', W.rage, 1], ['aoe', W.aoe, 1]], afk: [['afkS', W.afk, 1], ['afkMin', 'AFK ' + W.min, -1]],
         fill: [['fills', W.fills, 1], ['fillTr', W.fillTot, 1]], bld: [['caps', lang() === 'de' ? 'Eroberungen' : 'Captures', 1], ['lost', lang() === 'de' ? 'Gebäude verloren' : 'Buildings lost', -1], ['heldMin', lang() === 'de' ? 'Besitz-Minuten' : 'Owned minutes', 1]],
         lanes: [['marches', W.marches, 1]], sad: [['fresh', W.fresh, 1], ['sad', W.sadL, -1]], speed: [['speed', W.spMed, 1]], idle: [['idle', W.idleN + ' ' + W.min, -1], ['late', W.lateN, -1]] };
       const rows = wCmpCats.flatMap((c) => MET[c] || []).map(([k, l, dir]) => { const va = a[k], vb = b[k]; const d = va != null && vb != null ? vb - va : null; const good = d == null || d === 0 ? '' : (d * dir > 0 ? 'text-emerald-300' : 'text-red-300');
         return `<tr class="border-t border-ink-800"><td class="px-1.5 py-1 text-slate-300">${esc(l)}</td><td class="px-1.5 text-right tabular-nums">${va == null ? '–' : short(va)}</td><td class="px-1.5 text-right tabular-nums">${vb == null ? '–' : short(vb)}</td><td class="px-1.5 text-right tabular-nums ${good}">${d == null ? '' : (d > 0 ? '🔺 +' : d < 0 ? '🔻 ' : '= ') + short(d)}</td></tr>`; }).join('');
       const ta = A.al[wCmpTa].tag, tb = B.al[wCmpTb].tag; const pA = mPlayers(A).filter((p) => p.tag === ta).map((p) => p.n), pB = new Set(mPlayers(B).filter((p) => p.tag === tb).map((p) => p.n));
-      const both = pA.filter((n) => pB.has(n)); const pr = both.map((n) => [n, pSum(A, n), pSum(B, n)]);
+      const both = pA.filter((n) => n && pB.has(n)); const pr = both.map((n) => [n, pSum(A, n), pSum(B, n)]);
       const dv = (x_, y_, dir) => (x_ == null || y_ == null ? '' : y_ === x_ ? '' : `<span class="${(y_ - x_) * dir > 0 ? 'text-emerald-300' : 'text-red-300'}">${y_ > x_ ? '🔺' : '🔻'}</span>`);
       body = `<div class="overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1"></th><th class="px-1.5 text-right">${esc(ta)} · ${esc(A.date)}</th><th class="px-1.5 text-right">${esc(tb)} · ${esc(B.date)}</th><th class="px-1.5 text-right">Δ</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${pr.length ? `<div class="font-display text-gold-300 mt-3 mb-1">👥 ${W.cmpPl} (${pr.length})</div><div class="overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">${W.players}</th><th class="px-1.5 text-right">${W.cScore} ${W.tMid}</th><th class="px-1.5 text-right">${W.cAfk}</th><th class="px-1.5 text-right">${W.fills}</th><th class="px-1.5 text-right">${W.sadL}</th><th class="px-1.5 text-right">${W.lateN}</th></tr></thead>
