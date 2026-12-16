@@ -269,11 +269,45 @@ window.RokAuth = (() => {
         return showLoading(germanError(e), () => enter(u));
       }
     }
+    // Freigaben (Tabelle user_access): ohne Freigabe nur Hinweis „Wartet auf Freigabe“
+    await loadAccess();
+    if (!access.admin && !access.ark && !access.battles && !access.rest) return showPending();
     hideOverlay();
     if (!$('syncStatus').textContent) status('ok', '☁ synchronisiert');
     window.RokApp();
     refreshInvites().catch(() => {});                             // Einladungen in KvK-Gruppen → Zahl am Menü
     clearInterval(enter._inv); enter._inv = setInterval(() => { if (document.visibilityState === 'visible') refreshInvites().catch(() => {}); }, 120000);
+  }
+
+  // ---------- Freigaben (Ark / My Battles / Alles andere / Ark-Leader + Kingdoms) ----------
+  let access = { admin: false, ark: false, battles: false, rest: false, ark_lead: false, kingdoms: [], ready: false };
+  async function loadAccess() {
+    const admin = await isAdmin().catch(() => false);
+    let row = null, missing = false;
+    try {
+      const r = await sb.from('user_access').select('ark,battles,rest,ark_lead,kingdoms').eq('user_id', user.id).maybeSingle();
+      if (r.error) { if (/user_access|42P01|does not exist|schema cache/i.test(r.error.message || '')) missing = true; else throw r.error; }
+      row = r.data || null;
+    } catch (e) { console.warn('Freigaben nicht lesbar', e); missing = true; }
+    if (missing) row = { ark: true, battles: true, rest: true, ark_lead: false, kingdoms: [] };   // Tabelle fehlt noch → Seite läuft wie bisher
+    access = { admin: !!admin, ark: !!(admin || row?.ark), battles: !!(admin || row?.battles), rest: !!(admin || row?.rest),
+      ark_lead: !!(admin || row?.ark_lead), kingdoms: (row?.kingdoms || []).map(Number).filter((k) => k > 0), ready: true };
+    document.dispatchEvent(new CustomEvent('rok:access', { detail: access }));
+    return access;
+  }
+  function showPending() {
+    showLoading('', () => location.reload());
+    $('authLoading').querySelector('svg')?.classList.add('hidden');
+    $('authLoadingText').innerHTML = `<span class="block text-4xl mb-2">⏳</span>
+      <span class="block font-display text-xl text-gold-300">Wartet auf Freigabe</span>
+      <span class="block mt-2 text-slate-300">Dein Account <b class="text-white" translate="no">${String(profile.name).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</b> ist angelegt. Ein Admin muss ihn noch freischalten – schau später wieder vorbei.</span>`;
+    $('authRetry').textContent = 'Erneut prüfen';
+    if (!$('authLogoutPending')) {
+      const b = document.createElement('button'); b.id = 'authLogoutPending'; b.type = 'button';
+      b.className = 'block mx-auto mt-3 text-xs text-slate-400 hover:text-gold-300 underline';
+      b.textContent = 'Abmelden'; b.onclick = () => logout();
+      $('authRetry').insertAdjacentElement('afterend', b);
+    }
   }
 
   async function login(id, pw) {
@@ -283,8 +317,10 @@ window.RokAuth = (() => {
     if (error) throw error;
     await enter(data.user);
   }
-  async function register(id, pw, pw2) {
+  async function register(id, pw, pw2, gov) {
     id = String(id).trim();
+    gov = String(gov || '').replace(/\D/g, '');
+    if (gov.length < 5 || gov.length > 12) throw new Error('Bitte deine Ingame-ID (Governor ID, nur Zahlen) eingeben.');
     const isMail = id.includes('@');
     const username = isMail ? id.split('@')[0] : id.replace(/\s+/g, ' ');
     if (!isMail && username.length < 2) throw new Error('Der Benutzername muss mindestens 2 Zeichen haben.');
@@ -292,10 +328,16 @@ window.RokAuth = (() => {
     if (pw.length < 6) throw new Error('Das Passwort muss mindestens 6 Zeichen haben.');
     if (pw !== pw2) throw new Error('Die Passwörter stimmen nicht überein.');
     const email = toEmail(id);
-    const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { username } } });
+    try { const t = await sb.rpc('gov_id_taken', { gid: gov }); if (!t.error && t.data === true) throw new Error('Diese Ingame-ID ist schon bei einem anderen Account eingetragen.'); }
+    catch (e) { if (/Ingame-ID/.test(e.message || '')) throw e; }
+    const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { username, governor_id: gov } } });
     if (error) throw error;
     if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error('Diesen Account gibt es schon – bitte einloggen.');
-    if (data.session) return enter(data.user);
+    if (data.session) {
+      const lb = await sb.from('leaderboard').upsert({ user_id: data.user.id, username: username.slice(0, 40), governor_id: gov, vip_points: 0, vip_level: 0, updated_at: new Date().toISOString() });
+      if (lb.error) console.warn('Ingame-ID nicht gespeichert', lb.error);
+      return enter(data.user);
+    }
     if (!isMail) throw new Error('Supabase verlangt eine E-Mail-Bestätigung. Für Accounts mit Benutzernamen bitte in Supabase unter Authentication → Sign In / Providers → Email die Option „Confirm email“ ausschalten – oder mit E-Mail registrieren.');
     setTab('login'); $('loginUser').value = id;
     msg('authInfo', `Fast geschafft! Wir haben eine Bestätigungs-Mail an ${id} geschickt. Klicke auf den Link und logge dich dann ein.`);
@@ -325,7 +367,7 @@ window.RokAuth = (() => {
   });
   $('registerForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    busy($('registerForm'), () => register($('regUser').value, $('regPass').value, $('regPass2').value));
+    busy($('registerForm'), () => register($('regUser').value, $('regPass').value, $('regPass2').value, $('regGov') ? $('regGov').value : ''));
   });
 
   async function boot() {
@@ -802,6 +844,6 @@ window.RokAuth = (() => {
     return true;
   }
 
-  return { accountInfo, changeName, changePassword, db: () => sb, germanError, pending: () => hasPending, hasFeature, isAdmin, saveKvkStart, saveKvkMap, saveKvkStats, kvkPeers, kvkUsers, kvkFindId, kvkGroups, kvkGroupCreate, kvkGroupPublic, kvkGroupInvite, kvkGroupJoin, kvkGroupLeave, kvkGroupDelete, refreshInvites, invites: () => inviteN, myId: () => user?.id || null, ownGains: () => ownGains, loadGearItems, saveShowcase, uploadImage, imgBase: () => IMG_BASE, current: () => profile, userId: () => user?.id, showLogin: () => showLogin('login'), logout, nsOf, changed, flushNow,
+  return { access: () => access, loadAccess, accountInfo, changeName, changePassword, db: () => sb, germanError, pending: () => hasPending, hasFeature, isAdmin, saveKvkStart, saveKvkMap, saveKvkStats, kvkPeers, kvkUsers, kvkFindId, kvkGroups, kvkGroupCreate, kvkGroupPublic, kvkGroupInvite, kvkGroupJoin, kvkGroupLeave, kvkGroupDelete, refreshInvites, invites: () => inviteN, myId: () => user?.id || null, ownGains: () => ownGains, loadGearItems, saveShowcase, uploadImage, imgBase: () => IMG_BASE, current: () => profile, userId: () => user?.id, showLogin: () => showLogin('login'), logout, nsOf, changed, flushNow,
            pushVip, pushGov, loadLeaderboard, ownMeta: () => ownMeta, saveMeta, saveSkin, saveProfBg, saveProfOrder, saveKvkCard, saveAooCard, loadProfile, govNow: () => ({ energy: lbEnergy, kill_points: lbKills, deads: lbDeads, ark_wins: lbArk, lk_autarch: lbLk }), setPrivate, saveGovId, saveNow, pullScans, markDeleted, missingCols: () => [...missingCols] };
 })();
