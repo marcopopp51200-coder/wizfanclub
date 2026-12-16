@@ -118,6 +118,11 @@ tailwind.config = {
                    class="mt-1 w-full bg-ink-950 border border-ink-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-gold-500">
           </div>
           <div>
+            <label for="regGov" class="text-xs text-slate-400">Ingame-ID <span class="text-slate-500">(Governor ID – im Spiel: Profil antippen)</span></label>
+            <input id="regGov" name="governor_id" inputmode="numeric" pattern="[0-9]{5,12}" maxlength="12" required placeholder="z. B. 12345678" autocomplete="off"
+                   class="mt-1 w-full bg-ink-950 border border-ink-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-gold-500">
+          </div>
+          <div>
             <label for="regPass" class="text-xs text-slate-400">Passwort <span class="text-slate-500">(mind. 6 Zeichen)</span></label>
             <input id="regPass" name="new-password" type="password" autocomplete="new-password" required
                    class="mt-1 w-full bg-ink-950 border border-ink-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-gold-500">
@@ -189,6 +194,9 @@ tailwind.config = {
             <button type="button" role="menuitemradio" data-lang="en" aria-checked="false" class="lang-opt w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md text-sm text-left hover:bg-ink-800 aria-checked:text-gold-300">English 🇺🇸 <span class="lang-check">✓</span></button>
           </div>
         </div>
+        <button id="menuAccess" role="menuitem" class="hidden w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left hover:bg-ink-800 hover:text-gold-300">
+          <span>🔑</span> Freigaben <span class="ml-auto text-[11px] text-slate-500">Admin</span><span data-acc-badge style="display:none" class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold grid place-items-center"></span>
+        </button>
         <button id="menuAccount" role="menuitem" class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left hover:bg-ink-800 hover:text-gold-300">
           <span>⚙️</span> Konto <span class="ml-auto text-[11px] text-slate-500">Name &amp; Passwort</span>
         </button>
@@ -1283,6 +1291,7 @@ tailwind.config = {
 <script src="i18n.js"></script>
 <script src="ui.js"></script>
 <script src="auth.js"></script>
+<script src="access.js"></script>
 <!-- App-Module: jede Datei ein Bereich (siehe scanner.js, Kern + Navigation + Start) -->
 <script src="profil.js"></script>
 <script src="showcase.js"></script>
