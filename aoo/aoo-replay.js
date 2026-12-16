@@ -117,7 +117,7 @@
     const folder = ids[0];
     // Sammelstrukturen
     let t0 = null, tLast = null, nMsg = 0;
-    const P = new Map(), score = new Map(), events = [];
+    const P = new Map(), score = new Map(), events = [], SCD = new Map(), CTY = new Map();
     const objs = new Map(), m1023 = new Map(), p398 = new Map(), c1016 = [], c1083 = [], c1158 = [], reports = [], other = { 3606: [], 7022: [], 7533: [], 3115: [] };
     const marches = new Map(); const alInfo = new Map();
     // Wege & Truppen je Marsch-Objekt (für Linien, Mitte-Analyse)
@@ -146,7 +146,8 @@
           }
         } else if (ty === 7014 && p[1] && p[1][1] === 2) {
           let e; try { e = new Map(pb(p[1][2]).map((x) => [x[0], x[2]])); } catch (er) { e = new Map(); }
-          if (e.has(6)) { const m = Math.floor((ts - t0) / 60000); if (!score.has(m)) score.set(m, new Map()); score.get(m).set(e.get(1), e.get(6)); }
+          { const a = e.get(1); let c = SCD.get(a); if (!c) { c = {}; SCD.set(a, c); } let ch = false; for (const k of [2, 3, 4, 5, 6, 7, 8, 9, 10, 13]) if (e.has(k) && typeof e.get(k) === 'number') { if (k === 5 || k === 6 || k === 7) ch = true; c[k] = e.get(k); }
+            if (ch) { const m = Math.floor((ts - t0) / 60000); if (!score.has(m)) score.set(m, new Map()); score.get(m).set(a, (c[6] || 0) + (c[5] || 0) + (c[7] || 0)); } }
         } else if (ty === 8016 && p[1] && p[1][1] === 2) {
           try { const q = pb(p[1][2]); const key = U8R.decode(q.find((x) => x[0] === 1)[2]); const kv = q.filter((x) => x[0] === 4).map((x) => U8R.decode(x[2])); const dd = new Map(); for (let i = 0; i + 1 < kv.length; i += 2) dd.set(kv[i], kv[i + 1]); events.push([ts, key, dd]); } catch (er) { /* skip */ }
         }
@@ -171,6 +172,7 @@
             if (!isObj(o)) continue; const h = get(o, '1'); if (!isObj(h)) continue;
             const oid = get(h, '1'), pos = or(get(h, '3'), {});
             if (!objs.has(oid)) objs.set(oid, { kind: ty, typ: get(h, '2'), x: get(pos, '1'), y: get(pos, '2'), al: get(h, '6'), owner: get(o, '2'), stype: ty === 1026 ? get(o, '2') : null });
+            if (ty === 1024 && typeof get(pos, '1') === 'number') { const ow = get(o, '2') != null ? get(o, '2') : (objs.get(oid) || {}).owner; let L = CTY.get(ow); if (!L) { L = []; CTY.set(ow, L); } const l = L[L.length - 1]; if (!l || Math.hypot(l[1] - get(pos, '1'), l[2] - get(pos, '2')) > 3) L.push([ts, get(pos, '1'), get(pos, '2')]); }
             const a7 = get(h, '7'); if (isObj(a7) && typeof get(a7, '2') === 'string' && !alInfo.has(get(a7, '1'))) alInfo.set(get(a7, '1'), { name: get(a7, '2'), tag: get(a7, '3') });
             if (ty === 1023 && isObj(get(o, '11'))) m1023.set(oid, o['11']);
             if (ty === 1023) { const t8 = get(o, '8'); if (isObj(t8)) { const q = or(get(t8, '14'), {}); smp(oid, ts, pos, get(q, '2'), get(q, '3')); const hs = asList(get(t8, '4')).filter(isObj); if (hs.length && !HER.has(oid)) HER.set(oid, hs.map((z) => hero(get(z, '1')))); } else smp(oid, ts, pos, null, null); }
@@ -204,6 +206,14 @@
     say('Tabellen werden erstellt …'); await tick();
     const out = build({ t0, tLast, P, score, events, objs, m1023, p398, c1016, c1083, c1158, reports, other, marches, alInfo, folder });
     try { out.trk = tracks({ t0, P, objs, TS, ORD, HER, SPD, EF, c1016, alInfo, other }); } catch (e) { out.trk = null; }
+    try { // Punkte-Details je Allianz (Besatzung, Ark, Versorgung, Teleports …) + Stadt-Positionen über die Zeit (Teleports)
+      const AL = new Map(); for (const [id, a] of alInfo) AL.set(id, a.tag);
+      for (const [, x] of other[3115]) { const a5 = get(x, '5'); for (const a of asList(isObj(a5) ? get(a5, '1') : null)) if (isObj(a) && get(a, '2') != null && !AL.has(a['2'])) AL.set(a['2'], py(get(a, '3'))); }
+      const SD = []; for (const [a, c] of SCD) SD.push([AL.get(a) || String(a), c[6] || 0, c[5] || 0, c[7] || 0, (c[6] || 0) + (c[5] || 0) + (c[7] || 0), c[4] || 0, c[8] || 0, c[9] || 0, c[10] || 0, c[3] || 0]);
+      out.sheets['Score Details'] = [['Alliance', 'Occupation', 'Ark', 'Provisions', 'Total', 'Teleports', 'Kills', 'Severely wounded', 'Resources', 'Players']].concat(SD);
+      const sc = (ts) => Math.round((ts - t0) / 100) / 10;
+      if (out.trk) out.trk.cty = [...CTY.entries()].filter(([ow]) => P.has(ow)).map(([ow, L]) => [P.get(ow).name || String(ow), AL.get(P.get(ow).al) || '', L.map(([ts, x, y]) => [sc(ts), Math.round(x), Math.round(y)])]);
+    } catch (e) { /* egal */ }
     return out;
   }
   // Wege je Marsch: Punkte aus Zustands-, Kampf- und Skill-Nachrichten + Marschbefehle (Wegpunkte mit Geschwindigkeit)

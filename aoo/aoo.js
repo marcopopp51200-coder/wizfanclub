@@ -182,6 +182,11 @@
     if (r.error) throw r.error;
     return r.data ? r.data.data : null;
   }
+  async function delStatic(id) {   // Match aus den übernommenen Dateien (aoo_files 'matches') entfernen
+    const sb = db(); if (!sb || !KD || !isLead) return;
+    try { const d = (await kdFile('matches')) || {}; const L = (d.matches || []).filter((m) => m.id !== id); const q = await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: L }), updated_at: new Date().toISOString() }); if (q.error) throw q.error;
+      if (selM === id) selM = ''; mList = null; loadMatches(); } catch (e) { alert(String((e && e.message) || e)); }
+  }
   async function importOldFiles() {   // Admin: alte Dateien aus aoo/ einmalig in dieses Kingdom übernehmen
     const sb = db(); if (!sb || !KD) return;
     const L = [['games', GAMES_URL], ['matches', MATCH_URL], ['filling', FILL_URL], ['stats', STATS_URL]], ok = [], miss = [];
@@ -1727,7 +1732,7 @@
     const b = (async () => { const sb = db(); if (!sb || !KD) return []; try { const r = await sb.from('aoo_matches').select('id,kind,title,data,created_by,created_at').eq('kingdom', +KD).order('created_at', { ascending: false }); if (r.error) { if (/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '')) mNoTable = true; return []; } return r.data || []; } catch (e) { return []; } })();
     Promise.all([a, b]).then(([st0, rows]) => {
       mDb = rows; const L = rows.map((r) => { const o = Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched', dbBy: r.created_by }); if (o.x && !(o.x.v >= 2)) { delete o.x; o.xOld = true; } return o; });
-      st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m)); });
+      st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m, { stat: true })); });
       mList = L;
     }).catch(() => { mErr = true; mList = []; }).finally(() => { mLoading = false; if (sub === 'matches') render(); });
     if (!EQN) fetch('/equipment.json').then((r) => r.json()).then((d) => { EQN = {}; (d.equipment || []).forEach((e) => { EQN[e.name_de] = e.name_en; EQN[e.name_en] = e.name_en; }); if (sub === 'matches') render(); }).catch(() => { EQN = {}; });
@@ -1782,7 +1787,7 @@
         const M = window.AooImport.convert((n) => (r && r.sheets && r.sheets[n]) || null);
         if (!M.al || M.al.length < 2 || !M.pl.length) throw new Error(X.rpBad);
         M.kind = 'watched'; M.src = 'replay'; if (!M.folder) M.folder = id;
-        try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk) || undefined;
+        try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk, null, { box: st && st.box }) || undefined; if (M.x) delete M.rt;
           if (M.x) (M.cmd || []).forEach((c) => { const pi = M.x.pl.findIndex((p) => p[0] === c[0]); c[5] = []; c[7] = (c[7] || []).filter((pq) => { const rr = M.x.roles[pi + '|' + String(pq[0]).split(' + ')[0]]; return rr === 'r' || rr === 'g'; }); }); } } catch (e) { console.warn('AoO-Analyse', e); }
         mUp = { st: pre + X.upSave }; render();
         const q = await sb.from('aoo_matches').upsert({ id: KD + '_' + M.id, kind: 'watched', title: M.title, data: M, kingdom: +KD });
@@ -1845,7 +1850,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="font-display text-lg text-gold-300">${icon} ${title}</div><div class="text-[11px] text-slate-400">${sub}</div></div><div class="text-right">${right}</div></div></button>`;
     const m0 = stats && stats[0], A = window.RokAuth, me = A && A.myId ? A.myId() : null;
     const W = WX();
-    const delB = (M) => (M.dbBy && (M.dbBy === me || isLead) ? ` <span role="button" tabindex="0" data-aoo-mdel="${esc(M.id)}" title="${W.delT}" class="inline-flex items-center justify-center ml-1 w-7 h-7 rounded-lg border border-ink-600 bg-ink-950/80 text-sm hover:border-red-400">${W.del}</span>` : '');
+    const delB = (M) => (M.stat && isLead ? ` <span role="button" tabindex="0" data-aoo-sdel="${esc(M.id)}" title="${W.delT}" class="inline-flex items-center justify-center ml-1 w-7 h-7 rounded-lg border border-ink-600 bg-ink-950/80 text-sm hover:border-red-400">${W.del}</span>` : '') + (M.dbBy && (M.dbBy === me || isLead) ? ` <span role="button" tabindex="0" data-aoo-mdel="${esc(M.id)}" title="${W.delT}" class="inline-flex items-center justify-center ml-1 w-7 h-7 rounded-lg border border-ink-600 bg-ink-950/80 text-sm hover:border-red-400">${W.del}</span>` : '');
     const rp = (mList || []).filter((M) => M.kind !== 'own').map((M) => card(`data-aoo-msel="${esc(M.id)}"`, '⚔️', M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${esc(a.tag)}</span>`).join(' vs '), `${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}`,
       `<div class="font-display text-xl tabular-nums">${M.al.map((a) => `<span style="color:${alCol(M, a.tag)}">${fmt(a.score)}</span>`).join(' <span class="text-slate-500">:</span> ')}</div><div class="text-[11px] text-slate-400">🏆 ${esc((M.al.find((a) => a.win || /Sieg|win|victory/i.test(a.res)) || {}).tag || '–')}${delB(M)}</div>`)).join('');
     const gm = (games || []).map((g) => card('data-aoo-gosub="games"', '🎬', (g.alliances || []).map((a) => esc(a.tag)).join(' vs '), `${new Date(g.start).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' })} · ${X.rec}`, `<span class="text-xs text-slate-400">${X.open} →</span>`)).join('');
@@ -1881,7 +1886,8 @@
     const head = `<div class="grid grid-cols-2 gap-2">${M.al.map((a, i) => { const w = a.win || /Sieg|win|victory/i.test(a.res);
       return `<div class="rounded-2xl panel p-3 border-2" style="border-color:${ALC[i]}88"><div class="flex items-baseline justify-between gap-2"><div class="min-w-0"><div class="font-display text-lg truncate" style="color:${ALC[i]}">${w ? '🏆 ' : ''}${esc(a.tag)}</div><div class="text-[11px] text-slate-400 truncate">${esc(a.name)}</div></div>
         <div class="font-display text-2xl tabular-nums text-white">${fmt(a.score)}</div></div>
-        <div class="mt-1 text-[11px] text-slate-400">${w || a.win ? `<b class="text-emerald-300">${X.win}</b>` : `<b class="text-red-300">${X.lose}</b>`} · ${a.n} ${X.players} · ${X.kw} ${short(a.kw)}${a.side ? ' · ' + (a.side === 'top' ? X.top : X.bot) : ''}</div></div>`; }).join('')}</div>`;
+        <div class="mt-1 text-[11px] text-slate-400">${w || a.win ? `<b class="text-emerald-300">${X.win}</b>` : `<b class="text-red-300">${X.lose}</b>`} · ${a.n} ${X.players} · ${X.kw} ${short(a.kw)}${a.side ? ' · ' + (a.side === 'top' ? X.top : X.bot) : ''}</div>
+        ${a.sd ? (() => { const R3 = WX3(); return `<div class="mt-0.5 text-[11px] text-slate-300">${R3.occ} ${fmt(a.sd.occ)} · ${R3.ark} ${fmt(a.sd.ark)} · ${R3.prov} ${fmt(a.sd.prov)}</div>`; })() : ''}</div>`; }).join('')}</div>`;
     const W = WX();
     if (mTab === 'note' && !isLead) mTab = 'over';
     const arkB = `<div><button type="button" data-aoo-wark aria-pressed="${wArk}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.arkBtn}</button></div>${wArk ? secArk(M, W) : ''}`;
@@ -1889,8 +1895,8 @@
     try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mMarchHtml(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
     const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
-        <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}</div></div>
-      ${head}<div class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 overflow-x-auto">${isLead ? tb('note', '📝 ' + W.tNote) : ''}${tb('my', '⭐ ' + W.tMy)}${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🧭 ' + W.tMarch)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('ana', '🧠 ' + W.tAna)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + W.tCard)}${tb('map', '🗺️ ' + X.tMap)}${tb('cmd', '🧠 ' + X.tCmd)}${tb('rep', '📜 ' + X.tRep)}</div>${body}
+        <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${M.stat && isLead ? ` · <button type="button" data-aoo-sdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}</div></div>
+      ${head}<div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${isLead ? tb('note', '📝 ' + W.tNote) : ''}${tb('my', '⭐ ' + W.tMy)}${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🧭 ' + W.tMarch)}${tb('map', '🗺️ ' + X.tMap)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('ana', '🧠 ' + W.tAna)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + W.tCard)}${tb('cmd', '🧠 ' + X.tCmd)}${tb('rep', '📜 ' + X.tRep)}</div><div ${mTab !== 'my' && mTab !== 'note' ? `data-aoo-body="m:${mTab}"` : ''} class="space-y-4">${body}</div>
       <p class="text-[10px] text-slate-500">${X.note}</p>`;
   }
   function mChart(M, X) {
@@ -1909,7 +1915,7 @@
     const tt = {}; M.mar.forEach((r) => { const k = String(r[7] || '?').split(',')[0].trim(); (tt[k] = tt[k] || [0, 0])[M.al[0].tag === r[2] ? 0 : 1]++; });
     const ttl = Object.entries(tt).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).slice(0, 10), ttm = Math.max(1, ...ttl.map(([, v]) => Math.max(v[0], v[1])));
     const pairs = M.al.map((a) => { const c = {}; M.mar.filter((r) => r[2] === a.tag).forEach((r) => { const k = [r[3], r[5]].filter(Boolean).join(' + '); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((x, y) => y[1] - x[1]).slice(0, 6); });
-    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-1">📈 ${X.chart}</div>${mChart(M, X)}</div>
+    return `${secResult(M)}<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-1">📈 ${X.chart}</div>${scoreCore(M, WX())}</div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏅 ${X.mvp}</div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         ${best('pts', '⭐', X.pts)}${best('kw', '⚔️', X.kw)}${best('kp', '💀', X.kp)}${best('enSev', '🩸', X.enSev)}${best('fights', '🥊', X.fights)}${best('heal', '💚', X.heal)}${best('loss', '📉', X.loss)}${best('marches', '🐎', X.marches)}</div></div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🪖 ${X.troops}</div><div class="space-y-1">${ttl.map(([k, v]) => `<div class="grid grid-cols-[9rem_1fr] gap-2 items-center text-[11px]"><span class="text-slate-200 truncate">${esc(k)}</span>
@@ -1948,7 +1954,7 @@
     caps.forEach((e) => { const o = (byB[e[7]] = byB[e[7]] || { n: {}, last: '' }); o.n[e[3]] = (o.n[e[3]] || 0) + 1; o.last = e[3]; });
     const has = { ff: M.ff && Object.keys(M.ff).length, bf: M.bf && Object.keys(M.bf).length, st: M.st && Object.keys(M.st).length, city: M.city && M.city.length };
     const lay = (k, l, on) => `<button type="button" data-aoo-mlay="${k}" aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap">${l}</button>`;
-    const plNames = [...new Set([...Object.keys(M.rt || {}), ...Object.keys(M.st || {})])].sort();
+    const plNames = [...new Set([...Object.keys(M.rt || {}), ...Object.keys(M.st || {}), ...(M.x ? M.x.pl.map((p) => p[0]) : [])])].filter(Boolean).sort();
     const tool = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-slate-300">${X.layers}:</span>${lay('bld', X.lBld, mLay.bld)}${has.ff ? lay('ff', '⚔️ ' + X.lFF, mLay.ff) : ''}${has.bf ? lay('bf', '🏛️ ' + X.lBF, mLay.bf) : ''}${has.st ? lay('st', '📍 ' + X.lSt, mLay.st) : ''}${has.city ? lay('city', '🏠 ' + X.lCity, mLay.city) : ''}</div>
       ${has.ff || has.bf ? `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ <b class="tabular-nums text-white">${mT[0]}–${mT[1]} ${X.min}</b><input type="range" min="0" max="${mTmax(M)}" value="${mT[0]}" data-aoo-mt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${mTmax(M)}" value="${mT[1]}" data-aoo-mt1 class="w-24 accent-amber-400"></div>` : ''}
       ${plNames.length ? `<div>${sel('data-aoo-mroutesel', [['', X.pickPl]].concat(plNames.map((n) => [n, n])), mRoute, false, 'max-w-[16rem]')}</div>` : ''}`;
@@ -1956,6 +1962,7 @@
       L.forEach(([x, y, m, n]) => { if (m < mT[0] || m > mT[1]) return; const k = Math.round(x / 16) + '|' + Math.round(y / 16); const o = (cell[k] = cell[k] || [0, 0, 0]); o[0] += x * n; o[1] += y * n; o[2] += n; });
       return Object.values(cell).map(([sx, sy, n]) => { const [ix, iy] = g2i([sx / n, sy / n]); return `<circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="${(6 + Math.sqrt(n) * 1.6).toFixed(1)}" fill="${c}" fill-opacity="${op}" stroke="${c}" stroke-opacity=".8" stroke-width="2"/>`; }).join(''); }).join('');
     const routeL = (() => { if (!mRoute) return ''; const p = mPlayers(M).find((q) => q.n === mRoute), c = p ? alCol(M, p.tag) : '#fff'; let h = '';
+      if (!(M.rt && M.rt[mRoute]) && M.x) lives(M).filter((l) => l.n === mRoute).forEach((l) => { h += lifeLine(M, l, [mT[0] * 60, (mT[1] + 1) * 60], false, false, c); });
       const R0 = (M.rt || {})[mRoute] || []; R0.forEach((r) => { if (r[0] / 60 < mT[0] || r[0] / 60 > mT[1] + 1) return; const [ax, ay] = g2i([r[3], r[4]]), [bx, by] = g2i([r[1], r[2]]); h += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="4" stroke-opacity=".75" marker-end="url(#mArr)"/>`; });
       ((M.st || {})[mRoute] || []).forEach(([x, y, n]) => { const [ix, iy] = g2i([x, y]); h += `<g><rect x="${(ix - 13).toFixed(1)}" y="${(iy - 13).toFixed(1)}" width="26" height="26" rx="5" fill="#fff" stroke="${c}" stroke-width="5" transform="rotate(45 ${ix.toFixed(1)} ${iy.toFixed(1)})"/><text x="${ix.toFixed(1)}" y="${(iy + 7).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="800" fill="#0b0d12">${n}</text></g>`; });
       const cy = (M.city || []).find((r) => r[0] === mRoute); if (cy) { const [ix, iy] = g2i([cy[2], cy[3]]); h += `<text x="${ix.toFixed(1)}" y="${(iy + 14).toFixed(1)}" text-anchor="middle" font-size="40">🏠</text>`; }
@@ -1967,12 +1974,12 @@
       ${mLay.ff ? heatL(M.ff, 0.35) : ''}${mLay.bf ? heatL(M.bf, 0.25) : ''}${cityL}${stL}
       ${M.al.map((a, i) => a.side ? (() => { const B = BASES[a.side]; return `<circle cx="${B.x}" cy="${B.y}" r="${B.r}" fill="${ALC[i]}" fill-opacity=".15" stroke="${ALC[i]}" stroke-width="6" stroke-dasharray="22 12"/><text x="${B.x}" y="${B.y + 12}" text-anchor="middle" font-size="40" font-weight="800" fill="#fff" stroke="#000" stroke-width="7" paint-order="stroke">${esc(a.tag)}</text>`; })() : '').join('')}
       ${mLay.bld ? BLD.map((b) => { const o = byB[b.id], c = o ? alCol(M, o.last) : '#94a3b8';
-        return `<g><circle cx="${b.x}" cy="${b.y - 22}" r="44" fill="${c}" fill-opacity="${o ? .35 : .1}" stroke="${c}" stroke-width="5"/>${o ? `<g transform="translate(${b.x},${b.y + 30})"><rect x="-60" y="-20" width="120" height="34" rx="12" fill="#0b0d12" fill-opacity=".85"/><text y="6" text-anchor="middle" font-size="22" font-weight="800">${M.al.map((a, i) => o.n[a.tag] ? `<tspan fill="${ALC[i]}">🏳️${o.n[a.tag]} </tspan>` : '').join('')}</text></g>` : ''}</g>`; }).join('') : ''}${routeL}</svg>`;
+        return `<g data-aoo-mbld="${b.id}" style="cursor:pointer"><circle cx="${b.x}" cy="${b.y - 22}" r="44" fill="${c}" fill-opacity="${o ? .35 : .1}" stroke="${wBld === b.id ? '#fff' : c}" stroke-width="${wBld === b.id ? 10 : 5}"/>${o ? `<g transform="translate(${b.x},${b.y + 30})"><rect x="-60" y="-20" width="120" height="34" rx="12" fill="#0b0d12" fill-opacity=".85"/><text y="6" text-anchor="middle" font-size="22" font-weight="800">${M.al.map((a, i) => o.n[a.tag] ? `<tspan fill="${ALC[i]}">🏳️${o.n[a.tag]} </tspan>` : '').join('')}</text></g>` : ''}</g>`; }).join('') : ''}${routeL}</svg>`;
     const inRng = (m) => m >= mT[0] && m <= mT[1];
     const skL = (M.sk || []).filter((r) => inRng(r[1])).map((r) => `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-12">${esc(String(r[0]).slice(0, 5))}</b><span>✨</span><span class="text-slate-200">${esc(r[4])}</span><b style="color:${alCol(M, r[3])}" translate="no">${esc(r[2])}</b></div>`);
     const evL = M.ev.filter((e) => inRng(e[1])).map((e) => { const T_ = evInfo(e[2]), b = e[7] && bById(e[7]);
       return `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-12">${esc(String(e[0]).slice(0, 5))}</b><span>${T_[0]}</span><span class="text-slate-200">${esc(T_[1])}</span>${e[3] ? `<b style="color:${alCol(M, e[3])}">${esc(e[3])}</b>` : ''}${b ? `<span class="text-slate-400">· ${esc(bName(b, t))}</span>` : e[4] ? `<span class="text-slate-400">· ${esc(e[4])}</span>` : ''}</div>`; }).join('');
-    return `${tool}<div class="panel rounded-2xl p-1.5 overflow-hidden">${svg}</div>
+    return `${tool}<div class="panel rounded-2xl p-1.5 overflow-hidden">${svg}</div>${bldCard(M, t)}
       ${(M.bh || []).length ? `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏛️ ${X.bld}</div><div class="space-y-1">${M.bh.map((r) => { const b = bById(r[0]); return `<div class="text-[11px] rounded bg-ink-950/60 px-2 py-1"><div class="flex justify-between gap-2"><b class="text-slate-100">${b ? esc(bName(b, t)) : esc(r[1])}</b><span>${r[2]}× · ${X.end}: <b style="color:${alCol(M, r[5])}">${esc(r[5] || '–')}</b></span></div><div class="text-slate-400">${esc(r[6] || '')}</div></div>`; }).join('')}</div></div>` : ''}
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏳️ ${X.caps}</div><div class="grid sm:grid-cols-2 gap-1">${BLD.filter((b) => byB[b.id]).map((b) => { const o = byB[b.id]; return `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span>${esc(bName(b, t))}</span><span>${M.al.map((a, i) => `<b style="color:${ALC[i]}">${o.n[a.tag] || 0}</b>`).join(' : ')} · <span class="text-slate-400">${X.end}: </span><b style="color:${alCol(M, o.last)}">${esc(o.last)}</b></span></div>`; }).join('') || X.none}</div></div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">📜 ${X.events} · ${mT[0]}–${mT[1]} ${X.min} (${M.ev.filter((e) => inRng(e[1])).length + skL.length})</div><div class="space-y-0.5 max-h-[60vh] overflow-y-auto">${evL}${skL.join('')}</div></div>`;
@@ -2093,16 +2100,22 @@
     return `<div class="flex gap-1 p-0.5 rounded-lg bg-ink-950 border border-ink-700 w-max">${c('', W.all)}${M.al.map((a, i) => c(a.tag, `<span style="color:${ALC[i]}">${esc(a.tag)}</span>`)).join('')}</div>`; };
   const wMapSvg = (inner, vb) => `<svg viewBox="${vb || `0 0 ${MAP_W} ${MAP_H}`}" class="block w-full h-auto"><image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>${inner}</svg>`;
   const BOXG = { s0: 2065, s1: 2220, d0: -100, d1: 115 };
-  const boxPoly = () => [[BOXG.s0, BOXG.d0], [BOXG.s1, BOXG.d0], [BOXG.s1, BOXG.d1], [BOXG.s0, BOXG.d1]].map(([s, d]) => g2i([(s + d) / 2, (s - d) / 2])).map((p) => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ');
+  const boxPoly = () => { const B = (st && st.box) || BOXG; return [[B.s0, B.d0], [B.s1, B.d0], [B.s1, B.d1], [B.s0, B.d1]].map(([s, d]) => g2i([(s + d) / 2, (s - d) / 2])).map((p) => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' '); };
   const inMap = (p) => p[0] > -20 && p[1] > -20 && p[0] < MAP_W + 20 && p[1] < MAP_H + 20;
   // Kommandanten-Liste (in aoo_state, gilt für alle Matches)
   const cmdT = () => (st && st.cmdT) || {};
   const aoeRef = (c1) => { const v = (cmdT()[c1] || {}).a; return v === 1 || v === 3 || v === 5 ? v : 5; };
   const roleOf = (M, pl, c1) => { const x = M.x; const r = x && x.roles && x.roles[pl + '|' + c1]; return r || (cmdT()[c1] || {}).r || 'x'; };
   const LVC = new WeakMap();
+  // v4: Punkte als kurze Zeichenfolge, Kommandanten als Nummer
+  const cnm = (x, c) => (typeof c === 'number' ? (c < 0 ? '' : (x.cn || [])[c] || '') : c);
+  const PAL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const PIX = (() => { const o = {}; for (let i = 0; i < 64; i++) o[PAL[i]] = i; return o; })();
+  function decPts(str) { const out = []; let u = 0, mul = 1; for (let i = 0; i < str.length; i++) { const d = PIX[str[i]]; if (d >= 32) { u += (d - 32) * mul; mul *= 32; } else { u += d * mul; out.push(u % 2 ? -(u + 1) / 2 : u / 2); u = 0; mul = 1; } } return out; }
   function lives(M) {
     const x = M.x; if (!x) return []; if (LVC.has(x)) return LVC.get(x);
-    const L = x.lv.map((r, i) => { const [pl, c1, c2, sp, mx, wiped, f, F] = r; const P = []; for (let k = 0; k < f.length; k += 4) P.push([f[k], f[k + 1], f[k + 2], f[k + 3] < 0 ? null : f[k + 3] * 100]);
+    const L = x.lv.map((r, i) => { const [pl, c1_, c2_, sp, mx, wiped, f0, F] = r; const P = []; const dl = (x.v || 0) >= 3; const c1 = cnm(x, c1_), c2 = cnm(x, c2_), f = typeof f0 === 'string' ? decPts(f0) : f0; let ps = 0, px = 0, py = 0, pt = -1;
+      for (let k = 0; k < f.length; k += 4) { if (dl && k) { ps += f[k]; px += f[k + 1]; py += f[k + 2]; if (f[k + 3] !== -2) pt = f[k + 3]; } else { ps = f[k]; px = f[k + 1]; py = f[k + 2]; pt = f[k + 3]; } P.push([ps, px, py, pt < 0 ? null : pt * 100]); }
       const tag = (x.pl[pl] || [])[1]; return { i, pl, n: (x.pl[pl] || [])[0], tag, t: tIdx(M, tag), c1, c2, sp, mx: mx * 100, wiped: !!wiped, P, F: F || [], a: P[0][0], b: P[P.length - 1][0] }; });
     LVC.set(x, L); return L;
   }
@@ -2184,9 +2197,9 @@
   }
   function mMidHtml(M, W) {
     const x = M.x; if (!x) return noX(W);
-    if (!(x.mid.fights || []).length) return `${secMidBox(M, W)}<div class="panel rounded-2xl p-4 text-sm text-slate-300">${W.midNone}</div>`;
+    if (!(x.mid.fights || []).length) return `${secMidBox(M, W)}${secBoxEdit(M)}<div class="panel rounded-2xl p-4 text-sm text-slate-300">${W.midNone}</div>`;
     if (wFi >= x.mid.fights.length) wFi = -1;
-    return `${fightChips(M, W)}${secMidHits(M, W)}${secMidCards(M, W)}${secMidTroops(M, W)}${secMidPlayers(M, W)}${secMidBox(M, W)}
+    return `${fightChips(M, W)}${secMidHits(M, W)}${secMidCards(M, W)}${secMidCall(M, W)}${secMidTroops(M, W)}${secMidPlayers(M, W)}${secMidBox(M, W)}${secBoxEdit(M)}
       <details class="panel rounded-2xl p-3 text-[11px] text-slate-400"><summary class="cursor-pointer text-sky-300">ℹ️ ${W.how}</summary><p class="mt-1">${W.howTxt}</p></details>`;
   }
 
@@ -2200,27 +2213,171 @@
     return panel('🏺 ' + W.arkT, rows.length ? `<div class="space-y-0.5">${rows.map((r) => `<div class="flex flex-wrap gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-11">${esc(r.t)}</b><span>${r.ic}</span><span class="text-slate-200">${esc(r.tx)}</span>${r.tag ? `<b style="color:${alCol(M, r.tag)}">${esc(r.tag)}</b>` : ''}</div>`).join('')}</div>` : `<div class="text-xs text-slate-500">${W.arkNone}</div>`);
   }
 
+  // ---------- v3: Zusätze (Ergebnis, Anordnen/Einklappen, Midcall, Kasten, Start-Statistik, Gebäude-Karte) ----------
+  const WX3 = () => lang() === 'de' ? {
+    res: 'Ergebnis', occ: 'Besatzung', ark: 'Ark of Osiris', prov: 'Versorgung', tot: 'Gesamt', tp: 'Teleports', kills: 'Total Kills', sev: 'Schwer verwundet', resG: 'Gesammelt',
+    arr: '✏️ Anordnen', arrDone: '✓ Fertig', reset: '↺ Standard', marks: 'Markierungen',
+    mc: 'Midcall', mcSet: 'Midcall-Zeit (Uhrzeit, z. B. 21:30:05)', mcPick: 'Wähle oben einen Mittelkampf (Ark 1, Ark 2 …), um den Midcall einzutragen.', mcNone: 'Noch kein Midcall eingetragen.', mcList: 'Ankunft in der Mitte nach dem Midcall', mcLate: 'spät', mcOnly: 'Nur die Leitung kann den Midcall eintragen.',
+    box: '📐 Mitte-Kasten anpassen', boxD: 'Gilt für dieses Kingdom ab dem nächsten Upload (vorhandene Matches bitte neu hochladen).', boxW: 'Breite (Wand zu Wand)', boxL: 'Länge (entlang der Wände)', boxS: 'Verschieben', boxReset: 'Standard',
+    pairsAll: 'alle', pairsHint: 'Märsche antippen, um sie anzuzeigen.', names: '🏷️ Namen', tps: '📍 TPs', rngPl: '⏱️ nur seine Märsche', rngAll: '⏱️ ganzes Spiel', startMin: 'Start-Zeitraum',
+    info: 'Info', at: 'um', sStat: 'Start-Statistik', disp: 'erster Marsch', afkS: 'AFK beim Start (kein Marsch in 30 s)', firstRally: 'Erste Rally', firstHit: 'Erster Kampf', ball: 'Ball', ballSet: '⚽ Ball setzen', ballHint: 'Lane wählen und dann auf die Karte tippen, wo der Ball war.', ballAll: 'alle am Ball nach', ballMed: 'Ø am Ball', lane: 'Lane', noData: '–', sec: 's',
+    bCard: 'Gebäude', bRally: 'Rallys', bGarn: 'Garnison', bFill: 'Filling', bOwn: 'Besitz', bClose: '✖', bHint: 'Gebäude auf der Karte antippen für Rallys, Garnison und Filling.', top: 'Obere Hälfte (Iset)', bot: 'Untere Hälfte (Seth)',
+    bars: 'Balken', lines: 'Linien', sum: 'Summe', delSt: 'Match aus den übernommenen Dateien löschen?'
+  } : {
+    res: 'Result', occ: 'Occupation', ark: 'Ark of Osiris', prov: 'Provisions', tot: 'Total', tp: 'Teleports', kills: 'Total kills', sev: 'Severely wounded', resG: 'Gathered',
+    arr: '✏️ Arrange', arrDone: '✓ Done', reset: '↺ Default', marks: 'Markers',
+    mc: 'Mid call', mcSet: 'Mid call time (clock, e.g. 21:30:05)', mcPick: 'Choose a mid fight above (Ark 1, Ark 2 …) to enter the mid call.', mcNone: 'No mid call entered yet.', mcList: 'Arrival in the middle after the mid call', mcLate: 'late', mcOnly: 'Only leadership can enter the mid call.',
+    box: '📐 Adjust mid box', boxD: 'Applies to this kingdom from the next upload (please re-upload existing matches).', boxW: 'Width (wall to wall)', boxL: 'Length (along the walls)', boxS: 'Move', boxReset: 'Default',
+    pairsAll: 'all', pairsHint: 'Tap marches to show them.', names: '🏷️ Names', tps: '📍 TPs', rngPl: '⏱️ only his marches', rngAll: '⏱️ whole game', startMin: 'Start period',
+    info: 'Info', at: 'at', sStat: 'Start statistics', disp: 'first march', afkS: 'AFK at start (no march within 30 s)', firstRally: 'First rally', firstHit: 'First fight', ball: 'Ball', ballSet: '⚽ Set ball', ballHint: 'Choose a lane and tap the map where the ball was.', ballAll: 'all at the ball after', ballMed: 'Ø at the ball', lane: 'Lane', noData: '–', sec: 's',
+    bCard: 'Building', bRally: 'Rallies', bGarn: 'Garrison', bFill: 'Filling', bOwn: 'Ownership', bClose: '✖', bHint: 'Tap a building on the map for rallies, garrison and filling.', top: 'Top half (Iset)', bot: 'Bottom half (Seth)',
+    bars: 'Bars', lines: 'Lines', sum: 'Total', delSt: 'Delete match from the imported files?'
+  };
+  let wBld = '', wStartMin = 5, wNames = false, wTp = false, wRngPl = false, wSadLine = false, wBallEdit = false, wBallLane = 3, wInfo = null, wTlInfo = '', wArr = false;
+  // ---- Ergebnis wie im Spiel ----
+  function secResult(M) {
+    const R = WX3(); if (!M.al.some((a) => a.sd)) return '';
+    const rows = [['occ', R.occ], ['ark', R.ark], ['prov', R.prov], ['tp', R.tp], ['kills', R.kills], ['sev', R.sev], ['res', R.resG]];
+    return panel('🏆 ' + R.res, `<div class="overflow-x-auto"><table class="text-xs w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500"><th></th>${M.al.map((a, i) => `<th class="px-2 text-right" style="color:${ALC[i]}">${esc(a.tag)}</th>`).join('')}</tr></thead><tbody>
+      <tr class="border-t border-ink-800"><td class="px-2 py-1 font-bold text-white">${R.tot}</td>${M.al.map((a) => `<td class="px-2 text-right tabular-nums font-display text-lg text-white">${fmt((a.sd || {}).tot || a.score || 0)}</td>`).join('')}</tr>
+      ${rows.map(([k, l]) => `<tr class="border-t border-ink-800"><td class="px-2 py-1 text-slate-300">${l}</td>${M.al.map((a) => `<td class="px-2 text-right tabular-nums text-slate-200">${a.sd && a.sd[k] != null ? (k === 'kills' || k === 'sev' || k === 'res' ? short(a.sd[k]) : fmt(a.sd[k])) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+  }
+  // ---- Einklappen + Anordnen für jede Seite (nach dem Zeichnen) ----
+  const PREF = { ord: {}, col: {}, open: {} };
+  try { const p = JSON.parse(LS.get('aoo_pref3', 'null')); if (p) Object.assign(PREF, p); } catch (e) { /* egal */ }
+  let prefTimer = null;
+  function savePref() {
+    LS.set('aoo_pref3', JSON.stringify(PREF)); clearTimeout(prefTimer);
+    prefTimer = setTimeout(async () => { const sb = db(), me = window.RokAuth && window.RokAuth.myId ? window.RokAuth.myId() : null; if (!sb || !me) return;
+      try { const r = await sb.from('aoo_prefs').select('data').eq('user_id', me).maybeSingle(); const d = Object.assign({}, (r.data && r.data.data) || {}, { pref: PREF }); await sb.from('aoo_prefs').upsert({ user_id: me, data: d }); } catch (e) { /* egal */ } }, 1500);
+  }
+  let prefLoaded = false;
+  async function loadPref() { if (prefLoaded) return; prefLoaded = true; const sb = db(), me = window.RokAuth && window.RokAuth.myId ? window.RokAuth.myId() : null; if (!sb || !me) return;
+    try { const r = await sb.from('aoo_prefs').select('data').eq('user_id', me).maybeSingle(); const p = r.data && r.data.data && r.data.data.pref; if (p && typeof p === 'object') { Object.assign(PREF, p); LS.set('aoo_pref3', JSON.stringify(PREF)); render(); } } catch (e) { /* egal */ } }
+  const ckeyOf = (el, i) => { const h = el.querySelector('.font-display'); const t = h ? h.textContent.replace(/[▾▸⏫⏬⬆⬇✏️↺✖]/g, '').replace(/[\d().,:·–+%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : ''; return t || ('#' + i); };
+  function enhance() {
+    if (!rootEl) return; loadPref(); const R = WX3();
+    rootEl.querySelectorAll('[data-aoo-body]').forEach((body) => {
+      const bk = body.dataset.aooBody; const kids = [...body.children].filter((c) => !c.hasAttribute('data-aoo-tool'));
+      const keys = kids.map((c, i) => ckeyOf(c, i)); const ord = PREF.ord[bk] || [];
+      const sorted = kids.map((c, i) => [c, keys[i], i]).sort((a, b) => { const ra = ord.indexOf(a[1]), rb = ord.indexOf(b[1]); return (ra < 0 ? 1000 + a[2] : ra) - (rb < 0 ? 1000 + b[2] : rb); });
+      const bar = document.createElement('div'); bar.setAttribute('data-aoo-tool', ''); bar.className = 'flex justify-end gap-1 -mb-2';
+      bar.innerHTML = `<button type="button" data-aoo-arr class="px-2 py-0.5 rounded-md border border-ink-600 text-[11px] text-slate-300 hover:text-gold-300">${wArr ? R.arrDone : R.arr}</button>${wArr ? `<button type="button" data-aoo-arrreset="${esc(bk)}" class="px-2 py-0.5 rounded-md border border-ink-600 text-[11px] text-slate-400 hover:text-gold-300">${R.reset}</button>` : ''}`;
+      body.prepend(bar);
+      sorted.forEach(([c, k]) => {
+        body.appendChild(c);
+        if (c.tagName === 'DETAILS') { const ok = bk + '|' + k; if (PREF.open[ok] != null) c.open = !!PREF.open[ok]; c.dataset.aooOk = ok; }
+        const h = c.tagName === 'DETAILS' ? null : c.querySelector('.font-display');
+        if (h && !k.startsWith('#')) {
+          let hc = h; while (hc.parentElement && hc.parentElement !== c) hc = hc.parentElement; if (hc.parentElement === c) hc.setAttribute('data-aoo-hc', '');
+          const ck = bk + '|' + k, col = !!PREF.col[ck];
+          const b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-aoo-col', ck); b.className = 'ml-2 text-xs text-slate-400 hover:text-gold-300 align-middle'; b.textContent = col ? '▸' : '▾'; h.appendChild(b);
+          if (col && hc.parentElement === c) c.classList.add('aoo-colp');
+        }
+        if (wArr) { const t = document.createElement('div'); t.setAttribute('data-aoo-hc', ''); t.className = 'flex items-center gap-1 mb-1 text-[11px]';
+          t.innerHTML = `<b class="text-gold-200 flex-1 truncate">${esc(k)}</b>${[['-99', '⏫'], ['-1', '⬆️'], ['1', '⬇️'], ['99', '⏬']].map(([d, ic]) => `<button type="button" data-aoo-mv="${esc(bk)}§${esc(k)}§${d}" class="px-1.5 rounded border border-ink-600">${ic}</button>`).join('')}`;
+          c.prepend(t); c.classList.add('ring-1', 'ring-gold-500/40', 'rounded-2xl'); }
+      });
+      body.dataset.aooKeys = JSON.stringify(sorted.map((s) => s[1]));
+    });
+    if (!document.getElementById('aooColCss')) { const s = document.createElement('style'); s.id = 'aooColCss'; s.textContent = '.aoo-colp > :not([data-aoo-hc]){display:none!important}'; document.head.appendChild(s); }
+  }
+  function moveSec(spec) {
+    const [bk, k, d] = spec.split('§'); const body = rootEl.querySelector(`[data-aoo-body="${CSS.escape(bk)}"]`); if (!body) return;
+    const keys = JSON.parse(body.dataset.aooKeys || '[]'); const i = keys.indexOf(k); if (i < 0) return; keys.splice(i, 1);
+    const n = +d; const j = n <= -99 ? 0 : n >= 99 ? keys.length : Math.max(0, Math.min(keys.length, i + n)); keys.splice(j, 0, k);
+    PREF.ord[bk] = keys; savePref(); render();
+  }
+  // ---- Mitte-Kasten je Kingdom ----
+  const boxCur = () => (st && st.box) || BOXG;
+  // ---- Midcall ----
+  const clkToSec = (M, v) => { const a = /^(\d+):(\d+):(\d+)/.exec((M.x && M.x.c0) || ''), b = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(v || '').trim()); if (!a || !b) return null; let d = (+b[1] * 3600 + +b[2] * 60 + +(b[3] || 0)) - (+a[1] * 3600 + +a[2] * 60 + +a[3]); if (d < -43200) d += 86400; return d; };
+  const secToClk = (M, s) => { const m = /^(\d+):(\d+):(\d+)/.exec((M.x && M.x.c0) || ''); if (!m) return ''; let t = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + Math.round(s); t = ((t % 86400) + 86400) % 86400; return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
+  function secMidCall(M, W) {
+    const R = WX3(); if (wFi < 0) return panel('📣 ' + R.mc, `<div class="text-xs text-slate-400">${R.mcPick}</div>`);
+    const F = M.x.mid.fights[wFi]; const mc = st && st.midCall && st.midCall[selM] && st.midCall[selM][wFi];
+    const inp = isLead ? `<form data-aoo-wmcf class="flex flex-wrap items-center gap-2"><label class="text-xs text-slate-300">${R.mcSet}</label><input name="mc" value="${mc != null ? secToClk(M, mc) : ''}" placeholder="${secToClk(M, F.a)}" class="w-28 rounded-lg bg-ink-950 border border-ink-700 px-2 py-1 text-sm tabular-nums"><button class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">OK</button></form>` : `<div class="text-[11px] text-slate-500">${R.mcOnly}</div>`;
+    if (mc == null) return panel('📣 ' + R.mc, `${inp}<div class="text-xs text-slate-400 mt-1">${R.mcNone}</div>`);
+    const rows = F.rows.filter((r) => r[1] != null && (!mAl || (M.x.pl[r[0]] || [])[1] === mAl)).map((r) => [r[0], r[1] - mc]).sort((a, b) => a[1] - b[1]);
+    return panel('📣 ' + R.mc + ' · ' + secToClk(M, mc), `${inp}<div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${R.mcList}</div>
+      <div class="grid sm:grid-cols-2 gap-1 mt-1">${rows.map(([p, d]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="truncate" style="color:${alCol(M, (M.x.pl[p] || [])[1])}" translate="no">${esc((M.x.pl[p] || ['?'])[0])}</span><b class="tabular-nums ${d > 60 ? 'text-red-300' : d > 30 ? 'text-amber-300' : 'text-emerald-300'}">${d >= 0 ? '+' : ''}${Math.round(d)} ${R.sec}${d > 60 ? ' · ' + R.mcLate : ''}</b></div>`).join('')}</div>`);
+  }
+  function secBoxEdit(M) {
+    if (!isLead) return ''; const R = WX3(), B = boxCur(); const w = B.s1 - B.s0, l = B.d1 - B.d0, cs = (B.s0 + B.s1) / 2, cd = (B.d0 + B.d1) / 2;
+    const rng = (k, v, mn, mx) => `<label class="flex items-center gap-2 text-[11px] text-slate-300"><span class="w-40">${k[1]}</span><input type="range" min="${mn}" max="${mx}" value="${Math.round(v)}" data-aoo-wbox="${k[0]}" class="flex-1 accent-amber-400"><b class="w-10 tabular-nums text-right">${Math.round(v)}</b></label>`;
+    return `<details class="panel rounded-2xl p-3 sm:p-4"><summary class="cursor-pointer font-display text-lg text-gold-300">${R.box}</summary><div class="text-[11px] text-slate-400 mt-1">${R.boxD}</div>
+      <div class="mt-2 space-y-1">${rng(['w', R.boxW], w, 60, 400)}${rng(['l', R.boxL], l, 80, 500)}${rng(['cs', R.boxS + ' ↗'], cs, 2000, 2300)}${rng(['cd', R.boxS + ' ↔'], cd, -150, 150)}</div>
+      <button type="button" data-aoo-wboxreset class="mt-2 px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${R.boxReset}</button></details>`;
+  }
+  // ---- Start-Statistik ----
+  function startStats(M, L, s0, s1) {
+    const R = WX3(), x = M.x; const pl = {}; L.forEach((l) => { const o = (pl[l.n] = pl[l.n] || { n: l.n, tag: l.tag, t: l.t, first: null, zc: {} }); if (o.first == null || l.a < o.first) o.first = l.a;
+      const q = lifeAt(l, Math.min(l.b, s1)); if (q && l.a <= s1) { const p = g2i([q[0], q[1]]); const z = window.AooAnalyze && window.AooAnalyze.inBox ? (inBoxUI(q[0], q[1]) ? 0 : imgZone(p[0], p[1])) : imgZone(p[0], p[1]); o.zc[z] = (o.zc[z] || 0) + 1; } });
+    const P = Object.values(pl).map((o) => { const z = Object.entries(o.zc).sort((a, b) => b[1] - a[1])[0]; o.z = z ? +z[0] : null; o.d = o.first != null ? Math.round(o.first - s0) : null; return o; });
+    const balls = (st && st.ball && st.ball[selM]) || {};
+    const ballT = (o) => { const b = balls[o.z]; if (!b) return null; let best = null; L.filter((l) => l.n === o.n).forEach((l) => { for (const q of l.P) { if (q[0] > s1 + 600) break; if (Math.hypot(q[1] - b[0], q[2] - b[1]) < 15) { if (best == null || q[0] < best) best = q[0]; break; } } }); return best == null ? null : Math.round(best - s0); };
+    P.forEach((o) => { o.bt = ballT(o); });
+    const teams = M.al.map((a, ti) => {
+      const T_ = P.filter((o) => o.t === ti); const afk = T_.filter((o) => o.d == null || o.d > 30);
+      const ral = L.filter((l) => l.t === ti && roleOf(M, l.pl, l.c1) === 'r').sort((p, q) => p.a - q.a)[0];
+      let fh = null; L.filter((l) => l.t === ti).forEach((l) => { if (l.F[0] && (!fh || l.F[0][0] < fh[0])) fh = [l.F[0][0], l.n]; });
+      const lanes = {}; T_.forEach((o) => { if (o.z == null) return; (lanes[o.z] = lanes[o.z] || []).push(o); });
+      return { a, ti, T_, afk, ral, fh, lanes, dmed: (() => { const d = T_.map((o) => o.d).filter((v) => v != null).sort((p, q) => p - q); return d.length ? d[Math.floor(d.length / 2)] : null; })() };
+    });
+    return panel('📊 ' + R.sStat, `<div class="grid lg:grid-cols-2 gap-3">${teams.map((T_) => `<div class="rounded-xl bg-ink-950/60 p-2 border-l-4" style="border-color:${ALC[T_.ti]}"><b style="color:${ALC[T_.ti]}">${esc(T_.a.tag)}</b>
+      <div class="grid grid-cols-2 gap-1 mt-1 text-[11px]"><div><span class="text-slate-400">Ø ${R.disp}</span><div class="text-white tabular-nums">${T_.dmed != null ? '+' + T_.dmed + ' ' + R.sec : '–'}</div></div>
+        <div><span class="text-slate-400">${R.firstRally}</span><div class="text-white tabular-nums" translate="no">${T_.ral ? '+' + Math.round(T_.ral.a - s0) + ' ' + R.sec + ' · ' + esc(T_.ral.n) : '–'}</div></div>
+        <div class="col-span-2"><span class="text-slate-400">${R.firstHit}</span><div class="text-white tabular-nums" translate="no">${T_.fh ? '+' + Math.round(T_.fh[0] - s0) + ' ' + R.sec + ' · ' + esc(T_.fh[1]) : '–'}</div></div></div>
+      ${T_.afk.length ? `<div class="mt-1 text-[11px] text-red-300">⚠️ ${R.afkS}: <span translate="no">${T_.afk.map((o) => esc(o.n) + (o.d != null ? ` (+${o.d}${R.sec})` : '')).join(', ')}</span></div>` : ''}
+      <div class="mt-1 space-y-1">${[5, 4, 0, 3, 2, 1].filter((z) => T_.lanes[z]).map((z) => { const L_ = T_.lanes[z].slice().sort((p, q) => (p.d || 0) - (q.d || 0)); const bt = L_.map((o) => o.bt).filter((v) => v != null);
+        return `<div class="rounded bg-ink-900/60 px-2 py-1 text-[11px]"><div class="flex justify-between"><b class="text-gold-200">${zn(z)} (${L_.length})</b>${balls[z] ? `<span class="text-slate-300">⚽ ${R.ballAll} ${bt.length ? '+' + Math.max(...bt) + R.sec : '–'} · ${R.ballMed} ${bt.length ? '+' + Math.round(bt.reduce((p, q) => p + q, 0) / bt.length) + R.sec : '–'}</span>` : ''}</div>
+          <div class="text-slate-300" translate="no">${L_.map((o) => `${esc(o.n)} <span class="text-slate-500">+${o.d}${R.sec}${o.bt != null ? ' ⚽' + o.bt + R.sec : ''}</span>`).join(' · ')}</div></div>`; }).join('')}</div></div>`).join('')}</div>`);
+  }
+  const inBoxUI = (x, y) => { const B = boxCur(); const s = x + y, d = x - y; return s >= B.s0 && s <= B.s1 && d >= B.d0 && d <= B.d1; };
+  // ---- Gebäude-Karte (Karte & Ereignisse) ----
+  const bAt = (gx, gy) => { if (typeof gx !== 'number') return null; const p = g2i([gx, gy]); let b = null, d = 1e9; BLD.forEach((q) => { const e = Math.hypot(q.x - p[0], q.y - p[1]); if (e < d) { d = e; b = q; } }); return d < 70 ? b : null; };
+  const halfOf = (b) => { const [x1, y1] = ANUBIS.A1, [x2, y2] = ANUBIS.A2; return (x2 - x1) * (b.y - y1) - (y2 - y1) * (b.x - x1) < 0 ? 0 : 1; };
+  function bldCard(M, t) {
+    const R = WX3(); if (!wBld) return `<div class="text-[11px] text-slate-500">🏛️ ${R.bHint}</div>`;
+    const b = bById(wBld); if (!b) return ''; const inR = (m) => m >= mT[0] && m <= mT[1] + 1;
+    const secM = (tm) => { const s = M.x ? clkToSec(M, String(tm).slice(0, 8)) : null; return s != null ? s / 60 : null; };
+    const reps = (M.rep || []).filter((r) => { const bb = bAt(r[25], r[26]); return bb && bb.id === b.id; }).filter((r) => { const m = secM(r[0]); return m == null || inR(m); });
+    const ral = reps.filter((r) => (r[18] || 0) > 450000); const garn = {}; reps.forEach((r) => { const g = String(r[1] || '').split(' / ')[0].trim(); if (g && String(r[1]).includes(' / ')) garn[g + '|' + r[2]] = (garn[g + '|' + r[2]] || 0) + 1; });
+    const fills = (M.bev || []).filter((r) => r[2] === b.id && /18|join/i.test(String(r[3]))).filter((r) => { const m = secM(r[0]); return m == null || inR(m); });
+    const own = (owners(M).O[b.id] || []).filter((g) => g[1] / 60 >= mT[0] && g[0] / 60 <= mT[1] + 1);
+    const fs = M.al.map((a) => fills.filter((r) => r[6] === a.tag).reduce((p, r) => p + (r[8] || 0), 0));
+    const line = (a, b_, c, col) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${a}</span><span class="truncate" ${col ? `style="color:${col}"` : ''} translate="no">${b_}</span><span class="tabular-nums">${c}</span></div>`;
+    return panel(`🏛️ ${esc(bName(b, t))} <button type="button" data-aoo-mbld="" class="ml-2 text-xs text-slate-400 hover:text-red-300">${R.bClose}</button>`, `<div class="grid lg:grid-cols-2 gap-3">
+      <div><div class="text-[10px] uppercase tracking-wider text-slate-500">⚔️ ${R.bRally} (${ral.length})</div>${ral.map((r) => line(esc(String(r[0]).slice(0, 5)), `${esc(r[3])} <span class="text-slate-400">${esc([r[5], r[7]].filter(Boolean).join(' + '))}</span>`, short(r[18]), alCol(M, r[4]))).join('') || `<div class="text-xs text-slate-500">–</div>`}
+        <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">🛡️ ${R.bGarn}</div>${Object.entries(garn).map(([k, n]) => { const [g, tag] = k.split('|'); return line('', esc(g), n + '×', alCol(M, tag)); }).join('') || `<div class="text-xs text-slate-500">–</div>`}</div>
+      <div><div class="text-[10px] uppercase tracking-wider text-slate-500">🧱 ${R.bFill} (${fills.length}) · ${M.al.map((a, i) => `<span style="color:${ALC[i]}">${esc(a.tag)} ${short(fs[i])}</span>`).join(' · ')}</div>${fills.map((r) => line(esc(String(r[0]).slice(0, 5)), `${esc(r[5])} <span class="text-slate-400">${esc(r[7] || '')}</span>`, short(r[8]), alCol(M, r[6]))).join('') || `<div class="text-xs text-slate-500">–</div>`}
+        <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">🏳️ ${R.bOwn}</div>${own.map((g) => line('', `<b style="color:${alCol(M, g[2])}">${esc(g[2])}</b>`, `${clk(M, g[0])}–${clk(M, g[1])} · ${Math.round((g[1] - g[0]) / 60)} ${WX().min}`)).join('') || `<div class="text-xs text-slate-500">–</div>`}</div></div>`);
+  }
+
   // ---------- ⏱️ Zeitleisten ----------
-  function secScore(M, W) {
-    const tl = M.tl || []; if (!tl.length) return panel('📈 ' + W.score, `<div class="text-xs text-slate-500">${W.none}</div>`);
+  function secScore(M, W) { return panel('📈 ' + W.score, scoreCore(M, W)); }
+  function scoreCore(M, W) {
+    const tl = M.tl || []; if (!tl.length) return `<div class="text-xs text-slate-500">${W.none}</div>`;
     const CW = 900, CH = 220, m0 = tl[0][0], m1 = tl[tl.length - 1][0], mx = Math.max(1, ...tl.map((r) => Math.max(r[2], r[3])));
     const X_ = (m) => 50 + ((m - m0) / Math.max(1, m1 - m0)) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);
     let g = [0, .5, 1].map((f) => `<line x1="50" x2="${CW - 20}" y1="${Y_(mx * f)}" y2="${Y_(mx * f)}" stroke="#2e3a55" stroke-dasharray="3 5"/><text x="44" y="${Y_(mx * f) + 4}" text-anchor="end" font-size="11" fill="#64748b">${short(mx * f)}</text>`).join('');
-    const marks = []; M.ev.forEach((e) => { if (/rune|boss/i.test(String(e[2]))) marks.push([e[1], /boss/i.test(e[2]) ? '🐍' : '🏺', evInfo(e[2])[1] || e[2]]); });
-    (M.x && M.x.anubis || []).forEach((a) => marks.push([Math.round(a[4] / 60), '🐍', W.anubis + ' ' + (a[0] + 1)]));
-    (M.x && M.x.mid.fights || []).forEach((f, i) => marks.push([Math.round(f.a / 60), '⚔️', W.ark + ' ' + (i + 1)]));
-    marks.forEach(([m, ic, t]) => { if (m < m0 || m > m1) return; g += `<line x1="${X_(m)}" x2="${X_(m)}" y1="14" y2="${CH - 20}" stroke="#f5c542" stroke-opacity=".5" stroke-dasharray="4 4"/><text x="${X_(m)}" y="14" text-anchor="middle" font-size="16">${ic}<title>${esc(t)}</title></text>`; });
+    const marks = []; M.ev.forEach((e) => { if (/rune|boss/i.test(String(e[2]))) marks.push([e[1], /boss/i.test(e[2]) ? '🐍' : '🏺', (evInfo(e[2])[1] || e[2]) + (e[3] ? ' · ' + e[3] : ''), String(e[0]).slice(0, 5)]); });
+    (M.x && M.x.anubis || []).forEach((a) => marks.push([Math.round(a[4] / 60), '🐍', W.anubis + ' ' + (a[0] + 1) + ' · ' + (M.al[a[5]] ? M.al[a[5]].tag : ''), clk(M, a[4])]));
+    (M.x && M.x.mid.fights || []).forEach((f, i) => marks.push([Math.round(f.a / 60), '⚔️', W.midF + ' ' + W.ark + ' ' + (i + 1), clk(M, f.a)]));
+    marks.sort((a, b) => a[0] - b[0]);
+    marks.forEach(([m, ic, t, tt]) => { if (m < m0 || m > m1) return; g += `<line x1="${X_(m)}" x2="${X_(m)}" y1="14" y2="${CH - 20}" stroke="#f5c542" stroke-opacity=".5" stroke-dasharray="4 4"/><text x="${X_(m)}" y="14" text-anchor="middle" font-size="16">${ic}<title>${esc(t)}</title></text>`; });
     [2, 3].forEach((k) => { g += `<polyline points="${tl.map((r) => X_(r[0]).toFixed(1) + ',' + Y_(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[k - 2]}" stroke-width="3"/>`; });
     let last = -1e9; tl.forEach((r) => { if (r[0] - last >= Math.max(1, (m1 - m0) / 8)) { last = r[0]; g += `<text x="${X_(r[0])}" y="${CH - 4}" text-anchor="middle" font-size="11" fill="#64748b">${esc(r[1])}</text>`; } });
-    return panel('📈 ' + W.score, `<svg viewBox="0 0 ${CW} ${CH}" class="w-full h-auto">${g}</svg>`);
+    const R3 = WX3();
+    return `<svg viewBox="0 0 ${CW} ${CH}" class="w-full h-auto">${g}</svg>${marks.length ? `<div class="mt-1 text-[10px] uppercase tracking-wider text-slate-500">${R3.marks}</div><div class="flex flex-wrap gap-1 mt-0.5">${marks.map(([, ic, t, tt]) => `<span class="text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><b class="tabular-nums text-slate-400">${esc(tt || '')}</b> ${ic} ${esc(t)}</span>`).join('')}</div>` : ''}`;
   }
   function secSkillTl(M, W) {
     const sk = M.sk || []; const end = Math.max(1, ...(M.tl || []).map((r) => r[0]), ...sk.map((r) => r[1]));
     const TW = 900, L_ = 90, R_ = 10, RH = 30, TH = 2 * RH + 26; const xx = (m) => L_ + (m / end) * (TW - L_ - R_); let g = '';
     for (let m = 0; m <= end; m += 5) g += `<line x1="${xx(m)}" x2="${xx(m)}" y1="4" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m)}" y="${TH - 6}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`;
     M.al.forEach((a, ti) => { const y = 8 + ti * RH + RH / 2; g += `<text x="4" y="${y + 4}" font-size="12" fill="${ALC[ti]}">${esc(a.tag)}</text><line x1="${L_}" x2="${TW - R_}" y1="${y}" y2="${y}" stroke="#334155"/>`;
-      sk.filter((r) => r[3] === a.tag).forEach((r) => { g += `<circle cx="${xx(r[1]).toFixed(1)}" cy="${y}" r="7" fill="${ALC[ti]}" stroke="#fff" stroke-width="1.5"><title>${esc(r[0])} · ${esc(r[2])} · ${esc(r[4])}</title></circle>`; }); });
-    return panel('✨ ' + W.skills, `<div class="text-[11px] text-slate-400">${W.tlInfo}</div><div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[560px] h-auto">${g}</svg></div>
+      sk.filter((r) => r[3] === a.tag).forEach((r) => { const tt = `${String(r[0]).slice(0, 8)} · ${r[2]} · ${r[4]}`; g += `<circle data-aoo-wtli="${esc('✨ ' + tt)}" cx="${xx(r[1]).toFixed(1)}" cy="${y}" r="8" fill="${ALC[ti]}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"><title>${esc(tt)}</title></circle>`; }); });
+    return panel('✨ ' + W.skills, `<div class="text-[11px] text-slate-400">${W.tlInfo}</div>${wTlInfo && wTlInfo.startsWith('✨') ? `<div class="mt-1 rounded bg-sky-500/10 border border-sky-500/40 px-2 py-1 text-[11px] text-sky-200" translate="no">${esc(wTlInfo)}</div>` : ''}<div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[560px] h-auto">${g}</svg></div>
       <details class="mt-1"><summary class="cursor-pointer text-xs text-sky-300">${sk.length}×</summary><div class="space-y-0.5 max-h-64 overflow-y-auto mt-1">${sk.map((r) => `<div class="flex gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</b><span style="color:${alCol(M, r[3])}" translate="no">${esc(r[2])}</span><span class="text-slate-200">${esc(r[4])}</span></div>`).join('')}</div></details>`);
   }
   function bldStats(M) {
@@ -2231,17 +2388,19 @@
     return out;
   }
   function secBldTl(M, W) {
-    const S = bldStats(M); if (!S.length) return panel('🏛️ ' + W.bldTl, `<div class="text-xs text-slate-500">${W.none}</div>`);
-    const end = S[0].end, TW = 900, L_ = 150, RH = 18, TH = S.length * RH + 24, xx = (s) => L_ + (s / end) * (TW - L_ - 10);
+    const S0 = bldStats(M); if (!S0.length) return panel('🏛️ ' + W.bldTl, `<div class="text-xs text-slate-500">${W.none}</div>`); const R3 = WX3();
+    S0.forEach((o) => { o.h = halfOf(o.b); }); const S = S0.filter((o) => o.h === 0).concat(S0.filter((o) => o.h === 1)); const nTop = S0.filter((o) => o.h === 0).length;
+    const end = S[0].end, TW = 900, L_ = 150, RH = 18, GAP = 14, TH = S.length * RH + 24 + GAP, xx = (s) => L_ + (s / end) * (TW - L_ - 10);
     let g = ''; for (let m = 0; m <= end / 60; m += 5) g += `<line x1="${xx(m * 60)}" x2="${xx(m * 60)}" y1="2" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m * 60)}" y="${TH - 5}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`;
-    S.forEach((o, i) => { const y = 4 + i * RH; g += `<text x="4" y="${y + 12}" font-size="11" fill="#cbd5e1">${esc(bName(o.b, T()))}</text><rect x="${L_}" y="${y + 2}" width="${TW - L_ - 10}" height="${RH - 5}" fill="#1e293b"/>`;
-      o.L.forEach((h) => { g += `<rect x="${xx(h[0]).toFixed(1)}" y="${y + 2}" width="${Math.max(1, xx(h[1]) - xx(h[0])).toFixed(1)}" height="${RH - 5}" fill="${alCol(M, h[2])}"><title>${esc(h[2])} · ${clk(M, h[0])}–${clk(M, h[1])}</title></rect>`; }); });
+    if (nTop && nTop < S.length) { const yd = 4 + nTop * RH + GAP / 2; g += `<line x1="0" x2="${TW}" y1="${yd}" y2="${yd}" stroke="#f5c542" stroke-width="2"/>`; }
+    S.forEach((o, i) => { const y = 4 + i * RH + (i >= nTop ? GAP : 0); g += `<text x="4" y="${y + 12}" font-size="11" fill="#cbd5e1">${esc(bName(o.b, T()))}</text><rect x="${L_}" y="${y + 2}" width="${TW - L_ - 10}" height="${RH - 5}" fill="#1e293b"/>`;
+      o.L.forEach((h) => { const tt = `🏛️ ${bName(o.b, T())} · ${h[2]} · ${clk(M, h[0])}–${clk(M, h[1])} · ${Math.round((h[1] - h[0]) / 6) / 10} ${W.min}`; g += `<rect data-aoo-wtli="${esc(tt)}" x="${xx(h[0]).toFixed(1)}" y="${y + 2}" width="${Math.max(1, xx(h[1]) - xx(h[0])).toFixed(1)}" height="${RH - 5}" fill="${alCol(M, h[2])}" style="cursor:pointer"><title>${esc(tt)}</title></rect>`; }); });
     const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length / 6) / 10 : null);
     const tbl = `<div class="overflow-x-auto mt-2"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1"></th>${M.al.map((a, i) => `<th class="px-1.5 text-right" style="color:${ALC[i]}">${esc(a.tag)} ${W.held}</th>`).join('')}<th class="px-1.5 text-right">${W.changes}</th>${M.al.map((a, i) => `<th class="px-1.5 text-right" style="color:${ALC[i]}">${W.retake}</th>`).join('')}</tr></thead>
-      <tbody>${S.map((o) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap text-slate-200">${esc(bName(o.b, T()))} <span class="text-slate-500">${zn(o.lane)}</span></td>${M.al.map((a) => `<td class="px-1.5 text-right tabular-nums">${Math.round((o.tm[a.tag] || 0) / 60)} ${W.min} <span class="text-slate-500">${Math.round(((o.tm[a.tag] || 0) / Math.max(1, o.end - o.first)) * 100)}%</span></td>`).join('')}<td class="px-1.5 text-right tabular-nums">${o.ch}</td>${M.al.map((a) => { const v = avg(o.lost[a.tag] || []); return `<td class="px-1.5 text-right tabular-nums text-slate-300">${v == null ? '–' : v + ' ' + W.min}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+      <tbody>${S.map((o, i) => `${i === 0 || i === nTop ? `<tr><td colspan="${2 * M.al.length + 2}" class="px-1.5 pt-2 text-[10px] uppercase tracking-wider text-gold-300 ${i ? 'border-t-2 border-gold-500/60' : ''}">${o.h ? R3.bot : R3.top}</td></tr>` : ''}<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap text-slate-200">${esc(bName(o.b, T()))} <span class="text-slate-500">${zn(o.lane)}</span></td>${M.al.map((a) => `<td class="px-1.5 text-right tabular-nums">${Math.round((o.tm[a.tag] || 0) / 60)} ${W.min} <span class="text-slate-500">${Math.round(((o.tm[a.tag] || 0) / Math.max(1, o.end - o.first)) * 100)}%</span></td>`).join('')}<td class="px-1.5 text-right tabular-nums">${o.ch}</td>${M.al.map((a) => { const v = avg(o.lost[a.tag] || []); return `<td class="px-1.5 text-right tabular-nums text-slate-300">${v == null ? '–' : v + ' ' + W.min}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
     const lane = {}; S.forEach((o) => { const r = (lane[o.lane] = lane[o.lane] || {}); M.al.forEach((a) => { r[a.tag] = (r[a.tag] || 0) + (o.tm[a.tag] || 0); }); });
     const lsum = `<div class="mt-2 grid sm:grid-cols-5 gap-1">${[5, 4, 3, 2, 1].filter((z) => lane[z]).map((z) => { const r = lane[z], tot = Object.values(r).reduce((a, b) => a + b, 0) || 1; return `<div class="rounded bg-ink-950/60 px-2 py-1 text-[11px]"><b class="text-gold-200">${zn(z)}</b> ${M.al.map((a, i) => `<span style="color:${ALC[i]}">${esc(a.tag)} ${Math.round((r[a.tag] || 0) / tot * 100)}%</span>`).join(' · ')}</div>`; }).join('')}</div>`;
-    return panel('🏛️ ' + W.bldTl, `<div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[620px] h-auto">${g}</svg></div><div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${W.laneSum}</div>${lsum}${tbl}`);
+    return panel('🏛️ ' + W.bldTl, `${wTlInfo && wTlInfo.startsWith('🏛️') ? `<div class="mb-1 rounded bg-sky-500/10 border border-sky-500/40 px-2 py-1 text-[11px] text-sky-200" translate="no">${esc(wTlInfo)}</div>` : ''}<div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[620px] h-auto">${g}</svg></div><div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${W.laneSum}</div>${lsum}${tbl}`);
   }
   function mTlHtml(M, W) { return `${secScore(M, W)}${secSkillTl(M, W)}${secBldTl(M, W)}`; }
 
@@ -2255,14 +2414,15 @@
   }
   function secSadChart(M, W) {
     const x = M.x, S = x.sad, sm = Math.max(1, ...S.map((r) => Math.max(r[1], r[2], r[3], r[4]))), SW = 900, SH = 220, mid = SH / 2, bw = (SW - 40) / Math.max(1, S.length);
-    let sg = `<line x1="30" x2="${SW}" y1="${mid}" y2="${mid}" stroke="#475569"/><text x="4" y="16" font-size="12" fill="${ALC[0]}">${esc(M.al[0].tag)}</text><text x="4" y="${SH - 4}" font-size="12" fill="${ALC[1]}">${esc((M.al[1] || {}).tag || '')}</text>`;
+    const R3 = WX3(); let sg = `<line x1="30" x2="${SW}" y1="${mid}" y2="${mid}" stroke="#000" stroke-width="4"/><text x="4" y="16" font-size="12" fill="${ALC[0]}">${esc(M.al[0].tag)}</text><text x="4" y="${SH - 4}" font-size="12" fill="${ALC[1]}">${esc((M.al[1] || {}).tag || '')}</text>`;
+    if (wSadLine) { [0, 1].forEach((t) => { const up = t === 0; [[3, '#3b82f6'], [1, '#ef4444']].forEach(([k, c]) => { sg += `<polyline points="${S.map((r, m) => { const hv = (r[k + t] / sm) * (mid - 10); return (35 + m * bw + bw / 2).toFixed(1) + ',' + (up ? mid - hv : mid + hv).toFixed(1); }).join(' ')}" fill="none" stroke="${c}" stroke-width="3"/>`; }); }); }
     S.forEach((r, m) => { const x0 = 35 + m * bw, w = Math.max(1, (bw - 2) / 2);
-      [0, 1].forEach((t) => { const hf = (r[3 + t] / sm) * (mid - 10), hs = (r[1 + t] / sm) * (mid - 10); const up = t === 0;
+      if (!wSadLine) [0, 1].forEach((t) => { const hf = (r[3 + t] / sm) * (mid - 10), hs = (r[1 + t] / sm) * (mid - 10); const up = t === 0;
         if (hf) sg += `<rect x="${x0.toFixed(1)}" y="${(up ? mid - hf : mid).toFixed(1)}" width="${w.toFixed(1)}" height="${hf.toFixed(1)}" fill="#3b82f6"><title>${minClk(M, m)} · ${esc(M.al[t].tag)} · ${r[3 + t]} ${W.fresh}</title></rect>`;
         if (hs) sg += `<rect x="${(x0 + w).toFixed(1)}" y="${(up ? mid - hs : mid).toFixed(1)}" width="${w.toFixed(1)}" height="${hs.toFixed(1)}" fill="#ef4444"><title>${minClk(M, m)} · ${esc(M.al[t].tag)} · ${r[1 + t]} ${W.sadL}</title></rect>`; });
       if (m % 5 === 0) sg += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${SH + 12}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`; });
     const tot = [0, 1].map((i) => [S.reduce((a, r) => a + r[3 + i], 0), S.reduce((a, r) => a + r[1 + i], 0)]);
-    return panel('😢 ' + W.sad, `<div class="text-[11px] text-slate-400">${W.sadD}</div><div class="flex flex-wrap gap-3 text-[11px] mt-1">${M.al.map((a, i) => `<span style="color:${ALC[i]}"><b>${esc(a.tag)}</b> · <span class="text-sky-300">${tot[i][0]} ${W.fresh}</span> · <span class="text-red-300">${tot[i][1]} ${W.sadL}</span></span>`).join('')}</div><svg viewBox="0 0 ${SW} ${SH + 16}" class="w-full h-auto">${sg}</svg>`);
+    return panel('😢 ' + W.sad, `<div class="flex justify-end"><button type="button" data-aoo-wsadl class="px-2 py-0.5 rounded-md border border-ink-600 text-[11px] hover:text-gold-300">${wSadLine ? '📊 ' + R3.bars : '📈 ' + R3.lines}</button></div><div class="text-[11px] text-slate-400">${W.sadD}</div><div class="flex flex-wrap gap-3 text-[11px] mt-1">${M.al.map((a, i) => `<span style="color:${ALC[i]}"><b>${esc(a.tag)}</b> · <span class="text-sky-300">${tot[i][0]} ${W.fresh}</span> · <span class="text-red-300">${tot[i][1]} ${W.sadL}</span></span>`).join('')}</div><svg viewBox="0 0 ${SW} ${SH + 16}" class="w-full h-auto">${sg}</svg>`);
   }
   function secSadList(M, W) {
     const x = M.x; const R = x.pl.map((p, i) => [i, x.freshP[i] || 0, x.sadP[i] || 0]).filter((r) => (r[1] || r[2]) && (!mAl || x.pl[r[0]][1] === mAl)).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
@@ -2315,79 +2475,101 @@
   function pbLayer(M, s) {
     const L = lives(M); let h = '';
     BLD.forEach((b) => { const o = ownerAt(M, b.id, s); if (o) h += `<circle cx="${b.x}" cy="${b.y - 22}" r="40" fill="${alCol(M, o)}" fill-opacity=".3" stroke="${alCol(M, o)}" stroke-width="5"/>`; });
-    L.forEach((l) => { if (wPbOnly && wPl && l.n !== wPl) return; if (wAll && mAl && l.tag !== mAl) return; const q = lifeAt(l, s); if (!q) return; const p = g2i([q[0], q[1]]); if (!inMap(p)) return; const f = q[2] != null && l.mx ? q[2] / l.mx : 0.5;
-      const sl = wPl && l.n === wPl; h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(q[2] === 0 ? 5 : 7 + 12 * Math.sqrt(Math.max(0, f))).toFixed(1)}" fill="${q[2] === 0 ? '#64748b' : ALC[l.t]}" fill-opacity="${q[2] === 0 ? .6 : .85}" stroke="${sl ? '#fff' : '#000'}" stroke-width="${sl ? 5 : 1.5}"><title>${esc(l.n)} · ${esc(l.c1)}${q[2] != null ? ' · ' + short(q[2]) : ''}</title></circle>`; });
+    L.forEach((l) => { if (wPbOnly && wPl && l.n !== wPl) return; if ((wAll || wStart) && mAl && l.tag !== mAl) return; const q = lifeAt(l, s); if (!q) return; const p = g2i([q[0], q[1]]); if (!inMap(p)) return; const f = q[2] != null && l.mx ? q[2] / l.mx : 0.5;
+      const sl = wPl && l.n === wPl;
+      h += `<circle data-aoo-wdot="${l.i}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(q[2] === 0 ? 6 : 8 + 12 * Math.sqrt(Math.max(0, f))).toFixed(1)}" fill="${q[2] === 0 ? '#64748b' : ALC[l.t]}" fill-opacity="${q[2] === 0 ? .6 : .85}" stroke="${sl ? '#fff' : '#000'}" stroke-width="${sl ? 5 : 1.5}" style="cursor:pointer"><title>${esc(l.n)} · ${esc([l.c1, l.c2].filter(Boolean).join(' + '))}${q[2] != null ? ' · ' + short(q[2]) : ''}</title></circle>`;
+      if (wNames || sl) h += `<text x="${(p[0] + 14).toFixed(1)}" y="${(p[1] - 10).toFixed(1)}" font-size="20" font-weight="700" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke" pointer-events="none">${esc(l.n)}</text>`; });
     return h + `<text x="${MAP_W - 20}" y="60" text-anchor="end" font-size="44" font-weight="800" fill="#fff" stroke="#000" stroke-width="8" paint-order="stroke">${clk(M, s)}</text>`;
   }
   function stopPb() { if (pbTimer) { clearInterval(pbTimer); pbTimer = null; } }
+  const pbRange = (M) => { const x = M.x; if (wPl && wRngPl) { const L = lives(M).filter((l) => l.n === wPl); if (L.length) return [Math.min(...L.map((l) => l.a)), Math.max(...L.map((l) => l.b))]; } return wT || [0, x.end]; };
   function startPb(M) {
-    stopPb(); const x = M.x; if (!x) return; const r = wT || [0, x.end]; if (pbT == null || pbT >= r[1]) pbT = r[0];
+    stopPb(); const x = M.x; if (!x) return; const r = pbRange(M); if (pbT == null || pbT >= r[1] || pbT < r[0]) pbT = r[0];
     pbTimer = setInterval(() => { const g = rootEl && rootEl.querySelector('[data-aoo-pbl]'); if (!g) { stopPb(); return; }
       pbT += 2.4 * wPbSpd; if (pbT > r[1]) { pbT = r[1]; stopPb(); const b = rootEl.querySelector('[data-aoo-wplay]'); if (b) b.textContent = WX().play; }
       g.innerHTML = pbLayer(M, pbT); const sl = rootEl.querySelector('[data-aoo-wpbt]'); if (sl) sl.value = pbT; }, 80);
   }
-  // Linie eines Marschs zeichnen (ohne Sprünge aus der Karte)
+  // Linie eines Marschs zeichnen (ohne Sprünge aus der Karte / zur Stadt nach dem Tod)
   function lifeLine(M, l, R, sel_, thin, col) {
     const P = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1]); if (P.length < 2) return '';
     const I = P.map((q) => g2i([q[1], q[2]])); let h = '';
-    for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k]; if (!inMap(I[k - 1]) || !inMap(I[k])) continue; const d = Math.hypot(b[1] - a[1], b[2] - a[2]); if (d > 150) continue; const jump = d > 35 && b[0] - a[0] <= 3;
+    for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k]; if (!inMap(I[k - 1]) || !inMap(I[k])) continue; const d = Math.hypot(b[1] - a[1], b[2] - a[2]); if (d > 150) continue; if (a[3] === 0 && d > 30) continue; const jump = d > 35 && b[0] - a[0] <= 3;
       h += `<line x1="${I[k - 1][0].toFixed(1)}" y1="${I[k - 1][1].toFixed(1)}" x2="${I[k][0].toFixed(1)}" y2="${I[k][1].toFixed(1)}" stroke="${col || trCol(a[3] != null && l.mx ? a[3] / l.mx : null)}" stroke-opacity="${thin ? .18 : 1}" stroke-width="${thin ? 5 : sel_ ? 9 : 6}" stroke-linecap="round" ${jump ? 'stroke-dasharray="10 10"' : ''}/>`; }
     return h;
   }
+  const hitLine = (l, R) => { const P = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1] && inMap(g2i([q[1], q[2]]))); if (P.length < 2) return ''; return `<polyline data-aoo-wlife="${l.i}" points="${P.map((q) => { const p = g2i([q[1], q[2]]); return p[0].toFixed(0) + ',' + p[1].toFixed(0); }).join(' ')}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="22" style="cursor:pointer"/>`; };
+  function tpLayer(M, names_) {
+    const x = M.x; let h = ''; (x.cty || []).forEach(([pi, L]) => { const P = x.pl[pi]; if (!P || !names_(P)) return; const c = alCol(M, P[1]); const I = L.map((q) => g2i([q[1], q[2]]));
+      for (let k = 1; k < I.length; k++) h += `<line x1="${I[k - 1][0].toFixed(1)}" y1="${I[k - 1][1].toFixed(1)}" x2="${I[k][0].toFixed(1)}" y2="${I[k][1].toFixed(1)}" stroke="${c}" stroke-width="3" stroke-dasharray="8 8" stroke-opacity=".7"/>`;
+      L.forEach((q, k) => { const p = I[k]; if (!inMap(p)) return; h += `<g><text x="${p[0].toFixed(1)}" y="${(p[1] + 8).toFixed(1)}" text-anchor="middle" font-size="24">📍<title>${esc(P[0])} · ${clk(M, q[0])}${k === 0 ? ' · Start' : ' · TP'}</title></text>${wNames ? `<text x="${(p[0] + 12).toFixed(1)}" y="${(p[1] - 12).toFixed(1)}" font-size="16" font-weight="700" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke">${esc(P[0])} ${clk(M, q[0])}</text>` : ''}</g>`; }); });
+    return h;
+  }
   function mMarchHtml(M, W) {
-    const x = M.x; if (!x) return noX(W);
-    const L = lives(M), end = x.end, R = wT || [0, end];
+    const x = M.x; if (!x) return noX(W); const R3 = WX3();
+    const L = lives(M), end = x.end;
     const names = [...new Set(L.map((l) => l.n + '|' + l.tag))].map((k) => k.split('|')).sort((a, b) => String(a[1] || '').localeCompare(String(b[1] || '')) || String(a[0] || '').localeCompare(String(b[0] || '')));
     const mine = wPl ? L.filter((l) => l.n === wPl) : [];
     const pairs = [...new Set(mine.map((l) => l.c1 + '|' + l.c2))];
     const pOn = (k) => !wPairs || wPairs.includes(k);
+    const R = wPl && wRngPl && mine.length ? [Math.min(...mine.map((l) => l.a)), Math.max(...mine.map((l) => l.b))] : wT || [0, end];
     const inR = (l) => l.b >= R[0] && l.a <= R[1];
-    let lay = ''; let startList = '';
+    let lay = '', startList = '';
+    const s0 = x.s0 != null ? x.s0 : Math.min(...L.map((l) => l.a));
     if (wStart) {
-      const s0 = Math.min(...L.map((l) => l.a)), RS = [s0, s0 + 300]; const lanePl = {};
-      L.forEach((l) => { if ((mAl && l.tag !== mAl) || l.a > RS[1]) return; lay += lifeLine(M, l, RS, false, false, ALC[l.t]); const q = lifeAt(l, Math.min(l.b, RS[1])); if (!q) return; const p = g2i([q[0], q[1]]); const z = x && window.AooAnalyze && window.AooAnalyze.inBox && window.AooAnalyze.inBox(q[0], q[1]) ? 0 : imgZone(p[0], p[1]);
-        const k = l.t + '|' + z; (lanePl[k] = lanePl[k] || new Set()).add(l.n); });
-      startList = panel('🚩 ' + W.startT, `<div class="grid sm:grid-cols-2 gap-3">${M.al.map((a, ti) => `<div><div class="text-xs font-bold mb-1" style="color:${ALC[ti]}">${esc(a.tag)}</div>${[5, 4, 3, 0, 2, 1].map((z) => { const S_ = lanePl[ti + '|' + z]; return S_ ? `<div class="text-[11px] rounded bg-ink-950/60 px-2 py-1 mb-0.5"><b class="text-gold-200">${zn(z)}</b> (${S_.size}) <span class="text-slate-300" translate="no">${[...S_].map(esc).join(', ')}</span></div>` : ''; }).join('')}</div>`).join('')}</div>`);
+      const RS = [s0, s0 + wStartMin * 60];
+      L.forEach((l) => { if ((mAl && l.tag !== mAl) || l.a > RS[1]) return; lay += lifeLine(M, l, RS, false, false, ALC[l.t]) + hitLine(l, RS);
+        if (wNames) { const q = lifeAt(l, Math.min(l.b, RS[1])); if (q) { const p = g2i([q[0], q[1]]); if (inMap(p)) lay += `<text x="${(p[0] + 8).toFixed(1)}" y="${(p[1] - 8).toFixed(1)}" font-size="16" font-weight="700" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke" pointer-events="none">${esc(l.n)}</text>`; } } });
+      const balls = (st && st.ball && st.ball[selM]) || {};
+      Object.entries(balls).forEach(([z, b]) => { const p = g2i(b); lay += `<text x="${p[0].toFixed(1)}" y="${(p[1] + 12).toFixed(1)}" text-anchor="middle" font-size="36">⚽<title>${zn(+z)}</title></text>`; });
+      startList = startStats(M, L.filter((l) => !mAl || l.tag === mAl), s0, RS[1]);
     } else if (wAll) {
-      L.forEach((l) => { if ((mAl && l.tag !== mAl) || !inR(l)) return; lay += lifeLine(M, l, R, false, true, ALC[l.t]); });
+      L.forEach((l) => { if ((mAl && l.tag !== mAl) || !inR(l)) return; lay += lifeLine(M, l, R, false, true, ALC[l.t]) + hitLine(l, R); });
     } else mine.forEach((l) => {
       if (!pOn(l.c1 + '|' + l.c2) || !inR(l)) return; const sl = wLife === l.i;
-      lay += lifeLine(M, l, R, sl);
+      lay += lifeLine(M, l, R, sl) + hitLine(l, R);
       const P = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1] && inMap(g2i([q[1], q[2]]))); if (P.length < 2) return; const I = P.map((q) => g2i([q[1], q[2]]));
-      lay += `<polyline data-aoo-wlife="${l.i}" points="${I.map((p) => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ')}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="26" style="cursor:pointer"/>`;
-      lay += `<circle cx="${I[0][0].toFixed(1)}" cy="${I[0][1].toFixed(1)}" r="9" fill="${ALC[l.t]}" stroke="#fff" stroke-width="3"/>`;
+      lay += `<circle cx="${I[0][0].toFixed(1)}" cy="${I[0][1].toFixed(1)}" r="9" fill="${ALC[l.t]}" stroke="#fff" stroke-width="3"><title>${clk(M, P[0][0])} · Start</title></circle>`;
+      if (wNames) { const e = I[I.length - 1]; lay += `<text x="${(e[0] + 10).toFixed(1)}" y="${(e[1] - 10).toFixed(1)}" font-size="16" font-weight="700" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke" pointer-events="none">${esc([l.c1, l.c2].filter(Boolean).join(' + '))} ${clk(M, P[P.length - 1][0])}</text>`; }
       l.F.forEach((f) => { if (f[0] < R[0] || f[0] > R[1]) return; const p = g2i([f[2], f[3]]); if (!inMap(p)) return; const tg = x.pl[f[4]]; lay += `<text x="${p[0].toFixed(1)}" y="${(p[1] + 9).toFixed(1)}" text-anchor="middle" font-size="26">⚔️<title>${clk(M, f[0])}–${clk(M, f[1])}${tg ? ' · ' + esc(tg[0]) : ''}</title></text>`; });
       if (l.wiped && l.b <= R[1]) { const e = I[I.length - 1]; lay += `<text x="${e[0].toFixed(1)}" y="${(e[1] + 12).toFixed(1)}" text-anchor="middle" font-size="34">💀</text>`; }
     });
+    if (wTp) lay += tpLayer(M, (P) => (wPl && !wAll && !wStart ? P[0] === wPl : !mAl || P[1] === mAl));
     const pb = pbT != null ? `<g data-aoo-pbl>${pbLayer(M, pbT)}</g>` : '<g data-aoo-pbl></g>';
     const em = Math.ceil(end / 60);
     const spdSel = `<select data-aoo-wpbspd class="rounded-md bg-ink-950 border border-ink-700 px-1.5 py-1 text-xs">${[0.1, 0.5, 1, 2, 5].map((v) => `<option value="${v}" ${wPbSpd === v ? 'selected' : ''}>×${String(v).replace('.', ',')}</option>`).join('')}</select>`;
+    const tg = (attr, on, l) => `<button type="button" ${attr} aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold">${l}</button>`;
     const ctl = `<div class="flex flex-wrap items-center gap-2">
-        <button type="button" data-aoo-wstart aria-pressed="${wStart}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.startBtn}</button>
-        <button type="button" data-aoo-wall aria-pressed="${wAll}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.allRoutes}</button>${wAll || wStart ? teamChips(M, W) : ''}
-        ${wAll || wStart ? '' : sel('data-aoo-wpl', [['', W.pick]].concat(names.map(([n, tag]) => [n, `${tag} · ${n}`])), wPl, false, 'max-w-[16rem]')}
-        ${!wAll && !wStart && pairs.length ? pairs.map((k) => { const [c1, c2] = k.split('|'); return `<button type="button" data-aoo-wpair="${esc(k)}" aria-pressed="${pOn(k)}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold" translate="no">${esc([c1, c2].filter(Boolean).join(' + ') || '?')}</button>`; }).join('') : ''}</div>
+        ${tg('data-aoo-wstart', wStart, W.startBtn)}${tg('data-aoo-wall', wAll, W.allRoutes)}${tg('data-aoo-wnames', wNames, R3.names)}${tg('data-aoo-wtp', wTp, R3.tps)}${wAll || wStart ? teamChips(M, W) : ''}
+        ${wStart ? `<label class="text-xs text-slate-300">${R3.startMin} ${sel('data-aoo-wstartmin', [3, 5, 10, 15].map((v) => [String(v), v + ' ' + W.min]), String(wStartMin))}</label>${isLead ? `${tg('data-aoo-wball', wBallEdit, R3.ballSet)}${wBallEdit ? sel('data-aoo-wballlane', [5, 4, 0, 3, 2, 1].map((z) => [String(z), zn(z)]), String(wBallLane)) : ''}` : ''}` : ''}
+        ${wAll || wStart ? '' : sel('data-aoo-wpl', [['', W.pick]].concat(names.map(([n, tag]) => [n, `${tag} · ${n}`])), wPl, false, 'max-w-[16rem]')}</div>
+      ${!wAll && !wStart && pairs.length ? `<div class="flex flex-wrap items-center gap-1">${tg('data-aoo-wpairall', !wPairs, R3.pairsAll)}${pairs.map((k) => { const [c1, c2] = k.split('|'); return `<button type="button" data-aoo-wpair="${esc(k)}" aria-pressed="${!!wPairs && wPairs.includes(k)}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold" translate="no">${esc([c1, c2].filter(Boolean).join(' + ') || '?')}</button>`; }).join('')}${wPairs && !wPairs.length ? `<span class="text-[11px] text-amber-300">👆 ${R3.pairsHint}</span>` : ''}</div>` : ''}
+      ${wStart && wBallEdit ? `<div class="text-[11px] text-amber-300">⚽ ${R3.ballHint}</div>` : ''}
       ${wStart ? '' : `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ ${W.range}: <b class="tabular-nums text-white">${clk(M, R[0])}–${clk(M, R[1])}</b>
-        <input type="range" min="0" max="${em}" value="${Math.floor(R[0] / 60)}" data-aoo-wt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${em}" value="${Math.ceil(R[1] / 60)}" data-aoo-wt1 class="w-24 accent-amber-400">
+        ${wPl && !wAll ? tg('data-aoo-wrngpl', wRngPl, wRngPl ? R3.rngPl : R3.rngAll) : ''}
+        ${wPl && wRngPl ? '' : `<input type="range" min="0" max="${em}" value="${Math.floor(R[0] / 60)}" data-aoo-wt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${em}" value="${Math.ceil(R[1] / 60)}" data-aoo-wt1 class="w-24 accent-amber-400">`}
         <button type="button" data-aoo-wplay class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 font-semibold">${pbTimer ? W.pause : W.play}</button>${spdSel}
-        ${wPl ? `<button type="button" data-aoo-wpbonly aria-pressed="${wPbOnly}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold">${W.onlyPl}</button>` : ''}
+        ${wPl ? tg('data-aoo-wpbonly', wPbOnly, W.onlyPl) : ''}
         <input type="range" min="${R[0]}" max="${R[1]}" step="2" value="${pbT != null ? pbT : R[0]}" data-aoo-wpbt class="w-40 accent-sky-400"></div>`}`;
+    // Info zum angetippten Punkt / Marsch
     let info = '';
-    if (!wAll && !wStart && wPl) {
-      const one = L.find((l) => l.i === wLife);
-      const desc = (l) => { let d = 0, ft = 0; for (let k = 1; k < l.P.length; k++) { const s_ = Math.hypot(l.P[k][1] - l.P[k - 1][1], l.P[k][2] - l.P[k - 1][2]); if (s_ < 150) d += s_; } l.F.forEach((f) => { ft += Math.max(2, f[1] - f[0]); });
-        const tr0 = (l.P.find((q) => q[3] != null) || [])[3], tr1 = l.P[l.P.length - 1][3]; return { d: Math.round(d), ft: Math.round(ft), tr0, tr1 }; };
-      if (one) { const d = desc(one); info = `<div class="panel rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-          <div class="col-span-2 sm:col-span-4 font-display text-gold-300" translate="no">🧭 ${esc(one.n)} · ${esc([one.c1, one.c2].filter(Boolean).join(' + '))} · ${W.roles[roleOf(M, one.pl, one.c1)] || ''}</div>
+    const desc = (l) => { let d = 0, ft = 0; for (let k = 1; k < l.P.length; k++) { const s_ = Math.hypot(l.P[k][1] - l.P[k - 1][1], l.P[k][2] - l.P[k - 1][2]); if (s_ < 150) d += s_; } l.F.forEach((f) => { ft += Math.max(2, f[1] - f[0]); });
+      const tr0 = (l.P.find((q) => q[3] != null) || [])[3], tr1 = l.P[l.P.length - 1][3]; return { d: Math.round(d), ft: Math.round(ft), tr0, tr1 }; };
+    const one = L.find((l) => l.i === (wInfo != null ? wInfo.i : wLife));
+    if (one) { const d = desc(one), q = wInfo && wInfo.s != null ? lifeAt(one, wInfo.s) : null;
+      info = `<div class="panel rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+          <div class="col-span-2 sm:col-span-4 flex justify-between gap-2"><span class="font-display text-gold-300" translate="no">🧭 <span style="color:${ALC[one.t]}">${esc(one.n)}</span> · ${esc([one.c1, one.c2].filter(Boolean).join(' + '))} · ${W.roles[roleOf(M, one.pl, one.c1)] || ''}</span><button type="button" data-aoo-winfox class="text-slate-400 hover:text-red-300">✖</button></div>
+          ${q ? `<div class="col-span-2 sm:col-span-4 text-sky-300">${R3.at} ${clk(M, wInfo.s)}: ${q[2] != null ? short(q[2]) + ' ' + W.troops : ''}</div>` : ''}
           <div><span class="text-slate-400">${W.start}–${W.end}</span><div class="text-white tabular-nums">${clk(M, one.a)}–${clk(M, one.b)}</div></div><div><span class="text-slate-400">${W.dur}</span><div class="text-white tabular-nums">${Math.round((one.b - one.a) / 60 * 10) / 10} ${W.min}</div></div>
           <div><span class="text-slate-400">${W.dist}</span><div class="text-white tabular-nums">${fmt(d.d)} ${W.tiles}</div></div><div><span class="text-slate-400">${W.speedU}</span><div class="text-white tabular-nums">${one.sp || '–'}</div></div>
           <div><span class="text-slate-400">${W.fightT}</span><div class="text-white tabular-nums">${Math.round(d.ft / 6) / 10} ${W.min} · ${one.F.length} ${W.fights}</div></div><div><span class="text-slate-400">${W.troops}</span><div class="text-white tabular-nums">${d.tr0 != null ? short(d.tr0) : '–'} → ${d.tr1 != null ? short(d.tr1) : '–'}</div></div>
-          <div class="col-span-2"><span class="text-slate-400">Status</span><div class="${one.wiped ? 'text-red-300' : 'text-emerald-300'}">${one.wiped ? W.wiped : W.alive}</div></div></div>`; }
-      const ls = mine.filter((l) => pOn(l.c1 + '|' + l.c2)).sort((a, b) => a.a - b.a);
+          <div class="col-span-2"><span class="text-slate-400">Status</span><div class="${one.wiped ? 'text-red-300' : 'text-emerald-300'}">${one.wiped ? W.wiped : W.alive}</div></div>
+          ${one.n !== wPl ? `<div class="col-span-2 sm:col-span-4"><button type="button" data-aoo-wcardlines="${esc(one.n)}" class="px-2 py-1 rounded-md border border-ink-600 hover:text-gold-300">🧭 ${esc(one.n)}</button></div>` : ''}</div>`; }
+    if (!wAll && !wStart && wPl) {
+      const ls = mine.slice().sort((a, b) => a.a - b.a);
       info += `<div class="panel rounded-2xl p-2"><div class="text-[10px] uppercase tracking-wider text-slate-500 px-1">${W.lives} (${ls.length})</div><div class="max-h-64 overflow-y-auto space-y-0.5 mt-1">${ls.map((l) => { const tr0 = (l.P.find((q) => q[3] != null) || [])[3], tr1 = l.P[l.P.length - 1][3];
-        return `<button type="button" data-aoo-wlife="${l.i}" class="w-full grid grid-cols-[6.5rem_1fr_auto] gap-2 text-left text-[11px] rounded px-2 py-1 ${wLife === l.i ? 'bg-gold-500/15 border border-gold-500/50' : 'bg-ink-950/60 hover:bg-ink-800'}"><span class="tabular-nums text-slate-400">${clk(M, l.a)}–${clk(M, l.b)}</span><span class="truncate" translate="no">${esc([l.c1, l.c2].filter(Boolean).join(' + '))}</span><span class="tabular-nums ${l.wiped ? 'text-red-300' : 'text-slate-300'}">${tr0 != null ? short(tr0) : '–'} → ${tr1 != null ? short(tr1) : '–'}${l.wiped ? ' 💀' : ''} · ⚔️${l.F.length}</span></button>`; }).join('')}</div></div>`;
+        return `<button type="button" data-aoo-wlife="${l.i}" class="w-full grid grid-cols-[6.5rem_1fr_auto] gap-2 text-left text-[11px] rounded px-2 py-1 ${wLife === l.i ? 'bg-gold-500/15 border border-gold-500/50' : 'bg-ink-950/60 hover:bg-ink-800'}"><span class="tabular-nums text-slate-400">${clk(M, l.a)}–${clk(M, l.b)}</span><span class="truncate" translate="no">${pOn(l.c1 + '|' + l.c2) ? '👁 ' : ''}${esc([l.c1, l.c2].filter(Boolean).join(' + '))}</span><span class="tabular-nums ${l.wiped ? 'text-red-300' : 'text-slate-300'}">${tr0 != null ? short(tr0) : '–'} → ${tr1 != null ? short(tr1) : '–'}${l.wiped ? ' 💀' : ''} · ⚔️${l.F.length}</span></button>`; }).join('')}</div></div>`;
     }
-    return `${ctl}<div class="panel rounded-2xl p-1.5 overflow-hidden">${wMapSvg(lay + pb)}</div><div class="text-[10px] text-slate-500">${W.legend} · ${W.pbInfo}</div>${startList}${info}`;
+    return `${ctl}<div class="panel rounded-2xl p-1.5 overflow-hidden" data-aoo-wsvg>${wMapSvg(lay + pb)}</div><div class="text-[10px] text-slate-500">${W.legend} · ${W.pbInfo}</div>${info}${startList}`;
   }
 
   // ---------- 🧱 Filling ----------
@@ -2403,8 +2585,10 @@
   function secFillRank(M, W) {
     const q = mQ.trim().toLowerCase(), B = fillData(M).filter((r) => (!mAl || r[6] === mAl) && (!q || String(r[5]).toLowerCase().includes(q)));
     const S = {}; B.forEach((r) => { const o = (S[r[5]] = S[r[5]] || { n: r[5], tag: r[6], c: 0, tr: 0 }); o.c++; o.tr += r[8] || 0; });
-    const top = Object.values(S).sort((a, b) => b.tr - a.tr);
-    return fold('🏅 ' + W.fillSum, `<div class="text-[11px] text-slate-400 mb-1">${W.fillD}</div><div class="grid sm:grid-cols-2 gap-1">${top.map((o) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><button type="button" data-aoo-wcardgo="${esc(o.n)}" class="truncate text-left font-bold hover:underline" style="color:${alCol(M, o.tag)}" translate="no">${esc(o.n)}</button><span class="tabular-nums text-slate-300">${o.c}${W.times} · ${short(o.tr)}</span></div>`).join('') || `<div class="text-xs text-slate-500">${W.none}</div>`}</div>`, true);
+    const top = Object.values(S).sort((a, b) => b.tr - a.tr); const R3 = WX3();
+    const row1 = (o) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><button type="button" data-aoo-wcardgo="${esc(o.n)}" class="truncate text-left font-bold hover:underline" style="color:${alCol(M, o.tag)}" translate="no">${esc(o.n)}</button><span class="tabular-nums text-slate-300">${o.c}${W.times} · ${short(o.tr)}</span></div>`;
+    const cols = M.al.filter((a) => !mAl || a.tag === mAl);
+    return fold('🏅 ' + W.fillSum, `<div class="text-[11px] text-slate-400 mb-1">${W.fillD}</div>${top.length ? `<div class="grid ${cols.length > 1 ? 'sm:grid-cols-2' : ''} gap-3">${cols.map((a) => { const L = top.filter((o) => o.tag === a.tag); return `<div><div class="flex justify-between text-xs font-bold mb-1" style="color:${alCol(M, a.tag)}"><span>${esc(a.tag)}</span><span class="tabular-nums">${R3.sum} ${short(L.reduce((p, o) => p + o.tr, 0))}</span></div><div class="space-y-0.5">${L.map(row1).join('')}</div></div>`; }).join('')}</div>` : `<div class="text-xs text-slate-500">${W.none}</div>`}`, true);
   }
   function secFillB(M, W) {
     const q = mQ.trim().toLowerCase(), B = fillData(M).filter((r) => (!mAl || r[6] === mAl) && (!q || String(r[5]).toLowerCase().includes(q)));
@@ -2412,7 +2596,7 @@
     const ord = (g) => { const b = g.bid && bById(g.bid); return b ? BLD.indexOf(b) : 999; };
     return fold('🏛️ ' + W.fillB, `<div class="space-y-2">${Object.values(G).sort((a, b) => ord(a) - ord(b)).map((g) => { const b = g.bid && bById(g.bid);
       return `<div class="rounded-xl bg-ink-950/60 p-2"><div class="flex justify-between text-[11px]"><b class="text-slate-100">${b ? esc(bName(b, T())) : esc(g.nm)}${b ? ` <span class="text-slate-500">${zn(imgZone(b.x, b.y))}</span>` : ''}</b><span class="tabular-nums text-slate-400">${g.c}${W.times} · ${short(g.tr)}</span></div>
-        <div class="mt-1 space-y-0.5">${Object.values(g.P).sort((a, b) => b.tr - a.tr).map((p) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px]"><span class="truncate"><b style="color:${alCol(M, p.tag)}" translate="no">${esc(p.n)}</b> <span class="text-slate-400" translate="no">${Object.entries(p.pr).sort((a, b) => b[1] - a[1]).map(([k, n]) => esc(k) + (n > 1 ? ` ×${n}` : '')).join(' · ')}</span></span><span class="tabular-nums text-slate-300">${p.c}${W.times} · ${short(p.tr)}</span></div>`).join('')}</div></div>`; }).join('') || `<div class="text-xs text-slate-500">${W.none}</div>`}</div>`, false);
+        ${(() => { const cols = M.al.filter((a) => !mAl || a.tag === mAl); const R1 = (p) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px]"><span class="truncate"><b style="color:${alCol(M, p.tag)}" translate="no">${esc(p.n)}</b> <span class="text-slate-400" translate="no">${Object.entries(p.pr).sort((a, b) => b[1] - a[1]).map(([k, n]) => esc(k) + (n > 1 ? ` ×${n}` : '')).join(' · ')}</span></span><span class="tabular-nums text-slate-300">${p.c}${W.times} · ${short(p.tr)}</span></div>`; return `<div class="mt-1 grid ${cols.length > 1 ? 'sm:grid-cols-2' : ''} gap-2">${cols.map((a) => { const Ps = Object.values(g.P).filter((p) => p.tag === a.tag).sort((x1, x2) => x2.tr - x1.tr); return `<div><div class="flex justify-between text-[10px] font-bold" style="color:${alCol(M, a.tag)}"><span>${esc(a.tag)}</span><span class="tabular-nums">${WX3().sum} ${short(Ps.reduce((q1, p) => q1 + p.tr, 0))}</span></div><div class="space-y-0.5">${Ps.map(R1).join('') || '<div class="text-[11px] text-slate-500">–</div>'}</div></div>`; }).join('')}</div>`; })()}</div>`; }).join('') || `<div class="text-xs text-slate-500">${W.none}</div>`}</div>`, false);
   }
   function mFillHtml(M, W) {
     return `<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}<input data-aoo-mq value="${esc(mQ)}" placeholder="${MX().search}" class="flex-1 min-w-[9rem] rounded-lg bg-ink-950 border border-ink-700 px-3 py-1.5 text-sm"></div>${secFillTot(M, W)}${secFillRank(M, W)}${secFillB(M, W)}`;
@@ -2529,12 +2713,12 @@
         <button type="button" data-aoo-mysave class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${W.mySave}</button>${isLead ? `<button type="button" data-aoo-mydef class="px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${W.myDef}</button>` : ''}` : ''}<span class="text-xs text-slate-400">${esc(myMsg)}</span></div>`;
     if (!lay.length) return `${tool}<div class="panel rounded-2xl p-4 text-sm text-slate-400">${W.myEmpty}</div>`;
     return `${tool}<div class="grid gap-3 lg:grid-cols-2">${lay.map(([k, w], i) => { const d = R.find((q) => q[0] === k); if (!d) return ''; let html = ''; try { html = d[2](M); } catch (e) { html = `<div class="text-xs text-red-300">${esc(e.message)}</div>`; }
-      return `<div class="${w === 'f' ? 'lg:col-span-2' : ''} space-y-2 min-w-0">${myEdit ? `<div class="flex items-center gap-1 text-xs"><b class="text-gold-200 flex-1 truncate">${esc(d[1])}</b><button type="button" data-aoo-mymv="${i}|-1" class="px-1.5 rounded border border-ink-600">⬆️</button><button type="button" data-aoo-mymv="${i}|1" class="px-1.5 rounded border border-ink-600">⬇️</button><button type="button" data-aoo-mywd="${i}" class="px-1.5 rounded border border-ink-600">${w === 'f' ? W.half : W.full}</button><button type="button" data-aoo-myrm="${i}" class="px-1.5 rounded border border-ink-600 text-red-300">✖</button></div>` : ''}${html}</div>`; }).join('')}</div>`;
+      return `<div class="${w === 'f' ? 'lg:col-span-2' : ''} space-y-2 min-w-0">${myEdit ? `<div class="flex items-center gap-1 text-xs"><b class="text-gold-200 flex-1 truncate">${esc(d[1])}</b><button type="button" data-aoo-mymv="${i}|-99" class="px-1.5 rounded border border-ink-600">⏫</button><button type="button" data-aoo-mymv="${i}|-1" class="px-1.5 rounded border border-ink-600">⬆️</button><button type="button" data-aoo-mymv="${i}|1" class="px-1.5 rounded border border-ink-600">⬇️</button><button type="button" data-aoo-mymv="${i}|99" class="px-1.5 rounded border border-ink-600">⏬</button><button type="button" data-aoo-mywd="${i}" class="px-1.5 rounded border border-ink-600">${w === 'f' ? W.half : W.full}</button><button type="button" data-aoo-myrm="${i}" class="px-1.5 rounded border border-ink-600 text-red-300">✖</button></div>` : ''}${html}</div>`; }).join('')}</div>`;
   }
 
   // ---------- ⚙️ Kommandanten-Liste ----------
   function cmdListHtml(W) {
-    const seen = new Set(); (mList || []).forEach((m) => { if (m.x) m.x.lv.forEach((r) => { if (r[1]) seen.add(r[1]); }); }); Object.keys(cmdT()).forEach((k) => seen.add(k));
+    const seen = new Set(); (mList || []).forEach((m) => { if (m.x) m.x.lv.forEach((r) => { const c = cnm(m.x, r[1]); if (c) seen.add(c); }); }); Object.keys(cmdT()).forEach((k) => seen.add(k));
     const q = wCmdQ.trim().toLowerCase(); const L = [...seen].filter((n) => !q || n.toLowerCase().includes(q)).sort((a, b) => String(a || '').localeCompare(String(b || '')));
     const dis = !isLead || !st;
     const rows = L.map((n) => { const c = cmdT()[n] || {}; return `<div class="grid grid-cols-[1fr_5rem_7rem] gap-2 items-center text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="truncate" translate="no">${esc(n)}</span>
@@ -2617,8 +2801,9 @@
       <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('own', '🛡️', W.aOwn, W.aOwnD)}${acard('watched', '👀', W.aW, W.aWD)}</div>
       ${area === 'own' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('profile', t.tProfile)}${btn('map', t.tMap)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
       ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>` : ''}
-      <div class="space-y-4 mt-3">${body}</div>`;
+      <div class="space-y-4 mt-3" ${sub !== 'matches' || !selM ? `data-aoo-body="o:${sub}"` : ''}>${body}</div>`;
     paintSave();
+    try { enhance(); } catch (e) { console.warn('AoO enhance', e); }
   }
 
   const fv = (f, n) => { const x = f.querySelector(`[name="${n}"]`); return x ? x.value : ''; };
@@ -2636,7 +2821,7 @@
     el.addEventListener('click', (e) => {
       const s = e.target.closest('[data-aoo-sub]');
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (sub !== 'matches') LS.set('aoo_osub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
-      if (e.target.closest('[data-aoo-import]')) { if (confirm(EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`)) importOldFiles(); return; }
+      if (e.target.closest('[data-aoo-import]')) { const wr = String(KD) !== '1079' ? (EN() ? `\n\n⚠️ These old files belong to kingdom 1079 – are you sure you want them in ${KD}?` : `\n\n⚠️ Die alten Dateien gehören zu Kingdom 1079 – wirklich in ${KD} übernehmen?`) : ''; if (confirm((EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`) + wr)) importOldFiles(); return; }
       if (e.target.closest('[data-aoo-planedit]')) { planEdit = !planEdit; render(); return; }
       if (e.target.closest('[data-aoo-reload]')) { const f = el.querySelector('[data-aoo-frame]'); if (f) { f.src = 'about:blank'; setTimeout(() => { f.src = planSrc(); }, 50); } loadPlan(true); return; }
       const sl = e.target.closest('[data-aoo-slide]');
@@ -2686,21 +2871,38 @@
       const orr = e.target.closest('[data-aoo-otpreset]'); if (orr && isLead && st) { (st.otp[orr.dataset.aooOtpreset] || []).forEach((x) => { delete x.x; delete x.y; }); changed(); repaintMap(); return; }
       const ml = e.target.closest('[data-aoo-mlay]'); if (ml) { mLay[ml.dataset.aooMlay] = !mLay[ml.dataset.aooMlay]; render(); return; }
       const mr = e.target.closest('[data-aoo-mroute]'); if (mr) { mRoute = mr.dataset.aooMroute; mTab = 'map'; mT = [0, 60]; render(); return; }
+      const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { if (!confirm(WX3().delSt)) return; delStatic(sdel.dataset.aooSdel); return; }
       const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
       const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
       const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; if (k === 'watched') sub = 'matches'; else { sub = LS.get('aoo_osub', 'plan'); if (sub === 'matches' || !['plan', 'players', 'troops', 'profile', 'map', 'fill', 'stats', 'games'].includes(sub)) sub = 'plan'; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); } stopPb(); LS.set('aoo_sub', sub); render(); return; }
-      if (e.target.closest('[data-aoo-wall]')) { wAll = !wAll; render(); return; }
+      if (e.target.closest('[data-aoo-wall]')) { wAll = !wAll; if (wAll) wStart = false; render(); return; }
+      const tli = e.target.closest('[data-aoo-wtli]'); if (tli) { wTlInfo = wTlInfo === tli.dataset.aooWtli ? '' : tli.dataset.aooWtli; render(); return; }
+      if (e.target.closest('[data-aoo-wnames]')) { wNames = !wNames; render(); return; }
+      if (e.target.closest('[data-aoo-wtp]')) { wTp = !wTp; render(); return; }
+      if (e.target.closest('[data-aoo-wrngpl]')) { wRngPl = !wRngPl; stopPb(); pbT = null; render(); return; }
+      if (e.target.closest('[data-aoo-wpairall]')) { wPairs = wPairs ? null : []; render(); return; }
+      if (e.target.closest('[data-aoo-winfox]')) { wInfo = null; wLife = -1; render(); return; }
+      if (e.target.closest('[data-aoo-wball]')) { wBallEdit = !wBallEdit; render(); return; }
+      const wdot = e.target.closest('[data-aoo-wdot]'); if (wdot) { wInfo = { i: +wdot.dataset.aooWdot, s: pbT }; wLife = +wdot.dataset.aooWdot; render(); return; }
+      if (wBallEdit && wStart && isLead && st && e.target.closest('[data-aoo-wsvg] svg')) { const sv = e.target.closest('svg'); const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = sv.getScreenCTM(); if (m) { const q = pt.matrixTransform(m.inverse()); const g = i2g([q.x, q.y]); st.ball = st.ball || {}; st.ball[selM] = Object.assign({}, st.ball[selM] || {}, { [wBallLane]: [Math.round(g[0]), Math.round(g[1])] }); changed(); render(); } return; }
+      if (e.target.closest('[data-aoo-arr]')) { wArr = !wArr; render(); return; }
+      const arrr = e.target.closest('[data-aoo-arrreset]'); if (arrr) { delete PREF.ord[arrr.dataset.aooArrreset]; savePref(); render(); return; }
+      const mvs = e.target.closest('[data-aoo-mv]'); if (mvs) { moveSec(mvs.dataset.aooMv); return; }
+      const colb = e.target.closest('[data-aoo-col]'); if (colb) { e.preventDefault(); const k = colb.dataset.aooCol; PREF.col[k] = !PREF.col[k]; if (!PREF.col[k]) delete PREF.col[k]; savePref(); render(); return; }
+      const mbl = e.target.closest('[data-aoo-mbld]'); if (mbl) { wBld = wBld === mbl.dataset.aooMbld ? '' : mbl.dataset.aooMbld; render(); return; }
+      if (e.target.closest('[data-aoo-wsadl]')) { wSadLine = !wSadLine; render(); return; }
+      if (e.target.closest('[data-aoo-wboxreset]') && isLead && st) { delete st.box; changed(); render(); return; }
       const wpa = e.target.closest('[data-aoo-wpair]'); if (wpa) { const M = mList && mList.find((m) => m.id === selM); const all = M ? [...new Set(lives(M).filter((l) => l.n === wPl).map((l) => l.c1 + '|' + l.c2))] : []; let S_ = wPairs ? wPairs.slice() : all.slice(); const k = wpa.dataset.aooWpair, i = S_.indexOf(k); if (i >= 0) S_.splice(i, 1); else S_.push(k); wPairs = S_.length === all.length ? null : S_; render(); return; }
-      const wl = e.target.closest('[data-aoo-wlife]'); if (wl) { const i = +wl.dataset.aooWlife; wLife = wLife === i ? -1 : i; render(); return; }
+      const wl = e.target.closest('[data-aoo-wlife]'); if (wl) { const i = +wl.dataset.aooWlife; wLife = wLife === i ? -1 : i; wInfo = wLife < 0 ? null : { i, s: null }; render(); return; }
       if (e.target.closest('[data-aoo-wplay]')) { const M = mList && mList.find((m) => m.id === selM); if (!M) return; if (pbTimer) { stopPb(); render(); } else { if (pbT == null) pbT = (wT || [0])[0]; render(); startPb(M); const b = rootEl.querySelector('[data-aoo-wplay]'); if (b) b.textContent = WX().pause; } return; }
       const wms = e.target.closest('[data-aoo-wms]'); if (wms) { wMs = +wms.dataset.aooWms; render(); return; }
       const curM = () => mList && mList.find((m) => m.id === selM);
       const wfi = e.target.closest('[data-aoo-wfi]'); if (wfi) { wFi = +wfi.dataset.aooWfi; render(); return; }
       if (e.target.closest('[data-aoo-wark]')) { wArk = !wArk; render(); return; }
       if (e.target.closest('[data-aoo-wrole]')) { wRole = !wRole; render(); return; }
-      if (e.target.closest('[data-aoo-wstart]')) { wStart = !wStart; if (wStart) wAll = false; stopPb(); render(); return; }
+      if (e.target.closest('[data-aoo-wstart]')) { wStart = !wStart; if (wStart) wAll = false; else wBallEdit = false; stopPb(); render(); return; }
       if (e.target.closest('[data-aoo-wpbonly]')) { wPbOnly = !wPbOnly; const M = curM(); const g = rootEl.querySelector('[data-aoo-pbl]'); if (M && g && pbT != null) g.innerHTML = pbLayer(M, pbT); const b = e.target.closest('[data-aoo-wpbonly]'); b.setAttribute('aria-pressed', String(wPbOnly)); return; }
       const wca = e.target.closest('[data-aoo-wcardall]'); if (wca) { wCardAll = wca.dataset.aooWcardall === '1'; render(); return; }
       const wcg = e.target.closest('[data-aoo-wcardgo]'); if (wcg) { wCard = wcg.dataset.aooWcardgo; wCardAll = false; mTab = 'pl'; stopPb(); render(); return; }
@@ -2712,7 +2914,7 @@
       if (e.target.closest('[data-aoo-myedit]')) { myEdit = !myEdit; myMsg = ''; render(); return; }
       if (e.target.closest('[data-aoo-mysave]')) { saveMy(false); return; }
       if (e.target.closest('[data-aoo-mydef]')) { saveMy(true); return; }
-      const mmv = e.target.closest('[data-aoo-mymv]'); if (mmv) { const [i, d] = mmv.dataset.aooMymv.split('|').map(Number); const j = i + d; if (myLay && j >= 0 && j < myLay.length) { const tmp = myLay[i]; myLay[i] = myLay[j]; myLay[j] = tmp; } render(); return; }
+      const mmv = e.target.closest('[data-aoo-mymv]'); if (mmv) { const [i, d] = mmv.dataset.aooMymv.split('|').map(Number); if (myLay && myLay[i]) { const it = myLay.splice(i, 1)[0]; const j = d <= -99 ? 0 : d >= 99 ? myLay.length : Math.max(0, Math.min(myLay.length, i + d)); myLay.splice(j, 0, it); } render(); return; }
       const mwd = e.target.closest('[data-aoo-mywd]'); if (mwd) { const i = +mwd.dataset.aooMywd; if (myLay && myLay[i]) myLay[i] = [myLay[i][0], myLay[i][1] === 'f' ? 'h' : 'f']; render(); return; }
       const mrm = e.target.closest('[data-aoo-myrm]'); if (mrm) { const i = +mrm.dataset.aooMyrm; if (myLay) myLay.splice(i, 1); render(); return; }
       if (e.target.closest('[data-aoo-wcmp]')) { wCmp = !wCmp; render(); return; }
@@ -2739,7 +2941,10 @@
       const so = e.target.closest('[data-aoo-sort]'); if (so) { const [id, k] = so.dataset.aooSort.split(':'); sortBy[id] = k; render(); return; }
       const al = e.target.closest('[data-aoo-ally]'); if (al) { const [id, a] = al.dataset.aooAlly.split(':'); filt[id] = Object.assign({ q: '' }, filt[id], { ally: Number(a) }); render(); }
     });
+    el.addEventListener('toggle', (e) => { const d = e.target; if (d && d.dataset && d.dataset.aooOk) { PREF.open[d.dataset.aooOk] = d.open; savePref(); } }, true);
     el.addEventListener('submit', (e) => {
+      if (e.target.matches('[data-aoo-wmcf]')) { e.preventDefault(); if (!isLead || !st) return; const M = mList && mList.find((m) => m.id === selM); if (!M || wFi < 0) return; const v = e.target.querySelector('[name="mc"]').value.trim();
+        st.midCall = st.midCall || {}; const o = Object.assign({}, st.midCall[selM] || {}); if (!v) delete o[wFi]; else { const sec = clkToSec(M, v); if (sec == null) { alert(EN() ? 'Time like 21:30:05' : 'Uhrzeit wie 21:30:05'); return; } o[wFi] = sec; } st.midCall[selM] = o; changed(); render(); return; }
       if (e.target.matches('[data-aoo-kdopen]')) { e.preventDefault(); const v = e.target.querySelector('[name="kd"]').value; switchKd(v); return; }
       if (e.target.matches('[data-aoo-planset]') && isLead && st) {
         e.preventDefault(); const id = planFromLink(e.target.querySelector('[name="plan"]').value);
@@ -2776,7 +2981,11 @@
       if (x.matches('[data-aoo-side]') && isLead && st) { st.side = x.value; changed(); repaintMap(); return; }
       if (x.matches('[data-aoo-mup]') && x.files && x.files[0]) { uploadMatch(x.files[0]); return; }
       if (x.matches('[data-aoo-rpup]') && x.files && x.files.length) { uploadReplay(x.files); return; }
-      if (x.matches('[data-aoo-wpl]')) { wPl = x.value; wPairs = null; wLife = -1; render(); return; }
+      if (x.matches('[data-aoo-wpl]')) { wPl = x.value; wPairs = []; wLife = -1; wInfo = null; render(); return; }
+      if (x.matches('[data-aoo-wstartmin]')) { wStartMin = +x.value || 5; render(); return; }
+      if (x.matches('[data-aoo-wballlane]')) { wBallLane = +x.value; return; }
+      if (x.matches('[data-aoo-wbox]') && isLead && st) { const B = Object.assign({}, boxCur()); let w = B.s1 - B.s0, l = B.d1 - B.d0, cs = (B.s0 + B.s1) / 2, cd = (B.d0 + B.d1) / 2; const v = +x.value, k = x.dataset.aooWbox;
+        if (k === 'w') w = v; if (k === 'l') l = v; if (k === 'cs') cs = v; if (k === 'cd') cd = v; st.box = { s0: Math.round(cs - w / 2), s1: Math.round(cs + w / 2), d0: Math.round(cd - l / 2), d1: Math.round(cd + l / 2) }; changed(); render(); return; }
       if (x.matches('[data-aoo-wpbspd]')) { wPbSpd = +x.value || 1; return; }
       if (x.matches('[data-aoo-wcard]')) { wCard = x.value.trim(); render(); return; }
       if (x.matches('[data-aoo-wnp]')) { wNoteP = x.value.trim(); render(); return; }
