@@ -122,7 +122,7 @@
     const marches = new Map(); const alInfo = new Map();
     // Wege & Truppen je Marsch-Objekt (für Linien, Mitte-Analyse)
     const TS = new Map(), ORD = new Map(), HER = new Map(), SPD = new Map(), EF = [];
-    const smp = (oid, ts, pos, tr, mx) => { if (oid == null || !isObj(pos)) return; const x = get(pos, '1'), y = get(pos, '2'); if (typeof x !== 'number' || typeof y !== 'number') return; let L = TS.get(oid); if (!L) { L = []; TS.set(oid, L); } L.push([ts, x, y, tr == null ? null : tr, mx == null ? null : mx]); };
+    const smp = (oid, ts, pos, tr, mx) => { if (oid == null || !isObj(pos)) return; const x = get(pos, '1'), y = get(pos, '2'); if (typeof x !== 'number' || typeof y !== 'number' || (Math.abs(x) < 1 && Math.abs(y) < 1)) return; let L = TS.get(oid); if (!L) { L = []; TS.set(oid, L); } L.push([ts, x, y, tr == null ? null : tr, mx == null ? null : mx]); };
     let fi = 0;
     for (const f of files) {
       fi++; say(`Datei ${fi}/${files.length} wird entschlüsselt …`); await tick();
