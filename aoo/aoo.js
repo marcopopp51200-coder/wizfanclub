@@ -1726,7 +1726,7 @@
     const a = kdFile('matches').then((d) => (d && d.matches) || []).catch(() => []);
     const b = (async () => { const sb = db(); if (!sb || !KD) return []; try { const r = await sb.from('aoo_matches').select('id,kind,title,data,created_by,created_at').eq('kingdom', +KD).order('created_at', { ascending: false }); if (r.error) { if (/aoo_matches|42P01|does not exist|schema cache/i.test(r.error.message || '')) mNoTable = true; return []; } return r.data || []; } catch (e) { return []; } })();
     Promise.all([a, b]).then(([st0, rows]) => {
-      mDb = rows; const L = rows.map((r) => Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched', dbBy: r.created_by }));
+      mDb = rows; const L = rows.map((r) => { const o = Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched', dbBy: r.created_by }); if (o.x && !(o.x.v >= 2)) { delete o.x; o.xOld = true; } return o; });
       st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m)); });
       mList = L;
     }).catch(() => { mErr = true; mList = []; }).finally(() => { mLoading = false; if (sub === 'matches') render(); });
@@ -1885,7 +1885,8 @@
     const W = WX();
     if (mTab === 'note' && !isLead) mTab = 'over';
     const arkB = `<div><button type="button" data-aoo-wark aria-pressed="${wArk}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.arkBtn}</button></div>${wArk ? secArk(M, W) : ''}`;
-    const body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mMarchHtml(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X);
+    let body = '';
+    try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mMarchHtml(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
     const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
         <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}</div></div>
@@ -2081,7 +2082,7 @@
   const zn = (z) => (z === 0 ? (lang() === 'de' ? '🏺 Mitte' : '🏺 Mid') : ZNAME[z] || '?');
   const clk = (M, s) => { const m = /^(\d+):(\d+):(\d+)/.exec((M.x && M.x.c0) || ''); if (!m) return Math.round(s / 60) + "'"; let t = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + Math.round(s); t = ((t % 86400) + 86400) % 86400; return String(Math.floor(t / 3600)).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0'); };
   const minClk = (M, m) => { if (M.x && M.x.c0) return clk(M, m * 60); const r = (M.tl || []).find((q) => q[0] === m); return r ? r[1] : m + "'"; };
-  const noX = (W) => `<div class="panel rounded-2xl p-4 text-sm text-slate-300">📁 ${W.needFolder}</div>`;
+  const noX = (W) => `<div class="panel rounded-2xl p-4 text-sm text-slate-300">📁 ${W.needFolder}</div>`;   // auch bei alter Auswertung (vor dem Update) → Ordner neu hochladen
   const trCol = (f) => (f == null || f < 0 ? '#94a3b8' : f > 0.66 ? '#34d399' : f > 0.33 ? '#facc15' : f > 0 ? '#f87171' : '#64748b');
   const tIdx = (M, tag) => Math.max(0, M.al.findIndex((a) => a.tag === tag));
   const scCol = (v) => (v >= 75 ? '#34d399' : v >= 50 ? '#facc15' : '#f87171');
