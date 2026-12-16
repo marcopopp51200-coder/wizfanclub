@@ -9,7 +9,7 @@
   // Lane-Zone 1..5 = TD, TC, M, TB, TA (Raster)
   const zone = (x, y) => { const [ix, iy] = g2i(x, y); return 1 + LINES.filter((L) => iy > L.y + L.k * (ix - L.x)).length; };
   // Mitte = Kasten am Ark-Turm zwischen den zwei Wänden (+ etwas Rand). Wände laufen entlang x−y, liegen bei x+y ≈ 2082 und ≈ 2200.
-  const BOX = { s0: 2065, s1: 2220, d0: -100, d1: 115 };
+  const BOX0 = { s0: 2065, s1: 2220, d0: -100, d1: 115 }; let BOX = BOX0;
   const inBox = (x, y) => { const s = x + y, d = x - y; return s >= BOX.s0 && s <= BOX.s1 && d >= BOX.d0 && d <= BOX.d1; };
   const zk = (x, y) => (inBox(x, y) ? 0 : zone(x, y)); // 0 = Mitte (Kasten), 1..5 Lanes
   const NEAR = 14;
@@ -17,7 +17,8 @@
   const r1 = (v) => Math.round(v * 10) / 10;
   const secOf = (c0, t) => { const a = /^(\d+):(\d+):(\d+)/.exec(c0 || ''), b = /^(\d+):(\d+)(?::(\d+))?/.exec(String(t || '')); if (!a || !b) return null; let d = ((+b[1]) * 3600 + (+b[2]) * 60 + (+(b[3] || 0))) - ((+a[1]) * 3600 + (+a[2]) * 60 + (+a[3])); if (d < -43200) d += 86400; return d; };
 
-  function run(M, T, onProgress) {
+  function run(M, T, onProgress, opts) {
+    BOX = (opts && opts.box && opts.box.s1 > opts.box.s0 && opts.box.d1 > opts.box.d0) ? opts.box : BOX0;
     const say = (t) => { try { if (onProgress) onProgress(t); } catch (e) { /* egal */ } };
     if (!T || !T.u || !T.u.length) return null;
     const tags = (M.al || []).map((a) => a.tag);
@@ -175,11 +176,25 @@
     // ---------- Wege zum Speichern (ausgedünnt) + Kampfstellen ----------
     say('Wege werden gespeichert …');
     const fightsOf = new Map(); H.forEach((h) => { let f = fightsOf.get(h[1]); if (!f) { f = []; fightsOf.set(h[1], f); } f.push(h); });
+    // kompakt: Zahlen als kurze Zeichenfolge (zigzag + 5-Bit-Stücke), Kommandanten als Nummer in x.cn
+    const AL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const enc = (A) => { let o = ''; for (const v0 of A) { let u = v0 < 0 ? -2 * v0 - 1 : 2 * v0; while (u >= 32) { o += AL[32 + (u & 31)]; u = Math.floor(u / 32); } o += AL[u]; } return o; };
+    const CN = [], CNI = new Map(); const cni = (n) => { if (!n) return -1; if (!CNI.has(n)) { CNI.set(n, CN.length); CN.push(n); } return CNI.get(n); };
     const lv = L.filter((l) => l.P.length >= 3 && l.b - l.a >= 5).map((l) => {
-      const pts = []; let last = null;
-      l.P.forEach((q, i) => {
-        const keep = !last || i === l.P.length - 1 || q[0] - last[0] >= 3 || Math.hypot(q[1] - last[1], q[2] - last[2]) >= 6 || (q[3] != null && last[3] != null && Math.abs(q[3] - last[3]) > Math.max(2000, (l.mx || 0) * 0.05));
-        if (!keep) return; last = q; pts.push(Math.round(q[0]), Math.round(q[1]), Math.round(q[2]), q[3] == null ? -1 : Math.round(q[3] / 100));
+      // ausdünnen: nur Punkte behalten, ohne die die Linie (nach Zeit gerechnet) mehr als 2,5 Felder daneben läge oder die Truppen sich deutlich ändern
+      const P = l.P, KI = [0], thr = Math.max(3000, (l.mx || 0) * 0.08); let k = 0;
+      const ok = (k0, e) => { const A = P[k0], B = P[e], dt = B[0] - A[0];
+        for (let m = k0 + 1; m < e; m++) { const q = P[m], f = dt > 0 ? (q[0] - A[0]) / dt : 0; if (Math.hypot(A[1] + (B[1] - A[1]) * f - q[1], A[2] + (B[2] - A[2]) * f - q[2]) > 3) return false;
+          if (q[3] != null && A[3] != null && Math.abs(q[3] - A[3]) > thr) return false; }
+        return !(B[3] != null && A[3] != null && Math.abs(B[3] - A[3]) > thr && e - k0 > 1); };
+      for (let e = 2; e < P.length; e++) { if (!ok(k, e) || e - k > 400) { k = e - 1; KI.push(k); } }
+      if (P.length > 1) KI.push(P.length - 1);
+      const pts = []; let prv = null;
+      KI.forEach((i) => { const q = P[i];
+        // platzsparend: Zeit/Ort als Differenz zum vorigen Punkt, Truppen -1 = unbekannt, -2 = gleich wie vorher
+        const S = Math.round(q[0]), X_ = Math.round(q[1]), Y_ = Math.round(q[2]), TR = q[3] == null ? -1 : Math.round(q[3] / 100);
+        if (!pts.length) { pts.push(S, X_, Y_, TR); } else { pts.push(S - prv[0], X_ - prv[1], Y_ - prv[2], TR === prv[3] && TR >= 0 ? -2 : TR); }
+        prv = [S, X_, Y_, TR];
       });
       const F = []; let cur2 = null;
       (fightsOf.get(l.o) || []).sort((a, b) => a[0] - b[0]).forEach((h) => {
@@ -187,15 +202,16 @@
         cur2.e = h[0]; const tp = byO.get(h[2]).pl; cur2.tg.set(tp, (cur2.tg.get(tp) || 0) + 1);
       });
       const fo = F.map((f) => { let b = -1, n = 0; f.tg.forEach((v, k) => { if (v > n) { n = v; b = k; } }); return [Math.round(f.s), Math.round(f.e), Math.round(f.x), Math.round(f.y), b]; });
-      return [l.pl, l.c1, l.c2, l.sp, Math.round((l.mx || 0) / 100), l.wiped ? 1 : 0, pts, fo];
+      return [l.pl, cni(l.c1), cni(l.c2), l.sp, Math.round((l.mx || 0) / 100), l.wiped ? 1 : 0, enc(pts), fo];
     });
     return {
-      v: 2, c0: T.c0 || '', end: Math.round(end), pl: PL, lv, roles,
+      v: 4, cn: CN, c0: T.c0 || '', end: Math.round(end), pl: PL, lv, roles, s0: Math.round(spawn0),
+      cty: (T.cty || []).map(([n, tag, L]) => [pIdx.has(n + '|' + tag) ? pIdx.get(n + '|' + tag) : pi(n, tag), L.map(([s, x, y]) => [Math.round(s), x, y])]),
       mid: { perMin: pm, fights, tr: midTr, near: NEAR, box: BOX },
       sad: sadF, sadP, freshP, lanes: laneOut, speed, anubis,
       om: OM, rot, midIO, idleP, idle: idleEp.slice(0, 120), fa: fightsAll, lateP
     };
   }
-  root.AooAnalyze = { run, zone, inBox, BOX };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { run, zone, inBox, BOX };
+  root.AooAnalyze = { run, zone, inBox, BOX: BOX0 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { run, zone, inBox, BOX: BOX0 };
 })(typeof window !== 'undefined' ? window : globalThis);

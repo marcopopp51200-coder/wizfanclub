@@ -6,7 +6,7 @@
     sum: ['Battle Totals', 'Kampf-Summen'], rep: ['Battle Reports', 'Kampfberichte'], mar: ['Marches', 'Märsche'],
     cmd: ['Commanders & Equipment', 'Kommandanten & Ausrüstung'], sk: ['Map Skills', 'Map-Skills'], city: ['Cities (positions)', 'Städte (Positionen)'],
     mobj: ['March Objects', 'Marsch-Objekte'], bld: ['Buildings', 'Gebäude'], ct: ['Combat Ticks', 'Kampf-Ticks'], mo: ['March Orders', 'Marsch-Befehle'],
-    eqp: ['Equipment per pair', 'Ausrüstung je Paar'], bev: ['Battle Events', 'Kampf-Ereignisse']
+    eqp: ['Equipment per pair', 'Ausrüstung je Paar'], bev: ['Battle Events', 'Kampf-Ereignisse'], sd: ['Score Details', 'Punkte-Details'], sp: ['Score Parts'], miss: ['Missing Parts']
   };
   const BG = { oi_3: [987.7, 1167.8], oi_1: [987.7, 1262.8], oi_2: [892.7, 1167.8], os_1: [1167.7, 987.8], os_2: [1262.7, 987.8], os_3: [1167.7, 892.8], sow_w: [962.7, 1082.8], sol_s: [962.7, 892.8], sky_e: [1252.7, 1172.8],
     sky_w: [902.7, 982.8], da_n: [1132.7, 1162.8], da_s: [1022.7, 992.8], ob_w: [872.7, 1082.8], ob_n: [1102.7, 1262.8], sow_e: [1192.2, 1072.9], sol_n: [1192.7, 1262.8], ob_e: [1282.7, 1072.8], ob_s: [1052.7, 892.8] };
@@ -42,8 +42,8 @@
     out.id = ((al[0] ? al[0].tag : 'a') + '-vs-' + (al[1] ? al[1].tag : 'b') + '-' + out.date).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     out.pl = table(getRows, 'pl', { n: ['Player', 'Spieler'], tag: ['Alliance', 'Allianz'], pts: ['Player points', 'Spielerpunkte'], kw: ['Combat value', 'Kampfwert'], id: ['Player ID', 'Spieler-ID'] }).map((r) => [r.n, r.tag, num(r.pts), num(r.kw), r.id]);
     out.tl = table(getRows, 'tl', { m: ['Minute'], c: ['Time', 'Uhrzeit'], a: [al[0] && al[0].tag], b: [al[1] && al[1].tag] }).map((r) => [num(r.m), r.c, num(r.a), num(r.b)]);
-    out.ev = table(getRows, 'ev', { t: ['Time', 'Uhrzeit'], s: ['Sec.', 'Sek.'], m: ['Minute'], e: ['Event', 'Ereignis'], tag: ['Alliance', 'Allianz'], b: ['Building', 'Gebäude'], x: ['X', 'Position X'], y: ['Y', 'Position Y'] })
-      .map((r) => [r.t, r.m != null ? num(r.m) : Math.round(num(r.s) / 60), r.e, r.tag, r.b, num(r.x) || null, num(r.y) || null, nb(num(r.x), num(r.y))]);
+    out.ev = table(getRows, 'ev', { t: ['Time', 'Uhrzeit'], s: ['Sec.', 'Sek.'], m: ['Minute'], e: ['Event', 'Ereignis'], tag: ['Alliance', 'Allianz'], b: ['Building', 'Gebäude'], x: ['X', 'Position X'], y: ['Y', 'Position Y'], md: ['More data', 'Weitere Daten'] })
+      .map((r) => [r.t, r.m != null ? num(r.m) : Math.round(num(r.s) / 60), r.e, r.tag, r.b, num(r.x) || null, num(r.y) || null, nb(num(r.x), num(r.y)), r.md || '', r.s != null && r.s !== '' ? num(r.s) : null]);
     out.sum = table(getRows, 'sum', { n: ['Player', 'Spieler'], tag: ['Alliance', 'Allianz'], f: ['Fights', 'Kämpfe'], kp: ['Kill points', 'Kill-Punkte'], es: ['Enemy severely', 'Gegner schwer'], el: ['Enemy slightly', 'Gegner leicht'], os: ['Own severely', 'Eigene schwer'], ol: ['Own slightly', 'Eigene leicht'], h: ['Own healing', 'Eigene Heilung'], p: ['Own power', 'Eigener Machtverlust'] })
       .map((r) => [r.n, r.tag, num(r.f), num(r.kp), num(r.es), num(r.el), num(r.os), num(r.ol), num(r.h), num(r.p)]);
     out.rep = table(getRows, 'rep', { t: ['Time', 'Zeit'], b: ['Building', 'Gebäude'], bo: ['Building owner', 'Gebäude gehört'], n: ['Player', 'Spieler'], tag: ['Alliance', 'Allianz'], c1: ['Commander 1', 'Kommandant 1'], l1: [0, 'Lv'], c2: ['Commander 2', 'Kommandant 2'], l2: [1, 'Lv'],
@@ -85,6 +85,14 @@
       .map((r) => [r.t, r.b, nb(num(r.x), num(r.y), 30), r.ev, num(r.s), r.n, r.tag, [r.c1, r.c2].filter(Boolean).join(' + '), num(r.tr)]);
     // Startseite je Allianz: erster Angriff auf Außenposten Iset (oben) oder Seth (unten)
     al.forEach((A) => { const fb = out.ev.find((e) => e[3] === A.tag && e[7] && /^o[is]_/.test(e[7])); A.side = fb ? (fb[7].startsWith('oi') ? 'top' : 'bot') : ''; });
+    // Punkte-Aufteilung je Minute + fehlende Replay-Stücke – nur aus dem Replay-Ordner
+    const SP = {}; table(getRows, 'sp', { m: ['Minute'], tag: ['Alliance'], o: ['Occupation'], a: ['Ark'], p: ['Provisions'] }).forEach((r) => { (SP[r.tag] = SP[r.tag] || []).push([num(r.m), num(r.o), num(r.a), num(r.p)]); });
+    if (Object.keys(SP).length) out.tlp = SP;
+    const MS = table(getRows, 'miss', { a: ['From (s)'], b: ['To (s)'], ca: ['From'], cb: ['To'] }).map((r) => [num(r.a), num(r.b), r.ca, r.cb]);
+    if (MS.length) out.miss = MS;
+    // Punkte-Details (Besatzung, Ark, Versorgung, Teleports, Kills …) – nur aus dem Replay-Ordner
+    table(getRows, 'sd', { tag: ['Alliance'], occ: ['Occupation'], ark: ['Ark'], prov: ['Provisions'], tot: ['Total'], tp: ['Teleports'], kills: ['Kills'], sev: ['Severely wounded'], res: ['Resources'] })
+      .forEach((r) => { const A = al.find((a) => a.tag === r.tag); if (A) A.sd = { occ: num(r.occ), ark: num(r.ark), prov: num(r.prov), tot: num(r.tot), tp: num(r.tp), kills: num(r.kills), sev: num(r.sev), res: num(r.res) }; });
     return out;
   }
   root.AooImport = { convert, SHEETS };
