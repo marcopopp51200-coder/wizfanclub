@@ -138,6 +138,7 @@
     setTimeout(() => { st.saved[uid] = false; paintRow(uid); }, 1800);
   }
 
+  const isEn = () => { try { return localStorage.getItem('lang') === 'en'; } catch (e) { return false; } };
   const fmtD = (d) => (d ? new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '–');
   const SW = [['rest', 'Alles andere', 'Darf: Dashboard, Feed, Rangliste, Kingdom, Craft, Help Me … und erscheint dort'], ['battles', 'My Battles', 'Darf: My Data / Battles der App'],
     ['ark', 'Ark', 'Darf: Ark seiner Kingdoms ansehen'], ['ark_lead', 'Ark-Leader', 'Darf: in der Ark hochladen und bearbeiten'],
@@ -155,7 +156,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-2 min-w-0"><span class="font-semibold text-white truncate" translate="no">${esc(r.username || '?')}</span>
           ${r.is_admin ? '<span class="shrink-0 rounded-full border border-gold-400/50 px-2 py-0.5 text-[10px] text-gold-200">Admin</span>' : pend ? '<span class="shrink-0 rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[10px] text-amber-200">⏳ wartet</span>' : ''}</div>
-        <div class="text-xs text-slate-400 tabular-nums">ID <span class="text-slate-200" translate="no">${esc(r.governor_id || '–')}</span> · angemeldet ${fmtD(r.created_at)}</div>
+        <div class="text-xs text-slate-400 tabular-nums">ID <span class="text-slate-200" translate="no">${esc(r.governor_id || '–')}</span> · ${isEn() ? 'registered' : 'angemeldet'} ${fmtD(r.created_at)}</div>
       </div>
       <label class="text-[11px] text-slate-500 flex flex-col gap-1">Kingdom(s)
         <input data-acc-kd="${uid}" value="${esc((r.kingdoms || []).join(', '))}" inputmode="numeric" placeholder="z. B. 1079" ${r.is_admin ? 'disabled' : ''}
