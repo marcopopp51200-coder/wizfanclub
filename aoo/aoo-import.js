@@ -6,7 +6,7 @@
     sum: ['Battle Totals', 'Kampf-Summen'], rep: ['Battle Reports', 'Kampfberichte'], mar: ['Marches', 'Märsche'],
     cmd: ['Commanders & Equipment', 'Kommandanten & Ausrüstung'], sk: ['Map Skills', 'Map-Skills'], city: ['Cities (positions)', 'Städte (Positionen)'],
     mobj: ['March Objects', 'Marsch-Objekte'], bld: ['Buildings', 'Gebäude'], ct: ['Combat Ticks', 'Kampf-Ticks'], mo: ['March Orders', 'Marsch-Befehle'],
-    eqp: ['Equipment per pair', 'Ausrüstung je Paar'], bev: ['Battle Events', 'Kampf-Ereignisse'], sd: ['Score Details', 'Punkte-Details'], sp: ['Score Parts'], miss: ['Missing Parts']
+    eqp: ['Equipment per pair', 'Ausrüstung je Paar'], bev: ['Battle Events', 'Kampf-Ereignisse'], sd: ['Score Details', 'Punkte-Details'], sp: ['Score Parts'], miss: ['Missing Parts'], rsp: ['Resource Spawns'], gat: ['Gathering']
   };
   const BG = { oi_3: [987.7, 1167.8], oi_1: [987.7, 1262.8], oi_2: [892.7, 1167.8], os_1: [1167.7, 987.8], os_2: [1262.7, 987.8], os_3: [1167.7, 892.8], sow_w: [962.7, 1082.8], sol_s: [962.7, 892.8], sky_e: [1252.7, 1172.8],
     sky_w: [902.7, 982.8], da_n: [1132.7, 1162.8], da_s: [1022.7, 992.8], ob_w: [872.7, 1082.8], ob_n: [1102.7, 1262.8], sow_e: [1192.2, 1072.9], sol_n: [1192.7, 1262.8], ob_e: [1282.7, 1072.8], ob_s: [1052.7, 892.8] };
@@ -90,6 +90,11 @@
     if (Object.keys(SP).length) out.tlp = SP;
     const MS = table(getRows, 'miss', { a: ['From (s)'], b: ['To (s)'], ca: ['From'], cb: ['To'] }).map((r) => [num(r.a), num(r.b), r.ca, r.cb]);
     if (MS.length) out.miss = MS;
+    // Ressourcen: Spawns dieses Matches + wer wo gesammelt hat (mit Start-Position des Marschs)
+    const RS = table(getRows, 'rsp', { s: ['Sec.'], f: ['Field'], x: ['X'], y: ['Y'], l: ['Level'], a: ['Amount'] }).map((r) => [num(r.s), num(r.x), num(r.y), num(r.l), num(r.a)]);
+    if (RS.length) out.rsp = RS;
+    const GT = table(getRows, 'gat', { s: ['Sec.'], f: ['Field'], x: ['X'], y: ['Y'], l: ['Level'], a: ['Amount'], n: ['Player'], tag: ['Alliance'], cx: ['City X'], cy: ['City Y'], r: ['Rate'] }).map((r) => [num(r.s), num(r.x), num(r.y), num(r.l), num(r.a), r.n, r.tag, num(r.cx) || null, num(r.cy) || null, num(r.r)]);
+    if (GT.length) out.gat = GT;
     // Punkte-Details (Besatzung, Ark, Versorgung, Teleports, Kills …) – nur aus dem Replay-Ordner
     table(getRows, 'sd', { tag: ['Alliance'], occ: ['Occupation'], ark: ['Ark'], prov: ['Provisions'], tot: ['Total'], tp: ['Teleports'], kills: ['Kills'], sev: ['Severely wounded'], res: ['Resources'] })
       .forEach((r) => { const A = al.find((a) => a.tag === r.tag); if (A) A.sd = { occ: num(r.occ), ark: num(r.ark), prov: num(r.prov), tot: num(r.tot), tp: num(r.tp), kills: num(r.kills), sev: num(r.sev), res: num(r.res) }; });

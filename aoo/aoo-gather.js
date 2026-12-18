@@ -14,13 +14,13 @@
     pts: 'feste Punkte', lv: 'Stufe', amt: 'Menge', allPts: 'Allianz-Punkte', persPts: 'persönlich', wave: 'Spawn-Welle', waveD: 'alle 10 Min. (Minute 0, 10, 20 … nach Kampfstart)', perWave: 'pro Welle', perWaveD: '≈ 70 Felder zufällig aus den festen Punkten (Tabelle: 40 normal + 20 hoch + 10 Stufe 3)', energy: 'Sammel-Energie-Limit',
     seen: 'gesehen', inM: 'in Matches', near: 'näher an', blue: 'Blau', red: 'Rot', mid: 'Mitte', all: 'alle', often: 'Häufigkeit', names: '🏷️ Nr.', heat: '🔥 nach Häufigkeit',
     routes: '🧭 Sammel-Routen', rNew: '✏️ Neue Route', rDraw: 'Zeichnen: Punkte auf der Karte antippen (rastet auf Ressourcen-Punkte ein). Fertig mit ✓.', rDone: '✓ Fertig', rUndo: '↶ letzter Punkt', rCancel: '✖ abbrechen', rName: 'Name der Route', rNone: 'Noch keine Routen.', rLen: 'Länge', rSum: 'Summe Menge', rDel: 'löschen', rOnly: 'Nur die Leitung kann Routen zeichnen.', tiles: 'Felder', stops: 'Punkte',
-    gm: '🌾 Sammeln', gmL: 'Sammel-Märsche (Marsch bleibt an einem Ressourcen-Punkt stehen)', gmNone: 'Keine Sammel-Märsche erkannt.', gmCnt: 'Sammel-Stopps'
+    gm: '🌾 Sammeln', gmL: 'Sammel-Märsche', gmNone: 'Keine Sammel-Märsche erkannt.', gmCnt: 'Sammel-Stopps'
   } : {
     tab: '🌾 Gather', title: '🌾 Gather spawns', info: 'Fixed resource points on the AoO map. Every point always has the same level – only which points come per wave is random.',
     pts: 'fixed points', lv: 'Level', amt: 'Amount', allPts: 'Alliance points', persPts: 'personal', wave: 'Spawn wave', waveD: 'every 10 min (minute 0, 10, 20 … after battle start)', perWave: 'per wave', perWaveD: '≈ 70 fields randomly from the fixed points (table: 40 normal + 20 high + 10 level 3)', energy: 'Gathering energy limit',
     seen: 'seen', inM: 'in matches', near: 'closer to', blue: 'Blue', red: 'Red', mid: 'Middle', all: 'all', often: 'Frequency', names: '🏷️ No.', heat: '🔥 by frequency',
     routes: '🧭 Gather routes', rNew: '✏️ New route', rDraw: 'Drawing: tap points on the map (snaps to resource points). Finish with ✓.', rDone: '✓ Done', rUndo: '↶ last point', rCancel: '✖ cancel', rName: 'Route name', rNone: 'No routes yet.', rLen: 'Length', rSum: 'Total amount', rDel: 'delete', rOnly: 'Only leadership can draw routes.', tiles: 'tiles', stops: 'points',
-    gm: '🌾 Gathering', gmL: 'Gathering marches (march stops at a resource point)', gmNone: 'No gathering marches detected.', gmCnt: 'gather stops'
+    gm: '🌾 Gathering', gmL: 'Gathering marches', gmNone: 'No gathering marches detected.', gmCnt: 'gather stops'
   };
   let pRss = false, pRoutes = false;   // Plan → Karte: Ressourcen-Punkte / Sammel-Routen einblenden
   let gSide = 'all', gLv = 0, gNo = false, gHeat = true, gDraw = null, gSel = -1;
@@ -79,24 +79,36 @@
       const g = best ? [best[0], best[1]] : i2g([q.x, q.y]).map((v) => Math.round(v * 10) / 10); gDraw.p.push(g); render(); return true; }
     return false;
   }
-  // ---- 🌾 Sammel-Märsche aus dem Replay: Marsch bleibt an einem Ressourcen-Punkt stehen ----
-  function gatherLives(M) {
-    if (!M.x) return []; if (M._gl) return M._gl;
-    const out = []; lives(M).forEach((l) => { const S = []; idleSegs(l, 6).forEach((s) => { const r = RSS.find((q) => Math.hypot(q[0] - s.x, q[1] - s.y) < 6); if (r) S.push(Object.assign({ r }, s)); });
-      const role = roleOf(M, l.pl, l.c1); if (S.length || role === 'ga') out.push({ l, S }); });
+  // ---- 🌾 Sammeln im Replay: aus den Replay-Dateien (wer an welchem Feld wann gesammelt hat, mit Start-Position) – sonst geschätzt ----
+  function gatherList(M) {
+    if (M._gl) return M._gl; const L = M.x ? lives(M) : []; let out = [];
+    if ((M.gat || []).length) {
+      out = M.gat.map((g) => { const [s0, x, y, lv, amt, n, tag, cx, cy, rate] = g; const dur = rate > 0 ? Math.min(1800, amt / rate) : 180;
+        const l = L.find((q) => q.n === n && q.a <= s0 + 20 && q.b >= s0 - 5 && (() => { const p = lifeAt(q, Math.min(q.b, Math.max(q.a, s0))); return p && Math.hypot(p[0] - x, p[1] - y) < 15; })())
+          || L.find((q) => q.n === n && q.a <= s0 + 20 && q.b >= s0 - 5);
+        return { n, tag, s: s0, e: s0 + dur, x, y, lv, amt, cx, cy, l, src: 'file' }; });
+    } else if (M.x) {
+      L.forEach((l) => { idleSegs(l, 6).forEach((sg) => { const r = RSS.find((q) => Math.hypot(q[0] - sg.x, q[1] - sg.y) < 6); if (r) out.push({ n: l.n, tag: l.tag, s: sg.a, e: sg.b, x: sg.x, y: sg.y, lv: r[2], amt: RSS_AMT[r[2]], cx: null, cy: null, l, src: 'est' }); }); });
+    }
     M._gl = out; return out;
   }
+  function matchRssLayer(M, R) {   // Ressourcen-Felder, die in diesem Match gespawnt sind (bis zum Ende des Zeitraums)
+    if (!(M.rsp || []).length) return rssLayer({ faint: true, heat: false });
+    return M.rsp.filter((r) => !R || r[0] <= R[1]).map((r) => { const p = g2i([r[1], r[2]]); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${6 + (r[3] || 1) * 2}" fill="${RSS_COL[r[3]] || '#94a3b8'}" fill-opacity=".45" stroke="#000" stroke-opacity=".5"><title>${WXG().lv} ${r[3]} · ${r[4]} · ${clk(M, r[0])}</title></circle>`; }).join('');
+  }
   function gatherLayer(M, R) {
-    let h = ''; gatherLives(M).forEach(({ l, S }) => { if (mAl && l.tag !== mAl) return; if (R && (l.b < R[0] || l.a > R[1])) return;
-      const e_ = S.length ? Math.max(...S.map((s) => s.b)) : l.b, RR = [Math.max(l.a, R ? R[0] : l.a), Math.min(e_, R ? R[1] : e_)]; if (RR[1] > RR[0]) h += lifeLine(M, l, RR, false, false, '#4ade80');   // nur bis zum letzten Sammel-Stopp
-      S.forEach((s) => { if (R && (s.b < R[0] || s.a > R[1])) return; const p = g2i([s.x, s.y]); h += `<g><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="14" fill="none" stroke="#4ade80" stroke-width="4"/><text x="${p[0].toFixed(1)}" y="${(p[1] + 7).toFixed(1)}" text-anchor="middle" font-size="18">🌾<title>${esc(l.n)} · ${clk(M, s.a)}–${clk(M, s.b)} · ${WXG().lv} ${s.r[2]} (${RSS_AMT[s.r[2]]})</title></text></g>`; }); });
+    let h = ''; gatherList(M).forEach((g) => { if (mAl && g.tag !== mAl) return; if (R && (g.e < R[0] || g.s > R[1])) return; const col = '#4ade80', f = g2i([g.x, g.y]);
+      if (g.l) { const RR = [Math.max(g.l.a, R ? R[0] : g.l.a), Math.min(g.l.b, g.e, R ? R[1] : g.e)]; if (RR[1] > RR[0]) h += lifeLine(M, g.l, RR, false, false, col); }
+      else if (g.cx != null) { const c = g2i([g.cx, g.cy]); h += `<line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${f[0].toFixed(1)}" y2="${f[1].toFixed(1)}" stroke="${col}" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/><circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="6" fill="${col}"/>`; }
+      h += `<g><circle cx="${f[0].toFixed(1)}" cy="${f[1].toFixed(1)}" r="15" fill="none" stroke="${RSS_COL[g.lv] || col}" stroke-width="4"/><text x="${f[0].toFixed(1)}" y="${(f[1] + 7).toFixed(1)}" text-anchor="middle" font-size="18">🌾<title>${esc(g.n)} · ${esc(g.tag)} · ${clk(M, g.s)} · ${WXG().lv} ${g.lv} (${g.amt})</title></text><text x="${(f[0] + 17).toFixed(1)}" y="${(f[1] - 10).toFixed(1)}" font-size="14" font-weight="700" fill="#bbf7d0" stroke="#000" stroke-width="4" paint-order="stroke">${esc(g.n)} ${clk(M, g.s).slice(0, 5)}</text></g>`; });
     return h;
   }
   function secGatherM(M, R) {
-    const G = WXG(), L = gatherLives(M).filter(({ l }) => (!mAl || l.tag === mAl) && (!R || (l.b >= R[0] && l.a <= R[1])));
-    if (!L.length) return panel('🌾 ' + G.gmL, `<div class="text-xs text-slate-500">${G.gmNone}</div>`);
-    const P = {}; L.forEach(({ l, S }) => { const o = (P[l.n] = P[l.n] || { n: l.n, tag: l.tag, c: 0, amt: 0, t: 0 }); S.forEach((s) => { o.c++; o.amt += RSS_AMT[s.r[2]]; o.t += s.b - s.a; }); });
-    const R2 = Object.values(P).sort((a, b) => b.amt - a.amt);
-    return panel('🌾 ' + G.gmL, `<div class="grid ${M.al.length > 1 && !mAl ? 'sm:grid-cols-2' : ''} gap-3">${M.al.filter((a) => !mAl || a.tag === mAl).map((a) => { const T_ = R2.filter((o) => o.tag === a.tag);
-      return `<div><div class="flex justify-between text-xs font-bold mb-1" style="color:${alCol(M, a.tag)}"><span>${esc(a.tag)}</span><span>${T_.reduce((s, o) => s + o.c, 0)} ${G.gmCnt} · ${G.amt} ${fmt(T_.reduce((s, o) => s + o.amt, 0))}</span></div>${T_.map((o) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="truncate" translate="no">${esc(o.n)}</span><span class="tabular-nums text-slate-300">${o.c}× · ${fmt(o.amt)} · ${mmss(o.t)}</span></div>`).join('') || '<div class="text-[11px] text-slate-500">–</div>'}</div>`; }).join('')}</div>`);
+    const G = WXG(), de = lang() === 'de', A = gatherList(M).filter((g) => (!mAl || g.tag === mAl) && (!R || (g.e >= R[0] && g.s <= R[1])));
+    if (!A.length) return panel('🌾 ' + G.gmL, `<div class="text-xs text-slate-500">${G.gmNone}</div>`);
+    const src = A[0].src === 'file' ? (de ? 'aus den Replay-Dateien (genau)' : 'from the replay files (exact)') : (de ? 'geschätzt (Marsch stand an einem Ressourcen-Punkt) – Ordner neu hochladen für genaue Daten' : 'estimated (march stood at a resource point) – re-upload the folder for exact data');
+    return panel('🌾 ' + G.gmL, `<div class="text-[11px] text-slate-400 mb-1">${src}</div><div class="grid ${M.al.length > 1 && !mAl ? 'lg:grid-cols-2' : ''} gap-3">${M.al.filter((a) => !mAl || a.tag === mAl).map((a) => { const T_ = A.filter((g) => g.tag === a.tag).sort((p, q) => p.s - q.s); const P = {}; T_.forEach((g) => { const o = (P[g.n] = P[g.n] || { n: g.n, c: 0, amt: 0 }); o.c++; o.amt += g.amt || 0; });
+      return `<div><div class="flex justify-between text-xs font-bold mb-1" style="color:${alCol(M, a.tag)}"><span>${esc(a.tag)}</span><span>${T_.length} ${G.gmCnt} · ${G.amt} ${fmt(T_.reduce((s, g) => s + (g.amt || 0), 0))}</span></div>
+        <div class="space-y-0.5">${Object.values(P).sort((p, q) => q.amt - p.amt).map((o) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="truncate" translate="no">${esc(o.n)}</span><span class="tabular-nums text-slate-300">${o.c}× · ${fmt(o.amt)}</span></div>`).join('') || '<div class="text-[11px] text-slate-500">–</div>'}</div>
+        <details class="mt-1"><summary class="cursor-pointer text-[11px] text-sky-300">${T_.length}× ${de ? 'einzeln' : 'single'}</summary><div class="space-y-0.5 mt-1 max-h-64 overflow-y-auto">${T_.map((g) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-900/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${clk(M, g.s).slice(0, 5)}</span><span class="truncate" translate="no">${esc(g.n)}</span><span class="tabular-nums"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${RSS_COL[g.lv]}"></span>${G.lv} ${g.lv} · ${g.amt}</span></div>`).join('')}</div></details></div>`; }).join('')}</div>`);
   }
