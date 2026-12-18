@@ -687,7 +687,7 @@
       </g>`; }).join('');
     return `<svg data-aoo-svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="block w-full h-auto select-none ${tpPlayer ? 'cursor-crosshair' : ''}" xmlns="http://www.w3.org/2000/svg">
       <image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/><defs><filter id="aooGlow"><feGaussianBlur stdDeviation="6"/></filter>${['#f97316', '#fff', ...TEAM_COL].map((c, i) => `<marker id="aooArr${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join('')}</defs>
-      ${lanes}${lines}${midLine}${bases}${heat}${blds}${labels}${tps}${pathsSvg()}</svg>`;
+      ${lanes}${lines}${midLine}${bases}${heat}${pRss ? rssLayer({ faint: true }) : ''}${blds}${labels}${tps}${pRoutes ? ARR_DEF + routeLayer(gRoutes()) : ''}${pathsSvg()}</svg>`;
   }
   function bldPanel(t) {
     const X = TX();
@@ -773,6 +773,7 @@
     const dis = !isLead, X = TX();
     const hb = (k, l) => `<button type="button" data-aoo-heat="${k}" aria-pressed="${heatMode === k}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap">${l}</button>`;
     const toolbar = `<div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-aoo-prss aria-pressed="${pRss}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">🌾 ${lang() === 'de' ? 'Ressourcen' : 'Resources'}</button><button type="button" data-aoo-proutes aria-pressed="${pRoutes}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">🧭 ${lang() === 'de' ? 'Sammel-Routen' : 'Gather routes'} (${gRoutes().length})</button>
         <span class="text-sm text-slate-300">🔥 ${X.heat}:</span>
         <div class="flex gap-1 p-1 rounded-lg bg-ink-950 border border-ink-700">${hb('off', X.hOff)}${hb('all', X.hAll)}${hb('rally', X.hRally)}${hb('gar', '🛡️ ' + X.hGar)}${hb('swarm', '🐝 ' + X.hSwarm)}</div>
         ${heatMode === 'swarm' || heatMode === 'gar' ? `<label class="flex items-center gap-1 text-xs text-slate-300">${X.swMax} ${sel('data-aoo-swthr', [250000, 300000, 350000, 400000, 500000].map((v) => [v, '≤ ' + short(v)]), swThr, false)}</label>` : ''}

@@ -32,14 +32,14 @@
     const W = WX(), R5 = WX5(), area = sub === 'matches' ? wCat : sub === 'admin' ? 'admin' : PLAN_SUBS.includes(sub) ? 'plan' : 'stats', adm = accInfo().admin;
     const acard = (k, ic, ti, de) => `<button type="button" data-aoo-area="${k}" aria-pressed="${area === k}" class="text-left rounded-2xl px-4 py-3 border transition ${area === k ? 'border-gold-300 shadow-lg shadow-gold-500/20' : 'bg-ink-950/60 border-ink-700 hover:border-gold-500/60'}" ${area === k ? 'style="background:linear-gradient(135deg,#f5c542,#c8941c)"' : ''}>
         <div class="flex items-center gap-3"><span class="text-3xl">${ic}</span><div class="min-w-0"><div class="font-display text-xl ${area === k ? 'text-ink-950' : 'text-gold-200'}">${ti}</div><div class="text-[11px] ${area === k ? 'text-ink-900' : 'text-slate-400'}">${de}</div></div></div></button>`;
-    const body = sub === 'admin' ? (adm ? adminHtml() : '') : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
+    const body = sub === 'gather' ? gatherHtml() : sub === 'admin' ? (adm ? adminHtml() : '') : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
         <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
       </div>
       <div class="mt-3 grid grid-cols-2 ${adm ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
-      ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}</div>` : ''}
+      ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}${btn('gather', WXG().tab)}</div>` : ''}
       ${area === 'stats' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('profile', t.tProfile)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
       ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>${testPanel()}` : ''}
       <div class="space-y-4 mt-3" ${sub !== 'matches' || !selM ? `data-aoo-body="o:${sub}"` : ''}>${body}</div>`;
@@ -60,6 +60,7 @@
     const endDrag = () => { if (!otpDrag) return; const d = otpDrag; otpDrag = null; if (!d.pos || !st) return; const [b, i] = d.key.split(':'); const s1 = (st.otp[b] || [])[+i]; if (!s1) return; s1.x = Math.round(d.pos[0]); s1.y = Math.round(d.pos[1]); changed(); };
     el.addEventListener('pointerup', endDrag); el.addEventListener('pointercancel', endDrag);
     el.addEventListener('click', (e) => {
+      if (sub === 'gather' && !e.target.closest('[data-aoo-sub],[data-aoo-area]') && gatherClick(e)) return;
       const s = e.target.closest('[data-aoo-sub]');
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (PLAN_SUBS.includes(sub)) LS.set('aoo_plansub', sub); else if (STAT_SUBS.includes(sub)) LS.set('aoo_statssub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
       if (e.target.closest('[data-aoo-import]')) { const wr = String(KD) !== '1079' ? (EN() ? `\n\n⚠️ These old files belong to kingdom 1079 – are you sure you want them in ${KD}?` : `\n\n⚠️ Die alten Dateien gehören zu Kingdom 1079 – wirklich in ${KD} übernehmen?`) : ''; if (confirm((EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`) + wr)) importOldFiles(); return; }
@@ -138,6 +139,9 @@
       if (wBallEdit && wStart && isLead && st && e.target.closest('[data-aoo-wsvg] svg')) { const sv = e.target.closest('svg'); const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = sv.getScreenCTM(); if (m) { const q = pt.matrixTransform(m.inverse()); const g = i2g([q.x, q.y]); st.ball = st.ball || {}; st.ball[selM] = ballsOf().concat([{ x: Math.round(g[0]), y: Math.round(g[1]), t: mAl || '' }]); changed(); render(); } return; }
       const bdel = e.target.closest('[data-aoo-wballdel]'); if (bdel && isLead && st) { const B = ballsOf().slice(); B.splice(+bdel.dataset.aooWballdel, 1); st.ball = st.ball || {}; st.ball[selM] = B; changed(); render(); return; }
       const aki = e.target.closest('[data-aoo-warki]'); if (aki) { wArkI = +aki.dataset.aooWarki; render(); return; }
+      if (e.target.closest('[data-aoo-prss]')) { pRss = !pRss; render(); return; }
+      if (e.target.closest('[data-aoo-proutes]')) { pRoutes = !pRoutes; render(); return; }
+      if (e.target.closest('[data-aoo-wgath]')) { wGath = !wGath; render(); return; }
       if (e.target.closest('[data-aoo-warkl]')) { wArkL = !wArkL; render(); return; }
       const aks = e.target.closest('[data-aoo-warksel]'); if (aks) { wArkSel = +aks.dataset.aooWarksel; render(); return; }
       if (e.target.closest('[data-aoo-wafk]')) { wAfk = !wAfk; if (wAfk) wAfkS = DEF().afkS || 20; render(); return; }
