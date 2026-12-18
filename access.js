@@ -27,7 +27,8 @@
       'Die Freigabe-Tabelle fehlt noch in Supabase – bitte zuerst das SQL ausführen.': 'The approval table is missing in Supabase – please run the SQL first.',
       'Darf: Dashboard, Feed, Rangliste, Kingdom, Craft, Help Me … und erscheint dort': 'May use: dashboard, feed, leaderboard, kingdom, craft, Help Me … and appears there',
       'Darf: My Data / Battles der App': 'May use: My Data / battles of the app', 'Darf: Ark seiner Kingdoms ansehen': 'May use: view the Ark of their kingdoms',
-      'Darf: in der Ark hochladen und bearbeiten': 'May: upload and edit in the Ark', 'Nicht erlaubt': 'Not allowed'
+      'Darf: in der Ark hochladen und bearbeiten': 'May: upload and edit in the Ark', 'Nicht erlaubt': 'Not allowed',
+      'Ark Downloader': 'Ark Downloader', 'Darf: den Ark Downloader herunterladen': 'May: download the Ark Downloader'
     });
   })();
 
@@ -79,7 +80,17 @@
     if (!R || !acc().ready) return;
     if (!allowed(v)) { const to = firstAllowed(); if (to !== v && R.goView) setTimeout(() => R.goView(to), 0); }
   });
-  document.addEventListener('rok:access', () => { injectCss(); applyBodyClasses(); if (acc().admin) refreshBadge(); });
+  let myDl = false;   // Häkchen „Ark Downloader“ (eigene Zeile in user_access)
+  async function loadMyDl() {
+    const a = acc(); if (a.admin) { myDl = true; document.dispatchEvent(new CustomEvent('rok:arkdl')); return; }
+    try {
+      const sb = A().db(), uid = A().myId ? A().myId() : (await sb.auth.getUser()).data?.user?.id;
+      const r = await sb.from('user_access').select('ark_dl').eq('user_id', uid).maybeSingle();
+      myDl = !r.error && !!(r.data && r.data.ark_dl);
+    } catch (e) { myDl = false; }
+    document.dispatchEvent(new CustomEvent('rok:arkdl'));
+  }
+  document.addEventListener('rok:access', () => { injectCss(); applyBodyClasses(); loadMyDl(); if (acc().admin) refreshBadge(); });
 
   // ======================================================================
   //  Admin-Seite „🔑 Freigaben“
@@ -117,7 +128,7 @@
     Object.assign(r, patch);
     st.saving[uid] = true; st.saved[uid] = false; paintRow(uid);
     try {
-      const row = { user_id: uid, ark: !!r.ark, battles: !!r.battles, rest: !!r.rest, ark_lead: !!r.ark_lead, kingdoms: r.kingdoms || [],
+      const row = { user_id: uid, ark: !!r.ark, battles: !!r.battles, rest: !!r.rest, ark_lead: !!r.ark_lead, ark_dl: !!r.ark_dl, kingdoms: r.kingdoms || [],
         updated_at: new Date().toISOString(), updated_by: A().myId ? A().myId() : null };
       const { error } = await A().db().from('user_access').upsert(row);
       if (error) throw error;
@@ -127,13 +138,15 @@
     setTimeout(() => { st.saved[uid] = false; paintRow(uid); }, 1800);
   }
 
+  const isEn = () => { try { return localStorage.getItem('lang') === 'en'; } catch (e) { return false; } };
   const fmtD = (d) => (d ? new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '–');
   const SW = [['rest', 'Alles andere', 'Darf: Dashboard, Feed, Rangliste, Kingdom, Craft, Help Me … und erscheint dort'], ['battles', 'My Battles', 'Darf: My Data / Battles der App'],
-    ['ark', 'Ark', 'Darf: Ark seiner Kingdoms ansehen'], ['ark_lead', 'Ark-Leader', 'Darf: in der Ark hochladen und bearbeiten']];
+    ['ark', 'Ark', 'Darf: Ark seiner Kingdoms ansehen'], ['ark_lead', 'Ark-Leader', 'Darf: in der Ark hochladen und bearbeiten'],
+    ['ark_dl', 'Ark Downloader', 'Darf: den Ark Downloader herunterladen']];
   function rowHtml(r) {
     const pend = isPending(r), uid = esc(r.user_id);
     const sw = (k, label, tip) => {
-      const dis = r.is_admin || (k === 'ark_lead' && !r.ark);
+      const dis = r.is_admin || ((k === 'ark_lead' || k === 'ark_dl') && !r.ark);
       return `<label class="flex items-center gap-2 cursor-pointer select-none" title="${esc(tip)}">
         <button type="button" role="switch" class="acc-sw" data-acc-sw="${k}" data-uid="${uid}" aria-checked="${!!(r.is_admin || r[k])}" ${dis ? 'disabled' : ''} aria-label="${esc(label)}"></button>
         <span class="text-sm ${r[k] || r.is_admin ? 'text-slate-100' : 'text-slate-400'}">${label}</span></label>`;
@@ -143,7 +156,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-2 min-w-0"><span class="font-semibold text-white truncate" translate="no">${esc(r.username || '?')}</span>
           ${r.is_admin ? '<span class="shrink-0 rounded-full border border-gold-400/50 px-2 py-0.5 text-[10px] text-gold-200">Admin</span>' : pend ? '<span class="shrink-0 rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[10px] text-amber-200">⏳ wartet</span>' : ''}</div>
-        <div class="text-xs text-slate-400 tabular-nums">ID <span class="text-slate-200" translate="no">${esc(r.governor_id || '–')}</span> · angemeldet ${fmtD(r.created_at)}</div>
+        <div class="text-xs text-slate-400 tabular-nums">ID <span class="text-slate-200" translate="no">${esc(r.governor_id || '–')}</span> · ${isEn() ? 'registered' : 'angemeldet'} ${fmtD(r.created_at)}</div>
       </div>
       <label class="text-[11px] text-slate-500 flex flex-col gap-1">Kingdom(s)
         <input data-acc-kd="${uid}" value="${esc((r.kingdoms || []).join(', '))}" inputmode="numeric" placeholder="z. B. 1079" ${r.is_admin ? 'disabled' : ''}
@@ -198,7 +211,7 @@
     if (t.dataset.accSw && !t.disabled) {
       const r = (st.rows || []).find((x) => x.user_id === t.dataset.uid); if (!r) return;
       const k = t.dataset.accSw, v = !r[k], patch = { [k]: v };
-      if (k === 'ark' && !v) patch.ark_lead = false;
+      if (k === 'ark' && !v) { patch.ark_lead = false; patch.ark_dl = false; }
       save(r.user_id, patch);
     }
   });
@@ -214,5 +227,5 @@
   // Start: sobald die App läuft
   const start = () => { injectCss(); applyBodyClasses(); ensureView(); if (acc().admin) refreshBadge(); };
   document.addEventListener('rok:view', function once() { start(); document.removeEventListener('rok:view', once); });
-  window.RokAccess = { allowed, access: acc, kingdoms: () => acc().kingdoms || [], isLead: (kd) => { const a = acc(); return a.admin || (a.ark_lead && (a.kingdoms || []).includes(Number(kd))); } };
+  window.RokAccess = { arkDl: () => acc().admin || (acc().ark && myDl), allowed, access: acc, kingdoms: () => acc().kingdoms || [], isLead: (kd) => { const a = acc(); return a.admin || (a.ark_lead && (a.kingdoms || []).includes(Number(kd))); } };
 })();
