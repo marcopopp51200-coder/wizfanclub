@@ -8,7 +8,61 @@
   function adminHtml() {
     const R5 = WX5(), W = WX();
     if (!mList && !mErr) loadMatches(); if (!st && !stLoading) loadState(false);
-    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">${R5.adm}</div><div class="text-[11px] text-slate-400">${R5.admD}</div></div>${mList ? cmdListHtml(W, true) : ''}`;
+    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">${R5.adm}</div><div class="text-[11px] text-slate-400">${R5.admD}</div></div>${dlAdminHtml()}${mList ? cmdListHtml(W, true) : ''}`;
+  }
+
+  // ---------- ⬇ Ark Downloader: Datei liegt geschützt in Supabase Storage (Bucket ark-dl), Knopf nur mit Häkchen „Ark Downloader“ ----------
+  const DL_BUCKET = 'ark-dl';
+  let dlFile = undefined, dlBusy = '', dlErr = '';
+  const DLX = () => (EN() ? { t: '⬇ Ark Downloader', d: 'Only players with the “Ark Downloader” tick (🔑 Approvals) see the download button.', none: 'No file uploaded yet.', up: '📤 Upload new file', del: '🗑 Delete', upl: 'Uploading …', miss: 'The storage for the Ark Downloader is missing in Supabase – please run the SQL from the chat.', big: 'The file is too large (max. 50 MB).', delQ: 'Delete the Ark Downloader file?', btn: '⬇ Ark Downloader', noFile: 'The admin has not uploaded the Ark Downloader yet.', fail: 'Download failed: ' }
+    : { t: '⬇ Ark Downloader', d: 'Den Download-Knopf sehen nur Spieler mit dem Häkchen „Ark Downloader“ (🔑 Freigaben).', none: 'Noch keine Datei hochgeladen.', up: '📤 Neue Datei hochladen', del: '🗑 Löschen', upl: 'Wird hochgeladen …', miss: 'Der Speicher für den Ark Downloader fehlt noch in Supabase – bitte das SQL aus dem Chat ausführen.', big: 'Die Datei ist zu groß (max. 50 MB).', delQ: 'Die Ark-Downloader-Datei löschen?', btn: '⬇ Ark Downloader', noFile: 'Der Admin hat den Ark Downloader noch nicht hochgeladen.', fail: 'Download fehlgeschlagen: ' });
+  const dlSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+  async function dlList() {
+    const sb = db(); if (!sb) return [];
+    const r = await sb.storage.from(DL_BUCKET).list('', { limit: 20, sortBy: { column: 'created_at', order: 'desc' } });
+    if (r.error) throw r.error;
+    return (r.data || []).filter((f) => f.name && !f.name.startsWith('.'));
+  }
+  function dlLoad() { dlList().then((L) => { dlFile = L[0] || null; dlErr = ''; }).catch((e) => { dlFile = null; dlErr = /bucket|not found/i.test(e.message || '') ? DLX().miss : (e.message || String(e)); }).then(() => { if (sub === 'admin') render(); }); }
+  function dlAdminHtml() {
+    const X = DLX(); if (dlFile === undefined) { dlFile = null; dlLoad(); }
+    const f = dlFile, dt = f && (f.updated_at || f.created_at) ? new Date(f.updated_at || f.created_at).toLocaleString(EN() ? 'en-GB' : 'de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    return `<div class="panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2">
+      <div class="font-display text-xl text-gold-300">${X.t}</div><div class="text-[11px] text-slate-400">${X.d}</div>
+      ${dlErr ? `<div class="text-xs text-amber-300">⚠ ${esc(dlErr)}</div>` : ''}
+      <div class="flex flex-wrap items-center gap-2 text-sm">${f ? `<span class="text-slate-100" translate="no">📦 ${esc(f.name)}</span><span class="text-xs text-slate-400">${f.metadata && f.metadata.size ? dlSize(f.metadata.size) + ' · ' : ''}${esc(dt)}</span>` : `<span class="text-slate-400">${X.none}</span>`}</div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-xs font-semibold ${dlBusy ? 'opacity-60 pointer-events-none' : ''}">${dlBusy || X.up}<input type="file" data-aoo-dlfile class="hidden"></label>
+        ${f ? `<button type="button" data-aoo-dldel class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs text-slate-300 hover:text-red-300 hover:border-red-400/60">${X.del}</button><button type="button" data-aoo-dl class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs text-slate-300 hover:text-gold-300">${X.btn}</button>` : ''}
+      </div></div>`;
+  }
+  async function dlUpload(file) {
+    const X = DLX(), sb = db(); if (!file || !sb) return;
+    if (file.size > 50 * 1048576) { alert(X.big); return; }
+    dlBusy = X.upl; render();
+    try {
+      const name = String(file.name || 'ark-downloader').replace(/[^A-Za-z0-9._ -]+/g, '_').replace(/\s+/g, '_').slice(0, 80) || 'ark-downloader';
+      const old = await dlList().catch(() => []);
+      const r = await sb.storage.from(DL_BUCKET).upload(name, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
+      if (r.error) throw r.error;
+      const rm = old.map((o) => o.name).filter((n) => n !== name); if (rm.length) await sb.storage.from(DL_BUCKET).remove(rm);
+      dlErr = '';
+    } catch (e) { dlErr = /bucket|not found/i.test((e && e.message) || '') ? X.miss : ((e && e.message) || String(e)); }
+    dlBusy = ''; dlFile = undefined; render();
+  }
+  async function dlDelete() {
+    const sb = db(); if (!sb || !dlFile || !confirm(DLX().delQ)) return;
+    const L = await dlList().catch(() => []); if (L.length) await sb.storage.from(DL_BUCKET).remove(L.map((o) => o.name));
+    dlFile = undefined; render();
+  }
+  async function dlDownload() {   // kurzer, geheimer Link (5 Min.) – nur für freigegebene Spieler
+    const X = DLX(), sb = db(); if (!sb) return;
+    try {
+      const L = await dlList(); if (!L.length) { alert(X.noFile); return; }
+      const r = await sb.storage.from(DL_BUCKET).createSignedUrl(L[0].name, 300, { download: L[0].name });
+      if (r.error) throw r.error;
+      const a = document.createElement('a'); a.href = r.data.signedUrl; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) { alert(X.fail + ((e && e.message) || e)); }
   }
 
   // ---------- ⚙️ Kommandanten-Liste ----------

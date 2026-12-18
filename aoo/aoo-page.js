@@ -9,7 +9,8 @@
     const a = accInfo(), L = kdList(), K = EN() ? { kd: 'Kingdom', open: 'Open', imp: '📥 Take over old aoo/ files', lead: '✏️ Leader', view: '👁 view only' } : { kd: 'Kingdom', open: 'Öffnen', imp: '📥 Alte aoo/-Dateien übernehmen', lead: '✏️ Leader', view: '👁 nur ansehen' };
     const pick = L.length > 1 ? `<select data-aoo-kd class="bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm font-semibold text-gold-200 focus:outline-none focus:border-gold-500">${L.map((k) => `<option value="${k}" ${k === KD ? 'selected' : ''}>${K.kd} ${k}</option>`).join('')}</select>`
       : `<span class="px-2.5 py-1.5 rounded-lg border border-gold-500/40 text-sm font-semibold text-gold-200">${K.kd} ${esc(KD)}</span>`;
-    return `<div class="flex flex-wrap items-center gap-2">${pick}<span class="text-[11px] ${isLead ? 'text-emerald-300' : 'text-slate-500'}">${isLead ? K.lead : K.view}</span>
+    const dl = window.RokAccess && window.RokAccess.arkDl && window.RokAccess.arkDl() ? `<button type="button" data-aoo-dl class="px-2.5 py-1.5 rounded-lg border border-gold-500/50 bg-gold-500/10 text-xs font-semibold text-gold-200 hover:bg-gold-500/20">${DLX().btn}</button>` : '';
+    return `<div class="flex flex-wrap items-center gap-2">${pick}<span class="text-[11px] ${isLead ? 'text-emerald-300' : 'text-slate-500'}">${isLead ? K.lead : K.view}</span>${dl}
       ${a.admin ? `<form data-aoo-kdopen class="flex items-center gap-1"><input name="kd" inputmode="numeric" placeholder="1234" class="w-20 bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-gold-500"><button class="px-2.5 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${K.open}</button></form>
 ` : ''}</div>`;
   }
@@ -63,6 +64,8 @@
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (PLAN_SUBS.includes(sub)) LS.set('aoo_plansub', sub); else if (STAT_SUBS.includes(sub)) LS.set('aoo_statssub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
       if (e.target.closest('[data-aoo-import]')) { const wr = String(KD) !== '1079' ? (EN() ? `\n\n⚠️ These old files belong to kingdom 1079 – are you sure you want them in ${KD}?` : `\n\n⚠️ Die alten Dateien gehören zu Kingdom 1079 – wirklich in ${KD} übernehmen?`) : ''; if (confirm((EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`) + wr)) importOldFiles(); return; }
       if (e.target.closest('[data-aoo-planedit]')) { planEdit = !planEdit; render(); return; }
+      if (e.target.closest('[data-aoo-dl]')) { dlDownload(); return; }
+      if (e.target.closest('[data-aoo-dldel]') && accInfo().admin) { dlDelete(); return; }
       if (e.target.closest('[data-aoo-reload]')) { const f = el.querySelector('[data-aoo-frame]'); if (f) { f.src = 'about:blank'; setTimeout(() => { f.src = planSrc(); }, 50); } loadPlan(true); return; }
       const sl = e.target.closest('[data-aoo-slide]');
       if (sl) { slideNo = Math.max(1, slideNo + Number(sl.dataset.aooSlide)); const f = el.querySelector('[data-aoo-frame]'); if (f) f.src = planSrc(); const n = el.querySelector('[data-aoo-slideno]'); if (n) n.textContent = slideNo; return; }
@@ -235,6 +238,7 @@
     });
     el.addEventListener('change', (e) => {
       if (e.target.matches && e.target.matches('[data-aoo-kd]')) { switchKd(e.target.value); return; }
+      if (e.target.matches && e.target.matches('[data-aoo-dlfile]') && accInfo().admin) { const f = e.target.files && e.target.files[0]; e.target.value = ''; dlUpload(f); return; }
       const x = e.target;
       if (x.matches('[data-aoo-gadd] [name="p"]')) { fillMarchSelect(x.form); return; }
       if (x.matches('[data-aoo-tpshow]')) { showTp = x.checked; LS.set('aoo_tpshow', showTp ? '1' : '0'); repaintMap(); return; }
@@ -380,6 +384,7 @@
 
     R.VIEW_EL.aoo = 'aooView';
     if (!R.MAIN_VIEWS.includes('aoo')) R.MAIN_VIEWS.push('aoo');
+    document.addEventListener('rok:arkdl', () => { if (R.view === 'aoo') render(); });
     R.viewHooks.aoo = () => { if (!KD) pickKd(); checkLead(); loadState(false); loadAdminKds(); render(); };
     window.addEventListener('langchange', () => { const s = document.querySelector('[data-aoo-tab]'); if (s) s.textContent = T().tab; if (R.view === 'aoo') render(); });
     // Stand anderer Leader alle 20 s nachladen (nicht während man tippt)
