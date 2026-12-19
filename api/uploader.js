@@ -406,6 +406,21 @@ module.exports = async (req, res) => {
       if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
       return res.json({ ok: true, sync: v });
     }
+    // ---------- 📸 Scans aus der App (nur Zahlen, keine Bilder) ----------
+    if (action === 'scan_put') {
+      const gid = gidOf(body.governor_id);
+      const d = body.data && typeof body.data === 'object' ? body.data : null;
+      if (!d) return res.status(400).json({ error: 'Keine Scan-Daten.' });
+      const txt = JSON.stringify(d);
+      if (txt.length > 60000) return res.status(400).json({ error: 'Scan zu groß.' });
+      const row = (await rest('POST', 'rok_scans', { user_id: u.id, governor_id: gid || null, data: d }, 'return=representation')) || [];
+      return res.json({ ok: true, id: row[0] && row[0].id, at: row[0] && row[0].created_at });
+    }
+    if (action === 'scan_get') {
+      const gid = gidOf(body.governor_id);
+      const rows = (await rest('GET', `rok_scans?user_id=eq.${u.id}${gid ? `&governor_id=eq.${gid}` : ''}&select=id,governor_id,data,created_at&order=created_at.desc&limit=60`)) || [];
+      return res.json({ ok: true, rows });
+    }
     // ---------- 🏛 AoO-Replays: welche Match-Ordner (save\\abrecords) sind schon auf der Website? ----------
     if (action === 'aoo_have') {
       const ids = (Array.isArray(body.ids) ? body.ids : []).map((x) => String(x)).filter((x) => /^\d{6,24}$/.test(x)).slice(0, 200);
