@@ -406,6 +406,15 @@ module.exports = async (req, res) => {
       if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
       return res.json({ ok: true, sync: v });
     }
+    // ---------- 🏛 AoO-Replays: welche Match-Ordner (save\\abrecords) sind schon auf der Website? ----------
+    if (action === 'aoo_have') {
+      const ids = (Array.isArray(body.ids) ? body.ids : []).map((x) => String(x)).filter((x) => /^\d{6,24}$/.test(x)).slice(0, 200);
+      if (!ids.length) return res.json({ ok: true, have: {} });
+      const rows = (await rest('GET', `aoo_matches?select=id,kingdom,title,folder:data->>folder&data->>folder=in.(${ids.join(',')})`)) || [];
+      const have = {};
+      for (const r of rows) if (r.folder && !have[r.folder]) have[r.folder] = { id: r.id, kingdom: r.kingdom, title: r.title };
+      return res.json({ ok: true, have });
+    }
     return res.status(400).json({ error: 'Unbekannte Aktion.' });
   } catch (e) {
     return res.status(e.status && e.status < 500 ? 400 : 500).json({ error: e.message || 'Serverfehler' });
