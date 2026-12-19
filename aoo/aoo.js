@@ -5,13 +5,14 @@
 //   aoo/aoo-stats.js    My Stats: Profil, Filling, Analyse, Spiele
 //   aoo/aoo-matches.js  Kingdom Ark & Other Games: Auswertungen, Hochladen, Testmodus
 //   aoo/aoo-admin.js    Admin: Kommandanten-Liste
-//   aoo/aoo-gather.js   🌾 Gather-Spawns (Ressourcen-Punkte, Sammel-Routen, Sammel-Märsche)
+//   aoo/aoo-gather.js   🌾 Gather-Spawns (Ressourcen-Punkte, Sammel-Routen, Routen-Rechner, Gather im Match)
+//   aoo/aoo-insights.js Auswertungen für die Leitung (Stufen, Laufwege, Lane-Druck, Fehler, Gebäude, Kontrolle, Zusammenfassung)
 //   aoo/aoo-page.js     Seite zeichnen, Klicks/Eingaben, Einhängen in die Website
 // Die Teile werden hier der Reihe nach geladen und als EIN Skript ausgeführt (sie teilen sich alle Variablen).
 // index.html muss dafür nicht geändert werden – sie lädt weiter nur aoo/aoo.js.
 (function () {
   'use strict';
-  const PARTS = ['aoo-core', 'aoo-plan', 'aoo-stats', 'aoo-matches', 'aoo-admin', 'aoo-gather', 'aoo-page'];
+  const PARTS = ['aoo-core', 'aoo-plan', 'aoo-stats', 'aoo-matches', 'aoo-admin', 'aoo-gather', 'aoo-insights', 'aoo-page'];
   const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*$/, '') : '/aoo/'; })();
   const get = (name) => {   // absichtlich synchron: so läuft alles genau wie früher, bevor die Seite weiterlädt
     const x = new XMLHttpRequest(); x.open('GET', base + name + '.js', false);
