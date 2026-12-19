@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.6"
+APP_VERSION = "1.8.7"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -279,10 +279,10 @@ TXT = {
 METRICS = ["m_kp", "m_kp_all", "m_kp_trade", "m_loss_trade", "m_power_trade", "m_dead", "m_severe",
            "m_enemy_dead", "m_pvp", "m_kph", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_barb", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
            "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar", "m_barb_all",
-           "m_gems_loot_all", "m_gems_sum_all", "m_ap_gain", "m_ap_net"]
+           "m_gems_loot_all", "m_gems_sum_all", "m_ap_gain", "m_ap_net", "m_ap_mine"]
 M_FIGHT = ["m_kp", "m_kp_trade", "m_kp_all", "m_acclaim", "m_acc_all", "m_dead", "m_severe", "m_enemy_dead", "m_loss_trade", "m_power_trade",
            "m_kph", "m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_frenzy"]
-M_OFF = ["m_barb", "m_barb_all", "m_chain_avg", "m_forts", "m_forts_all", "m_kahar", "m_boss", "m_boss_all", "m_ap_used", "m_ap_waste", "m_ap_gain", "m_ap_net",
+M_OFF = ["m_barb", "m_barb_all", "m_chain_avg", "m_forts", "m_forts_all", "m_kahar", "m_boss", "m_boss_all", "m_ap_mine", "m_ap_used", "m_ap_waste", "m_ap_gain", "m_ap_net",
          "m_gems", "m_gems_all", "m_gems_boss", "m_gems_loot_all", "m_gems_sum", "m_gems_sum_all", "m_rss", "m_speed"]
 # Werte-Auswahl in kleinen Bloecken (zusammengehoerige Werte kurz untereinander): (Modus, Titel-Schluessel, Werte)
 # v1.8.4: in jedem Block steht der Gesamt-Wert (seit Beginn) oben, darunter der Zeitraum-Wert
@@ -296,7 +296,7 @@ M_GROUPS = [("fight", "mg_kp", ["m_kp_all", "m_kp", "m_kph"]),
             ("off", "mg_forts", ["m_forts_all", "m_forts", "m_kahar"]),
             ("off", "mg_baulur", ["m_boss_all", "m_boss"]),
             ("off", "mg_gems", ["m_gems_sum_all", "m_gems_sum", "m_gems_all", "m_gems", "m_gems_loot_all", "m_gems_boss"]),
-            ("off", "mg_ap", ["m_ap_net", "m_ap_used", "m_ap_gain", "m_ap_waste"]),
+            ("off", "mg_ap", ["m_ap_mine", "m_ap_net", "m_ap_used", "m_ap_gain", "m_ap_waste"]),
             ("off", "mg_misc", ["m_rss", "m_speed"])]
 RANGES = ["r_session", "r_1h", "r_2h", "r_4h", "r_12h", "r_today", "r_24h", "r_2d", "r_3d", "r_4d", "r_5d", "r_6d", "r_7d", "r_14d", "r_30d", "r_since", "r_all"]
 
@@ -2614,7 +2614,20 @@ def npc_counts(battles, ids, since_ts, lang):
             "m_forts_all": F(ap_all["forts"]), "m_kahar": F(ap["kahar"]), "m_barb_all": F(ap_all["kills"]),
             "m_ap_used": F(round(ap["ap"])), "m_ap_waste": F(round(ap["waste"])),
             "m_ap_gain": F(round(ap["gain"])), "m_ap_net": ("+" if ap["gain"] - ap["ap"] > 0 else "") + F(round(ap["gain"] - ap["ap"])),
+            "m_ap_mine": _ap_mine(battles, ids, F),
             "m_chain_avg": (("%.2f" % ch).replace(".", "," if lang == "de" else ".") if ch else "–"), "_barb_n": barb}
+
+
+def _ap_mine(battles, ids, F):
+    """v1.8.7 „Dein AP“: AP gesamt aus dem letzten Scan (Leiste + Traenke) minus seitdem verbrauchte, plus Fort-AP."""
+    gid = next(iter(ids)) if ids and len(ids) == 1 else None
+    s = SCAN_AP.get(str(gid)) if gid else None
+    if not s and not gid and len(SCAN_AP) == 1:
+        gid, s = next(iter(SCAN_AP.items()))
+    if not s:
+        return "–"
+    a = pve_ap(battles, {int(gid)} if str(gid).isdigit() else None, s[1])
+    return F(max(0, round(s[0] - a["ap"] + a["gain"])))
 
 
 def battle_card(b):
@@ -3218,6 +3231,12 @@ TXT["de"].update({"note_info": "Listen zum Abhaken – z. B. „Gear“: 1. Schu
 TXT["en"].update({"note_info": "Checklists – e.g. “Gear”: 1. boots, 2. legs. “Show”: off, in the main overlay or in its own notes window (Overlay → Notes)."})
 TXT["de"].update({"tab_aoo": "AoO-Replays", "sub_aoo": "Angeschaute Ark-of-Osiris-Replays aus save\\abrecords – Liste, Vollständigkeit, Hochladen per Knopf.", "aoo_rescan": "Neu einlesen", "aoo_reading": "Lese Replays …", "aoo_up_new": "Alle neuen hochladen ({n})", "aoo_folder": "Ordner öffnen", "aoo_info": "Schau dir im Spiel ein Ark-of-Osiris-Replay an – die App merkt das von selbst und zeigt hier, wer gegen wen gespielt hat und ob alle Minuten da sind (jedes Stück = 30 Sekunden). Hochgeladen wird nur, wenn du den Knopf drückst: Dann öffnet sich die Website, holt die Dateien direkt von der App und liest sie dort aus. Danach dort nur noch speichern.", "aoo_nodir": "Kein abrecords-Ordner gefunden. Er liegt neben mailcache: <Spiel>\\save\\abrecords. Spielordner unter Settings → Allgemein prüfen.", "aoo_none": "Noch keine Replays. Im Spiel: Ark of Osiris → Replay anschauen – dann erscheint es hier.", "aoo_login": "Zum Hochladen muss die App mit der Website verbunden sein (Startseite → Verbinden).", "aoo_live": "wird gerade angeschaut", "aoo_on_site": "auf der Website", "aoo_not_site": "noch nicht hochgeladen", "aoo_nohead": "Kopf-Datei fehlt", "aoo_full": "komplett – alle {t} Minuten da", "aoo_part": "unvollständig – {m} von {t} Minuten", "aoo_missing": "Fehlt (Min.):", "aoo_up": "Hochladen", "aoo_up_again": "Nochmal hochladen", "aoo_files": "Dateien", "aoo_part_hint": "Tipp: Replay ganz durchlaufen lassen, dann ist alles da.", "aoo_opts": "Einstellungen", "aoo_opt_live": "Beim Anschauen Fortschritt im Overlay zeigen", "aoo_opt_note": "Pop-up, wenn ein neues Replay auftaucht", "aoo_opt_on": "Replays überwachen", "aoo_bridge_info": "So kommt es auf die Website: Die App gibt die Dateien nur an deinen eigenen Browser weiter (127.0.0.1, mit Einmal-Schlüssel) – nichts läuft über fremde Server. Fragt der Browser nach „Zugriff auf Geräte im lokalen Netzwerk“, bitte erlauben.", "aoo_bridge_err": "Weitergabe an den Browser konnte nicht starten – siehe app_log.txt", "aoo_opened": "Website geöffnet – dort einlesen lassen und speichern", "aoo_new": "Neues AoO-Replay", "aoo_min": "Min.", "aoo_gaps": "Lücken", "aoo_loading": "lädt …"})
 TXT["en"].update({"tab_aoo": "AoO replays", "sub_aoo": "Watched Ark of Osiris replays from save\\abrecords – list, completeness, upload with one click.", "aoo_rescan": "Read again", "aoo_reading": "Reading replays …", "aoo_up_new": "Upload all new ({n})", "aoo_folder": "Open folder", "aoo_info": "Watch an Ark of Osiris replay in game – the app notices it by itself and shows who played whom and whether all minutes are there (each piece = 30 seconds). Nothing is uploaded until you press the button: then the website opens, takes the files straight from the app and reads them there. Then just save it there.", "aoo_nodir": "No abrecords folder found. It sits next to mailcache: <game>\\save\\abrecords. Check the game folders under Settings → General.", "aoo_none": "No replays yet. In game: Ark of Osiris → watch a replay – then it shows up here.", "aoo_login": "To upload, the app has to be connected to the website (start page → Connect).", "aoo_live": "being watched right now", "aoo_on_site": "on the website", "aoo_not_site": "not uploaded yet", "aoo_nohead": "header file missing", "aoo_full": "complete – all {t} minutes there", "aoo_part": "incomplete – {m} of {t} minutes", "aoo_missing": "Missing (min):", "aoo_up": "Upload", "aoo_up_again": "Upload again", "aoo_files": "files", "aoo_part_hint": "Tip: let the replay run to the end, then everything is there.", "aoo_opts": "Settings", "aoo_opt_live": "Show progress in the overlay while watching", "aoo_opt_note": "Pop-up when a new replay appears", "aoo_opt_on": "Watch for replays", "aoo_bridge_info": "How it gets to the website: the app hands the files only to your own browser (127.0.0.1, with a one-time key) – nothing goes through other servers. If the browser asks for “access to devices on your local network”, please allow it.", "aoo_bridge_err": "Could not start the hand-over to the browser – see app_log.txt", "aoo_opened": "Website opened – let it read the replay there and save", "aoo_new": "New AoO replay", "aoo_min": "min", "aoo_gaps": "gaps", "aoo_loading": "loading …"})
+TXT["de"].update({"m_ap_mine": "Dein AP (gesamt)", "tab_scan": "Scannen", "sub_scan": "Werte direkt aus dem RoK-Fenster lesen (Edelsteine, AP, Speed-ups, Ressourcen, VIP, Blaupausen, Truhen) und an die Website schicken.", "hk_scan_l": "RoK-Fenster scannen", "scan_nowin": "RoK-Fenster nicht gefunden (PC-Client oder MuMu offen und nicht minimiert?)", "scan_covered": "RoK-Fenster ist verdeckt – bitte nach vorne holen und nochmal scannen", "scan_fail": "Bild konnte nicht aufgenommen werden", "sc_for": "Scan für:", "sc_info": "Ansicht im Spiel öffnen (z. B. Gegenstände, Ressourcen, VIP) und Scannen drücken. Die App nimmt nur ein Bild vom RoK-Fenster – andere Fenster und Bildschirme nicht – liest die Zahlen und verwirft das Bild sofort. Gesendet wird erst mit „An Website senden“.", "sc_btn_auto": "Scannen (automatisch)", "sc_btn_grid": "Gegenstände / Lager", "sc_v_gems": "Edelsteine", "sc_v_ap": "AP", "sc_u_ap": "AP je Stück", "sc_v_res": "Ressourcen", "sc_v_vip": "VIP", "sc_regions": "Bereiche festlegen", "sc_catalog": "Gelernte Symbole ({n})", "sc_hotkey": "Taste", "sc_busy": "Lese RoK-Fenster …", "sc_grid_ok": "{n} Felder gelesen", "sc_new": "{n} neu", "sc_amb": "{n} unsicher", "sc_text_ok": "{n} Werte gelesen", "sc_need_regions": "Für diese Ansicht sind noch keine Bereiche festgelegt – bitte einmal markieren.", "sc_text_none": "Keine Zahl erkannt – Bereiche prüfen oder Wert unten eintragen", "sc_grid_none": "Keine Gegenstands-Felder gefunden – ist die Lager-Ansicht offen?", "sc_result": "Ergebnis (noch nicht gesendet)", "sc_empty": "Noch nichts gescannt. Mehrere Seiten sammeln geht: runterscrollen und nochmal scannen – die App fügt alles zusammen.", "sc_new_n": "{n} neue Symbole – einmal benennen, dann erkennt die App sie immer", "sc_teach": "Anlernen", "sc_amb_info": "{n} Felder sehen gleich aus wie ein anderes Item (z. B. zwei gleiche Truhen). Zuordnung nach Reihenfolge im Lager – im Anlernen prüfen.", "sc_frag": "Fragmente", "sc_whole": "ganze BP", "sc_other": "Sonstiges", "sc_plaus": "{w}: {b} statt zuletzt {a} – stimmt das?", "sc_plaus_ok": "Stimmt", "sc_plaus_first": "Erst die markierten Werte prüfen", "sc_send": "An Website senden", "sc_discard": "Verwerfen", "sc_nothing": "Nichts zum Senden", "sc_sending": "Sende …", "sc_sent": "Gesendet – auf der Website unter My Data → PvE → 📸 Scans", "sc_web": "Zuletzt auf der Website", "sc_web_none": "Noch keine Scans auf der Website für diesen Account.", "sc_open_web": "Website öffnen", "sc_k_aptotal": "AP gesamt", "sc_k_apbar": "AP-Leiste", "sc_k_apitems": "AP in Tränken", "sc_k_vippts": "VIP-Punkte", "sc_k_vipnext": "bis nächste VIP-Stufe", "sc_c_ap": "AP-Trank", "sc_c_heal": "Speed-up Heilen", "sc_c_train": "Speed-up Training", "sc_c_uni": "Speed-up Universal", "sc_c_food": "Nahrung-Item", "sc_c_wood": "Holz-Item", "sc_c_stone": "Stein-Item", "sc_c_gold": "Gold-Item", "sc_c_bp": "Blaupause", "sc_c_chest": "Blaupausen-Truhe", "sc_c_mat": "Material", "sc_c_tp": "Teleport", "sc_c_other": "Sonstiges", "sc_c_ignore": "Nicht zählen", "sc_u_min": "Minuten je Stück", "sc_u_amt": "Menge je Stück", "sc_f_gems": "Edelsteine", "sc_f_apbar": "AP-Leiste (z. B. 450/1000)", "sc_f_viplvl": "VIP-Stufe", "sc_f_vippts": "VIP-Punkte (x/y)", "sc_f_cfood": "Nahrung – Stadt", "sc_f_cwood": "Holz – Stadt", "sc_f_cstone": "Stein – Stadt", "sc_f_cgold": "Gold – Stadt", "sc_f_ifood": "Nahrung – Items", "sc_f_iwood": "Holz – Items", "sc_f_istone": "Stein – Items", "sc_f_igold": "Gold – Items", "sc_s_all": "alle Slots", "sc_s_helm": "Helm", "sc_s_chest": "Brust", "sc_s_weapon": "Waffe", "sc_s_gloves": "Handschuhe", "sc_s_legs": "Beine", "sc_s_boots": "Schuhe", "sc_s_acc": "Accessoire", "sc_teach_info": "Für jedes neue Symbol einmal sagen, was es ist. Bei Speed-ups/AP/Ressourcen den Wert je Stück eintragen (z. B. 60 Minuten, 1000 AP). Blaupausen und Truhen: Item von der Website wählen – dann landen sie in ⚒️ Craft → Gear. Gleich aussehende Truhen werden nach Reihenfolge im Lager unterschieden.", "sc_teach_none": "Gerade nichts zum Anlernen – erst scannen.", "sc_st_new": "neu", "sc_st_cov": "verdeckt / neu", "sc_st_amb": "sieht aus wie ein anderes – prüfen", "sc_name": "Name", "sc_bp_noitem": "Item wählen (optional)", "sc_bp_sync": "Item-Liste kommt von der Website (einmal ⚒️ Craft öffnen, dann ↻ Sync)", "sc_save_learn": "Speichern", "sc_close": "Schließen", "sc_learned": "{n} Symbole gelernt", "sc_reg_info": "Einmal festlegen, wo die Zahl im RoK-Fenster steht: Feld links wählen, dann im Bild ein Rechteck um die Zahl ziehen. Gilt danach immer (auch bei anderer Fenstergröße).", "sc_reg_done": "Fertig", "sc_reg_saved": "Bereiche gespeichert", "sc_reg_pick": "Erst links ein Feld wählen", "pilot_mode": "Pilot", "pilot_pick": "Account wählen", "pilot_none": "keine anderen Accounts", "pilot_piloting": "Piloting"})
+TXT["en"].update({"m_ap_mine": "Your AP (total)", "tab_scan": "Scan", "sub_scan": "Read values straight from the RoK window (gems, AP, speedups, resources, VIP, blueprints, chests) and send them to the website.", "hk_scan_l": "Scan RoK window", "scan_nowin": "RoK window not found (PC client or MuMu open and not minimized?)", "scan_covered": "RoK window is covered – bring it to the front and scan again", "scan_fail": "Could not take the picture", "sc_for": "Scan for:", "sc_info": "Open the view in game (e.g. items, resources, VIP) and press Scan. The app takes a picture of the RoK window only – no other windows or screens – reads the numbers and drops the picture right away. Nothing is sent until “Send to website”.", "sc_btn_auto": "Scan (automatic)", "sc_btn_grid": "Items / bag", "sc_v_gems": "Gems", "sc_v_ap": "AP", "sc_u_ap": "AP each", "sc_v_res": "Resources", "sc_v_vip": "VIP", "sc_regions": "Set areas", "sc_catalog": "Learned icons ({n})", "sc_hotkey": "Hotkey", "sc_busy": "Reading RoK window …", "sc_grid_ok": "{n} slots read", "sc_new": "{n} new", "sc_amb": "{n} unsure", "sc_text_ok": "{n} values read", "sc_need_regions": "No areas set for this view yet – please mark them once.", "sc_text_none": "No number found – check the areas or enter the value below", "sc_grid_none": "No item slots found – is the bag view open?", "sc_result": "Result (not sent yet)", "sc_empty": "Nothing scanned yet. Several pages work: scroll down and scan again – the app merges everything.", "sc_new_n": "{n} new icons – name them once, then the app always knows them", "sc_teach": "Teach", "sc_amb_info": "{n} slots look the same as another item (e.g. two identical chests). Matched by their order in the bag – check under Teach.", "sc_frag": "fragments", "sc_whole": "whole BP", "sc_other": "Other", "sc_plaus": "{w}: {b} instead of {a} last time – is that right?", "sc_plaus_ok": "It's right", "sc_plaus_first": "Check the marked values first", "sc_send": "Send to website", "sc_discard": "Discard", "sc_nothing": "Nothing to send", "sc_sending": "Sending …", "sc_sent": "Sent – on the website under My Data → PvE → 📸 Scans", "sc_web": "Last on the website", "sc_web_none": "No scans on the website for this account yet.", "sc_open_web": "Open website", "sc_k_aptotal": "AP total", "sc_k_apbar": "AP bar", "sc_k_apitems": "AP in potions", "sc_k_vippts": "VIP points", "sc_k_vipnext": "to next VIP level", "sc_c_ap": "AP potion", "sc_c_heal": "Healing speedup", "sc_c_train": "Training speedup", "sc_c_uni": "Universal speedup", "sc_c_food": "Food item", "sc_c_wood": "Wood item", "sc_c_stone": "Stone item", "sc_c_gold": "Gold item", "sc_c_bp": "Blueprint", "sc_c_chest": "Blueprint chest", "sc_c_mat": "Material", "sc_c_tp": "Teleport", "sc_c_other": "Other", "sc_c_ignore": "Don't count", "sc_u_min": "Minutes each", "sc_u_amt": "Amount each", "sc_f_gems": "Gems", "sc_f_apbar": "AP bar (e.g. 450/1000)", "sc_f_viplvl": "VIP level", "sc_f_vippts": "VIP points (x/y)", "sc_f_cfood": "Food – city", "sc_f_cwood": "Wood – city", "sc_f_cstone": "Stone – city", "sc_f_cgold": "Gold – city", "sc_f_ifood": "Food – items", "sc_f_iwood": "Wood – items", "sc_f_istone": "Stone – items", "sc_f_igold": "Gold – items", "sc_s_all": "all slots", "sc_s_helm": "Helmet", "sc_s_chest": "Chest", "sc_s_weapon": "Weapon", "sc_s_gloves": "Gloves", "sc_s_legs": "Legs", "sc_s_boots": "Boots", "sc_s_acc": "Accessory", "sc_teach_info": "Tell the app once what each new icon is. For speedups/AP/resources enter the value per item (e.g. 60 minutes, 1000 AP). Blueprints and chests: pick the item from the website – then they go to ⚒️ Craft → Gear. Identical-looking chests are told apart by their order in the bag.", "sc_teach_none": "Nothing to teach right now – scan first.", "sc_st_new": "new", "sc_st_cov": "covered / new", "sc_st_amb": "looks like another – check", "sc_name": "Name", "sc_bp_noitem": "pick item (optional)", "sc_bp_sync": "The item list comes from the website (open ⚒️ Craft once, then ↻ Sync)", "sc_save_learn": "Save", "sc_close": "Close", "sc_learned": "{n} icons learned", "sc_reg_info": "Set once where the number is in the RoK window: pick a field on the left, then drag a rectangle around the number in the picture. Works from then on (also with another window size).", "sc_reg_done": "Done", "sc_reg_saved": "Areas saved", "sc_reg_pick": "Pick a field on the left first", "pilot_mode": "Pilot", "pilot_pick": "Pick account", "pilot_none": "no other accounts", "pilot_piloting": "Piloting"})
+TXT["de"].update({"sc_cov_hint": "Verdeckt (z. B. eine Meldung über dem Feld) – nicht anlernen. Nochmal scannen, wenn die Meldung weg ist."})
+TXT["en"].update({"sc_cov_hint": "Covered (e.g. a message over the slot) – not taught. Scan again once the message is gone."})
+TXT["de"].update({"sc_win": "Fenster", "sc_win_own": "eigener Fenstername (optional, z. B. MuMu-Instanz):"})
+TXT["en"].update({"sc_win": "Window", "sc_win_own": "own window name (optional, e.g. MuMu instance):"})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -4059,7 +4078,7 @@ ICONS = {"m_kp": "⚔", "m_kp_all": "Σ", "m_kp_last": "⚡", "m_kp_trade": "⚖
          "m_pve": "🐗", "m_kph": "⏱", "m_last_enemy": "👤", "m_enemy_marches": "🛡", "m_last_marches": "⚑",
          "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "🏯", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾",
          "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥", "m_forts_all": "🏯", "m_kahar": "👹", "m_barb_all": "🪓",
-         "m_gems_loot_all": "💎", "m_gems_sum_all": "💎", "m_ap_gain": "➕", "m_ap_net": "🧪"}
+         "m_gems_loot_all": "💎", "m_gems_sum_all": "💎", "m_ap_gain": "➕", "m_ap_net": "🧪", "m_ap_mine": "🧪"}
 OV_STYLES = ["tiles", "list", "bar"]
 _ICON_ON = True
 
@@ -4238,7 +4257,12 @@ class Overlay:
             asn = (self.app.cfg.get("acc_since") or {}).get(str(fg))
             if asn:
                 rng = "%s %s" % ("ab" if self.app.cfg["lang"] == "de" else "from", datetime.fromtimestamp(asn).strftime("%d.%m. %H:%M"))
-            rng = "%s · %s" % (self.app.acc_name(fg), rng)
+            pn = self.app.pilot_name()
+            if pn:                                                       # v1.8.7: dein Name bleibt, dahinter der gepilotete
+                mn = self.app.acc_name(self.app.main_gid()) or self.app.cfg.get("user_name") or ""
+                rng = "%s · 🎮 → %s · %s" % (mn, pn, rng)
+            else:
+                rng = "%s · %s" % (self.app.acc_name(fg), rng)
         if ov.get("mode_badge", True):
             rng = ("🪓 " if self.app.mode() == "off" else "⚔ ") + rng
         keys = ov.get("metrics", [])
@@ -5652,7 +5676,7 @@ class ScreenBorder:
 
 # ---------------------------------------------------------------- Tastenkuerzel (funktionieren auch im Spiel)
 TM_MAX = 15                       # v1.8: bis zu 15 normale Timer und 15 Gems-Timer (eigene hinzufuegen)
-HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact"), ("M", "hk_sound"), ("G", "hk_gear"), ("N", "hk_notes")] + \
+HOTKEYS = [("O", "hk_overlay"), ("R", "hk_reset"), ("D", "hk_click"), ("K", "hk_compact"), ("M", "hk_sound"), ("G", "hk_gear"), ("N", "hk_notes"), ("S", "hk_scan")] + \
           [(str(i + 1) if i < 7 else "", "hk_t%d" % i) for i in range(TM_MAX)] + \
           [("F", "hk_flag"), ("B", "hk_fort")] + [("", "hk_g%d" % i) for i in range(TM_MAX)]          # Gems-Timer: ohne Standard-Taste
 TIMER_DEFAULT = [{"n": "Farm", "i": "🌾", "m": 90}, {"n": "RSS", "i": "🌾", "m": 120}, {"n": "Timer", "i": "⏱", "m": 10},
@@ -5771,7 +5795,7 @@ def restart_hotkeys(app):
 
 
 # ---------------------------------------------------------------- Hauptfenster
-PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("aoo", "🏛", "tab_aoo", "sub_aoo"), ("ov", "🪟", "tab_ov", "sub_ov"),
+PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("aoo", "🏛", "tab_aoo", "sub_aoo"), ("scan", "📸", "tab_scan", "sub_scan"), ("ov", "🪟", "tab_ov", "sub_ov"),
          ("pve", "👹", "tab_pve", "sub_pve"), ("mk", "🔔", "tab_al", "sub_al"), ("tm", "⏱", "tab_tm", "sub_tm"), ("notes", "📝", "tab_notes", "sub_notes"),
          ("cal", "📅", "tab_cal", "sub_cal"), ("gear", "🛡", "tab_gear", "sub_gear"), ("lead", "📢", "tab_lead", "sub_lead"),
          ("set", "⚙", "tab_set_gen", "sub_set"), ("hk", "⌨", "tab_hk", "sub_hk"), ("snd", "🔊", "tab_snd", "sub_snd"),
@@ -6137,6 +6161,455 @@ class AooBridge:
 
 
 
+# ---------- v1.8.7: Scannen (Bild NUR vom RoK-Fenster -> Werte lesen -> Website) ----------
+# Raster-Ansichten (Gegenstaende, Truhen, Blaupausen …): Felder am goldenen Rahmen finden, Zahl unten rechts mit eigener
+# Ziffern-Erkennung lesen (Schrift im Spiel ist immer gleich), Symbol mit dem angelernten Katalog vergleichen.
+# Text-Ansichten (Gems, AP, Ressourcen, VIP): angelernte Bereiche mit der Windows-Texterkennung lesen (ueber PowerShell).
+# Bilder werden nie gespeichert – nur im Speicher; fuer die Texterkennung kurz eine Temp-Datei, die sofort geloescht wird.
+SCAN_DIGITS = json.loads('{"3":[[53,157,235,255,246,201,104,12,116,231,193,168,193,252,236,79,25,78,30,9,47,219,254,159,0,0,0,0,36,207,250,141,0,0,16,55,158,243,208,51,0,3,105,232,248,231,77,6,0,0,54,161,208,243,175,51,0,0,2,8,36,196,252,174,0,0,0,0,4,151,252,234,108,136,50,19,83,229,254,196,204,252,226,216,234,255,220,76,49,126,195,246,220,146,64,0],0.661],"5":[[19,189,255,255,255,255,255,124,52,214,254,233,224,224,224,94,69,230,247,91,26,26,26,10,84,242,231,73,23,10,0,0,96,254,251,222,214,148,71,16,56,204,224,218,228,247,235,90,4,29,29,23,36,186,255,219,0,0,0,0,1,115,246,253,0,0,0,0,1,117,246,250,91,147,40,26,75,222,254,200,189,251,227,224,236,253,217,68,37,116,240,255,255,184,62,0],0.67],"1":[[19,67,127,217,254,175,0,0,97,218,246,255,254,189,0,0,40,82,147,248,254,189,0,0,0,0,36,235,254,189,0,0,0,0,37,239,254,189,0,0,0,0,39,246,254,189,0,0,0,0,39,246,254,189,0,0,0,0,39,246,254,189,0,0,0,0,39,246,254,189,0,0,15,18,65,247,255,205,29,17,168,181,213,254,255,248,204,174,240,255,255,255,255,255,255,255],0.619],"7":[[255,255,255,255,255,255,255,255,249,249,249,249,250,254,254,206,43,43,43,43,88,228,210,60,0,0,0,13,153,242,102,0,0,0,0,47,231,208,24,0,0,0,0,161,253,94,2,0,0,0,30,200,228,58,0,0,0,0,79,249,202,32,0,0,0,0,85,255,170,0,0,0,0,14,154,255,170,0,0,0,0,28,226,255,170,0,0,0,0,28,227,255,170,0,0,0],0.706],"8":[[12,98,195,210,233,199,117,12,65,210,230,147,127,207,237,83,141,253,188,21,5,108,242,168,110,252,183,18,1,107,240,151,38,199,248,172,74,169,198,54,0,77,236,254,244,242,135,8,26,139,206,186,209,254,219,87,164,233,93,7,41,150,244,233,243,229,39,0,0,33,228,255,215,245,124,20,19,100,240,249,78,229,244,190,174,220,235,155,0,66,151,255,255,179,83,13],0.655],"6":[[0,26,128,188,246,204,161,59,14,156,250,228,154,182,219,102,92,248,214,90,14,52,70,19,193,252,140,0,0,0,0,0,251,241,88,41,54,54,45,8,255,246,171,203,223,233,208,83,255,254,211,83,60,176,252,184,226,246,111,2,0,88,242,252,182,244,99,0,0,85,241,242,114,241,192,39,27,154,250,190,24,174,244,222,220,245,231,80,0,42,124,235,255,202,76,0],0.663],"0":[[0,39,139,188,206,131,48,0,27,176,244,192,198,240,185,25,88,245,190,37,53,192,244,103,190,255,135,2,2,106,250,156,240,247,110,0,0,93,248,217,255,236,71,0,0,93,248,250,255,236,71,0,0,93,248,250,236,247,110,0,0,93,248,196,169,255,129,0,2,106,250,173,98,250,194,44,38,196,236,89,17,177,252,223,219,248,175,22,0,47,157,248,248,178,36,0],0.681],"4":[[0,0,8,153,255,255,196,3,0,0,51,222,254,255,196,3,0,11,162,232,189,250,196,3,0,78,242,143,95,246,196,3,10,166,228,59,92,246,196,3,83,234,160,13,92,246,196,3,211,248,134,68,132,247,212,34,255,255,250,246,248,254,253,210,191,191,191,191,218,254,240,192,13,13,13,13,103,246,199,16,0,0,0,0,92,246,196,3,0,0,0,0,92,246,175,1],0.747],"2":[[24,100,197,242,222,128,38,0,158,244,230,222,240,252,184,34,86,144,52,25,105,236,243,80,0,0,0,0,14,191,255,115,0,0,0,0,20,196,251,93,0,0,0,0,84,240,226,58,0,0,0,28,184,252,146,5,0,0,16,152,250,200,43,0,0,18,143,247,206,54,2,0,24,152,249,247,115,23,23,20,162,249,255,253,232,221,221,206,246,255,255,255,255,255,255,255],0.669],"9":[[0,76,202,255,235,124,42,0,80,231,245,220,222,244,174,24,190,250,154,27,39,192,241,114,242,241,85,0,0,99,244,182,252,242,88,0,2,111,246,226,184,252,176,60,83,211,254,255,83,208,233,223,203,171,246,255,8,45,54,54,41,88,241,251,0,0,0,0,0,140,252,193,19,70,52,14,90,214,248,92,102,219,182,154,228,250,156,14,59,161,204,246,188,128,26,0],0.663]}')
+SCAN_CS = 120                                   # Felder werden auf 120 px normiert
+SCAN_REG = (28, 72, 117, 118)                   # Bereich der Zahl unten rechts (in der 120er-Zelle)
+
+
+def _sc_flat(im):
+    try:
+        return list(im.get_flattened_data())
+    except AttributeError:
+        return list(im.getdata())
+
+
+def _sc_gold(im):
+    from PIL import ImageChops
+    r, g, b = im.split()
+    return ImageChops.multiply(ImageChops.multiply(r.point(lambda v: 255 if v > 195 else 0), g.point(lambda v: 255 if v > 135 else 0)),
+                               b.point(lambda v: 255 if v < 115 else 0))
+
+
+def _sc_prof(m, horiz):
+    from PIL import Image
+    W, H = m.size
+    return _sc_flat(m.resize((W, 1) if horiz else (1, H), Image.BOX))
+
+
+def _sc_runs(p, thr):
+    out, s = [], None
+    for i, v in enumerate(list(p) + [0]):
+        if v >= thr and s is None:
+            s = i
+        elif v < thr and s is not None:
+            out.append(((s + i - 1) / 2.0, max(p[s:i]))); s = None
+    return out
+
+
+def _sc_cell_size(lists):
+    """Zellgroesse = groesster haeufiger Abstand zwischen benachbarten Rahmenkanten (Zellen sind groesser als die Luecken)."""
+    gaps = [b - a for xs in lists for a, b in zip(xs, xs[1:]) if b - a >= 20]
+    cl = []
+    for g in sorted(gaps):
+        if cl and g - cl[-1][-1] <= max(3, 0.04 * g):
+            cl[-1].append(g)
+        else:
+            cl.append([g])
+    good = [c for c in cl if len(c) >= 2] or cl
+    if not good:
+        return 0
+    c = max(good, key=lambda c: sum(c) / len(c))
+    return sum(c) / len(c)
+
+
+def _sc_pairs(peaks, S):
+    xs = [p for p, _ in peaks]
+    out, i = [], 0
+    while i < len(xs) - 1:
+        j = next((j for j in range(i + 1, len(xs)) if abs(xs[j] - xs[i] - S) <= 0.06 * S), None)
+        if j is not None and (not out or xs[i] >= out[-1][1]):
+            out.append((xs[i], xs[j])); i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def scan_find_cells(im):
+    """Alle ganzen Felder mit goldenem Rahmen: [{r, c, box}], Zellgroesse."""
+    m = _sc_gold(im)
+    col, row = _sc_prof(m, True), _sc_prof(m, False)
+    if not col or not row or max(col) < 30 or max(row) < 30:
+        return [], 0, m
+    pc, pr = _sc_runs(col, max(40, max(col) * 0.45)), _sc_runs(row, max(40, max(row) * 0.45))
+    S = _sc_cell_size([[p for p, _ in pc], [p for p, _ in pr]])
+    if S < 40:
+        return [], 0, m
+    cx, ry = _sc_pairs(pc, S), _sc_pairs(pr, S)
+    cells = [{"r": ri, "c": ci, "box": (int(x0), int(y0), int(x1), int(y1))} for ri, (y0, y1) in enumerate(ry) for ci, (x0, x1) in enumerate(cx)]
+    return cells, S, m
+
+
+def scan_cell_covered(m, box, S):
+    """Feld oben verdeckt (z. B. Meldung „You automatically helped …“)? -> goldene Oberkante fehlt."""
+    from PIL import Image
+    x0, y0, x1, y1 = box
+    t = max(2, int(S * 0.03))
+    return m.crop((x0 + t, y0, x1 - t, y0 + t)).resize((1, 1), Image.BOX).getpixel((0, 0)) / 255.0 < 0.5
+
+
+def scan_norm_cell(im, box):
+    from PIL import Image
+    return im.crop(box).resize((SCAN_CS, SCAN_CS), Image.BILINEAR)
+
+
+def _sc_white(img, t):
+    from PIL import ImageChops
+    r, g, b = img.split()
+    return ImageChops.multiply(ImageChops.multiply(r.point(lambda v: 255 if v > t else 0), g.point(lambda v: 255 if v > t else 0)),
+                               b.point(lambda v: 255 if v > t else 0))
+
+
+def _sc_components(mask):
+    W, H = mask.size
+    px, seen, out = mask.load(), set(), []
+    for y in range(H):
+        for x in range(W):
+            if px[x, y] and (x, y) not in seen:
+                st = [(x, y)]; seen.add((x, y)); pts = []
+                while st:
+                    a, b = st.pop(); pts.append((a, b))
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        q = (a + dx, b + dy)
+                        if 0 <= q[0] < W and 0 <= q[1] < H and q not in seen and px[q]:
+                            seen.add(q); st.append(q)
+                xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+                out.append({"n": len(pts), "x0": min(xs), "x1": max(xs), "y0": min(ys), "y1": max(ys), "pts": pts})
+    return out
+
+
+def _sc_glyphs(cell, wt):
+    from PIL import Image
+    reg = cell.crop(SCAN_REG)
+    comps = [c for c in _sc_components(_sc_white(reg, wt)) if c["n"] >= 6]
+    if not comps:
+        return []
+    px = reg.load(); RW, RH = reg.size
+
+    def ring(c):                                    # Zahlen im Spiel haben einen schwarzen Rand
+        S_ = set(c["pts"]); n = k = 0
+        for (a, b) in c["pts"]:
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
+                q = (a + dx, b + dy)
+                if q in S_ or not (0 <= q[0] < RW and 0 <= q[1] < RH):
+                    continue
+                n += 1; k += 1 if max(px[q]) < 150 else 0
+        return k / max(1, n)
+    big = [c for c in comps if 13 <= (c["y1"] - c["y0"] + 1) <= 24 and ring(c) >= 0.45]
+    if not big:
+        return []
+    H = max(c["y1"] - c["y0"] + 1 for c in big)
+    digs = [c for c in big if (c["y1"] - c["y0"] + 1) >= 0.75 * H]
+    base = max(c["y1"] for c in digs)
+    digs = sorted([c for c in digs if abs(c["y1"] - base) <= 2], key=lambda c: c["x0"])
+    grp = [digs[-1]] if digs else []
+    for c in reversed(digs[:-1]):                   # zusammenhaengende Gruppe ganz rechts (Zahl ist rechtsbuendig)
+        if grp[0]["x0"] - c["x1"] <= 1.0 * H:
+            grp.insert(0, c)
+        else:
+            break
+    out = []
+    for c in grp:
+        gw, gh = c["x1"] - c["x0"] + 1, c["y1"] - c["y0"] + 1
+        g = Image.new("L", (gw, gh), 0); p = g.load()
+        for (a, b) in c["pts"]:
+            p[a - c["x0"], b - c["y0"]] = 255
+        out.append((_sc_flat(g.resize((8, 12), Image.BILINEAR)), gw / gh))
+    return out
+
+
+def scan_read_count(cell, maxd=48):
+    """Zahl unten rechts im Feld -> (zahl oder None, sicherheit 0..1)."""
+    best = None
+    for wt in (205, 185, 165, 150):
+        gs = _sc_glyphs(cell, wt)
+        if not gs:
+            continue
+        txt, md = "", 0
+        for v, ar in gs:
+            d, lab = min((sum(abs(a - b) for a, b in zip(v, tv)) / len(v) + abs(ar - tar) * 60, k) for k, (tv, tar) in SCAN_DIGITS.items())
+            txt += lab; md = max(md, d)
+        if md > maxd:
+            continue
+        key = (len(txt), -md)
+        if best is None or key > best[0]:
+            best = (key, txt, md)
+    if not best:
+        return None, 0.0
+    return int(best[1]), max(0.0, 1 - best[2] / maxd)
+
+
+SCAN_SIG = 20
+_SC_WM = [0.0 if ((y + 0.5) / SCAN_SIG > 0.70 and (x + 0.5) / SCAN_SIG > 0.30) else 1.0 for y in range(SCAN_SIG) for x in range(SCAN_SIG)]
+
+
+def scan_sig(cell):
+    """Fingerabdruck eines Feldes: 20x20 Farbbild ohne Rahmen (Zahl ausgeblendet) + Ecke oben rechts genauer (Typ-Symbol)."""
+    from PIL import Image
+    a = [round(c) for p in _sc_flat(cell.crop((10, 10, 110, 110)).resize((SCAN_SIG, SCAN_SIG), Image.BOX)) for c in p]
+    b = [round(c) for p in _sc_flat(cell.crop((58, 6, 114, 62)).resize((14, 14), Image.BOX)) for c in p]
+    return a + b
+
+
+def scan_dist(a, b):
+    na = SCAN_SIG * SCAN_SIG * 3
+    if len(a) != len(b):
+        return 999.0
+    s = n = 0.0
+    for i, w in enumerate(_SC_WM):
+        if w:
+            j = i * 3
+            s += abs(a[j] - b[j]) + abs(a[j + 1] - b[j + 1]) + abs(a[j + 2] - b[j + 2]); n += 3
+    c = sum(abs(x - y) for x, y in zip(a[na:], b[na:])) / max(1, len(a) - na)
+    return (s / n + 2 * c) / 3
+
+
+def scan_thumb_b64(cell, size=48):
+    """Kleines PNG (base64) fuer die Anlern-Liste in der App."""
+    import base64
+    from PIL import Image
+    buf = _io.BytesIO()
+    cell.resize((size, size), Image.BILINEAR).save(buf, "PNG")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def scan_parse_num(txt):
+    """'12,3M' / '850K' / '1,234,567' / '1.234.567' / '3.5B' -> Zahl (oder None)."""
+    t = str(txt or "").strip().upper().replace(" ", "").replace("O", "0").replace("\u00a0", "")
+    m = re.search(r"(\d[\d.,]*)\s*([KMB]?)", t)
+    if not m:
+        return None
+    num, suf = m.group(1).rstrip(".,"), m.group(2)
+    if suf:
+        num = num.replace(",", ".")
+        if num.count(".") > 1:
+            num = num.replace(".", "", num.count(".") - 1)
+        try:
+            v = float(num)
+        except ValueError:
+            return None
+        return int(round(v * {"K": 1e3, "M": 1e6, "B": 1e9}[suf]))
+    digits = re.sub(r"[.,]", "", num)
+    if re.match(r"^\d{1,3}([.,]\d{3})+$", num) or "," not in num and "." not in num:
+        return int(digits) if digits else None
+    try:                                             # z. B. '12,5' ohne Kuerzel
+        return int(round(float(num.replace(",", "."))))
+    except ValueError:
+        return None
+
+
+def scan_parse_pair(txt):
+    """'12.345 / 50.000' -> (12345, 50000)."""
+    parts = re.split(r"[/|]", str(txt or ""))
+    if len(parts) >= 2:
+        return scan_parse_num(parts[0]), scan_parse_num(parts[1])
+    return scan_parse_num(txt), None
+
+
+# ----- RoK-Fenster finden und NUR dieses Fenster aufnehmen (Windows) -----
+SCAN_WIN_TITLES = ("rise of kingdoms", "mumu", "mumu player", "mumuplayer", "mumu模拟器", "万国觉醒")
+
+
+SCAN_EXTRA_TITLE = {"t": ""}      # eigener Fenstername (z. B. MuMu-Instanz „Farm 3“) aus den Einstellungen
+
+
+def scan_find_window():
+    """(hwnd, titel, (links, oben, rechts, unten) der Fensterflaeche) oder None. Minimierte Fenster zaehlen nicht."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def cb(h, _l):
+        if not u.IsWindowVisible(h) or u.IsIconic(h):
+            return True
+        n = u.GetWindowTextLengthW(h)
+        if n <= 0:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1); u.GetWindowTextW(h, buf, n + 1)
+        t = buf.value.strip().lower()
+        ex = SCAN_EXTRA_TITLE["t"].strip().lower()
+        if (any(t == x or t.startswith(x) for x in SCAN_WIN_TITLES) or (ex and ex in t)) and "wiz fan club" not in t:
+            r = wintypes.RECT(); u.GetClientRect(h, ctypes.byref(r))
+            pt = wintypes.POINT(0, 0); u.ClientToScreen(h, ctypes.byref(pt))
+            w, hh = r.right - r.left, r.bottom - r.top
+            if w > 200 and hh > 150:
+                found.append((h, buf.value, (pt.x, pt.y, pt.x + w, pt.y + hh)))
+        return True
+    u.EnumWindows(cb, 0)
+    if not found:
+        return None
+    fg = u.GetForegroundWindow()
+    found.sort(key=lambda f: (f[0] != fg, "rise of kingdoms" not in f[1].lower(), -(f[2][2] - f[2][0]) * (f[2][3] - f[2][1])))
+    return found[0]
+
+
+def _sc_printwindow(hwnd, w, h):
+    """Bild des Fensters direkt vom Fenster (auch wenn es auf einem anderen Bildschirm ist). None, wenn es nicht klappt."""
+    import ctypes
+    from ctypes import wintypes
+    from PIL import Image
+    u, g = ctypes.windll.user32, ctypes.windll.gdi32
+    vp, H_ = ctypes.c_void_p, wintypes.HWND                    # Handles als Zeiger (64-Bit sicher)
+    u.GetDC.restype, u.GetDC.argtypes = vp, [H_]
+    u.ReleaseDC.argtypes = [H_, vp]
+    u.PrintWindow.argtypes = [H_, vp, ctypes.c_uint]
+    g.CreateCompatibleDC.restype, g.CreateCompatibleDC.argtypes = vp, [vp]
+    g.CreateCompatibleBitmap.restype, g.CreateCompatibleBitmap.argtypes = vp, [vp, ctypes.c_int, ctypes.c_int]
+    g.SelectObject.restype, g.SelectObject.argtypes = vp, [vp, vp]
+    g.DeleteObject.argtypes = [vp]
+    g.DeleteDC.argtypes = [vp]
+    g.GetDIBits.argtypes = [vp, vp, ctypes.c_uint, ctypes.c_uint, vp, vp, ctypes.c_uint]
+    hdc = u.GetDC(hwnd)
+    mdc = g.CreateCompatibleDC(hdc)
+    bmp = g.CreateCompatibleBitmap(hdc, w, h)
+    old = g.SelectObject(mdc, bmp)
+    try:
+        ok = u.PrintWindow(hwnd, mdc, 3)              # PW_CLIENTONLY | PW_RENDERFULLCONTENT
+
+        class BIH(ctypes.Structure):
+            _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG), ("biPlanes", wintypes.WORD),
+                        ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD), ("biSizeImage", wintypes.DWORD),
+                        ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+        bi = BIH(); bi.biSize = ctypes.sizeof(BIH); bi.biWidth = w; bi.biHeight = -h; bi.biPlanes = 1; bi.biBitCount = 32
+        buf = ctypes.create_string_buffer(w * h * 4)
+        g.GetDIBits(mdc, bmp, 0, h, ctypes.addressof(buf), ctypes.addressof(bi), 0)
+        if not ok:
+            return None
+        im = Image.frombuffer("RGB", (w, h), buf.raw, "raw", "BGRX", 0, 1)
+        return im.copy()
+    finally:
+        g.SelectObject(mdc, old); g.DeleteObject(bmp); g.DeleteDC(mdc); u.ReleaseDC(hwnd, hdc)
+
+
+def _sc_dark(im):
+    from PIL import Image
+    v = im.convert("L").resize((32, 32), Image.BOX)
+    d = _sc_flat(v)
+    return sum(d) / len(d) < 6 or max(d) - min(d) < 4
+
+
+def _sc_visible(hwnd, rect):
+    """Liegt an mehreren Punkten wirklich das RoK-Fenster oben (nicht verdeckt)?"""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    l, t, r, b = rect
+    root = u.GetAncestor(hwnd, 2)
+    for fx, fy in ((0.5, 0.5), (0.15, 0.15), (0.85, 0.15), (0.15, 0.85), (0.85, 0.85)):
+        pt = wintypes.POINT(int(l + (r - l) * fx), int(t + (b - t) * fy))
+        h = u.WindowFromPoint(pt)
+        if not h or u.GetAncestor(h, 2) != root:
+            return False
+    return True
+
+
+def scan_capture():
+    """Bild nur vom RoK-Fenster. Rueckgabe (bild, titel) oder (None, fehlertext-key)."""
+    if sys.platform != "win32":
+        return None, "scan_nowin"
+    w = scan_find_window()
+    if not w:
+        return None, "scan_nowin"
+    hwnd, title, rect = w
+    W, H = rect[2] - rect[0], rect[3] - rect[1]
+    im = None
+    try:
+        im = _sc_printwindow(hwnd, W, H)
+    except Exception as ex:
+        log("scan printwindow: %s" % ex)
+    if im is None or _sc_dark(im):                     # z. B. MuMu mit GPU-Darstellung: Bildschirmbereich nehmen
+        if not _sc_visible(hwnd, rect):
+            return None, "scan_covered"
+        try:
+            from PIL import ImageGrab
+            im = ImageGrab.grab(bbox=rect, all_screens=True).convert("RGB")
+        except Exception as ex:
+            log("scan grab: %s" % ex)
+            return None, "scan_fail"
+    return im, title
+
+
+# ----- Windows-Texterkennung (eingebaut in Windows 10/11) ueber PowerShell, ohne Zusatz-Programme -----
+SCAN_OCR_PS = r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.RandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, [Type]$t) { $m = $asTask.MakeGenericMethod($t); $task = $m.Invoke($null, @($op)); $null = $task.Wait(-1); $task.Result }
+$eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if ($eng -eq $null) { try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new('en-US')) } catch {} }
+if ($eng -eq $null) { Write-Output '["#ERR keine OCR-Sprache"]'; exit }
+$out = @()
+foreach ($p in $args) {
+  try {
+    $f = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($p)) ([Windows.Storage.StorageFile])
+    $s = Await ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    $d = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $b = Await ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    $r = Await ($eng.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult])
+    $out += ,@($r.Lines | ForEach-Object { $_.Text })
+    $s.Dispose()
+  } catch { $out += ,@('#ERR ' + $_.Exception.Message) }
+}
+ConvertTo-Json -InputObject $out -Compress -Depth 4
+'''
+
+
+def scan_ocr(images):
+    """Liste von Bildern -> Liste von Text-Zeilen je Bild (Windows-Texterkennung). Temp-Dateien werden sofort geloescht."""
+    if sys.platform != "win32" or not images:
+        return [None] * len(images)
+    import subprocess
+    import tempfile
+    from PIL import Image
+    tmp = tempfile.mkdtemp(prefix="wfc_scan_")
+    paths = []
+    try:
+        for i, im in enumerate(images):
+            w, h = im.size
+            k = 3 if h < 60 else (2 if h < 140 else 1)     # kleine Bereiche vergroessern -> sicherere Erkennung
+            p = os.path.join(tmp, "s%d.png" % i)
+            im.resize((w * k, h * k), Image.LANCZOS).save(p)
+            paths.append(p)
+        ps = os.path.join(tmp, "ocr.ps1")
+        open(ps, "w", encoding="utf-8-sig").write(SCAN_OCR_PS)
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps] + paths,
+                           capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        txt = r.stdout.decode("utf-8", "replace").strip()
+        if not txt:
+            log("scan ocr: %s" % r.stderr.decode("utf-8", "replace")[:300])
+            return [None] * len(images)
+        data = json.loads(txt)
+        if len(images) == 1 and data and isinstance(data[0], str):
+            data = [data]
+        out = []
+        for d in data:
+            d = d if isinstance(d, list) else ([d] if d else [])
+            out.append(None if d and str(d[0]).startswith("#ERR") else [str(x) for x in d])
+        return out + [None] * (len(images) - len(out))
+    except Exception as ex:
+        log("scan ocr: %s" % ex)
+        return [None] * len(images)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+SCAN_AP = {}                     # {gov: (AP gesamt beim Scan, zeitpunkt)} -> Wert „Dein AP“
+
+
 class App:
     def __init__(self):
         global FONT, MONO, TITLE, SCALE
@@ -6210,6 +6683,13 @@ class App:
         self.root.after(4000, self.lead_check)              # Leadership-Freigabe (Reiter nur fuer freigegebene IDs)
         self.root.after(6000, self.sync_loop)               # Gear/Kalender von der Website
         threading.Thread(target=self.aoorec.loop, daemon=True).start()   # AoO-Replays
+        for k_, v_ in (self.cfg.get("scan_ap") or {}).items():             # v1.8.7: „Dein AP“ aus dem letzten Scan
+            try:
+                SCAN_AP[str(k_)] = (float(v_[0]), float(v_[1]))
+            except Exception:
+                pass
+        if self.cfg.get("token"):
+            self.root.after(15000, lambda: threading.Thread(target=self.scan_fetch, daemon=True).start())
         self.root.after(2500, self.aoo_ui_loop)
         self.root.after(9000, self.rem_check)               # Erinnerungen
         self.root.after(12000, self.prebuild_step)          # Seiten vorbauen, wenn nichts los ist
@@ -6542,8 +7022,9 @@ class App:
             self._draw_nav(k)
         if self.cfg.get("token"):
             mn_ = next((x for x in self.cfg.get("links", []) if x.get("kind") == "main"), None)
-            self.side_user.configure(text="● " + (self.cfg.get("user_name") or "?") + (("\nID %s" % mn_.get("governor_id")) if mn_ and mn_.get("governor_id") else ""),
-                                     fg=C["good"])
+            pn = self.pilot_name()
+            self.side_user.configure(text="● " + (self.cfg.get("user_name") or "?") + (("\nID %s" % mn_.get("governor_id")) if mn_ and mn_.get("governor_id") else "")
+                                     + (("\n🎮 %s → %s" % (self.t("pilot_piloting"), pn)) if pn else ""), fg=C["good"])
         else:
             self.side_user.configure(text="○ " + self.t("not_conn").split(".")[0], fg=C["muted"])
         self.side_acc_draw()
@@ -6899,7 +7380,9 @@ class App:
             Btn(uc.body, "⬇ " + T("upd_dl"), lambda: webbrowser.open(up[1]), small=True).pack(anchor="w", pady=(px(8), 0))
         # --- Status
         c = Card(body, T("card_status")); c.pack(fill="x")
-        self.focus_bar(c.body, C["card"]).pack(anchor="w", pady=(0, px(8)))   # Account-Auswahl oben im Status
+        hb = tk.Frame(c.body, bg=C["card"]); hb.pack(anchor="w", fill="x", pady=(0, px(8)))
+        self.focus_bar(hb, C["card"]).pack(side="left")                          # Account-Auswahl oben im Status
+        self.pilot_bar(hb, C["card"]).pack(side="left", padx=(px(16), 0))       # v1.8.7: Pilot-Modus daneben
         self.home_status = tk.Label(c.body, text="", bg=C["card"], fg=C["text"], font=(FONT, 10), justify="left", anchor="w")
         self.home_status.pack(anchor="w", fill="x")
         r = tk.Frame(c.body, bg=C["card"]); r.pack(fill="x", pady=(px(10), 0))
@@ -7769,6 +8252,8 @@ class App:
         elif act.startswith("hk_g") and act[4:].isdigit():
             if int(act[4:]) < len(self.gem_presets()):
                 self.timer_toggle("g" + act[4:])
+        elif act == "hk_scan":                              # v1.8.7: RoK-Fenster scannen
+            self.scan_now("auto")
         elif act in ("hk_gear", "hk_notes"):                 # v1.8.5: Gear-/Notizen-Fenster ein/aus
             k = "gear" if act == "hk_gear" else "notesw"
             self.sw_set(k, not self.sw_get(k))
@@ -7790,6 +8275,8 @@ class App:
 
     def focus_id(self):
         """Welcher Account wird gezaehlt? auto = der gerade gespielte (neueste Mail), all = alle gebundenen, sonst feste ID."""
+        if self.cfg.get("pilot_on") and self.cfg.get("pilot_gid"):     # v1.8.7: Pilot-Modus
+            return int(self.cfg["pilot_gid"])
         f = str(self.cfg["overlay"].get("focus", "auto"))
         if f == "all":
             return None
@@ -8100,7 +8587,7 @@ class App:
         o, c = card(body, "⌨ " + T("hk_title")); o.pack(fill="x")
         tk.Label(c, text=T("hk_set_info2"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
         ok = set(getattr(self, "_hotkeys_ok", None) or [])
-        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact", "hk_sound", "hk_gear", "hk_notes"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(len(self.timer_presets()))] + ["hk_flag", "hk_fort"]),
+        groups = [(T("hk_g_app"), ["hk_overlay", "hk_reset", "hk_click", "hk_compact", "hk_sound", "hk_gear", "hk_notes", "hk_scan"]), (T("hk_g_tm"), ["hk_t%d" % i for i in range(len(self.timer_presets()))] + ["hk_flag", "hk_fort"]),
                   (T("hk_g_gems"), ["hk_g%d" % i for i in range(len(self.gem_presets()))])]
         for gl, acts in groups:
             if not self.fold_head(c, "hk:" + gl[:12], gl, C["card"]):
@@ -10899,6 +11386,627 @@ class App:
                 self.render()
             Btn(row, "⏰ " + (T("cal_cd_stop") if on_ else T("cal_cd")), to_cd, "gold" if on_ else "ghost", small=True).pack(side="right", padx=(0, px(6)))
         self.rem_card(body)
+
+    # ---------- v1.8.7: 📸 Scannen ----------
+    SCAN_CATS = [("ap", "🧪", "sc_c_ap", "sc_u_ap"), ("spd_heal", "❤", "sc_c_heal", "sc_u_min"), ("spd_train", "⚔", "sc_c_train", "sc_u_min"),
+                 ("spd_uni", "⏩", "sc_c_uni", "sc_u_min"), ("res_food", "🌾", "sc_c_food", "sc_u_amt"), ("res_wood", "🪵", "sc_c_wood", "sc_u_amt"),
+                 ("res_stone", "🪨", "sc_c_stone", "sc_u_amt"), ("res_gold", "🪙", "sc_c_gold", "sc_u_amt"), ("bp", "📜", "sc_c_bp", None),
+                 ("bp_chest", "🎁", "sc_c_chest", None), ("mat", "🧱", "sc_c_mat", None), ("tp", "🌀", "sc_c_tp", None),
+                 ("other", "📦", "sc_c_other", None), ("ignore", "🚫", "sc_c_ignore", None)]
+    SCAN_VIEWS = [("gems", "💎", [("gems", "sc_f_gems", "n")]),
+                  ("ap", "⚡", [("ap_bar", "sc_f_apbar", "pair")]),
+                  ("res", "🌾", [("city_food", "sc_f_cfood", "n"), ("city_wood", "sc_f_cwood", "n"), ("city_stone", "sc_f_cstone", "n"), ("city_gold", "sc_f_cgold", "n"),
+                                 ("item_food", "sc_f_ifood", "n"), ("item_wood", "sc_f_iwood", "n"), ("item_stone", "sc_f_istone", "n"), ("item_gold", "sc_f_igold", "n")]),
+                  ("vip", "👑", [("vip_lvl", "sc_f_viplvl", "n"), ("vip_pts", "sc_f_vippts", "pair"), ("vip_gems", "sc_f_gems", "n")])]
+    SCAN_SLOTS = [("", "sc_s_all"), ("helm", "sc_s_helm"), ("chest", "sc_s_chest"), ("weapon", "sc_s_weapon"), ("gloves", "sc_s_gloves"),
+                  ("legs", "sc_s_legs"), ("boots", "sc_s_boots"), ("accessory", "sc_s_acc")]
+
+    def scan_cat(self):
+        if getattr(self, "_scan_catalog", None) is None:
+            try:
+                self._scan_catalog = json.load(open(os.path.join(DATA, "scan_catalog.json"), encoding="utf-8"))
+            except Exception:
+                self._scan_catalog = {"items": []}
+        return self._scan_catalog
+
+    def scan_cat_save(self):
+        try:
+            p = os.path.join(DATA, "scan_catalog.json")
+            json.dump(self.scan_cat(), open(p + ".tmp", "w", encoding="utf-8"))
+            os.replace(p + ".tmp", p)
+        except Exception as ex:
+            log("scan catalog: %s" % ex)
+
+    def scan_gid(self):
+        """Fuer welchen Account wird gescannt? Pilot-Modus > gewaehlter Account > Main."""
+        if self.cfg.get("pilot_on") and self.cfg.get("pilot_gid"):
+            return str(self.cfg["pilot_gid"])
+        f = str(self.cfg["overlay"].get("focus", "auto"))
+        if f.isdigit():
+            return f
+        a = self.scanner.active[0] if self.scanner.active else None
+        return str(a) if a else self.main_gid()
+
+    def scan_sess(self):
+        s = getattr(self, "_scan_sess", None)
+        if s is None or s.get("gid") != self.scan_gid():
+            s = self._scan_sess = {"cells": [], "v": {}, "gid": self.scan_gid(), "t": time.time(), "ok": set(), "msg": ""}
+        return s
+
+    def scan_match(self, sig):
+        """-> (eintrag, abstand, gruppe gleich aussehender Eintraege)."""
+        items = self.scan_cat().get("items") or []
+        best = []
+        for e in items:
+            d = min((scan_dist(sig, s) for s in e.get("sigs") or []), default=999)
+            best.append((d, e))
+        best.sort(key=lambda x: x[0])
+        if not best or best[0][0] > 7.5:
+            return None, (best[0][0] if best else 999), []
+        d0 = best[0][0]
+        grp = [e for d, e in best if d <= d0 + 1.5 and d < 7.5]
+        return best[0][1], d0, grp
+
+    def scan_grid(self, im):
+        """Raster-Ansicht auslesen und zur Sitzung hinzufuegen. Rueckgabe: (anzahl felder, neue, unsichere)."""
+        cells, S, m = scan_find_cells(im)
+        if len(cells) < 2:
+            return 0, 0, 0
+        ses = self.scan_sess()
+        page = []
+        for c in cells:
+            cell = scan_norm_cell(im, c["box"])
+            n, conf = scan_read_count(cell)
+            sig = scan_sig(cell)
+            cov = scan_cell_covered(m, c["box"], S)
+            e, d, grp = self.scan_match(sig)
+            page.append({"sig": sig, "thumb": scan_thumb_b64(cell), "n": n, "conf": conf, "eid": e["id"] if e else None,
+                         "grp": [g["id"] for g in grp], "d": d, "cov": cov, "pos": (c["r"], c["c"])})
+        # gleich aussehende Eintraege (z. B. zwei identische Truhen) nach Reihenfolge im Lager zuordnen
+        byg = {}
+        for p in page:
+            if len(p["grp"]) > 1:
+                byg.setdefault(tuple(sorted(p["grp"])), []).append(p)
+        items = {e["id"]: e for e in self.scan_cat().get("items") or []}
+        for g, ps in byg.items():
+            ents = sorted((items[i] for i in g if i in items), key=lambda e: e.get("ord", 0))
+            for i, p in enumerate(ps):
+                p["eid"] = ents[i]["id"] if i < len(ents) else ents[-1]["id"]
+                p["amb"] = len(ps) != len(ents)
+        new = amb = 0
+        before = list(ses["cells"])                          # Felder frueherer Seiten (beim Scrollen doppelt sichtbar)
+        for p in page:
+            if p["n"] is None:
+                p["st"] = "nocount"                         # z. B. angelegtes Gear (ohne Zahl) -> nicht zaehlen
+                continue
+            if p["eid"] is None:
+                p["st"] = "cov" if p["cov"] else "new"
+                # schon als unbekannt in der Sitzung? (gleiches Bild beim Scrollen)
+                if any(q["eid"] is None and q.get("n") == p["n"] and scan_dist(q["sig"], p["sig"]) < 3 for q in before):
+                    continue
+                new += 1
+            else:
+                p["st"] = "amb" if p.get("amb") else "ok"
+                amb += 1 if p.get("amb") else 0
+                ses["cells"] = [q for q in ses["cells"] if q.get("eid") != p["eid"]]   # gleiche Sache auf der naechsten Seite -> neuester Wert
+            ses["cells"].append(p)
+        return len(cells), new, amb
+
+    def scan_text(self, im, views=None):
+        """Angelernte Bereiche mit der Windows-Texterkennung lesen. Rueckgabe: {feld: wert} (nur erkannte)."""
+        reg = self.cfg.get("scan_regions") or {}
+        W, H = im.size
+        jobs = []
+        for vk, _ic, fields in self.SCAN_VIEWS:
+            if views and vk not in views:
+                continue
+            for fk, _lab, typ in fields:
+                r = (reg.get(vk) or {}).get(fk)
+                if r:
+                    box = (int(r[0] * W), int(r[1] * H), int(r[2] * W), int(r[3] * H))
+                    if box[2] - box[0] > 4 and box[3] - box[1] > 4:
+                        jobs.append((vk, fk, typ, im.crop(box)))
+        if not jobs:
+            return {}, 0
+        res = scan_ocr([j[3] for j in jobs])
+        out = {}
+        for (vk, fk, typ, _im), lines in zip(jobs, res):
+            if not lines:
+                continue
+            txt = " ".join(lines)
+            if typ == "pair":
+                a, b = scan_parse_pair(txt)
+                if a is None:
+                    continue
+                if fk == "ap_bar":
+                    out["ap_bar"] = a
+                    if b:
+                        out["ap_max"] = b
+                elif fk == "vip_pts":
+                    out["vip_pts"] = a
+                    if b:
+                        out["vip_need"] = b; out["vip_next"] = max(0, b - a)
+            else:
+                v = scan_parse_num(txt.replace("VIP", "").replace("vip", ""))
+                if fk == "vip_lvl" and v is not None and not 0 <= v <= 30:
+                    v = None
+                if v is not None:
+                    out["gems" if fk == "vip_gems" else fk] = v
+        return out, len(jobs)
+
+    def scan_now(self, view="auto"):
+        """Knopf/Hotkey: Bild vom RoK-Fenster holen und auslesen (im Hintergrund)."""
+        if getattr(self, "_scan_busy", False):
+            return
+        self._scan_busy = True
+        ses = self.scan_sess()
+        ses["msg"] = "⏳ " + self.t("sc_busy")
+        if self.page == "scan":
+            self.render()
+
+        def work():
+            msg, ok = "", False
+            try:
+                SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
+                im, title = scan_capture()
+                if im is not None:
+                    ses["win"] = title
+                if im is None:
+                    msg = "⚠ " + self.t(title); return
+                try:
+                    n = new = amb = 0
+                    if view in ("auto", "grid"):
+                        n, new, amb = self.scan_grid(im)
+                    if n:
+                        msg = "✅ " + self.t("sc_grid_ok", n=n) + ((" · ❓ " + self.t("sc_new", n=new)) if new else "") + ((" · ⚠ " + self.t("sc_amb", n=amb)) if amb else "")
+                        ok = True
+                    elif view != "grid":
+                        vals, jobs = self.scan_text(im, None if view == "auto" else [view])
+                        if vals:
+                            ses["v"].update(vals); ses["ok"] -= set(vals)
+                            msg = "✅ " + self.t("sc_text_ok", n=len(vals)); ok = True
+                        elif not jobs:
+                            msg = "✏ " + self.t("sc_need_regions")
+                            if view != "auto":
+                                self.root.after(0, lambda: self.scan_teach_regions(view, im))
+                        else:
+                            msg = "⚠ " + self.t("sc_text_none")
+                    else:
+                        msg = "⚠ " + self.t("sc_grid_none")
+                finally:
+                    im = None                                # Bild sofort verwerfen (nie gespeichert)
+            except Exception as ex:
+                log("scan: %s" % ex); msg = "⚠ " + str(ex)
+            finally:
+                ses["msg"] = msg + "  · " + datetime.now().strftime("%H:%M:%S")
+                self._scan_busy = False
+                self.root.after(0, lambda: (self.flash(msg), self.render() if self.page == "scan" else None))
+        threading.Thread(target=work, daemon=True).start()
+
+    def scan_totals(self):
+        """Sitzung -> Werte fuer die Website: {v:{...}, bp:[...], chests:[...], items:[...]}."""
+        ses = self.scan_sess()
+        items = {e["id"]: e for e in self.scan_cat().get("items") or []}
+        v = dict(ses["v"])
+        sums, bp, chests, other = {}, [], [], []
+        for p in ses["cells"]:
+            e = items.get(p.get("eid"))
+            if not e or p.get("n") is None or e.get("cat") == "ignore":
+                continue
+            n, cat = int(p["n"]), e.get("cat")
+            if cat in ("ap", "spd_heal", "spd_train", "spd_uni", "res_food", "res_wood", "res_stone", "res_gold"):
+                k = {"ap": "ap_items"}.get(cat, cat.replace("res_", "item_"))
+                sums[k] = sums.get(k, 0) + n * float(e.get("val") or 0)
+            elif cat == "bp":
+                bp.append({"item": e.get("item") or "", "name": e.get("name") or "", "t": e.get("kind") or "bp", "n": n})
+            elif cat == "bp_chest":
+                chests.append({"name": e.get("name") or "", "kind": e.get("kind") or "bp", "slot": e.get("slot") or "", "item": e.get("item") or "", "n": n})
+            else:
+                other.append({"name": e.get("name") or "", "cat": cat, "n": n})
+        for k, x in sums.items():
+            if k not in v:                                  # Werte aus der Ressourcen-Ansicht (Text) haben Vorrang
+                v[k] = int(round(x))
+        if "ap_bar" in v or "ap_items" in v:
+            v["ap_total"] = int(v.get("ap_bar") or 0) + int(v.get("ap_items") or 0)
+        return {"v": v, "bp": bp, "chests": chests, "items": other}
+
+    def scan_check(self, tot):
+        """Plausibilitaet: Wert 10x groesser (oder viel kleiner) als beim letzten Senden -> nachfragen."""
+        last = ((self.cfg.get("scan_last") or {}).get(str(self.scan_gid())) or {}).get("v") or {}
+        ok = self.scan_sess()["ok"]
+        bad = []
+        for k, x in tot["v"].items():
+            l = last.get(k)
+            if k in ok or not isinstance(l, (int, float)) or not l or x is None:
+                continue
+            if x > 10 * l or (l > 1000 and x * 10 < l):
+                bad.append((k, l, x))
+        return bad
+
+    def scan_send(self):
+        tot = self.scan_totals()
+        if not tot["v"] and not tot["bp"] and not tot["chests"] and not tot["items"]:
+            self.flash(self.t("sc_nothing")); return
+        gid = self.scan_gid()
+        data = dict(tot, src="app", ver=APP_VERSION, acc=self.acc_name(gid) if gid else "")
+        self.scan_sess()["msg"] = "⏳ " + self.t("sc_sending")
+        self.render()
+
+        def work():
+            try:
+                r = self.api("scan_put", {"governor_id": gid, "data": data})
+                self.cfg.setdefault("scan_last", {})[str(gid)] = {"v": tot["v"], "t": time.time()}
+                if "ap_total" in tot["v"]:
+                    SCAN_AP[str(gid)] = (tot["v"]["ap_total"], time.time())
+                    self.cfg.setdefault("scan_ap", {})[str(gid)] = [tot["v"]["ap_total"], time.time()]
+                    self._sig = None
+                save_cfg(self.cfg)
+                self._scan_sess = None
+                self.scan_sess()["msg"] = "✅ " + self.t("sc_sent") + "  · " + datetime.now().strftime("%H:%M:%S")
+                _ = r
+                self.scan_fetch()
+            except Exception as ex:
+                self.scan_sess()["msg"] = "⚠ " + str(ex)
+            self.root.after(0, lambda: self.render() if self.page == "scan" else None)
+        threading.Thread(target=work, daemon=True).start()
+
+    def scan_fetch(self):
+        """Neueste Scans von der Website holen (zur Kontrolle direkt in der App + „Dein AP“)."""
+        gid = self.scan_gid()
+        try:
+            r = self.api("scan_get", {"governor_id": gid})
+            rows = r.get("rows") or []
+            cur, at = {}, {}
+            for row in rows:
+                for k, x in ((row.get("data") or {}).get("v") or {}).items():
+                    if x is not None and k not in cur:
+                        cur[k] = x; at[k] = row.get("created_at")
+            bp = next(((row.get("data") or {}).get("bp") for row in rows if (row.get("data") or {}).get("bp")), [])
+            ch = next(((row.get("data") or {}).get("chests") for row in rows if (row.get("data") or {}).get("chests")), [])
+            self._scan_web = {"gid": gid, "cur": cur, "at": at, "bp": bp, "chests": ch, "n": len(rows), "t": time.time()}
+            if "ap_total" in cur:
+                try:
+                    ts = datetime.fromisoformat(str(at["ap_total"]).replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    ts = time.time()
+                SCAN_AP[str(gid)] = (cur["ap_total"], ts)
+                self._sig = None                             # Overlay-Werte neu rechnen („Dein AP“)
+        except Exception as ex:
+            log("scan_get: %s" % ex)
+            self._scan_web = {"gid": gid, "err": str(ex), "t": time.time()}
+
+    def scan_fmt(self, k, x):
+        lang = self.cfg["lang"]
+        if k.startswith("spd_"):
+            m = int(x or 0)
+            return "%s T %d h" % (fmt_num(m // 1440, lang), (m % 1440) // 60) if m >= 1440 else "%d h %d min" % (m // 60, m % 60)
+        return "{:,}".format(int(round(x or 0))).replace(",", "." if lang == "de" else ",")
+
+    SCAN_SHOW = [("gems", "💎", "sc_f_gems"), ("ap_total", "🧪", "sc_k_aptotal"), ("ap_bar", "⚡", "sc_k_apbar"), ("ap_items", "🧪", "sc_k_apitems"),
+                 ("spd_heal", "❤", "sc_c_heal"), ("spd_train", "⚔", "sc_c_train"), ("spd_uni", "⏩", "sc_c_uni"),
+                 ("vip_lvl", "👑", "sc_f_viplvl"), ("vip_pts", "👑", "sc_k_vippts"), ("vip_next", "👑", "sc_k_vipnext"),
+                 ("city_food", "🌾", "sc_f_cfood"), ("city_wood", "🪵", "sc_f_cwood"), ("city_stone", "🪨", "sc_f_cstone"), ("city_gold", "🪙", "sc_f_cgold"),
+                 ("item_food", "🌾", "sc_f_ifood"), ("item_wood", "🪵", "sc_f_iwood"), ("item_stone", "🪨", "sc_f_istone"), ("item_gold", "🪙", "sc_f_igold")]
+
+    def page_scan(self, body):
+        T = self.t
+        ses = self.scan_sess()
+        gid = self.scan_gid()
+        # --- Knopfleiste
+        o, c = card(body, "📸 " + T("tab_scan")); o.pack(fill="x")
+        who = tk.Frame(c, bg=C["card"]); who.pack(fill="x")
+        pil = self.cfg.get("pilot_on") and self.cfg.get("pilot_gid")
+        tk.Label(who, text=T("sc_for") + " " + (("🎮 " if pil else "⭐ ") + (self.acc_name(gid) or "?") + (" (%s)" % gid if gid else "")),
+                 bg=C["card"], fg="#c4b5fd" if pil else C["gold"], font=(FONT, 10, "bold")).pack(side="left")
+        tk.Label(c, text=T("sc_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), px(8)))
+        r = Flow(c, C["card"], gap=8, vgap=6); r.pack(fill="x")
+        r.add(Btn(r, "📸 " + T("sc_btn_auto"), lambda: self.scan_now("auto"), "gold", small=True))
+        r.add(Btn(r, "🎒 " + T("sc_btn_grid"), lambda: self.scan_now("grid"), small=True))
+        for vk, ic, _f in self.SCAN_VIEWS:
+            r.add(Btn(r, ic + " " + T("sc_v_" + vk), lambda vk=vk: self.scan_now(vk), small=True))
+        r2 = Flow(c, C["card"], gap=8, vgap=6); r2.pack(fill="x", pady=(px(8), 0))
+        r2.add(Btn(r2, "✏ " + T("sc_regions"), lambda: self.scan_teach_regions(None, None), "ghost", small=True))
+        r2.add(Btn(r2, "📚 " + T("sc_catalog", n=len(self.scan_cat().get("items") or [])), self.scan_teach_catalog, "ghost", small=True))
+        hk = hotkey_combos(self, "hk_scan")
+        r2.add(tk.Label(r2, text="⌨ " + T("sc_hotkey") + ": " + (" / ".join(hk) if hk else "–"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        r3 = Flow(c, C["card"], gap=6, vgap=4); r3.pack(fill="x", pady=(px(8), 0))
+        r3.add(tk.Label(r3, text="🪟 " + T("sc_win") + ": " + (ses.get("win") or "–"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        r3.add(tk.Label(r3, text=T("sc_win_own"), bg=C["card"], fg=C["dim"], font=(FONT, 8)), px(12))
+        vt = tk.StringVar(value=self.cfg.get("scan_title") or "")
+        et = entry(r3, vt, 16); r3.add(et)
+        et.bind("<Return>", lambda _e=None: (self.cfg.__setitem__("scan_title", vt.get().strip()), save_cfg(self.cfg)))
+        if ses.get("msg"):
+            tk.Label(c, text=ses["msg"], bg=C["card"], fg=C["text"], font=(FONT, 9, "bold"), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(8), 0))
+        # --- Ergebnis (noch nicht gesendet)
+        tot = self.scan_totals()
+        new = [p for p in ses["cells"] if p.get("st") in ("new", "cov")]
+        amb = [p for p in ses["cells"] if p.get("st") == "amb"]
+        o, c = card(body, "🧾 " + T("sc_result")); o.pack(fill="x", pady=(px(10), 0))
+        if not ses["cells"] and not ses["v"]:
+            tk.Label(c, text=T("sc_empty"), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
+        else:
+            if new:
+                rn = tk.Frame(c, bg=C["card"]); rn.pack(fill="x", pady=(0, px(6)))
+                tk.Label(rn, text="❓ " + T("sc_new_n", n=len(new)), bg=C["card"], fg="#fbbf24", font=(FONT, 10, "bold")).pack(side="left")
+                Btn(rn, "🧠 " + T("sc_teach"), self.scan_teach_catalog, "gold", small=True).pack(side="left", padx=px(8))
+            if amb:
+                tk.Label(c, text="⚠ " + T("sc_amb_info", n=len(amb)), bg=C["card"], fg="#fbbf24", font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(6)))
+            grid = tk.Frame(c, bg=C["card"]); grid.pack(fill="x")
+            col = 0
+            for k, ic, lab in self.SCAN_SHOW:
+                if k not in tot["v"]:
+                    continue
+                f = tk.Frame(grid, bg=C["card2"], padx=px(8), pady=px(4))
+                f.grid(row=col // 3, column=col % 3, sticky="ew", padx=px(3), pady=px(3)); col += 1
+                tk.Label(f, text="%s %s" % (ic, T(lab)), bg=C["card2"], fg=C["muted"], font=(FONT, 8)).pack(anchor="w")
+                if k in ses["v"]:                           # Text-Werte: korrigierbar
+                    var = tk.StringVar(value=str(ses["v"][k]))
+                    e = entry(f, var, 12); e.pack(anchor="w")
+
+                    def setv(_e=None, k=k, var=var):
+                        x = scan_parse_num(var.get())
+                        if x is not None:
+                            self.scan_sess()["v"][k] = x; self.scan_sess()["ok"].add(k)
+                    e.bind("<Return>", setv)
+                else:
+                    tk.Label(f, text=self.scan_fmt(k, tot["v"][k]), bg=C["card2"], fg=C["gold"], font=(FONT, 11, "bold")).pack(anchor="w")
+            for i in range(3):
+                grid.grid_columnconfigure(i, weight=1)
+            lists = [("📜 " + T("sc_c_bp"), ["%s%s · %s" % (b["name"] or "?", " (" + T("sc_frag") + ")" if b["t"] == "fr" else "", b["n"]) for b in tot["bp"]]),
+                     ("🎁 " + T("sc_c_chest"), ["%s · %s" % (x["name"] or "?", x["n"]) for x in tot["chests"]]),
+                     ("📦 " + T("sc_other"), ["%s · %s" % (x["name"] or "?", x["n"]) for x in tot["items"]])]
+            for title, L in lists:
+                if L:
+                    tk.Label(c, text=title + ": " + "  ·  ".join(L), bg=C["card"], fg=C["text"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
+            bad = self.scan_check(tot)
+            for k, l, x in bad:
+                rb = tk.Frame(c, bg=C["card"]); rb.pack(fill="x", pady=(px(6), 0))
+                lab = next((T(lb) for kk, _i, lb in self.SCAN_SHOW if kk == k), k)
+                tk.Label(rb, text="⚠ " + T("sc_plaus", w=lab, a=self.scan_fmt(k, l), b=self.scan_fmt(k, x)), bg=C["card"], fg=C["bad"], font=(FONT, 9, "bold"),
+                         wraplength=px(480), justify="left").pack(side="left")
+                Btn(rb, "✔ " + T("sc_plaus_ok"), lambda k=k: (self.scan_sess()["ok"].add(k), self.render()), "ghost", small=True).pack(side="left", padx=px(6))
+            rs = Flow(c, C["card"], gap=8, vgap=6); rs.pack(fill="x", pady=(px(10), 0))
+            if self.cfg.get("token"):
+                send = Btn(rs, "⬆ " + T("sc_send"), self.scan_send if not bad else (lambda: self.flash("⚠ " + T("sc_plaus_first"))), "gold" if not bad else "ghost", small=True)
+                rs.add(send)
+            rs.add(Btn(rs, "🗑 " + T("sc_discard"), lambda: (setattr(self, "_scan_sess", None), self.render()), "ghost", small=True))
+        # --- Zuletzt auf der Website
+        w = getattr(self, "_scan_web", None)
+        if self.cfg.get("token") and (w is None or w.get("gid") != gid or time.time() - w.get("t", 0) > 300):
+            if not getattr(self, "_scan_fetching", False):
+                self._scan_fetching = True
+
+                def f_():
+                    self.scan_fetch(); self._scan_fetching = False
+                    self.root.after(0, lambda: self.render() if self.page == "scan" else None)
+                threading.Thread(target=f_, daemon=True).start()
+        o, c = card(body, "✅ " + T("sc_web")); o.pack(fill="x", pady=(px(10), 0))
+        if not w or w.get("gid") != gid:
+            tk.Label(c, text="⏳", bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w")
+        elif w.get("err"):
+            tk.Label(c, text="⚠ " + w["err"], bg=C["card"], fg=C["bad"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
+        elif not w.get("cur"):
+            tk.Label(c, text=T("sc_web_none"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w")
+        else:
+            grid = tk.Frame(c, bg=C["card"]); grid.pack(fill="x")
+            col = 0
+            for k, ic, lab in self.SCAN_SHOW:
+                if k not in w["cur"]:
+                    continue
+                f = tk.Frame(grid, bg=C["card2"], padx=px(8), pady=px(4))
+                f.grid(row=col // 3, column=col % 3, sticky="ew", padx=px(3), pady=px(3)); col += 1
+                tk.Label(f, text="%s %s" % (ic, T(lab)), bg=C["card2"], fg=C["muted"], font=(FONT, 8)).pack(anchor="w")
+                tk.Label(f, text=self.scan_fmt(k, w["cur"][k]), bg=C["card2"], fg=C["text"], font=(FONT, 11, "bold")).pack(anchor="w")
+                try:
+                    ts = datetime.fromisoformat(str(w["at"][k]).replace("Z", "+00:00")).astimezone()
+                    tk.Label(f, text=ts.strftime("%d.%m. %H:%M"), bg=C["card2"], fg=C["dim"], font=(FONT, 7)).pack(anchor="w")
+                except Exception:
+                    pass
+            for i in range(3):
+                grid.grid_columnconfigure(i, weight=1)
+            if w.get("bp"):
+                tk.Label(c, text="📜 " + "  ·  ".join("%s %s" % (b.get("name") or "?", b.get("n")) for b in w["bp"][:40]), bg=C["card"], fg=C["muted"],
+                         font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
+            Btn(c, "📊 " + T("sc_open_web"), lambda: __import__("webbrowser").open(self.cfg["api_base"].rstrip("/") + "/"), "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
+
+    # ----- Anlernen: unbekannte Symbole benennen -----
+    def scan_teach_catalog(self):
+        T = self.t
+        ses = self.scan_sess()
+        todo = [p for p in ses["cells"] if p.get("st") in ("new", "cov", "amb")]
+        top = tk.Toplevel(self.root); top.title("🧠 " + T("sc_teach")); top.configure(bg=C["bg"]); top.geometry("%dx%d" % (px(820), px(620)))
+        try:
+            top.transient(self.root)
+        except tk.TclError:
+            pass
+        sc = Scroll(top, C["bg"]); sc.pack(fill="both", expand=True)
+        body = tk.Frame(sc.inner, bg=C["bg"]); body.pack(fill="both", expand=True, padx=px(14), pady=px(12))
+        tk.Label(body, text=T("sc_teach_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 9), wraplength=px(760), justify="left").pack(anchor="w", pady=(0, px(10)))
+        top._imgs = []
+        items = {e["id"]: e for e in self.scan_cat().get("items") or []}
+        bpitems = (self.sync_data() or {}).get("bpitems") or []
+        bp_opts = [("", "– " + T("sc_bp_noitem") + " –")] + [(i[0], "%s · %s" % (T("sc_s_" + ({"accessory": "acc"}.get(i[2], i[2]))) if i[2] else "?", i[1])) for i in sorted(bpitems, key=lambda x: (x[2], x[1]))]
+        rows = []
+        shown = todo or [p for p in ses["cells"] if p.get("eid")]
+        if not shown:
+            tk.Label(body, text=T("sc_teach_none"), bg=C["bg"], fg=C["muted"], font=(FONT, 10)).pack(anchor="w")
+        for p in shown:
+            e0 = items.get(p.get("eid")) or {}
+            o, c = card(body, None); o.pack(fill="x", pady=(0, px(8)))
+            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x")
+            try:
+                im = tk.PhotoImage(data=p["thumb"]); top._imgs.append(im)
+                tk.Label(r, image=im, bg=C["card"]).pack(side="left", padx=(0, px(10)))
+            except tk.TclError:
+                tk.Label(r, text="▦", bg=C["card"], fg=C["muted"], font=(FONT, 20)).pack(side="left", padx=(0, px(10)))
+            info = tk.Frame(r, bg=C["card"]); info.pack(side="left", fill="x", expand=True)
+            st = {"new": "❓ " + T("sc_st_new"), "cov": "🙈 " + T("sc_st_cov"), "amb": "⚠ " + T("sc_st_amb"), "ok": "✅"}.get(p.get("st"), "")
+            tk.Label(info, text="× %s   %s" % (p.get("n") if p.get("n") is not None else "?", st), bg=C["card"], fg=C["text"], font=(FONT, 10, "bold")).pack(anchor="w")
+            if p.get("st") == "cov":                          # verdeckt (Meldung im Bild) -> nicht mit falschem Bild anlernen
+                tk.Label(info, text=T("sc_cov_hint"), bg=C["card"], fg="#fbbf24", font=(FONT, 9), wraplength=px(560), justify="left").pack(anchor="w")
+                continue
+            v = {"cat": tk.StringVar(value=e0.get("cat") or "other"), "name": tk.StringVar(value=e0.get("name") or ""), "val": tk.StringVar(value=str(e0.get("val") or "")),
+                 "kind": tk.StringVar(value=e0.get("kind") or "bp"), "slot": tk.StringVar(value=e0.get("slot") or ""), "item": tk.StringVar(value=e0.get("item") or "")}
+            ctrl = tk.Frame(info, bg=C["card"]); ctrl.pack(fill="x")
+
+            def fill(ctrl=ctrl, v=v):
+                for w_ in ctrl.winfo_children():
+                    w_.destroy()
+                f1 = Flow(ctrl, C["card"], gap=6, vgap=4); f1.pack(fill="x", pady=(px(4), 0))
+                cats = [(k, "%s %s" % (ic, T(lb))) for k, ic, lb, _vl in self.SCAN_CATS]
+                f1.add(DropDown(f1, dict(cats).get(v["cat"].get(), "?"), cats, v["cat"].get(), lambda k: (v["cat"].set(k), fill()), rows=14))
+                f1.add(tk.Label(f1, text=T("sc_name"), bg=C["card"], fg=C["muted"], font=(FONT, 8)))
+                f1.add(entry(f1, v["name"], 22))
+                f2 = Flow(ctrl, C["card"], gap=6, vgap=4); f2.pack(fill="x", pady=(px(4), 0))
+                vl = dict((k, vlb) for k, _i, _l, vlb in self.SCAN_CATS).get(v["cat"].get())
+                if vl:
+                    f2.add(tk.Label(f2, text=T(vl), bg=C["card"], fg=C["muted"], font=(FONT, 8)))
+                    f2.add(entry(f2, v["val"], 10))
+                if v["cat"].get() in ("bp", "bp_chest"):
+                    kinds = [("bp", T("sc_whole")), ("fr", T("sc_frag"))]
+                    f2.add(DropDown(f2, dict(kinds).get(v["kind"].get(), "?"), kinds, v["kind"].get(), lambda k: (v["kind"].set(k), fill())))
+                    if v["cat"].get() == "bp_chest":
+                        slots = [(k, T(lb)) for k, lb in self.SCAN_SLOTS]
+                        f2.add(DropDown(f2, dict(slots).get(v["slot"].get(), "?"), slots, v["slot"].get(), lambda k: (v["slot"].set(k), fill())))
+                    cur = dict(bp_opts).get(v["item"].get(), bp_opts[0][1])
+                    f2.add(DropDown(f2, cur[:34], bp_opts, v["item"].get(),
+                                    lambda k: (v["item"].set(k), v["name"].set(v["name"].get() or dict(bp_opts).get(k, "").split(" · ")[-1]), fill()), rows=14))
+                    if not bpitems:
+                        f2.add(tk.Label(f2, text=T("sc_bp_sync"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+            fill()
+            rows.append((p, v))
+        top._rows = rows
+        bar = tk.Frame(top, bg=C["bg"]); bar.pack(fill="x", padx=px(14), pady=px(10))
+
+        def save():
+            cat_ = self.scan_cat(); L = cat_.setdefault("items", [])
+            n_ok = 0
+            for p, v in rows:
+                if p.get("st") == "cov" or (not v["name"].get().strip() and v["cat"].get() not in ("ignore",)):
+                    continue
+                try:
+                    val = float(str(v["val"].get()).replace(",", ".")) if v["val"].get().strip() else 0
+                except ValueError:
+                    val = 0
+                e = next((x for x in L if x["id"] == p.get("eid")), None) if p.get("st") in ("amb", "ok") else None
+                if e is None:
+                    # gleich aussehende Eintraege bekommen eine Reihenfolge (wie im Lager)
+                    same = [x for x in L if min((scan_dist(p["sig"], s) for s in x.get("sigs") or []), default=999) < 3]
+                    e = {"id": "s%d" % int(time.time() * 1000 + len(L)), "sigs": [p["sig"]], "ord": len(same)}
+                    L.append(e)
+                elif all(scan_dist(p["sig"], s) > 2 for s in e.get("sigs") or []):
+                    e.setdefault("sigs", []).append(p["sig"]); e["sigs"] = e["sigs"][-4:]
+                e.update({"cat": v["cat"].get(), "name": v["name"].get().strip(), "val": val, "kind": v["kind"].get(), "slot": v["slot"].get(), "item": v["item"].get()})
+                p["eid"], p["st"] = e["id"], "ok"
+                n_ok += 1
+            self.scan_cat_save()
+            self.flash("🧠 " + T("sc_learned", n=n_ok))
+            top.destroy(); self.render()
+        Btn(bar, "💾 " + T("sc_save_learn"), save, "gold").pack(side="left")
+        Btn(bar, "✕ " + T("sc_close"), top.destroy, "ghost").pack(side="left", padx=px(8))
+
+    # ----- Bereiche fuer Text-Ansichten anlernen (Gems, AP, Ressourcen, VIP) -----
+    def scan_teach_regions(self, view, im):
+        T = self.t
+        if im is None:
+            im, err = scan_capture()
+            if im is None:
+                self.flash("⚠ " + T(err)); return
+        top = tk.Toplevel(self.root); top.title("✏ " + T("sc_regions")); top.configure(bg=C["bg"])
+        W, H = im.size
+        k = min(px(900) / W, px(560) / H, 1.0)
+        sw, sh = int(W * k), int(H * k)
+        from PIL import Image
+        buf = _io.BytesIO(); im.resize((sw, sh), Image.BILINEAR).save(buf, "PNG")
+        import base64
+        ph = tk.PhotoImage(data=base64.b64encode(buf.getvalue()).decode("ascii")); top._ph = ph
+        im = None                                             # Bild nur fuer dieses Fenster im Speicher
+        left = tk.Frame(top, bg=C["bg"]); left.pack(side="left", fill="y", padx=px(10), pady=px(10))
+        cv = tk.Canvas(top, width=sw, height=sh, bg="#000", highlightthickness=0, cursor="crosshair"); cv.pack(side="left", padx=px(10), pady=px(10))
+        cv.create_image(0, 0, image=ph, anchor="nw")
+        regs = self.cfg.setdefault("scan_regions", {})
+        state = {"view": view or "gems", "field": None, "rect": None, "x0": 0, "y0": 0}
+
+        def fields():
+            return next((f for vk, _i, f in self.SCAN_VIEWS if vk == state["view"]), [])
+
+        def draw():
+            cv.delete("r")
+            for fk, lab, _t in fields():
+                r = (regs.get(state["view"]) or {}).get(fk)
+                if r:
+                    col = C["gold"] if fk == state["field"] else C["good"]
+                    cv.create_rectangle(r[0] * sw, r[1] * sh, r[2] * sw, r[3] * sh, outline=col, width=2, tags="r")
+                    cv.create_text(r[0] * sw + 3, r[1] * sh - 2, text=T(lab), anchor="sw", fill=col, font=(FONT, 8, "bold"), tags="r")
+            for w_ in left.winfo_children():
+                w_.destroy()
+            tk.Label(left, text=T("sc_reg_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 8), wraplength=px(220), justify="left").pack(anchor="w", pady=(0, px(8)))
+            vr = Flow(left, C["bg"], gap=4, vgap=4); vr.pack(fill="x", pady=(0, px(8)))
+            for vk, ic, _f in self.SCAN_VIEWS:
+                vr.add(Chip(vr, ic + " " + T("sc_v_" + vk), state["view"] == vk, lambda vk=vk: (state.update(view=vk, field=None), draw())))
+            for fk, lab, _t in fields():
+                have = bool((regs.get(state["view"]) or {}).get(fk))
+                Chip(left, ("✅ " if have else "▫ ") + T(lab), state["field"] == fk, lambda fk=fk: (state.update(field=fk), draw())).pack(anchor="w", pady=px(2))
+            Btn(left, "💾 " + T("sc_reg_done"), lambda: (save_cfg(self.cfg), top.destroy(), self.flash("✏ " + T("sc_reg_saved"))), "gold", small=True).pack(anchor="w", pady=(px(12), 0))
+
+        def down(e):
+            if not state["field"]:
+                self.flash(T("sc_reg_pick")); return
+            state.update(x0=e.x, y0=e.y)
+            state["rect"] = cv.create_rectangle(e.x, e.y, e.x, e.y, outline=C["gold"], width=2)
+
+        def move(e):
+            if state["rect"]:
+                cv.coords(state["rect"], state["x0"], state["y0"], e.x, e.y)
+
+        def up(e):
+            if not state["rect"]:
+                return
+            x0, x1 = sorted((state["x0"], e.x)); y0, y1 = sorted((state["y0"], e.y))
+            cv.delete(state["rect"]); state["rect"] = None
+            if x1 - x0 < 6 or y1 - y0 < 4:
+                return
+            regs.setdefault(state["view"], {})[state["field"]] = [round(x0 / sw, 4), round(y0 / sh, 4), round(x1 / sw, 4), round(y1 / sh, 4)]
+            fl = [f[0] for f in fields()]
+            i = fl.index(state["field"]) if state["field"] in fl else -1
+            state["field"] = fl[i + 1] if 0 <= i < len(fl) - 1 else None    # gleich zum naechsten Feld
+            draw()
+        cv.bind("<ButtonPress-1>", down); cv.bind("<B1-Motion>", move); cv.bind("<ButtonRelease-1>", up)
+        state["field"] = fields()[0][0] if fields() else None
+        draw()
+
+    # ----- Pilot-Modus (Startseite) -----
+    def pilot_set(self, on=None, gid=None):
+        if gid is not None:
+            self.cfg["pilot_gid"] = str(gid)
+        if on is not None:
+            self.cfg["pilot_on"] = bool(on) and bool(self.cfg.get("pilot_gid"))
+        save_cfg(self.cfg); self._sig = None; self._web_due = 0
+        try:
+            self.overlay._drawn = None
+        except Exception:
+            pass
+        self._side_acc_key = None; self.side_acc_draw()
+        self.render()
+
+    def pilot_name(self):
+        if self.cfg.get("pilot_on") and self.cfg.get("pilot_gid"):
+            return self.acc_name(str(self.cfg["pilot_gid"]))
+        return None
+
+    def pilot_bar(self, parent, bg):
+        T = self.t
+        bar = tk.Frame(parent, bg=bg)
+        v = tk.BooleanVar(value=bool(self.cfg.get("pilot_on")))
+        Toggle(bar, "🎮 " + T("pilot_mode"), v, lambda: self.pilot_set(on=v.get())).pack(side="left")
+        mg = self.main_gid()
+        items = [(vv, t) for vv, t in self.acc_items() if str(vv).isdigit() and str(vv) != str(mg)]
+        cur = str(self.cfg.get("pilot_gid") or "")
+        lab = next((t for vv, t in items if str(vv) == cur), T("pilot_pick"))
+        DropDown(bar, lab[:28], items or [("", T("pilot_none"))], cur, lambda g: self.pilot_set(gid=g, on=True) if g else None).pack(side="left", padx=px(8))
+        if self.pilot_name():
+            tk.Label(bar, text="%s → %s" % (T("pilot_piloting"), self.pilot_name()), bg=bg, fg="#c4b5fd", font=(FONT, 10, "bold")).pack(side="left", padx=px(6))
+        return bar
 
     # ---------- v1.8.6: AoO-Replays ----------
     def aoo_when(self, m):
