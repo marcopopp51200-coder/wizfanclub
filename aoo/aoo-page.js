@@ -29,19 +29,19 @@
     }
     const t = T();
     const btn = (k, l) => `<button type="button" data-aoo-sub="${k}" aria-pressed="${sub === k}" class="seg-btn rounded-lg px-3 sm:px-4 py-2 text-sm font-semibold transition whitespace-nowrap">${l}</button>`;
-    const W = WX(), R5 = WX5(), area = sub === 'matches' ? wCat : sub === 'admin' ? 'admin' : sub === 'lead' ? 'lead' : PLAN_SUBS.includes(sub) ? 'plan' : 'stats', adm = accInfo().admin;
+    const W = WX(), R5 = WX5(), area = sub === 'matches' ? wCat : sub === 'admin' ? 'admin' : PLAN_SUBS.includes(sub) ? 'plan' : 'stats', adm = accInfo().admin;
     const acard = (k, ic, ti, de) => `<button type="button" data-aoo-area="${k}" aria-pressed="${area === k}" class="text-left rounded-2xl px-4 py-3 border transition ${area === k ? 'border-gold-300 shadow-lg shadow-gold-500/20' : 'bg-ink-950/60 border-ink-700 hover:border-gold-500/60'}" ${area === k ? 'style="background:linear-gradient(135deg,#f5c542,#c8941c)"' : ''}>
         <div class="flex items-center gap-3"><span class="text-3xl">${ic}</span><div class="min-w-0"><div class="font-display text-xl ${area === k ? 'text-ink-950' : 'text-gold-200'}">${ti}</div><div class="text-[11px] ${area === k ? 'text-ink-900' : 'text-slate-400'}">${de}</div></div></div></button>`;
-    const body = sub === 'gather' ? gatherHtml() : sub === 'lead' ? (isLead ? leadHtml() : '') : sub === 'admin' ? (adm ? adminHtml() : '') : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
+    const body = sub === 'admin' ? (adm ? adminHtml() : '') : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
-        <div class="flex flex-wrap items-center gap-2">${adm ? `<button type="button" data-aoo-area="admin" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${sub === 'admin' ? 'border-gold-400 bg-gold-500/20 text-gold-200' : 'border-ink-600 text-slate-400 hover:text-gold-200'}">🛡️ Admin</button>` : ''}<button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button></div>
+        <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
       </div>
-      <div class="mt-3 grid grid-cols-2 ${isLead ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${isLead ? acard('lead', '👑', 'Leadership', R5.aLeadD) : ''}</div>
-      ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}${btn('gather', WXG().tab)}</div>` : ''}
+      <div class="mt-3 grid grid-cols-2 ${adm ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
+      ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}</div>` : ''}
       ${area === 'stats' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('profile', t.tProfile)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
-      ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>` : ''}
+      ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>${testPanel()}` : mApp ? appBox() : ''}
       <div class="space-y-4 mt-3" ${sub !== 'matches' || !selM ? `data-aoo-body="o:${sub}"` : ''}>${body}</div>`;
     paintSave();
     try { enhance(); } catch (e) { console.warn('AoO enhance', e); }
@@ -60,7 +60,6 @@
     const endDrag = () => { if (!otpDrag) return; const d = otpDrag; otpDrag = null; if (!d.pos || !st) return; const [b, i] = d.key.split(':'); const s1 = (st.otp[b] || [])[+i]; if (!s1) return; s1.x = Math.round(d.pos[0]); s1.y = Math.round(d.pos[1]); changed(); };
     el.addEventListener('pointerup', endDrag); el.addEventListener('pointercancel', endDrag);
     el.addEventListener('click', (e) => {
-      if (sub === 'gather' && !e.target.closest('[data-aoo-sub],[data-aoo-area]') && gatherClick(e)) return;
       const s = e.target.closest('[data-aoo-sub]');
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (PLAN_SUBS.includes(sub)) LS.set('aoo_plansub', sub); else if (STAT_SUBS.includes(sub)) LS.set('aoo_statssub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
       if (e.target.closest('[data-aoo-import]')) { const wr = String(KD) !== '1079' ? (EN() ? `\n\n⚠️ These old files belong to kingdom 1079 – are you sure you want them in ${KD}?` : `\n\n⚠️ Die alten Dateien gehören zu Kingdom 1079 – wirklich in ${KD} übernehmen?`) : ''; if (confirm((EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`) + wr)) importOldFiles(); return; }
@@ -118,9 +117,10 @@
       const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { if (!confirm(WX3().delSt)) return; delStatic(sdel.dataset.aooSdel); return; }
       const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
       const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
+      if (e.target.closest('[data-aoo-appx]')) { mApp = false; if (!(mUp && mUp.st)) mUp = null; render(); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
-      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else if (k === 'lead') { sub = 'lead'; if (!st && !stLoading) loadState(false); } else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
+      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
         LS.set('aoo_sub', sub); render(); return; }
       const pd = e.target.closest('[data-aoo-pend]'); if (pd) { const [i, c] = pd.dataset.aooPend.split('|'); const P = mPend[+i]; if (!P) return; if (c === 'x') { mPend.splice(+i, 1); render(); return; }
         (async () => { const id = await saveMatch(P.M, c); if (id) { mPend = mPend.filter((q) => q !== P); mUp = { ok: P.M.al.map((a) => a.tag).join(' vs ') + ' ' + WX5().saved + ' · ' + (c === 'kark' ? WX5().inK : WX5().inO) }; wCat = c; LS.set('aoo_cat', c); if (!mPend.length) { sub = 'matches'; selM = id; LS.set('aoo_sub', sub); } mList = null; loadMatches(); } else render(); })(); return; }
@@ -139,14 +139,6 @@
       if (wBallEdit && wStart && isLead && st && e.target.closest('[data-aoo-wsvg] svg')) { const sv = e.target.closest('svg'); const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = sv.getScreenCTM(); if (m) { const q = pt.matrixTransform(m.inverse()); const g = i2g([q.x, q.y]); st.ball = st.ball || {}; st.ball[selM] = ballsOf().concat([{ x: Math.round(g[0]), y: Math.round(g[1]), t: mAl || '' }]); changed(); render(); } return; }
       const bdel = e.target.closest('[data-aoo-wballdel]'); if (bdel && isLead && st) { const B = ballsOf().slice(); B.splice(+bdel.dataset.aooWballdel, 1); st.ball = st.ball || {}; st.ball[selM] = B; changed(); render(); return; }
       const aki = e.target.closest('[data-aoo-warki]'); if (aki) { wArkI = +aki.dataset.aooWarki; render(); return; }
-      if (e.target.closest('[data-aoo-prss]')) { pRss = !pRss; render(); return; }
-      if (e.target.closest('[data-aoo-proutes]')) { pRoutes = !pRoutes; render(); return; }
-      if (e.target.closest('[data-aoo-wrally]')) { wRally = !wRally; render(); return; }
-      if (e.target.closest('[data-aoo-weff]')) { wEff = !wEff; render(); return; }
-      if (e.target.closest('[data-aoo-werr]')) { wErr = !wErr; render(); return; }
-      const gs_ = e.target.closest('[data-aoo-wgsel]'); if (gs_) { wGsel = wGsel === gs_.dataset.aooWgsel ? '' : gs_.dataset.aooWgsel; render(); return; }
-      const ij = e.target.closest('[data-aoo-ijump]'); if (ij) { const [m, n] = ij.dataset.aooIjump.split('|'); const s0 = (+m || 0) * 60; stopPb(); mTab = 'march'; wStart = false; wT = [s0, s0 + 300]; if (n) { wPl = n; wPairs = null; wAll = false; wRngPl = false; wPbOnly = false; } else { wPl = ''; wAll = true; } pbT = s0; render(); try { rootEl.querySelector('[data-aoo-wsvg]').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (er) { /* egal */ } return; }
-      if (e.target.closest('[data-aoo-wgath]')) { wGath = !wGath; render(); return; }
       if (e.target.closest('[data-aoo-warkl]')) { wArkL = !wArkL; render(); return; }
       const aks = e.target.closest('[data-aoo-warksel]'); if (aks) { wArkSel = +aks.dataset.aooWarksel; render(); return; }
       if (e.target.closest('[data-aoo-wafk]')) { wAfk = !wAfk; if (wAfk) wAfkS = DEF().afkS || 20; render(); return; }
@@ -212,15 +204,7 @@
       const al = e.target.closest('[data-aoo-ally]'); if (al) { const [id, a] = al.dataset.aooAlly.split(':'); filt[id] = Object.assign({ q: '' }, filt[id], { ally: Number(a) }); render(); }
     });
     el.addEventListener('toggle', (e) => { const d = e.target; if (d && d.dataset && d.dataset.aooOk) { PREF.open[d.dataset.aooOk] = d.open; savePref(); } }, true);
-    // Übereinanderliegende Punkte: mehrmals auf dieselbe Stelle tippen = der nächste darunter kommt dran
-    let cyc = { x: 0, y: 0, t: 0, n: 0 };
-    const STK = '[data-aoo-wdot],[data-aoo-wtph],[data-aoo-wlife],[data-aoo-grss],[data-aoo-mbld]';
-    el.addEventListener('click', (e) => { if (!e.isTrusted || !e.target.closest || !e.target.closest(STK)) return;
-      const L = []; document.elementsFromPoint(e.clientX, e.clientY).forEach((n) => { const k = n.closest && n.closest(STK); if (k && !L.includes(k)) L.push(k); });
-      const same = Math.hypot(e.clientX - cyc.x, e.clientY - cyc.y) < 8 && Date.now() - cyc.t < 5000; cyc = { x: e.clientX, y: e.clientY, t: Date.now(), n: same ? cyc.n + 1 : 0 };
-      if (L.length < 2 || !cyc.n) return; const tgt = L[cyc.n % L.length]; e.stopImmediatePropagation(); e.preventDefault();
-      tgt.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY })); }, true);
-    el.addEventListener('pointermove', (e) => { if (!e.target.closest) return; const sv = e.target.closest('[data-aoo-sc]'); if (sv) scHover(sv, e.clientX); const sp = e.target.closest('[data-aoo-sp]'); if (sp) spHover(sp, e.clientX); const mc_ = e.target.closest('[data-aoo-mcs]'); if (mc_) mcHover(mc_, e.clientX); });
+    el.addEventListener('pointermove', (e) => { if (!e.target.closest) return; const sv = e.target.closest('[data-aoo-sc]'); if (sv) scHover(sv, e.clientX); const sp = e.target.closest('[data-aoo-sp]'); if (sp) spHover(sp, e.clientX); });
     el.addEventListener('submit', (e) => {
       if (e.target.matches('[data-aoo-warkcf]')) { e.preventDefault(); if (!isLead || !st) return; const M = mList && mList.find((m) => m.id === selM); if (!M || wArkI < 0) return; const v = e.target.querySelector('[name="mc"]').value.trim();
         let sec = null; if (v) { sec = clkToSec(M, v); if (sec == null) { alert(EN() ? 'Time like 21:30:05' : 'Uhrzeit wie 21:30:05'); return; } }
@@ -413,6 +397,7 @@
 
     let last = null; try { last = localStorage.getItem('rok_view'); } catch (e) {}
     if (R.view === 'aoo' || last === 'aoo') { R.view = 'aoo'; R.applyView && R.applyView(); }
+    if (/[?&]aoo_app=/.test(location.search)) { R.view = 'aoo'; R.applyView && R.applyView(); setTimeout(appBridge, 500); }   // v1.8.6: Replay aus der App
   }
   async function loadStateQuiet() {
     const sb = db(); if (!sb || noTable) return;
