@@ -10,7 +10,7 @@ Wiz fan Club App (Testversion 0.19)
 Liest nur Dateien im Ordner <Spiel>\\save\\mailcache. Veraendert nichts am Spiel, liest keinen Netzwerkverkehr.
 Braucht nur Python 3 (tkinter ist dabei). Start ohne Konsolenfenster: pythonw rok_app.py
 """
-import glob, json, os, re, struct, sys, threading, time, traceback
+import glob, json, os, re, struct, sys, threading, time, traceback, zlib
 import copy, shutil
 import urllib.request, urllib.error, urllib.parse
 from datetime import datetime, date, timedelta
@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.5"
+APP_VERSION = "1.8.6"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -3216,6 +3216,8 @@ TXT["de"].update({"grp_plan": "Planer", "gks_kp": "KP", "gks_acc": "Acclaim", "g
 TXT["en"].update({"grp_plan": "Planner", "gks_kp": "KP", "gks_acc": "Acclaim", "gks_barb": "Barbs", "gks_gems": "Gems", "gks_fort": "Forts", "cal_cd": "Countdown", "cal_cd_stop": "Countdown off", "cal_cd_on": "Countdown runs in the timer window", "cal_cd_off": "Countdown removed", "aoo_all": "All", "aoo_kvk": "Without Ark of Osiris", "aoo_only": "🏛 Ark of Osiris ({n} matches)", "aoo_title": "Ark of Osiris – matches", "aoo_none": "No Ark of Osiris battles found. Older mails only get the tag after “Re-read all mails” (Settings).", "aoo_reports": "reports", "aoo_count": "Count Ark of Osiris battles in overlay values", "sw_gear": "Gear", "sw_notes": "Notes", "ovc_gear": "🛡 Gear", "ovc_notes": "📝 Notes", "gw_title": "Gear window", "gw_info": "Your gear sets from the website as a diamond like in game: helmet on top, chest, weapon left / gloves right, legs, accessories, boots at the bottom. I–V at the bottom = tier, red dot = crit, otherwise refine in %. Below: blueprints per piece.", "gw_on": "Show gear window", "gw_src": "Which sets", "gw_auto": "Group with main", "gw_pick": "Pick myself", "gw_max": "At most", "gw_bp": "Blueprints below each set", "gw_compact": "Compact (small pictures, no blueprints)", "gw_legend": "Right-click the window: switch group, reload, hide. Hotkey: Hotkeys → Gear window. Create groups on the website under Gear → Sets.", "gear_win_none": "No gear sets – add them on the website under Gear and press “Sync”.", "nw_title": "Notes window", "nw_info": "Show each note separately: off, in the main overlay (Display) or in its own notes window. The window appears as soon as a note is set to “Window”.", "nw_on": "Show notes window", "nw_max": "Items per note", "ns_lbl": "Show:", "ns_off": "Off", "ns_ov": "Overlay", "ns_win": "Window", "note_all_done": "all done", "notes_win_none": "No note set to “Window”", "hk_gear_l": "Gear window on/off", "hk_notes_l": "Notes window on/off"})
 TXT["de"].update({"note_info": "Listen zum Abhaken – z. B. „Gear“: 1. Schuhe, 2. Hose. „Zeigen“: Aus, im Haupt-Overlay oder im eigenen Notizen-Fenster (Overlay → Notizen)."})
 TXT["en"].update({"note_info": "Checklists – e.g. “Gear”: 1. boots, 2. legs. “Show”: off, in the main overlay or in its own notes window (Overlay → Notes)."})
+TXT["de"].update({"tab_aoo": "AoO-Replays", "sub_aoo": "Angeschaute Ark-of-Osiris-Replays aus save\\abrecords – Liste, Vollständigkeit, Hochladen per Knopf.", "aoo_rescan": "Neu einlesen", "aoo_reading": "Lese Replays …", "aoo_up_new": "Alle neuen hochladen ({n})", "aoo_folder": "Ordner öffnen", "aoo_info": "Schau dir im Spiel ein Ark-of-Osiris-Replay an – die App merkt das von selbst und zeigt hier, wer gegen wen gespielt hat und ob alle Minuten da sind (jedes Stück = 30 Sekunden). Hochgeladen wird nur, wenn du den Knopf drückst: Dann öffnet sich die Website, holt die Dateien direkt von der App und liest sie dort aus. Danach dort nur noch speichern.", "aoo_nodir": "Kein abrecords-Ordner gefunden. Er liegt neben mailcache: <Spiel>\\save\\abrecords. Spielordner unter Settings → Allgemein prüfen.", "aoo_none": "Noch keine Replays. Im Spiel: Ark of Osiris → Replay anschauen – dann erscheint es hier.", "aoo_login": "Zum Hochladen muss die App mit der Website verbunden sein (Startseite → Verbinden).", "aoo_live": "wird gerade angeschaut", "aoo_on_site": "auf der Website", "aoo_not_site": "noch nicht hochgeladen", "aoo_nohead": "Kopf-Datei fehlt", "aoo_full": "komplett – alle {t} Minuten da", "aoo_part": "unvollständig – {m} von {t} Minuten", "aoo_missing": "Fehlt (Min.):", "aoo_up": "Hochladen", "aoo_up_again": "Nochmal hochladen", "aoo_files": "Dateien", "aoo_part_hint": "Tipp: Replay ganz durchlaufen lassen, dann ist alles da.", "aoo_opts": "Einstellungen", "aoo_opt_live": "Beim Anschauen Fortschritt im Overlay zeigen", "aoo_opt_note": "Pop-up, wenn ein neues Replay auftaucht", "aoo_opt_on": "Replays überwachen", "aoo_bridge_info": "So kommt es auf die Website: Die App gibt die Dateien nur an deinen eigenen Browser weiter (127.0.0.1, mit Einmal-Schlüssel) – nichts läuft über fremde Server. Fragt der Browser nach „Zugriff auf Geräte im lokalen Netzwerk“, bitte erlauben.", "aoo_bridge_err": "Weitergabe an den Browser konnte nicht starten – siehe app_log.txt", "aoo_opened": "Website geöffnet – dort einlesen lassen und speichern", "aoo_new": "Neues AoO-Replay", "aoo_min": "Min.", "aoo_gaps": "Lücken", "aoo_loading": "lädt …"})
+TXT["en"].update({"tab_aoo": "AoO replays", "sub_aoo": "Watched Ark of Osiris replays from save\\abrecords – list, completeness, upload with one click.", "aoo_rescan": "Read again", "aoo_reading": "Reading replays …", "aoo_up_new": "Upload all new ({n})", "aoo_folder": "Open folder", "aoo_info": "Watch an Ark of Osiris replay in game – the app notices it by itself and shows who played whom and whether all minutes are there (each piece = 30 seconds). Nothing is uploaded until you press the button: then the website opens, takes the files straight from the app and reads them there. Then just save it there.", "aoo_nodir": "No abrecords folder found. It sits next to mailcache: <game>\\save\\abrecords. Check the game folders under Settings → General.", "aoo_none": "No replays yet. In game: Ark of Osiris → watch a replay – then it shows up here.", "aoo_login": "To upload, the app has to be connected to the website (start page → Connect).", "aoo_live": "being watched right now", "aoo_on_site": "on the website", "aoo_not_site": "not uploaded yet", "aoo_nohead": "header file missing", "aoo_full": "complete – all {t} minutes there", "aoo_part": "incomplete – {m} of {t} minutes", "aoo_missing": "Missing (min):", "aoo_up": "Upload", "aoo_up_again": "Upload again", "aoo_files": "files", "aoo_part_hint": "Tip: let the replay run to the end, then everything is there.", "aoo_opts": "Settings", "aoo_opt_live": "Show progress in the overlay while watching", "aoo_opt_note": "Pop-up when a new replay appears", "aoo_opt_on": "Watch for replays", "aoo_bridge_info": "How it gets to the website: the app hands the files only to your own browser (127.0.0.1, with a one-time key) – nothing goes through other servers. If the browser asks for “access to devices on your local network”, please allow it.", "aoo_bridge_err": "Could not start the hand-over to the browser – see app_log.txt", "aoo_opened": "Website opened – let it read the replay there and save", "aoo_new": "New AoO replay", "aoo_min": "min", "aoo_gaps": "gaps", "aoo_loading": "loading …"})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -5769,7 +5771,7 @@ def restart_hotkeys(app):
 
 
 # ---------------------------------------------------------------- Hauptfenster
-PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("ov", "🪟", "tab_ov", "sub_ov"),
+PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("aoo", "🏛", "tab_aoo", "sub_aoo"), ("ov", "🪟", "tab_ov", "sub_ov"),
          ("pve", "👹", "tab_pve", "sub_pve"), ("mk", "🔔", "tab_al", "sub_al"), ("tm", "⏱", "tab_tm", "sub_tm"), ("notes", "📝", "tab_notes", "sub_notes"),
          ("cal", "📅", "tab_cal", "sub_cal"), ("gear", "🛡", "tab_gear", "sub_gear"), ("lead", "📢", "tab_lead", "sub_lead"),
          ("set", "⚙", "tab_set_gen", "sub_set"), ("hk", "⌨", "tab_hk", "sub_hk"), ("snd", "🔊", "tab_snd", "sub_snd"),
@@ -5779,6 +5781,360 @@ PLAN_GROUP = ("tm", "notes", "cal", "gear")  # v1.8.5: aufklappbare Gruppe „Pl
 NAV_GROUPS = [("_plangrp", "📋", "grp_plan", PLAN_GROUP, "mk"), ("_setgrp", "⚙", "tab_set", SET_GROUP, "lead")]   # (Kopf, Icon, Text, Seiten, steht nach)
 IN_GROUP = {k: g[0] for g in NAV_GROUPS for k in g[3]}
 NAV_HIDDEN = {"conn"}             # Verbinden erreicht man ueber die Startseite
+
+
+# ---------- v1.8.6: Ark-of-Osiris-Replays (save\abrecords) ----------
+# Das Spiel legt beim Anschauen eines AoO-Replays je Match einen Ordner an (Name = Match-ID).
+# Teil 0 = Kopf (Allianzen, Start, Ende), jeder weitere Teil = 30 Sekunden (Datei <x>_<id>_<teil>_d, zlib).
+# Die App liest nur Kopf + Punkte (schnell, lokal). Hochladen macht die Website mit ihrem eigenen Leser:
+# die App gibt die Dateien ueber eine kleine Bruecke nur an 127.0.0.1 an den Browser weiter.
+AOO_PART_S = 30
+AOO_FILE_RE = re.compile(r"^\d+_(\d+)_(\d+)_d$")
+AOO_SCORE_PFX = b"\x08\xe6\x36"                     # Nachricht 7014 (Punktestand je Allianz)
+
+
+def _aoo_vi(b, o):
+    r = s = 0
+    while True:
+        if o >= len(b):
+            raise ValueError("vi")
+        x = b[o]; o += 1
+        r |= (x & 0x7F) << s; s += 7
+        if x < 128:
+            return r, o
+
+
+def _aoo_pb(b):
+    o, out, n = 0, [], len(b)
+    while o < n:
+        k, o = _aoo_vi(b, o)
+        fn, wt = k >> 3, k & 7
+        if wt == 0:
+            v, o = _aoo_vi(b, o)
+        elif wt == 1:
+            v = b[o:o + 8]; o += 8
+        elif wt == 5:
+            v = b[o:o + 4]; o += 4
+        elif wt == 2:
+            ln, o = _aoo_vi(b, o); v = b[o:o + ln]; o += ln
+        else:
+            raise ValueError("wt")
+        if o > n or fn == 0:
+            raise ValueError("pb")
+        out.append((fn, wt, v))
+    return out
+
+
+def _aoo_frames(d):
+    o, n = 0, len(d)
+    while o + 10 <= n:
+        ln = struct.unpack_from(">H", d, o)[0]
+        if ln < 8:
+            break
+        ts = struct.unpack_from(">Q", d, o + 2)[0]
+        yield ts, d[o + 10:o + 2 + ln]
+        o += ln + 2
+
+
+def _aoo_inflate(raw):
+    try:
+        return zlib.decompress(raw)
+    except Exception:
+        return raw
+
+
+def _aoo_fields(b):
+    """Protobuf -> {feld: [werte]} (eine Ebene)."""
+    out = {}
+    for fn, wt, v in _aoo_pb(b):
+        out.setdefault(fn, []).append(v)
+    return out
+
+
+def _aoo_str(v):
+    try:
+        return bytes(v).decode("utf-8")
+    except Exception:
+        return ""
+
+
+def aoo_read_head(path):
+    """Teil 0: Match-ID, Start, Ende, beide Allianzen (Tag, Name, Kingdom)."""
+    d = _aoo_inflate(open(path, "rb").read())
+    for ts, b in _aoo_frames(d):
+        if not b.startswith(b"\x08\xbe\x18"):        # Nachricht 3134 = Match-Info
+            continue
+        try:
+            m = _aoo_fields(b)
+            body = _aoo_fields(m[2][0])
+            info = _aoo_fields(body[5][0])
+            al = []
+            for a in info.get(1, []):
+                f = _aoo_fields(a)
+                al.append({"id": f.get(2, [0])[0], "tag": _aoo_str(f.get(3, [b""])[0]), "name": _aoo_str(f.get(4, [b""])[0]),
+                           "kd": f.get(7, [0])[0]})
+            return {"t0": int(info.get(5, [0])[0] or ts), "t1": int(info.get(6, [0])[0] or 0), "mid": info.get(14, [0])[0], "al": al}
+        except Exception as ex:
+            log("aoo head %s: %s" % (os.path.basename(path), ex))
+            return None
+    return None
+
+
+def aoo_read_part(path):
+    """Ein 30-s-Teil: Zeitspanne + letzte Punktestaende je Allianz (Felder 5/6/7 = Ark, Besatzung, Versorgung)."""
+    d = _aoo_inflate(open(path, "rb").read())
+    sc, t0, t1 = {}, None, None
+    for ts, b in _aoo_frames(d):
+        if t0 is None:
+            t0 = ts
+        t1 = ts
+        if not b.startswith(AOO_SCORE_PFX):
+            continue
+        try:
+            p = _aoo_pb(b)
+            if len(p) < 2 or p[1][1] != 2:
+                continue
+            e = {fn: v for fn, _w, v in _aoo_pb(p[1][2])}
+            c = sc.setdefault(str(e.get(1)), {})
+            for k in (5, 6, 7):
+                if isinstance(e.get(k), int):
+                    c[str(k)] = e[k]
+        except Exception:
+            pass
+    return {"a": t0, "b": t1, "sc": sc}
+
+
+class AooRec:
+    """Findet AoO-Replays in <Spiel>\\save\\abrecords, liest sie nebenbei und merkt sich das Ergebnis (aoo_cache.json)."""
+
+    def __init__(self, app):
+        self.app, self.lock = app, threading.Lock()
+        self.file = os.path.join(DATA, "aoo_cache.json")
+        try:
+            self.cache = json.load(open(self.file, encoding="utf-8"))
+        except Exception:
+            self.cache = {}
+        self.matches, self.ver, self.busy, self.err = [], 0, False, ""
+        self.have, self.have_t, self._dirty = {}, 0, False
+        self._seen_ids = set(self.cache.get("_seen") or [])
+
+    def dirs(self):
+        out = []
+        for g in self.app.cfg.get("game_folders") or []:
+            p = os.path.join(g, "save", "abrecords")
+            if os.path.isdir(p) and p not in out:
+                out.append(p)
+        for p in self.app.cfg.get("aoo_dirs") or []:
+            if os.path.isdir(p) and p not in out:
+                out.append(p)
+        return out
+
+    def _cached(self, path, st, fn):
+        key = "%s|%d|%d" % (path, st.st_size, int(st.st_mtime))
+        c = self.cache.get(key)
+        if c is None:
+            c = fn(path)
+            self.cache[key] = c if c is not None else {}
+            self._dirty = True
+        return c
+
+    def scan(self):
+        """Alle Match-Ordner lesen (nur neue/geaenderte Dateien werden entschluesselt)."""
+        res, now = [], time.time()
+        for root in self.dirs():
+            try:
+                subs = [e for e in os.scandir(root) if e.is_dir() and e.name.isdigit()]
+            except OSError:
+                continue
+            for sd in subs:
+                parts = {}
+                try:
+                    for f in os.scandir(sd.path):
+                        m = AOO_FILE_RE.match(f.name)
+                        if m and f.is_file():
+                            parts[int(m.group(2))] = (f.path, f.stat())
+                except OSError:
+                    continue
+                if not parts:
+                    continue
+                info = {"id": sd.name, "dir": sd.path, "parts": sorted(parts), "bytes": sum(s.st_size for _p, s in parts.values()),
+                        "mt": max(s.st_mtime for _p, s in parts.values()), "al": [], "t0": 0, "t1": 0}
+                if 0 in parts:
+                    h = self._cached(parts[0][0], parts[0][1], aoo_read_head) or {}
+                    info.update({k: h.get(k) for k in ("al", "t0", "t1") if h.get(k)})
+                sc = {}
+                for n in sorted(parts):
+                    if n == 0:
+                        continue
+                    pr = self._cached(parts[n][0], parts[n][1], aoo_read_part) or {}
+                    for a, c in (pr.get("sc") or {}).items():
+                        sc.setdefault(a, {}).update(c)
+                    if not info["t0"] and pr.get("a"):
+                        info["t0"] = pr["a"] - (n - 1) * AOO_PART_S * 1000
+                info["score"] = {a: sum(c.values()) for a, c in sc.items()}
+                exp = int(round((info["t1"] - info["t0"]) / (AOO_PART_S * 1000.0))) if info["t1"] and info["t0"] else 120
+                exp = max(1, exp or 120)
+                have = set(n for n in parts if n > 0)
+                miss, run = [], None
+                for n in range(1, exp + 1):
+                    if n in have:
+                        run = None
+                    elif run is None:
+                        run = [n, n]; miss.append(run)
+                    else:
+                        run[1] = n
+                info["exp"], info["miss"] = exp, [((a - 1) * AOO_PART_S, b * AOO_PART_S) for a, b in miss]
+                info["mins"] = len([n for n in have if n <= exp]) * AOO_PART_S / 60.0
+                info["done"] = not miss and 0 in parts
+                info["live"] = now - info["mt"] < 90
+                res.append(info)
+        res.sort(key=lambda x: -(x.get("t0") or x["mt"] * 1000))
+        sig = json.dumps([(m["id"], m["parts"], m["score"], m["live"]) for m in res], sort_keys=True)
+        new = [m for m in res if m["id"] not in self._seen_ids]
+        with self.lock:
+            changed = sig != getattr(self, "_sig", None)
+            self.matches, self._sig = res, sig
+            if changed:
+                self.ver += 1
+        if self._dirty:
+            try:
+                live_paths = {os.path.join(m["dir"]) for m in res}
+                self.cache = {k: v for k, v in self.cache.items() if k == "_seen" or os.path.dirname(k.split("|")[0]) in live_paths}
+                self.cache["_seen"] = sorted(self._seen_ids | {m["id"] for m in res})
+                tmp = self.file + ".tmp"
+                json.dump(self.cache, open(tmp, "w", encoding="utf-8"))
+                os.replace(tmp, self.file)
+            except Exception as ex:
+                log("aoo cache: %s" % ex)
+            self._dirty = False
+        if new and self._seen_ids is not None and getattr(self, "_first_done", False):
+            for m in new:
+                self.app.root.after(0, lambda m=m: self.app.aoo_new_found(m))
+        self._seen_ids |= {m["id"] for m in res}
+        self._first_done = True
+        return changed
+
+    def loop(self):
+        while True:
+            try:
+                if self.app.cfg.get("aoo_on", True):
+                    self.busy = True
+                    self.scan()
+                    self.err = ""
+                    if time.time() - self.have_t > (60 if self.app.page == "aoo" else 600) and self.matches and self.app.cfg.get("token"):
+                        self.fetch_have()
+            except Exception as ex:
+                self.err = str(ex)
+                log("aoo scan: %s" % ex)
+            finally:
+                self.busy = False
+            live = any(m.get("live") for m in self.matches)
+            time.sleep(3 if live else (6 if self.app.page == "aoo" else 20))
+
+    def fetch_have(self):
+        self.have_t = time.time()
+        ids = [m["id"] for m in self.matches][:200]
+        try:
+            r = self.app.api("aoo_have", {"ids": ids})
+            with self.lock:
+                self.have = r.get("have") or {}
+                self.ver += 1
+        except Exception as ex:
+            log("aoo have: %s" % ex)
+
+
+class AooBridge:
+    """Mini-Server nur auf 127.0.0.1: gibt der Website (im Browser) die Replay-Dateien eines Matches – mit Einmal-Schluessel."""
+
+    def __init__(self, app):
+        self.app, self.srv, self.port, self.key = app, None, 0, ""
+
+    def start(self):
+        if self.srv:
+            return True
+        import http.server
+        import secrets
+        self.key = secrets.token_urlsafe(18)
+        app, bridge = self.app, self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _cors(self):
+                o = self.headers.get("Origin") or ""
+                self.send_header("Access-Control-Allow-Origin", o if o else "*")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+                self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "*")
+                self.send_header("Vary", "Origin")
+
+            def do_OPTIONS(self):
+                self.send_response(204); self._cors(); self.end_headers()
+
+            def _err(self, code, msg):
+                b = json.dumps({"error": msg}).encode("utf-8")
+                self.send_response(code); self._cors()
+                self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+                self.end_headers(); self.wfile.write(b)
+
+            def do_GET(self):
+                try:
+                    u = urllib.parse.urlparse(self.path)
+                    q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+                    if q.get("k") != bridge.key:
+                        return self._err(403, "key")
+                    by = {m["id"]: m for m in app.aoorec.matches}
+                    if u.path == "/list":
+                        out = []
+                        for mid in (q.get("m") or "").split(","):
+                            m = by.get(mid)
+                            if not m:
+                                continue
+                            for f in sorted(os.listdir(m["dir"])):
+                                if AOO_FILE_RE.match(f):
+                                    out.append(mid + "/" + f)
+                        b = json.dumps(out).encode("utf-8")
+                        self.send_response(200); self._cors()
+                        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+                        self.end_headers(); self.wfile.write(b)
+                        return
+                    if u.path == "/f":
+                        mid, _s, fn = (q.get("p") or "").partition("/")
+                        m = by.get(mid)
+                        if not m or not AOO_FILE_RE.match(fn) or "/" in fn or "\\" in fn:
+                            return self._err(404, "file")
+                        p = os.path.join(m["dir"], fn)
+                        data = open(p, "rb").read()
+                        self.send_response(200); self._cors()
+                        self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(len(data)))
+                        self.end_headers(); self.wfile.write(data)
+                        return
+                    if u.path == "/ping":
+                        return self._err(200, "ok")
+                    self._err(404, "path")
+                except Exception as ex:
+                    try:
+                        self._err(500, str(ex))
+                    except Exception:
+                        pass
+
+        try:
+            self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+            self.srv.daemon_threads = True
+            self.port = self.srv.server_address[1]
+            threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+            return True
+        except Exception as ex:
+            log("aoo bridge: %s" % ex)
+            self.srv = None
+            return False
+
+    def url(self, ids):
+        base = self.app.cfg.get("api_base", "https://wiz-fanclub.vercel.app").rstrip("/")
+        return "%s/?aoo_app=%d&k=%s&m=%s" % (base, self.port, self.key, ",".join(ids))
+
+
 
 
 class App:
@@ -5837,6 +6193,8 @@ class App:
         self.gearicons = GearIcons(self)
         self.gearwin = GearWin(self, "gear")                 # v1.8.5: Gear-Overlay
         self.noteswin = NotesWin(self, "notesw")             # v1.8.5: Notizen-Fenster
+        self.aoorec = AooRec(self)                           # v1.8.6: AoO-Replays (save\\abrecords)
+        self.aoobridge = AooBridge(self)
         self.edge = EdgeFlash(self)
         self.compact = False
         self.toast = Toast(self)
@@ -5851,6 +6209,8 @@ class App:
         threading.Thread(target=self.lead_loop, daemon=True).start()
         self.root.after(4000, self.lead_check)              # Leadership-Freigabe (Reiter nur fuer freigegebene IDs)
         self.root.after(6000, self.sync_loop)               # Gear/Kalender von der Website
+        threading.Thread(target=self.aoorec.loop, daemon=True).start()   # AoO-Replays
+        self.root.after(2500, self.aoo_ui_loop)
         self.root.after(9000, self.rem_check)               # Erinnerungen
         self.root.after(12000, self.prebuild_step)          # Seiten vorbauen, wenn nichts los ist
         self.root.after(3000, self.lag_watch)               # Bremsen-Log
@@ -10540,9 +10900,165 @@ class App:
             Btn(row, "⏰ " + (T("cal_cd_stop") if on_ else T("cal_cd")), to_cd, "gold" if on_ else "ghost", small=True).pack(side="right", padx=(0, px(6)))
         self.rem_card(body)
 
+    # ---------- v1.8.6: AoO-Replays ----------
+    def aoo_when(self, m):
+        t0, t1 = (m.get("t0") or 0) / 1000.0, (m.get("t1") or 0) / 1000.0
+        if not t0:
+            return datetime.fromtimestamp(m.get("mt") or 0).strftime("%d.%m.%Y %H:%M")
+        d = datetime.fromtimestamp(t0)
+        s = "%s %s %s" % (self.t("wd_%d" % d.weekday()), d.strftime("%d.%m.%Y"), d.strftime("%H:%M"))
+        if t1:
+            s += "–" + datetime.fromtimestamp(t1).strftime("%H:%M")
+        return s
+
+    def aoo_vs(self, m, short=False):
+        al = m.get("al") or []
+        if not al:
+            return "#" + m["id"]
+        if short:
+            return " vs ".join(a.get("tag") or "?" for a in al[:2])
+        return "  vs  ".join("[%s] %s" % (a.get("tag") or "?", a.get("name") or "") for a in al[:2])
+
+    def aoo_mm(self, s):
+        return "%d:%02d" % (int(s) // 60, int(s) % 60)
+
+    def aoo_open(self, ids):
+        """Website im Browser oeffnen – sie holt sich die Dateien ueber die Bruecke und liest sie selbst aus."""
+        if not ids:
+            return
+        if not self.aoobridge.start():
+            self.flash("⚠ " + self.t("aoo_bridge_err")); return
+        import webbrowser
+        webbrowser.open(self.aoobridge.url(ids))
+        self.flash("🌐 " + self.t("aoo_opened"))
+        self.aoorec.have_t = time.time() - 50                       # gleich danach nachschauen, ob es angekommen ist
+
+    def aoo_new_found(self, m):
+        if not self.cfg.get("aoo_note", True):
+            return
+        try:
+            self.toast.show_msg("🏛", self.t("aoo_new"), "%s · %s" % (self.aoo_vs(m, True), self.aoo_when(m)), "#c4b5fd", "boss")
+        except Exception as ex:
+            log("aoo note: %s" % ex)
+
+    def aoo_ui_loop(self):
+        self.root.after(2000, self.aoo_ui_loop)
+        v = self.aoorec.ver
+        if v != getattr(self, "_aoo_drawn", None):
+            self._aoo_drawn = v
+            if self.page == "aoo" and not self._typing():
+                self.render()
+
+    def _typing(self):
+        try:
+            return isinstance(self.root.focus_get(), (tk.Entry, tk.Text))
+        except Exception:
+            return False
+
+    def aoo_ov_line(self):
+        """Overlay: beim Anschauen eines Replays Fortschritt + Luecken."""
+        if not self.cfg.get("aoo_live_ov", True):
+            return []
+        m = next((x for x in self.aoorec.matches if x.get("live")), None)
+        if not m:
+            return []
+        T = self.t
+        txt = "🏛 %s · %s/%d %s" % (self.aoo_vs(m, True), fmt_dec(m["mins"], self.cfg["lang"]).rstrip("0").rstrip(",.") or "0",
+                                    m["exp"] * AOO_PART_S // 60, T("aoo_min"))
+        if m.get("done"):
+            return [(txt, "✅", C["good"])]
+        return [(txt, "⚠ %d %s" % (len(m["miss"]), T("aoo_gaps")) if m["miss"] else T("aoo_loading"), "#fbbf24")]
+
+    def page_aoo(self, body):
+        T, lang = self.t, self.cfg["lang"]
+        R = self.aoorec
+        ms = list(R.matches)
+        dirs = R.dirs()
+        have = R.have or {}
+        top = Flow(body, C["bg"], gap=8, vgap=6); top.pack(fill="x", pady=(0, px(8)))
+        top.add(Btn(top, "↻ " + T("aoo_rescan"), lambda: (threading.Thread(target=lambda: (R.scan(), R.fetch_have()), daemon=True).start(),
+                                                          self.flash("↻ " + T("aoo_reading"))), small=True))
+        new = [m["id"] for m in ms if m["id"] not in have]
+        if new and self.cfg.get("token"):
+            top.add(Btn(top, "⬆ " + T("aoo_up_new", n=len(new)), lambda: self.aoo_open(new), "gold", small=True))
+        if dirs and hasattr(os, "startfile"):
+            top.add(Btn(top, "📂 " + T("aoo_folder"), lambda: os.startfile(dirs[0]), small=True))
+        tk.Label(body, text=T("aoo_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(8)))
+        if not dirs:
+            tk.Label(body, text=T("aoo_nodir"), bg=C["bg"], fg=C["muted"], font=(FONT, 10), wraplength=px(600), justify="left").pack(anchor="w", pady=px(8))
+        elif not ms:
+            tk.Label(body, text=T("aoo_none"), bg=C["bg"], fg=C["muted"], font=(FONT, 10), wraplength=px(600), justify="left").pack(anchor="w", pady=px(8))
+        if not self.cfg.get("token"):
+            tk.Label(body, text=T("aoo_login"), bg=C["bg"], fg="#fbbf24", font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(8)))
+        for m in ms:
+            al = m.get("al") or []
+            o, c = card(body, None); o.pack(fill="x", pady=(0, px(10)))
+            h = tk.Frame(c, bg=C["card"]); h.pack(fill="x")
+            tk.Label(h, text="🏛 " + self.aoo_when(m), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(side="left")
+            if m.get("live"):
+                tk.Label(h, text="  🔴 " + T("aoo_live"), bg=C["card"], fg=C["bad"], font=(FONT, 9, "bold")).pack(side="left")
+            hv = have.get(m["id"])
+            tk.Label(h, text=("✅ " + T("aoo_on_site")) if hv else ("🆕 " + T("aoo_not_site")), bg=C["card"],
+                     fg=C["good"] if hv else "#93c5fd", font=(FONT, 9, "bold")).pack(side="right")
+            # wer gegen wen + Punkte
+            sc = m.get("score") or {}
+            row = tk.Frame(c, bg=C["card"]); row.pack(fill="x", pady=(px(6), 0))
+            win = None
+            if len(al) >= 2 and m.get("done"):
+                a, b = (sc.get(str(al[0]["id"]), 0), sc.get(str(al[1]["id"]), 0))
+                win = al[0]["id"] if a > b else (al[1]["id"] if b > a else None)
+            for i, a in enumerate(al[:2]):
+                if i:
+                    tk.Label(row, text="  vs  ", bg=C["card"], fg=C["dim"], font=(FONT, 10, "bold")).pack(side="left")
+                col = C["gold"] if a["id"] == win else C["text"]
+                tk.Label(row, text="%s[%s] %s" % ("🏆 " if a["id"] == win else "", a.get("tag") or "?", a.get("name") or ""), bg=C["card"],
+                         fg=col, font=(FONT, 11, "bold")).pack(side="left")
+                tk.Label(row, text=" K%s · %s" % (a.get("kd") or "?", fmt_num(sc.get(str(a["id"]), 0), lang)), bg=C["card"],
+                         fg=C["muted"], font=(FONT, 9)).pack(side="left")
+            if not al:
+                tk.Label(row, text="#" + m["id"] + " · " + T("aoo_nohead"), bg=C["card"], fg=C["muted"], font=(FONT, 10)).pack(side="left")
+            # Vollstaendigkeit
+            tot = m["exp"] * AOO_PART_S // 60
+            bar = tk.Canvas(c, height=px(10), bg=C["card"], highlightthickness=0); bar.pack(fill="x", pady=(px(8), px(2)))
+
+            def drawbar(e=None, bar=bar, m=m):
+                bar.delete("all"); w = max(10, bar.winfo_width()); tt = m["exp"] * AOO_PART_S
+                rrect(bar, 0, 0, w, px(10), px(5), fill=C["card2"], outline="")
+                have_ = set(m["parts"])
+                for n in range(1, m["exp"] + 1):
+                    if n in have_:
+                        x0, x1 = (n - 1) * AOO_PART_S / tt * w, n * AOO_PART_S / tt * w
+                        bar.create_rectangle(x0, 0, x1 + 0.6, px(10), fill=C["good"] if m.get("done") else C["gold"], outline="")
+            bar.bind("<Configure>", drawbar)
+            st = "✅ " + T("aoo_full", t=tot) if m.get("done") else "⚠ " + T("aoo_part", m=fmt_dec(m["mins"], lang).rstrip("0").rstrip(",.") or "0", t=tot)
+            tk.Label(c, text=st, bg=C["card"], fg=C["good"] if m.get("done") else "#fbbf24", font=(FONT, 9, "bold")).pack(anchor="w")
+            if m["miss"]:
+                gaps = ", ".join("%s–%s" % (self.aoo_mm(a), self.aoo_mm(b)) for a, b in m["miss"][:6]) + (" …" if len(m["miss"]) > 6 else "")
+                tk.Label(c, text=T("aoo_missing") + " " + gaps, bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
+            # Knoepfe
+            br = Flow(c, C["card"], gap=8, vgap=4); br.pack(fill="x", pady=(px(8), 0))
+            if self.cfg.get("token"):
+                br.add(Btn(br, ("⬆ " + T("aoo_up")) if not hv else ("↻ " + T("aoo_up_again")), lambda m=m: self.aoo_open([m["id"]]),
+                           "gold" if not hv else "ghost", small=True))
+            if hasattr(os, "startfile"):
+                br.add(Btn(br, "📂", lambda m=m: os.startfile(m["dir"]), small=True))
+            br.add(tk.Label(br, text="%s · %d %s · %.1f MB" % ("#" + m["id"], len(m["parts"]), T("aoo_files"), m["bytes"] / 1e6),
+                            bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+            if not m.get("done") and not hv:
+                br.add(tk.Label(br, text=T("aoo_part_hint"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        o, c = card(body, "⚙ " + T("aoo_opts")); o.pack(fill="x", pady=(px(4), 0))
+        for k, lab in (("aoo_live_ov", "aoo_opt_live"), ("aoo_note", "aoo_opt_note"), ("aoo_on", "aoo_opt_on")):
+            v = tk.BooleanVar(value=self.cfg.get(k, True))
+            Toggle(c, T(lab), v, lambda k=k, v=v: (self.cfg.__setitem__(k, v.get()), save_cfg(self.cfg))).pack(anchor="w", pady=(0, px(4)))
+        tk.Label(c, text=T("aoo_bridge_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
+
     def ov_extra_lines(self, now):
         """Zusatz-Zeilen im Overlay: Notizen, Gear-Sets (Website), naechste Erinnerung."""
         T, out = self.t, []
+        try:
+            out += self.aoo_ov_line()
+        except Exception as ex:
+            log("aoo ov: %s" % ex)
         if self.mod_on("notes"):
             for n in self.notes():
                 if self.note_show(n) != "ov":
