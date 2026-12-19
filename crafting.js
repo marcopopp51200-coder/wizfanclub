@@ -633,7 +633,9 @@ window.RokMods.crafting = (R) => {
       let cal = []; try { cal = (R.calAllEvents?.(60) || []).slice(0, 60); } catch {}
       let bpev = []; try { bpev = bpEvents().filter(e => e.off >= 0 && e.off <= 60).slice(0, 30).map(e => ({ type: e.type, date: e.date, item: e.item ? (gItem(e.item)?.name || '') : '', spins: e.spins || 0, frag: Math.round(e.frag || 0) })); } catch {}
       const groups = (gear.groups || []).map(g => ({ id: g.id, name: g.name, members: (g.members || []).filter(id => gear.sets.some(x => x.id === id)) })).filter(g => g.members.length);
-      const out = { v: 2, sets, groups, cal, bpev };
+      // v1.8.7: Item-Liste fuer das Anlernen der Blaupausen in der App (id, Name, Slot, Seltenheit)
+      let bpitems = []; try { bpitems = (R.gearCat || []).filter(i => i && i.id && (i.rarity === 'legendary' || i.rarity === 'epic') && !String(i.id).startsWith('c_')).map(i => [String(i.id), String(i.name || ''), i.cat || '', i.rarity || '']).slice(0, 400); } catch {}
+      const out = { v: 2, sets, groups, cal, bpev, bpitems };
       const j = JSON.stringify(out);
       if (j !== appSyncLast) { appSyncLast = j; R.LS.set('rok_scanner_app_sync', JSON.stringify({ ...out, t: Date.now() })); }
     } catch (e) { console.warn('App-Sync', e); } }, 1500);
@@ -1738,10 +1740,29 @@ window.RokMods.crafting = (R) => {
     const num = (v) => Math.max(0, +v || 0);
     const st = { inv: {}, fpc: num(o.fpc) || 1, egg: Array.isArray(o.egg) && o.egg.length ? o.egg.map(r => [num(r[0]), num(r[1])]) : [[15, 5], [45, 6], [100, 9]],
       events: (Array.isArray(o.events) ? o.events : []).map(e => ({ id: String(e.id || R.newId()), type: e.type === 'hammer' ? 'hammer' : 'egg', date: String(e.date || ''), slot: String(e.slot ?? ''), item: String(e.item || ''), spins: num(e.spins), lvl: Math.min(30, num(e.lvl)), ...(e.gems != null ? { gems: num(e.gems) } : {}) })),
-      sync: o.sync && typeof o.sync === 'object' ? o.sync : {} };
+      sync: o.sync && typeof o.sync === 'object' ? o.sync : {}, scanId: o.scanId || null, scanAt: o.scanAt || '' };
     Object.entries(o.inv || {}).forEach(([k, v]) => { st.inv[k] = { bp: num(v.bp), bpc: num(v.bpc), fr: num(v.fr), frc: num(v.frc) }; });
     return (bpState.c = st); }
   function bpSave() { bpVer++; R.LS.set(GEAR_BP, JSON.stringify(bpState())); try { appSyncPublish(); } catch {} }
+  // v1.8.7: Blaupausen aus dem neuesten App-Scan übernehmen (nur die Items, die im Scan stehen – einmal je Scan)
+  async function bpFromScan() {
+    if (bpFromScan.busy) return; bpFromScan.busy = true;
+    try {
+      const db = window.RokAuth?.db?.(); if (!db) return;
+      let pid = ''; try { pid = String((window.RokAuth?.ownMeta?.() || {}).governor_id || '').replace(/\D/g, ''); } catch {}
+      const { data, error } = await db.from('rok_scans').select('id,governor_id,data,created_at').order('created_at', { ascending: false }).limit(30);
+      if (error || !data) return;
+      const r = data.find(x => (Array.isArray(x.data?.bp) && x.data.bp.length || Array.isArray(x.data?.chests) && x.data.chests.some(c => c.item)) && (!pid || !x.governor_id || String(x.governor_id) === pid));
+      const st = bpState(); if (!r || st.scanId === r.id) return;
+      const per = {};
+      (r.data.bp || []).forEach(b => { if (!b.item) return; const v = per[b.item] = per[b.item] || {}; const k = b.t === 'fr' ? 'fr' : 'bp'; v[k] = (v[k] || 0) + Math.max(0, Math.round(+b.n || 0)); });
+      (r.data.chests || []).forEach(c => { if (!c.item) return; const v = per[c.item] = per[c.item] || {}; const k = c.kind === 'fr' ? 'frc' : 'bpc'; v[k] = (v[k] || 0) + Math.max(0, Math.round(+c.n || 0)); });
+      Object.entries(per).forEach(([it, v]) => { st.inv[it] = Object.assign(st.inv[it] || { bp: 0, bpc: 0, fr: 0, frc: 0 }, v); });
+      st.scanId = r.id; st.scanAt = r.created_at; bpSave();
+      try { renderGear(); } catch {}
+    } catch (e) { console.warn('Blaupausen aus Scan', e); } finally { bpFromScan.busy = false; }
+  }
+  setTimeout(() => { bpFromScan(); }, 9000);
   // Bestand eines Items in Fragmenten (BP und BP-Kisten ×30 + Fragmente + Fragment-Kisten)
   function bpInvFr(item) { const st = bpState(), v = st.inv[item]; return v ? (v.bp + v.bpc) * BP_FRAG + v.fr + v.frc * st.fpc : 0; }
   const bpInv = (item) => bpInvFr(item) / BP_FRAG;
