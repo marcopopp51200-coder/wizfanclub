@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.7"
+APP_VERSION = "1.8.8"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -279,10 +279,11 @@ TXT = {
 METRICS = ["m_kp", "m_kp_all", "m_kp_trade", "m_loss_trade", "m_power_trade", "m_dead", "m_severe",
            "m_enemy_dead", "m_pvp", "m_kph", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_barb", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
            "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar", "m_barb_all",
-           "m_gems_loot_all", "m_gems_sum_all", "m_ap_gain", "m_ap_net", "m_ap_mine"]
+           "m_gems_loot_all", "m_gems_sum_all", "m_ap_gain", "m_ap_net", "m_ap_mine",
+           "m_ap_diff_w", "m_ap_diff_d", "m_ap_diff_m", "m_forts_main", "m_forts_farms", "m_forts_tot"]
 M_FIGHT = ["m_kp", "m_kp_trade", "m_kp_all", "m_acclaim", "m_acc_all", "m_dead", "m_severe", "m_enemy_dead", "m_loss_trade", "m_power_trade",
            "m_kph", "m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_frenzy"]
-M_OFF = ["m_barb", "m_barb_all", "m_chain_avg", "m_forts", "m_forts_all", "m_kahar", "m_boss", "m_boss_all", "m_ap_mine", "m_ap_used", "m_ap_waste", "m_ap_gain", "m_ap_net",
+M_OFF = ["m_barb", "m_barb_all", "m_chain_avg", "m_forts", "m_forts_all", "m_forts_main", "m_forts_farms", "m_forts_tot", "m_kahar", "m_ap_diff_w", "m_ap_diff_d", "m_ap_diff_m", "m_boss", "m_boss_all", "m_ap_mine", "m_ap_used", "m_ap_waste", "m_ap_gain", "m_ap_net",
          "m_gems", "m_gems_all", "m_gems_boss", "m_gems_loot_all", "m_gems_sum", "m_gems_sum_all", "m_rss", "m_speed"]
 # Werte-Auswahl in kleinen Bloecken (zusammengehoerige Werte kurz untereinander): (Modus, Titel-Schluessel, Werte)
 # v1.8.4: in jedem Block steht der Gesamt-Wert (seit Beginn) oben, darunter der Zeitraum-Wert
@@ -293,10 +294,10 @@ M_GROUPS = [("fight", "mg_kp", ["m_kp_all", "m_kp", "m_kph"]),
             ("fight", "mg_enemy", ["m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches"]),
             ("fight", "mg_frenzy", ["m_frenzy"]),
             ("off", "mg_barb", ["m_barb_all", "m_barb", "m_chain_avg"]),
-            ("off", "mg_forts", ["m_forts_all", "m_forts", "m_kahar"]),
+            ("off", "mg_forts", ["m_forts_all", "m_forts", "m_forts_main", "m_forts_farms", "m_forts_tot", "m_kahar"]),
             ("off", "mg_baulur", ["m_boss_all", "m_boss"]),
             ("off", "mg_gems", ["m_gems_sum_all", "m_gems_sum", "m_gems_all", "m_gems", "m_gems_loot_all", "m_gems_boss"]),
-            ("off", "mg_ap", ["m_ap_mine", "m_ap_net", "m_ap_used", "m_ap_gain", "m_ap_waste"]),
+            ("off", "mg_ap", ["m_ap_mine", "m_ap_diff_w", "m_ap_diff_d", "m_ap_diff_m", "m_ap_net", "m_ap_used", "m_ap_gain", "m_ap_waste"]),
             ("off", "mg_misc", ["m_rss", "m_speed"])]
 RANGES = ["r_session", "r_1h", "r_2h", "r_4h", "r_12h", "r_today", "r_24h", "r_2d", "r_3d", "r_4d", "r_5d", "r_6d", "r_7d", "r_14d", "r_30d", "r_since", "r_all"]
 
@@ -622,6 +623,7 @@ def owner_of(mail):
 
 # ---------------------------------------------------------------- Toene (werden beim Start erzeugt, keine Dateien noetig)
 import math, wave, io as _io
+import io, base64
 SOUNDS = ["alarm", "sirene", "doppel", "glocke", "ding", "tief", "aus"]
 
 # Jeder Alarm bekommt eigenen Ton, Lautstaerke, Dauer (Reiter „Sounds“). alt = frueherer gemeinsamer Schluessel in cfg["alerts"]
@@ -1164,8 +1166,23 @@ def heat_points(m):
     return out
 
 
+# ---------- v1.8.8: doppelte Berichte ----------
+# Derselbe Kampf kann in mehreren Spiel-Installationen / MuMu-Instanzen als eigene Mail (andere Mail-Nummer) liegen.
+# Gleicher Account + gleiche Zeit + gleiche Koordinaten + gleicher Marsch + gleiche Starttruppen = derselbe Kampf -> nur 1x zaehlen.
+def battle_key(s):
+    return "%s|%s|%s|%s|%s|%s" % (s.get("pid"), s.get("t"), ",".join(str(x) for x in (s.get("xy") or ())), s.get("mo") or "", s.get("init") or "", s.get("st") or "")
+
+
+def lloot_key(e):
+    return "%s|%s|%s|%s|%s|%s" % (e.get("pid"), e.get("t"), e.get("src"), e.get("gems"), e.get("crys"), json.dumps(e.get("sp") or {}, sort_keys=True))
+
+
+def loot_row_key(r):
+    return "%s|%s|%s|%s|%s|%s|%s" % (r.get("player_id"), r.get("got_at"), r.get("source"), r.get("item_type"), r.get("item_id"), r.get("amount"), r.get("npc_level"))
+
+
 # ---------- Beute (wie Uploader v34: rok_loot + Barbaren-Tagessummen in rok_barb_daily) ----------
-LOOT_VER = 3        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Beute
+LOOT_VER = 4        # hochsetzen = jede App liest beim naechsten Start einmal ALLE Mails neu fuer die Beute
 
 
 def _loot_items(loot):
@@ -1616,6 +1633,10 @@ class Scanner:
         self.ll_done = set()
         self.ll_ver = 0
         self.uploaded = set()
+        self.dup = set()          # v1.8.8: Mail-IDs, die nur eine Kopie eines schon bekannten Kampfes sind
+        self.bkey = {}            # Kampf-Schluessel -> Mail-ID
+        self.lsig = {}            # Beute-Schluessel -> Mail (lokal)
+        self.loot_sigs = {}       # hochgeladene Beute-Zeilen -> Mail-ID (Kopien nicht nochmal hochladen)
         self.status = ""
         self.last_new = None
         self._load()
@@ -1661,11 +1682,40 @@ class Scanner:
                     m["key"] = k
                 self.owners = {int(k): v for k, v in d.get("owners", {}).items()}
                 self.uploaded = set(d.get("uploaded", []))
+                self.dup = set(d.get("dup") or [])
+                self.dedupe()
                 for b in self.battles.values():          # v0.29: Hauptbericht (parentId) fehlt -> diese Datei neu lesen
                     if "par" not in b and b.get("file") and b.get("dir"):
                         self.seen.pop(b["dir"] + "|" + os.path.basename(b["file"]), None)
         except Exception:
             pass
+
+    def dedupe(self):
+        """Kopien desselben Kampfes / derselben Beute entfernen (aus mehreren Installationen / MuMu-Instanzen)."""
+        keep, n = {}, 0
+        for bid in sorted(self.battles, key=lambda i: (-len(self.battles[i].get("fights") or []), i)):
+            b = self.battles[bid]
+            k = battle_key(b)
+            if k in keep and keep[k] != bid:
+                self.dup.add(bid); n += 1
+                continue
+            keep[k] = bid
+        for bid in list(self.battles):
+            if bid in self.dup and keep.get(battle_key(self.battles[bid])) != bid:
+                del self.battles[bid]
+        self.bkey = keep
+        ls, m = {}, 0
+        for k in sorted(self.lloot):
+            sig = lloot_key(self.lloot[k])
+            if sig in ls:
+                del self.lloot[k]; m += 1
+            else:
+                ls[sig] = k
+        self.lsig = ls
+        if n or m:
+            log("doppelte Berichte entfernt: %d Kaempfe, %d Beute-Eintraege" % (n, m))
+            self.ver += 1
+        return n + m
 
     def add_event(self, ev):
         """Buff-/Gebaeude-Meldung merken (gleiche Mail auf mehreren Accounts nur einmal bei Gebaeuden)."""
@@ -1807,7 +1857,7 @@ class Scanner:
             d = {"v": CACHE_VER, "seen2": seen2, "arch_done": ad, "heat_done": hd, "heat_ver": self.heat_ver, "lloot": self.lloot, "ll_done": lld, "ll_ver": self.ll_ver,
                  "loot_done": ld, "loot_ver": self.loot_ver, "barb_loot": self.barb_loot, "loot_stat": self.loot_stat, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather,
                  "gather_days": self.gather_days, "bosses": self.bosses, "active": list(self.active), "deleted": sorted(self.deleted)[-500:], "owners": self.owners,
-                 "uploaded": sorted(self.uploaded)}
+                 "uploaded": sorted(self.uploaded), "dup": sorted(self.dup)[-20000:]}
         try:
             txt = json.dumps(d, separators=(",", ":"))
             tmp = CACHE_FILE + ".tmp"
@@ -1948,7 +1998,13 @@ class Scanner:
                         s["file"] = path
                         s["mt"] = int(mt)
                         old = self.battles.get(s["id"])
+                        k_ = battle_key(s)
+                        o_ = self.bkey.get(k_)
+                        if old is None and o_ and o_ != s["id"] and o_ in self.battles:
+                            self.dup.add(s["id"])               # v1.8.8: Kopie eines schon bekannten Kampfes (andere Installation/MuMu)
+                            continue
                         if old is None:
+                            self.bkey[k_] = s["id"]
                             new += 1
                             self.ver += 1
                             self.battles[s["id"]] = s
@@ -2040,6 +2096,7 @@ class Scanner:
                         if self.loot_ver != LOOT_VER:
                             with self.lock:
                                 self.loot_done.clear()
+                                self.barb_loot = {}          # v1.8.8: Tagessummen ohne doppelte Mails neu aufbauen
                             self.loot_ver = LOOT_VER; self.dirty = True
                             log("beute: alles neu einlesen (v%d)" % LOOT_VER)
                         l2 = self.loot_once()
@@ -2079,6 +2136,8 @@ class Scanner:
                 with open(path, "rb") as f:
                     raw = f.read()
                 if b"Battle" not in raw and b"BarCanyonKillBoss" not in raw:
+                    continue
+                if key.rsplit(".", 1)[-1] in self.dup:       # v1.8.8: Kopie eines bekannten Kampfes -> keine doppelten Punkte
                     continue
                 pts.extend(p for p in heat_points(read_mail_bytes(raw)) if str(p["player_id"]) in ids)
             except Exception as e:
@@ -2187,8 +2246,12 @@ class Scanner:
                 for n, e in enumerate(loot_local(read_mail_bytes(raw))):
                     k = "%s|%s" % (key.rsplit(".", 1)[-1], e.pop("key", n))
                     with self.lock:
+                        sig = lloot_key(e)
+                        o_ = self.lsig.get(sig)
+                        if o_ and o_ != k and o_ in self.lloot:
+                            continue                         # v1.8.8: dieselbe Beute aus einer Mail-Kopie
                         new = k not in self.lloot
-                        self.lloot[k] = e
+                        self.lloot[k] = e; self.lsig[sig] = k
                     if new and e["src"] == "karuak":
                         fresh.append(e)
             except Exception as e:
@@ -2228,12 +2291,23 @@ class Scanner:
                     raw = f.read()
                 if b"oot" not in raw:                        # loot / Loot / loots kommt nicht vor -> keine Beute
                     continue
+                mid_ = key.rsplit(".", 1)[-1]
+                if mid_ in self.dup:
+                    continue                                 # v1.8.8: Mail ist nur eine Kopie
                 r, barbs = loot_of(read_mail_bytes(raw), ids)
-                rows.extend(r)
+                r2 = []
+                for row in r:                                # dieselbe Beute aus einer anderen Mail-Kopie nicht doppelt
+                    sig = loot_row_key(row); o_ = self.loot_sigs.get(sig)
+                    if o_ and o_ != row.get("mail_id"):
+                        continue
+                    self.loot_sigs[sig] = row.get("mail_id"); r2.append(row)
+                if len(r2) < len(r) and not r2:
+                    continue
+                rows.extend(r2)
                 with self.lock:
                     for pid, day, bid, lv, items in barbs:
                         D = self.barb_loot.setdefault(str(pid), {}).setdefault(day, {"loot": {}, "ids": []})
-                        if bid in D["ids"]:
+                        if bid in D["ids"] or str(bid).split("|")[0] in self.dup:
                             continue                         # schon gezaehlt (Mail neu eingelesen)
                         D["ids"].append(bid)
                         j = 2 if (lv or 0) >= 41 else 0     # Level ab 41 = KvK-Barbaren
@@ -2367,7 +2441,7 @@ class Scanner:
         cutoff = time.time() - 86400 * max(1, int(self.app.cfg.get("upload_days") or 14))
         with self.lock:
             todo = [b for b in self.battles.values() if str(b["pid"]) in ids and b["id"] not in self.uploaded
-                    and not b.get("arch") and b["t"] >= cutoff]                     # PvP und PvE (Barbaren, Forts …)
+                    and not b.get("arch") and b["t"] >= cutoff and b["id"] not in self.dup]                     # PvP und PvE (Barbaren, Forts …)
         if not todo:
             return
         heroes = {}
@@ -2499,6 +2573,7 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
     out = fmt_totals(tot, t_first, t_last, last_kp, last_enemy, lang)
     out.update(enemy_marches(battles, ids, last_b, lang))
     out.update(npc_counts(battles, ids, since_ts, lang))
+    out["_tone"] = dict(out.get("_tone") or {}, **(out.pop("_tone2", None) or {}))
     gs, ga = gather_sum(GATHER_REF["d"], ids, since_ts), gather_sum(GATHER_REF["d"], ids, 0)       # Sammeln (PvE)
     out["m_gems"], out["m_gems_all"] = fmt_num(gs.get("gems", 0), lang), fmt_num(ga.get("gems", 0), lang)
     out["m_rss"] = fmt_num(sum(v for k, v in gs.items() if k != "gems"), lang)
@@ -2521,7 +2596,7 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
     return out
 
 
-AP_COST = {"barb": 50, "step": 2, "min": 40, "kahar": 150, "fort_gain": 0}     # Barbar: 50 AP, je Folgeangriff desselben Marsches −2 bis 40 (wie Website)
+AP_COST = {"barb": 50, "step": 2, "min": 40, "kahar": 150, "fort_gain": 0, "fort_lv": {}}     # Barbar: 50 AP, je Folgeangriff desselben Marsches −2 bis 40 (wie Website)
 NPC_BARB, NPC_KAHAR, NPC_FORT = 1, 41, 2
 BAULUR_HEROES = range(598, 611)      # v1.8.4: diese "Barbaren" (NPC-Kommandant 598–610) gehoeren zu Baulur-Kaempfen -> keine echten Barbaren
 
@@ -2542,6 +2617,38 @@ def fmt_dec(v, lang, d=1):
 def _npc_dead(f):
     """NPC besiegt: Beute im Bericht ODER keine Gegner-Truppen mehr uebrig (Beute-Limit erreicht)."""
     return bool(f[16]) or (len(f) > 18 and f[18] == 0 and f[6] > 0)
+
+
+# v1.8.8: Forts-Korrektur (Spielwert der Woche, z. B. vom Handy gemacht) und Farm-Forts
+FORT_CTX = {"wk0": 0, "d0": 0, "m0": 0, "fix": {}, "farms": set(), "names": {}, "detail": False}
+
+
+def fort_gain_of(lv):
+    t = AP_COST.get("fort_lv") or {}
+    try:
+        v = t.get(str(int(lv or 0)))
+    except (TypeError, ValueError):
+        v = None
+    return float(v) if v not in (None, "", 0, "0") else float(AP_COST.get("fort_gain", 0) or 0)
+
+
+def fort_extra(ids, since_ts):
+    """Forts, die die App nicht sieht (Handy): Spielwert − App-Wert, gilt nur in der laufenden Woche ab Reset-Tag."""
+    wk0, n = FORT_CTX.get("wk0", 0), 0
+    if not wk0 or since_ts > wk0 + 60:
+        return 0
+    for gid, v in (FORT_CTX.get("fix") or {}).items():
+        try:
+            if v and abs(float(v[0]) - wk0) < 3700 and (ids is None or int(gid) in ids):
+                n += int(v[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+    return n
+
+
+def ap_diff(battles, ids, since_ts):
+    a = pve_ap(battles, ids, since_ts)
+    return a["gain"] + fort_extra(ids, since_ts) * float(AP_COST.get("fort_gain", 0) or 0) - a["ap"]
 
 
 def pve_ap(battles, ids, since_ts):
@@ -2586,7 +2693,9 @@ def pve_ap(battles, ids, since_ts):
         if fts:                                                # Fort gefallen = danach 0 Truppen (mehrere Berichte zum selben Fort zaehlen nur 1x)
             n_ = sum(1 for f in fts if f[18] == 0 and f[6] > 0)
             out["forts"] += n_; p["forts"] += n_
-            out["gain"] += n_ * AP_COST.get("fort_gain", 0)       # AP-Belohnung je Fort (einstellbar, steht in keiner Mail)
+            for f in fts:                                      # v1.8.8: AP-Belohnung je Fort-Level (Lv1–10), sonst Standardwert
+                if f[18] == 0 and f[6] > 0:
+                    out["gain"] += fort_gain_of(f[15])
             out["ap"] += len(fts) * 0                              # Fort-Rally kostet hier nichts extra (wird beim Rally-Start gezahlt)
     return out
 
@@ -2610,12 +2719,42 @@ def npc_counts(battles, ids, since_ts, lang):
     F = lambda v: fmt_num(v, lang)
     ch = (ap["kills"] / ap["atk"]) if ap["atk"] else 0              # Ø Kette = getoetete Barbaren je Angriff
     ap_all = pve_ap(battles, ids, 0)
-    return {"m_barb": F(barb), "m_barb_hits": F(hits), "m_barb_lvl": str(mx) if mx else "–", "m_forts": F(ap["forts"]),
-            "m_forts_all": F(ap_all["forts"]), "m_kahar": F(ap["kahar"]), "m_barb_all": F(ap_all["kills"]),
+    ex_r, ex_a = fort_extra(ids, since_ts), fort_extra(ids, 0)
+    fg = float(AP_COST.get("fort_gain", 0) or 0)
+    ap["gain"] += ex_r * fg
+    S = lambda v: ("+" if v > 0 else "") + F(round(v))
+    tone, extra = {}, {}
+    for k, t0 in (("m_ap_diff_w", FORT_CTX.get("wk0")), ("m_ap_diff_d", FORT_CTX.get("d0")), ("m_ap_diff_m", FORT_CTX.get("m0"))):
+        if t0:
+            v = ap_diff(battles, ids, t0)
+            extra[k] = S(v)
+            if round(v):
+                tone[k] = "good" if v > 0 else "bad"
+        else:
+            extra[k] = "–"
+    wk0 = FORT_CTX.get("wk0") or 0
+    farms = set(FORT_CTX.get("farms") or ())
+    if ids is not None:
+        farms -= set(ids)
+    fm = pve_ap(battles, ids, wk0)["forts"] + fort_extra(ids, wk0) if wk0 else 0
+    ff, per = 0, []
+    if wk0 and farms:
+        for fid in sorted(farms):
+            n_ = pve_ap(battles, {fid}, wk0)["forts"] + fort_extra({fid}, wk0)
+            ff += n_
+            if n_:
+                per.append((FORT_CTX.get("names", {}).get(fid) or str(fid), n_))
+    extra["m_forts_main"], extra["m_forts_farms"], extra["m_forts_tot"] = F(fm), F(ff), F(fm + ff)
+    if FORT_CTX.get("detail") and per:
+        extra["m_forts_farms"] = F(ff) + "  (" + " · ".join("%s %s" % (n[:10], F(v)) for n, v in per[:4]) + ")"
+    extra["_forts_main_w"], extra["_forts_farms_w"] = fm, ff
+    extra["_tone2"] = tone
+    return dict(extra, **{"m_barb": F(barb), "m_barb_hits": F(hits), "m_barb_lvl": str(mx) if mx else "–", "m_forts": F(ap["forts"] + ex_r),
+            "m_forts_all": F(ap_all["forts"] + ex_a), "m_kahar": F(ap["kahar"]), "m_barb_all": F(ap_all["kills"]),
             "m_ap_used": F(round(ap["ap"])), "m_ap_waste": F(round(ap["waste"])),
             "m_ap_gain": F(round(ap["gain"])), "m_ap_net": ("+" if ap["gain"] - ap["ap"] > 0 else "") + F(round(ap["gain"] - ap["ap"])),
             "m_ap_mine": _ap_mine(battles, ids, F),
-            "m_chain_avg": (("%.2f" % ch).replace(".", "," if lang == "de" else ".") if ch else "–"), "_barb_n": barb}
+            "m_chain_avg": (("%.2f" % ch).replace(".", "," if lang == "de" else ".") if ch else "–"), "_barb_n": barb})
 
 
 def _ap_mine(battles, ids, F):
@@ -2626,8 +2765,9 @@ def _ap_mine(battles, ids, F):
         gid, s = next(iter(SCAN_AP.items()))
     if not s:
         return "–"
-    a = pve_ap(battles, {int(gid)} if str(gid).isdigit() else None, s[1])
-    return F(max(0, round(s[0] - a["ap"] + a["gain"])))
+    gi = {int(gid)} if str(gid).isdigit() else None
+    a = pve_ap(battles, gi, s[1])
+    return F(max(0, round(s[0] - a["ap"] + a["gain"] + fort_extra(gi, s[1]) * float(AP_COST.get("fort_gain", 0) or 0))))
 
 
 def battle_card(b):
@@ -2902,6 +3042,7 @@ def kp_since(battles, ids, since_ts):
                for f in b["fights"] if f[0])
 
 
+MODE_ICON = {"fight": "⚔", "off": "🪓", "ark": "🏛"}
 TRADE_FMT = {"v": "pct", "kind": "loss"}   # v: "pct" = 184 % · "ratio" = 1,84:1 · kind: "loss" = Verluste-Trade, "kp" = KP-Trade (wie Website)
 
 
@@ -3237,6 +3378,14 @@ TXT["de"].update({"sc_cov_hint": "Verdeckt (z. B. eine Meldung über dem Feld) �
 TXT["en"].update({"sc_cov_hint": "Covered (e.g. a message over the slot) – not taught. Scan again once the message is gone."})
 TXT["de"].update({"sc_win": "Fenster", "sc_win_own": "eigener Fenstername (optional, z. B. MuMu-Instanz):"})
 TXT["en"].update({"sc_win": "Window", "sc_win_own": "own window name (optional, e.g. MuMu instance):"})
+TXT["de"].update({"m_ap_diff_w": "AP-Differenz · Woche", "m_ap_diff_d": "AP-Differenz · heute", "m_ap_diff_m": "AP-Differenz · Monat", "m_forts_main": "Forts · Main (Woche)", "m_forts_farms": "Forts · Farmen (Woche)", "m_forts_tot": "Forts · gesamt (Woche)", "ff_title": "Forts diese Woche", "ff_info": "Forts, die du am Handy machst, kommen nie als Mail auf den PC. Trag hier den Wert aus dem Spiel ein (z. B. Fort-Destroyer-Rangliste: 118) – die App zählt die Differenz als „vom Handy“ für diese Woche dazu. Ab dem Reset-Tag (Ziele → Woche) fängt es automatisch neu an. Gilt für Forts-Werte, Ziele und AP.", "ff_noacc": "Erst einen Account binden.", "ff_line": "{n}: laut Mails {a} · gezählt {g}", "ff_game": "Spielwert diese Woche", "ff_apply": "Übernehmen", "ff_clear": "Zurücksetzen", "ff_saved": "Forts-Korrektur gespeichert", "ff_phone": "{d} vom Handy (nur diese Woche)", "ff_detail": "Im Overlay bei „Forts · Farmen“ jede Farm einzeln zeigen", "ff_goal": "Forts-Ziel zählt Main + Farmen", "ff_lv_title": "AP je Fort nach Level", "ff_lv_info": "Die AP-Belohnung der Forts steht in keiner Mail (geprüft: Kampf- und Belohnungs-Mails). Trag ein, wie viele AP ein Fort je Level bringt – leer = Standardwert „AP je Fort“ oben. Daraus kommen „AP gewonnen“, „AP-Differenz“ und „Dein AP“."})
+TXT["en"].update({"m_ap_diff_w": "AP difference · week", "m_ap_diff_d": "AP difference · today", "m_ap_diff_m": "AP difference · month", "m_forts_main": "Forts · main (week)", "m_forts_farms": "Forts · farms (week)", "m_forts_tot": "Forts · total (week)", "ff_title": "Forts this week", "ff_info": "Forts you do on your phone never reach the PC as a mail. Enter the in-game value here (e.g. Fort Destroyer ranking: 118) – the app adds the difference as “from phone” for this week. It starts over on the reset day (Goals → week). Used for fort values, goals and AP.", "ff_noacc": "Bind an account first.", "ff_line": "{n}: from mails {a} · counted {g}", "ff_game": "In-game value this week", "ff_apply": "Apply", "ff_clear": "Reset", "ff_saved": "Fort correction saved", "ff_phone": "{d} from phone (this week only)", "ff_detail": "Show every farm in “Forts · farms” in the overlay", "ff_goal": "Fort goal counts main + farms", "ff_lv_title": "AP per fort by level", "ff_lv_info": "The forts' AP reward is in no mail (checked: battle and reward mails). Enter how many AP a fort gives per level – empty = the default “AP per fort” above. Used for “AP gained”, “AP difference” and “Your AP”."})
+TXT["de"].update({"aoo_count": "{n} Matches · {d} komplett · {s} auf der Website", "aoo_watching": "Wird gerade angeschaut", "aoo_eta": "noch ca. {t} Min.", "aoo_watch_hint": "Das Spiel lädt beim Anschauen das ganze Replay im Hintergrund (ca. 2–3 Min.). Erst hochladen, wenn es ✅ komplett ist.", "aoo_nohead_wait": "Kopf (Teil 0) noch nicht geladen", "aoo_nohead_info": "Ohne Kopf fehlen Allianz-Namen und Zeiten. Das Spiel lädt Teil 0 erst, wenn man das Replay von Anfang an anschaut – einmal öffnen und kurz laufen lassen. Fehlen auch die ersten Minuten (z. B. 0:00–5:30), wurde ab später angeschaut."})
+TXT["en"].update({"aoo_count": "{n} matches · {d} complete · {s} on the website", "aoo_watching": "Being watched right now", "aoo_eta": "about {t} min left", "aoo_watch_hint": "While you watch, the game downloads the whole replay in the background (about 2–3 min). Upload only when it is ✅ complete.", "aoo_nohead_wait": "Header (part 0) not loaded yet", "aoo_nohead_info": "Without the header, alliance names and times are missing. The game loads part 0 only when the replay is watched from the start – open it once and let it run briefly. If the first minutes are missing too (e.g. 0:00–5:30), it was watched from later on."})
+TXT["de"].update({"mode_ark": "Ark", "r_ark": "Aktuelles Ark-Match", "ark_over": "Ark-Match vorbei", "ark_sum": "⚔ {kp} KP · 💀 {d} Tote · ✚ {s} Schwerverw. · ⚖ {t} · {n} Kämpfe", "ark_auto": "Ark-Match automatisch erkennen (Overlay → Ark, danach zurück)", "ark_info": "Ark of Osiris hat ein eigenes Overlay (Werte, Fenster, Märsche, Feed). Die App erkennt Ark-Berichte (eigene Ark-Karte) und schaltet um; 10 Min. nach dem letzten Ark-Bericht kommt eine Zusammenfassung und es geht zurück in den vorherigen Modus."})
+TXT["en"].update({"mode_ark": "Ark", "r_ark": "Current ark match", "ark_over": "Ark match over", "ark_sum": "⚔ {kp} KP · 💀 {d} dead · ✚ {s} severe · ⚖ {t} · {n} fights", "ark_auto": "Detect ark matches automatically (overlay → Ark, then back)", "ark_info": "Ark of Osiris has its own overlay (values, windows, marches, feed). The app detects ark reports (own ark map) and switches; 10 min after the last ark report you get a summary and it goes back to the previous mode."})
+TXT["de"].update({"ai_snip_title": "Ausschnitt wählen", "ai_snip_info": "Rechteck um den Bereich ziehen, den die KI lesen soll (z. B. nur die Gegenstände). Wird für diese Ansicht gemerkt.", "ai_snip_need": "Bitte erst ein Rechteck ziehen", "ai_snip_ok": "Übernehmen", "ai_snip_full": "Ganzes Fenster", "ai_snip_keep": "Ausschnitt merken", "ai_snip_cancel": "Abgebrochen", "ai_v_items": "Lager / Gegenstände", "ai_v_speedups": "Speed-ups", "ai_v_res": "Ressourcen", "ai_v_ap": "AP", "ai_v_vip": "VIP", "ai_v_gems": "Edelsteine", "ai_v_gear": "Ausrüstung", "ai_login": "Für den KI-Scan muss die App mit der Website verbunden sein", "ai_busy": "KI liest den Ausschnitt …", "ai_bad": "KI-Antwort nicht lesbar – bitte nochmal", "ai_ok": "{n} Werte/Items erkannt", "ai_unknown": "unbekannt", "ai_title": "Scannen mit KI (empfohlen)", "ai_info": "Ansicht im Spiel öffnen und Knopf drücken: Beim ersten Mal ziehst du einen Rahmen um den Bereich (wie beim Snipping-Tool) – danach merkt die App ihn. Die Overlays verschwinden kurz. Der Ausschnitt geht an die Website, die KI liest Namen + Anzahl (nur Namen aus der Website-Liste, sonst „unbekannt“), das Bild wird nirgends gespeichert. Tageslimit je Account.", "ai_resnip": "Ausschnitt neu wählen", "sc_local_title": "Ohne KI (kostenlos, lokal)", "sc_c_build": "Speed-up Bauen", "sc_c_research": "Speed-up Forschung", "ge_edit": "Bearbeiten", "ge_send": "An Website senden", "ge_undo": "Verwerfen", "ge_pending": "Noch nicht gesendet – das Overlay zeigt es schon.", "ge_wait": "Gesendet – wartet, bis die Website es übernimmt (beim nächsten Öffnen von ⚒️ Craft)", "ge_info": "Neuere Änderung gewinnt: Änderst du danach auf der Website, gilt die Website.", "ge_sent": "An die Website geschickt", "ge_scan_title": "Ausrüstung scannen (KI)", "ge_scan_info": "Im Spiel die Ausrüstung eines Kommandanten öffnen (Rauten-Ansicht) und scannen. Die KI erkennt Item (aus der Website-Liste), Stufe I–V, Seltenheit und das rote Refine-Symbol (komplett rot = gecrittet). Danach ein Set wählen und übernehmen.", "ge_scan_btn": "Ausrüstung scannen", "ge_scan_to": "In welches Set übernehmen?", "ge_scan_apply": "In Set übernehmen (Website)", "ge_scan_none": "Kein Item sicher erkannt – nichts zu übernehmen", "ge_scan_sent": "Gesendet – die Website übernimmt es beim nächsten Öffnen von ⚒️ Craft"})
+TXT["en"].update({"ai_snip_title": "Pick area", "ai_snip_info": "Drag a rectangle around the area the AI should read (e.g. only the items). It is remembered for this view.", "ai_snip_need": "Please drag a rectangle first", "ai_snip_ok": "Use", "ai_snip_full": "Whole window", "ai_snip_keep": "Remember area", "ai_snip_cancel": "Cancelled", "ai_v_items": "Bag / items", "ai_v_speedups": "Speedups", "ai_v_res": "Resources", "ai_v_ap": "AP", "ai_v_vip": "VIP", "ai_v_gems": "Gems", "ai_v_gear": "Equipment", "ai_login": "The AI scan needs the app to be connected to the website", "ai_busy": "AI is reading the area …", "ai_bad": "AI answer not readable – please try again", "ai_ok": "{n} values/items found", "ai_unknown": "unknown", "ai_title": "Scan with AI (recommended)", "ai_info": "Open the view in game and press the button: the first time you drag a frame around the area (like the snipping tool) – then the app remembers it. The overlays disappear briefly. The area goes to the website, the AI reads names + counts (only names from the website list, otherwise “unknown”), the picture is not stored anywhere. Daily limit per account.", "ai_resnip": "Pick area again", "sc_local_title": "Without AI (free, local)", "sc_c_build": "Building speedup", "sc_c_research": "Research speedup", "ge_edit": "Edit", "ge_send": "Send to website", "ge_undo": "Discard", "ge_pending": "Not sent yet – the overlay already shows it.", "ge_wait": "Sent – waiting for the website to take it over (next time ⚒️ Craft is opened)", "ge_info": "Newer change wins: if you change it on the website afterwards, the website counts.", "ge_sent": "Sent to the website", "ge_scan_title": "Scan equipment (AI)", "ge_scan_info": "Open a commander's equipment in game (diamond view) and scan. The AI detects the item (from the website list), tier I–V, rarity and the red refine symbol (fully red = crit). Then pick a set and apply.", "ge_scan_btn": "Scan equipment", "ge_scan_to": "Apply to which set?", "ge_scan_apply": "Apply to set (website)", "ge_scan_none": "No item detected for sure – nothing to apply", "ge_scan_sent": "Sent – the website takes it over next time ⚒️ Craft is opened"})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -3590,6 +3739,38 @@ class EntryBox(tk.Canvas):
         rrect(self, 1, 1, w - 1, h - 1, px(10), fill=C["input"], outline=C["gold2"] if self.focus else C["line2"], tags="bgr")
         self.tag_lower("bgr")
         self.itemconfigure(self.win, width=w - px(24))
+
+
+def autowrap(root):
+    """v1.8.8: Labels mit fester Umbruchbreite passen sich der Breite ihres Rahmens an (sonst wird Text links/rechts abgeschnitten)."""
+    todo = [root]
+    while todo:
+        w = todo.pop()
+        try:
+            kids = w.winfo_children()
+        except tk.TclError:
+            continue
+        todo.extend(kids)
+        if isinstance(w, tk.Label):
+            try:
+                wl = int(float(str(w.cget("wraplength")) or 0))
+            except (ValueError, tk.TclError):
+                continue
+            if wl <= 0:
+                continue
+            p = w.master
+            w._wl0 = wl
+
+            def fit(e=None, w=w, p=p):
+                try:
+                    pw = p.winfo_width()
+                    if pw > 40:
+                        nw = max(80, min(w._wl0, pw - px(12)))
+                        if int(float(str(w.cget("wraplength")))) != nw:
+                            w.configure(wraplength=nw)
+                except tk.TclError:
+                    pass
+            p.bind("<Configure>", fit, add="+")
 
 
 def entry(parent, var, width=30, big=False, center=False):
@@ -4078,7 +4259,8 @@ ICONS = {"m_kp": "⚔", "m_kp_all": "Σ", "m_kp_last": "⚡", "m_kp_trade": "⚖
          "m_pve": "🐗", "m_kph": "⏱", "m_last_enemy": "👤", "m_enemy_marches": "🛡", "m_last_marches": "⚑",
          "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "🏯", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾",
          "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥", "m_forts_all": "🏯", "m_kahar": "👹", "m_barb_all": "🪓",
-         "m_gems_loot_all": "💎", "m_gems_sum_all": "💎", "m_ap_gain": "➕", "m_ap_net": "🧪", "m_ap_mine": "🧪"}
+         "m_gems_loot_all": "💎", "m_gems_sum_all": "💎", "m_ap_gain": "➕", "m_ap_net": "🧪", "m_ap_mine": "🧪",
+         "m_ap_diff_w": "±", "m_ap_diff_d": "±", "m_ap_diff_m": "±", "m_forts_main": "🏯", "m_forts_farms": "🏯", "m_forts_tot": "🏯"}
 OV_STYLES = ["tiles", "list", "bar"]
 _ICON_ON = True
 
@@ -4264,7 +4446,7 @@ class Overlay:
             else:
                 rng = "%s · %s" % (self.app.acc_name(fg), rng)
         if ov.get("mode_badge", True):
-            rng = ("🪓 " if self.app.mode() == "off" else "⚔ ") + rng
+            rng = MODE_ICON.get(self.app.mode(), "⚔") + " " + rng
         keys = ov.get("metrics", [])
         tone = self.vals.get("_tone", {})
         global _ICON_ON
@@ -4572,7 +4754,7 @@ class Overlay:
         m.add_cascade(label=T("menu_values"), menu=mv)
         mr = mk(m)
         rv = tk.StringVar(value=ov.get("range", "r_session")); self._vars.append(rv)
-        for r in RANGES:
+        for r in (["r_ark"] if self.app.mode() == "ark" else []) + RANGES:
             mr.add_radiobutton(label=T(r), value=r, variable=rv, command=lambda r=r: self.app.set_range(r))
         m.add_cascade(label=T("menu_range"), menu=mr)
         ms = mk(m)
@@ -5795,7 +5977,7 @@ def restart_hotkeys(app):
 
 
 # ---------------------------------------------------------------- Hauptfenster
-PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("aoo", "🏛", "tab_aoo", "sub_aoo"), ("scan", "📸", "tab_scan", "sub_scan"), ("ov", "🪟", "tab_ov", "sub_ov"),
+PAGES = [("home", "🏠", "tab_start", "sub_start"), ("marches", "⚔", "tab_marches", "sub_marches"), ("ov", "🪟", "tab_ov", "sub_ov"), ("aoo", "🏛", "tab_aoo", "sub_aoo"), ("scan", "📸", "tab_scan", "sub_scan"),
          ("pve", "👹", "tab_pve", "sub_pve"), ("mk", "🔔", "tab_al", "sub_al"), ("tm", "⏱", "tab_tm", "sub_tm"), ("notes", "📝", "tab_notes", "sub_notes"),
          ("cal", "📅", "tab_cal", "sub_cal"), ("gear", "🛡", "tab_gear", "sub_gear"), ("lead", "📢", "tab_lead", "sub_lead"),
          ("set", "⚙", "tab_set_gen", "sub_set"), ("hk", "⌨", "tab_hk", "sub_hk"), ("snd", "🔊", "tab_snd", "sub_snd"),
@@ -5986,6 +6168,15 @@ class AooRec:
                 if 0 in parts:
                     h = self._cached(parts[0][0], parts[0][1], aoo_read_head) or {}
                     info.update({k: h.get(k) for k in ("al", "t0", "t1") if h.get(k)})
+                if not info["al"]:                       # v1.8.8: Kopf fehlt/unlesbar -> Match-Info in den ersten Teilen suchen
+                    for n in sorted(parts)[:4]:
+                        if n == 0:
+                            continue
+                        h = self._cached(parts[n][0] + "#h", parts[n][1], lambda p: aoo_read_head(p.split("#")[0])) or {}
+                        if h.get("al"):
+                            info.update({k: h.get(k) for k in ("al", "t0", "t1") if h.get(k)})
+                            break
+                info["hs"] = "ok" if info["al"] else ("bad" if 0 in parts else "wait")
                 sc = {}
                 for n in sorted(parts):
                     if n == 0:
@@ -6011,6 +6202,16 @@ class AooRec:
                 info["mins"] = len([n for n in have if n <= exp]) * AOO_PART_S / 60.0
                 info["done"] = not miss and 0 in parts
                 info["live"] = now - info["mt"] < 90
+                hist = self.__dict__.setdefault("_hist", {}).setdefault(sd.name, [])
+                np_ = len([n for n in have if n <= exp])
+                if not hist or hist[-1][1] != np_:
+                    hist.append((now, np_)); del hist[:-40]
+                info["eta"] = None
+                if info["live"] and not info["done"] and len(hist) >= 2:
+                    t_a, n_a = next(((t, n) for t, n in hist if now - t <= 60), hist[0])
+                    if hist[-1][1] > n_a and hist[-1][0] > t_a:
+                        rate = (hist[-1][1] - n_a) / max(1.0, now - t_a)
+                        info["eta"] = (exp - np_) / rate if rate > 0 else None
                 res.append(info)
         res.sort(key=lambda x: -(x.get("t0") or x["mt"] * 1000))
         sig = json.dumps([(m["id"], m["parts"], m["score"], m["live"]) for m in res], sort_keys=True)
@@ -6053,7 +6254,7 @@ class AooRec:
             finally:
                 self.busy = False
             live = any(m.get("live") for m in self.matches)
-            time.sleep(3 if live else (6 if self.app.page == "aoo" else 20))
+            time.sleep(1.5 if live else (6 if self.app.page == "aoo" else 20))   # Replay laedt in 2–3 Min. komplett -> beim Anschauen schnell nachsehen
 
     def fetch_have(self):
         self.have_t = time.time()
@@ -6511,6 +6712,18 @@ def _sc_visible(hwnd, rect):
     return True
 
 
+def scan_ai_json(txt):
+    """KI-Antwort -> dict (auch wenn sie in ```json … ``` steht)."""
+    t = str(txt or "").strip()
+    m = re.search(r"\{.*\}", t, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except ValueError:
+        return None
+
+
 def scan_capture():
     """Bild nur vom RoK-Fenster. Rueckgabe (bild, titel) oder (None, fehlertext-key)."""
     if sys.platform != "win32":
@@ -6787,8 +7000,8 @@ class App:
         return s.format(**kw) if kw else s
 
     # ---------- API ----------
-    def api(self, action, body=None, auth=True):
-        url = self.cfg["api_base"].rstrip("/") + "/api/uploader?action=" + action
+    def api(self, action, body=None, auth=True, path=None):
+        url = self.cfg["api_base"].rstrip("/") + (path or ("/api/uploader?action=" + action))
         data = json.dumps(body).encode("utf-8") if body is not None else None
         req = urllib.request.Request(url, data=data, method="POST" if data else "GET")
         req.add_header("Content-Type", "application/json")
@@ -6796,7 +7009,7 @@ class App:
         if auth and self.cfg.get("token"):
             req.add_header("X-Device-Token", self.cfg["token"])
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=90 if path else 30) as r:
                 return json.loads(r.read().decode("utf-8") or "{}")
         except urllib.error.HTTPError as e:
             try:
@@ -7091,6 +7304,13 @@ class App:
         tk.Label(hd, text=self.t(lab), bg=C["bg"], fg=C["text"], font=(FONT, 20, "bold")).pack(anchor="w")
         tk.Label(hd, text=self.t(sub), bg=C["bg"], fg=C["muted"], font=(FONT, 10)).pack(anchor="w", pady=(px(2), 0))
         tk.Frame(hd, bg=C["gold2"], height=2, width=px(48)).pack(anchor="w", pady=(px(10), 0))
+        ptop = getattr(self, "pagetop_" + key, None)
+        if ptop:                                      # v1.8.8: feste Leiste unter dem Titel (scrollt nicht mit)
+            tb = tk.Frame(new, bg=C["bg"]); tb.pack(fill="x", padx=px(30), pady=(0, px(8)))
+            try:
+                ptop(tb)
+            except Exception as ex:
+                log("pagetop %s: %s" % (key, ex))
         if key in ("acc", "mk"):                      # diese Seiten scrollen selbst
             body = tk.Frame(new, bg=C["bg"]); body.pack(fill="both", expand=True, padx=px(30), pady=(0, px(22)))
         else:                                         # alle anderen: ganze Seite scrollbar, nichts wird abgeschnitten
@@ -7099,6 +7319,10 @@ class App:
         try:
             getattr(self, "page_" + key)(body)
         finally:
+            try:
+                autowrap(new)                            # v1.8.8: lange Texte nie abschneiden (schmales Fenster)
+            except Exception as ex:
+                log("autowrap: %s" % ex)
             try:
                 self.main.update_idletasks()             # Groessen ausrechnen + Zeilen umbrechen, solange die Seite noch unsichtbar ist
             except tk.TclError:
@@ -7300,7 +7524,7 @@ class App:
             vm = tk.BooleanVar(value=self.cfg["overlay"].get("all_on", True))
             Toggle(c, T("all_on"), vm, lambda: self.set_master(vm.get())).pack(anchor="w")
             r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
-            Seg(r, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off"))], self.mode(), self.set_mode).pack(side="left")
+            Seg(r, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off")), ("ark", "🏛 " + T("mode_ark"))], self.mode(), self.set_mode).pack(side="left")
         nv = Flow(body, C["bg"], gap=8); nv.pack(fill="x", pady=(px(12), 0))
         if step > 0:
             nv.add(Btn(nv, "← " + T("su_back"), lambda: (setattr(self, "setup_step", step - 1), self.render()), "ghost", small=True))
@@ -7391,9 +7615,11 @@ class App:
         # --- Modus (Fight / Offseason) + Charakter
         c = Card(body, "🎮 " + T("mode_title")); c.pack(fill="x", pady=(px(12), 0))
         r = tk.Frame(c.body, bg=C["card"]); r.pack(fill="x")
-        Seg(r, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off"))], self.mode(), self.set_mode).pack(side="left")
+        Seg(r, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off")), ("ark", "🏛 " + T("mode_ark"))], self.mode(), self.set_mode).pack(side="left")
         va = tk.BooleanVar(value=bool(self.cfg.get("mode_auto")))
         Toggle(r, T("mode_auto"), va, lambda: (self.cfg.__setitem__("mode_auto", va.get()), save_cfg(self.cfg))).pack(side="left", padx=(px(18), 0))
+        vk = tk.BooleanVar(value=bool(self.cfg.get("ark_auto", True)))
+        Toggle(c.body, "🏛 " + T("ark_auto"), vk, lambda: (self.cfg.__setitem__("ark_auto", vk.get()), save_cfg(self.cfg))).pack(anchor="w", pady=(px(6), 0))
         pass                                                 # v1.7: Timer nicht mehr auf der Startseite (eigener Reiter)
         self.sound_master(body)
         # --- 3 kurze Zahlen
@@ -7491,7 +7717,7 @@ class App:
         if rk not in allr:
             rk = "r_7d"
         top = Flow(body, C["bg"], gap=8); top.pack(fill="x", pady=(0, px(8)))
-        top.add(Seg(top, [("fight", "⚔ PvP"), ("off", "🪓 PvE")], view, lambda v: (setattr(self, "ovw_view", v), setattr(self, "ovw_metric", None), self.render()), small=True))
+        top.add(Seg(top, [("fight", "⚔ PvP"), ("off", "🪓 PvE"), ("ark", "🏛 Ark")], view, lambda v: (setattr(self, "ovw_view", v), setattr(self, "ovw_metric", None), self.render()), small=True))
         top.add(tk.Label(top, text=T("ovw_view_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 8)))
         tc = Chip(top, "🧪 " + T("demo_mode"), test or bool(getattr(self, "demo", False)), lambda: None)
         tc.cmd = lambda: (setattr(self, "ovw_test", not test), self.render())
@@ -7511,7 +7737,11 @@ class App:
         if test or getattr(self, "demo", False):             # Testmodus: Beispieldaten fuer jeden gleich
             bs, ids = demo_battles(), None
         aom = self.cfg.get("ovw_aoo", "all")
-        if not pve:                                          # v1.8.5: Ark of Osiris getrennt ansehen
+        if view == "ark":                                    # v1.8.8: eigener Reiter Ark -> nur Ark-Matches
+            aom = "aoo"
+            bs = [b for b in bs if b.get("aoo")]
+            self.aoo_matches(body, bs, ids)
+        elif not pve:                                        # v1.8.5: Ark of Osiris getrennt ansehen
             ar = Flow(body, C["bg"], gap=6); ar.pack(fill="x", pady=(px(2), px(4)))
             n_aoo = len({b.get("aoo") for b in bs if b.get("aoo") and (ids is None or b["pid"] in ids)})
             for k_, lab_ in (("all", T("aoo_all")), ("kvk", T("aoo_kvk")), ("aoo", T("aoo_only", n=n_aoo))):
@@ -7883,7 +8113,11 @@ class App:
                 gh[k] = acc_since(bs, ids, since)
             elif k in ("barb", "fort"):
                 ap = pve_ap(bs, ids, since)
-                gh[k] = ap["kills"] if k == "barb" else ap["forts"]
+                gh[k] = ap["kills"] if k == "barb" else ap["forts"] + fort_extra(ids, since)
+                if k == "fort" and ov.get("fort_goal_farms"):       # v1.8.8: Ziel inkl. Farm-Forts
+                    fs_ = set(FORT_CTX.get("farms") or ()) - set(ids or ())
+                    if fs_:
+                        gh[k] += pve_ap(bs, fs_, since)["forts"] + fort_extra(fs_, since)
             else:
                 gh[k] = gems_total(ids, since)
         self._goal_have = gh
@@ -9631,7 +9865,7 @@ class App:
         T = self.t
         mr = Flow(body, C["bg"], gap=8); mr.pack(fill="x", pady=(0, px(8)))
         mr.add(tk.Label(mr, text=T("mode_edit"), bg=C["bg"], fg=C["muted"], font=(FONT, 9)))
-        mr.add(Seg(mr, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off"))], self.mode(), self.set_mode, small=True))
+        mr.add(Seg(mr, [("fight", "⚔ " + T("mode_fight")), ("off", "🪓 " + T("mode_off")), ("ark", "🏛 " + T("mode_ark"))], self.mode(), self.set_mode, small=True))
         ck = Chip(mr, "🖱 " + T("sw_click") + (" · " + T("on_s") if self.sw_get("click") else ""), self.sw_get("click"), lambda: None)
         ck.cmd = lambda: (self.sw_set("click", not self.sw_get("click")), self.render())
         mr.add(ck, px(28))                                   # eigener, abgesetzter Schalter
@@ -9901,7 +10135,7 @@ class App:
         T, ov = self.t, self.cfg["overlay"]
         chips = Flow(c, C["card"]); chips.pack(fill="x")
         rch = {}
-        opts = ([""] if with_like_main else []) + RANGES
+        opts = ([""] if with_like_main else []) + (["r_ark"] if self.mode() == "ark" else []) + RANGES
 
         def pick(rk):
             ov[rkey] = rk
@@ -10086,7 +10320,7 @@ class App:
 
     def _ov_view_extra(self, body):
         T, ov = self.t, self.cfg["overlay"]
-        o, c = card(body, ("⚔ " if self.mode() == "fight" else "🪓 ") + T("mods_title", m=T("mode_" + self.mode()))); o.pack(fill="x", pady=(px(14), 0))
+        o, c = card(body, MODE_ICON.get(self.mode(), "⚔") + " " + T("mods_title", m=T("mode_" + self.mode()))); o.pack(fill="x", pady=(px(14), 0))
         tk.Label(c, text=T("mods_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
         mchips, r = {}, Flow(c, C["card"]); r.pack(fill="x")
         vtest = tk.BooleanVar(value=bool(getattr(self, "mod_test", False)))
@@ -10370,7 +10604,7 @@ class App:
         Btn(rb, "📌 " + T("slot_fix_now"), self.slots_fix, "ghost", small=True).pack(side="left", padx=(px(6), 0))
         self.chips_row(c, "⚡ " + T("march_sort"), "march_sort", ["kp", "last"], lambda v: T("msort_" + v), lambda: (self._sig_reset(), self.march.draw(True)))
         redraw_all = lambda: (TRADE_FMT.update(v=self.cfg["overlay"].get("trade_fmt", "pct")), self.march.draw(True), self.feed.draw(True))
-        if self.mode() == "fight":                            # Trades nur bei PvP
+        if self.mode() in ("fight", "ark"):                   # Trades nur bei PvP / Ark
             self.chips_row(c, "⚖ " + T("trade_kind"), "trade_kind", ["loss", "kp"], lambda v: T("tk_" + v), lambda: (TRADE_FMT.update(kind=self.cfg["overlay"].get("trade_kind", "loss")), self._sig_reset(), redraw_all()))
             self.chips_row(c, "⚖ " + T("trade_fmt"), "trade_fmt", ["pct", "ratio"], lambda v: T("tf_" + v), redraw_all)
         tk.Label(c, text=T("streak_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(2), 0))
@@ -10460,7 +10694,7 @@ class App:
         self._ov_vals_main(body)
         T, ov = self.t, self.cfg["overlay"]
         redraw = lambda: (setattr(self.overlay, "_drawn", None), self.overlay.draw())
-        o, c = card(body, "🏁 " + T("goals_title") + " · " + ("⚔ PvP" if self.mode() == "fight" else "🪓 PvE")); o.pack(fill="x", pady=(px(14), 0))
+        o, c = card(body, "🏁 " + T("goals_title") + " · " + {"fight": "⚔ PvP", "off": "🪓 PvE", "ark": "🏛 Ark"}.get(self.mode(), "⚔ PvP")); o.pack(fill="x", pady=(px(14), 0))
         tk.Label(c, text=T("goals2_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w")
         self.goals_migrate()
         lang = self.cfg["lang"]
@@ -10523,6 +10757,100 @@ class App:
         except OSError:
             pass
 
+    def fort_ctx(self):
+        """v1.8.8: Woche/Tag/Monat-Beginn, Forts-Korrektur und Farm-IDs fuer die Werte."""
+        try:
+            FORT_CTX["wk0"], FORT_CTX["m0"] = self.goal_start("w"), self.goal_start("m")
+            FORT_CTX["d0"] = self.goal_start("d")
+            FORT_CTX["fix"] = self.cfg.get("fort_fix") or {}
+            FORT_CTX["detail"] = bool(self.cfg["overlay"].get("fort_farm_detail"))
+            fs = set()
+            with self.scanner.lock:
+                own = list(self.scanner.owners.items())
+            for p, o in own:
+                if p and self.is_farm(p):
+                    fs.add(int(p)); FORT_CTX["names"][int(p)] = o.get("name") or str(p)
+            FORT_CTX["farms"] = fs
+        except Exception as e:
+            log("fort_ctx: %s" % e)
+
+    def fort_week_app(self, gid):
+        """Forts dieser Woche laut Mails (ohne Korrektur)."""
+        self.fort_ctx()
+        return pve_ap(self.cur_battles(), {int(gid)}, FORT_CTX["wk0"])["forts"]
+
+    def fort_set(self, gid, game_val):
+        """Spielwert eintragen -> Differenz zu den Mails zaehlt diese Woche dazu (naechste Woche automatisch weg)."""
+        n = self.fort_week_app(gid)
+        fx = self.cfg.setdefault("fort_fix", {})
+        if game_val is None:
+            fx.pop(str(gid), None)
+        else:
+            fx[str(gid)] = [FORT_CTX["wk0"], int(game_val) - n]
+        save_cfg(self.cfg); self.fort_ctx(); self._sig = None
+        return n
+
+    def fort_card(self, body):
+        T, ov = self.t, self.cfg["overlay"]
+        o, c = card(body, "🏯 " + T("ff_title")); o.pack(fill="x", pady=(px(14), 0))
+        tk.Label(c, text=T("ff_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
+        gid = self.focus_id()
+        if not gid:
+            tk.Label(c, text=T("ff_noacc"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w")
+        else:
+            n = self.fort_week_app(gid)
+            fx = (self.cfg.get("fort_fix") or {}).get(str(gid))
+            cur_fix = int(fx[1]) if fx and abs(float(fx[0]) - FORT_CTX["wk0"]) < 3700 else 0
+            r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", fill="x")
+            tk.Label(r, text=T("ff_line", n=self.acc_name(gid) or gid, a=n, g=n + cur_fix), bg=C["card"], fg=C["text"], font=(FONT, 10)).pack(side="left")
+            r2 = tk.Frame(c, bg=C["card"]); r2.pack(anchor="w", pady=(px(6), 0))
+            tk.Label(r2, text=T("ff_game"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(side="left", padx=(0, px(6)))
+            vv = tk.StringVar(value=str(n + cur_fix) if cur_fix else "")
+            e = entry(r2, vv, 6, center=True); e.pack(side="left")
+            def done(_e=None):
+                t_ = vv.get().strip()
+                if not t_:
+                    self.fort_set(gid, None)
+                else:
+                    try:
+                        v = int(float(t_.replace(",", ".")))
+                    except ValueError:
+                        return
+                    if v < 0 or v > 5000:
+                        return
+                    self.fort_set(gid, v)
+                self.flash("🏯 " + T("ff_saved")); self.render()
+            e.bind("<Return>", done)
+            Btn(r2, T("ff_apply"), done, "gold", small=True).pack(side="left", padx=(px(6), 0))
+            Btn(r2, T("ff_clear"), lambda: (vv.set(""), done()), "ghost", small=True).pack(side="left", padx=(px(6), 0))
+            if cur_fix:
+                tk.Label(c, text=T("ff_phone", d=("+" if cur_fix > 0 else "") + str(cur_fix)), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(px(4), 0))
+        vd = tk.BooleanVar(value=ov.get("fort_farm_detail", False))
+        Toggle(c, T("ff_detail"), vd, lambda: (self.set_opt("fort_farm_detail", vd.get()), setattr(self, "_sig", None))).pack(anchor="w", pady=(px(8), 0))
+        vg = tk.BooleanVar(value=ov.get("fort_goal_farms", False))
+        Toggle(c, T("ff_goal"), vg, lambda: (self.set_opt("fort_goal_farms", vg.get()), setattr(self, "_goal_have", {}), setattr(self, "_sig", None))).pack(anchor="w", pady=(px(4), 0))
+        # AP je Fort-Level
+        tk.Label(c, text=T("ff_lv_title"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(10), px(2)))
+        tk.Label(c, text=T("ff_lv_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(4)))
+        apc = self.cfg.setdefault("ap_cost", dict(AP_COST))
+        lvt = apc.setdefault("fort_lv", {})
+        g = tk.Frame(c, bg=C["card"]); g.pack(anchor="w")
+        for i in range(10):
+            tk.Label(g, text="Lv %d" % (i + 1), bg=C["card"], fg=C["muted"], font=(FONT, 9)).grid(row=i // 5, column=(i % 5) * 2, sticky="w", padx=(0, px(4)), pady=px(2))
+            vv2 = tk.StringVar(value=str(lvt.get(str(i + 1), "") or ""))
+            e2 = entry(g, vv2, 5, center=True); e2.grid(row=i // 5, column=(i % 5) * 2 + 1, sticky="w", padx=(0, px(12)))
+            def done2(_e=None, k=str(i + 1), vv2=vv2):
+                t_ = vv2.get().strip()
+                try:
+                    if t_:
+                        lvt[k] = max(0, int(float(t_.replace(",", "."))))
+                    else:
+                        lvt.pop(k, None)
+                except ValueError:
+                    return
+                AP_COST["fort_lv"] = dict(lvt); save_cfg(self.cfg); self._sig = None
+            e2.bind("<Return>", done2); e2.bind("<FocusOut>", done2)
+
     def ap_card(self, body):
         T, ov = self.t, self.cfg["overlay"]
         o, c = card(body, "🧪 " + T("ap_title")); o.pack(fill="x", pady=(px(14), 0))
@@ -10551,10 +10879,10 @@ class App:
         tk.Label(c, text=T("vals_explain"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(4)))
         self.metric_chips = {}
         cur = self.mode()
-        for mo in (cur, "off" if cur == "fight" else "fight"):        # aktueller Modus zuerst
-            tk.Label(c, text=("⚔ " if mo == "fight" else "🪓 ") + T("mode_" + mo), bg=C["card"], fg=C["gold"] if mo == cur else C["muted"],
+        for mo in ((cur,) if cur == "ark" else (cur, "off" if cur == "fight" else "fight")):        # aktueller Modus zuerst
+            tk.Label(c, text=MODE_ICON.get(mo, "⚔") + " " + T("mode_" + mo), bg=C["card"], fg=C["gold"] if mo == cur else C["muted"],
                      font=(FONT, 11, "bold")).pack(anchor="w", pady=(px(8), px(2)))
-            blocks = [(T(gk), [(k, "%s  %s" % (ICONS.get(k, ""), T(k))) for k in keys]) for gm, gk, keys in M_GROUPS if gm == mo]
+            blocks = [(T(gk), [(k, "%s  %s" % (ICONS.get(k, ""), T(k))) for k in keys]) for gm, gk, keys in M_GROUPS if gm == ("fight" if mo == "ark" else mo)]
             self.metric_chips.update(self.chip_blocks(c, blocks, lambda k: k in self.cfg["overlay"]["metrics"], self.toggle_metric))
         tk.Label(c, text=T("ov_hint"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=600, justify="left").pack(anchor="w", pady=(10, 0))
         # Reihenfolge
@@ -10614,6 +10942,7 @@ class App:
         Btn(r, "🔍 " + T("detect"), self.detect, "ghost", small=True).pack(side="left", padx=6)
 
         self.ap_card(body)
+        self.fort_card(body)
         self.backup_card(body)
         self.archive_card(body)
         self.discord_card(body)
@@ -11250,7 +11579,9 @@ class App:
         def done(d, e):
             if d and d.get("ok"):
                 self._sync = d.get("sync") or {}
-                self.cfg["sync_cache"] = self._sync; save_cfg(self.cfg)
+                self.cfg["sync_cache"] = self._sync
+                self.gear_apply_pending()                     # v1.8.8: offene App-Aenderungen behalten
+                save_cfg(self.cfg)
                 self._sig_reset()
                 if self.page in ("gear", "cal"):
                     self.render()
@@ -11300,10 +11631,13 @@ class App:
         top.add(tk.Label(top, text=(T("sync_at", t=datetime.fromtimestamp(tt / 1000).strftime("%d.%m. %H:%M")) if tt else T("sync_never")),
                          bg=C["bg"], fg=C["dim"], font=(FONT, 8)))
         sets = sd.get("sets") or []
+        if self.cfg.get("token"):
+            self.gear_scan_card(body, sets)
         if not sets:
             tk.Label(body, text=T("gear_none"), bg=C["bg"], fg=C["muted"], font=(FONT, 10), wraplength=px(660), justify="left").pack(anchor="w", pady=px(10))
             return
         shown = set(self.cfg.get("gear_ov") or [])
+        ed = self.__dict__.setdefault("_gear_open", set())
         for s in sets:
             head, summ, parts = self.gear_line(s)
             o, c = card(body, head); o.pack(fill="x", pady=(0, px(10)))
@@ -11322,7 +11656,14 @@ class App:
                 g.add(sid) if vo.get() else g.discard(sid)
                 self.cfg["gear_ov"] = list(g); save_cfg(self.cfg); self._sig_reset()
             r.add(Toggle(r, T("gear_ov"), vo, tg), px(10))
-            tk.Label(c, text=parts or "–", bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(680), justify="left").pack(anchor="w", pady=(px(6), 0))
+            sid = s.get("id")
+            pn = self.gear_pending().get(sid)
+            r.add(Btn(r, ("▾ " if sid in ed else "✏ ") + T("ge_edit") + (" •" if pn and not pn.get("sent") else ""),
+                      lambda sid=sid: ((ed.discard if sid in ed else ed.add)(sid), self.render()), "gold" if sid in ed else "ghost", small=True), px(10))
+            if sid in ed:
+                self.gear_editor(c, s)
+            else:
+                tk.Label(c, text=parts or "–", bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(680), justify="left").pack(anchor="w", pady=(px(6), 0))
         tk.Label(body, text=T("gear_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 8), wraplength=px(680), justify="left").pack(anchor="w", pady=(px(4), 0))
 
     def page_cal(self, body):
@@ -11386,6 +11727,387 @@ class App:
                 self.render()
             Btn(row, "⏰ " + (T("cal_cd_stop") if on_ else T("cal_cd")), to_cd, "gold" if on_ else "ghost", small=True).pack(side="right", padx=(0, px(6)))
         self.rem_card(body)
+
+    # ---------- v1.8.8: Overlay kurz ausblenden (bei jedem Scan / Ausschnitt) ----------
+    def ov_hide(self):
+        hid = []
+        try:
+            for w in self.root.winfo_children():
+                if isinstance(w, tk.Toplevel) and w.winfo_ismapped() and w.overrideredirect():
+                    try:
+                        w.withdraw(); hid.append(w)
+                    except tk.TclError:
+                        pass
+            self.root.update_idletasks()
+        except tk.TclError:
+            pass
+        return hid
+
+    def ov_show(self, hid):
+        for w in hid or []:
+            try:
+                w.deiconify()
+                w.attributes("-topmost", True)
+            except tk.TclError:
+                pass
+
+    def capture_hidden(self, cb):
+        """Overlays weg -> 0,15 s warten -> RoK-Fenster aufnehmen (im Hintergrund) -> nach ~0,25 s Overlays wieder da -> cb(im, title)."""
+        hid = self.ov_hide()
+
+        def grab():
+            res = (None, "scan_fail")
+            try:
+                SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
+                res = scan_capture()
+            except Exception as ex:
+                log("capture: %s" % ex)
+            self.root.after(0, lambda: (self.root.after(250, lambda: self.ov_show(hid)), cb(*res)))
+        self.root.after(150, lambda: threading.Thread(target=grab, daemon=True).start())
+
+    # ---------- v1.8.8: Ausschnitt waehlen (wie das Snipping-Tool) ----------
+    def snip(self, im, view, cb):
+        """Bild des RoK-Fensters zeigen, Rechteck ziehen. cb(rel_box) oder cb(None) bei Abbruch. Wird je Ansicht gemerkt."""
+        T = self.t
+        from PIL import ImageTk
+        top = tk.Toplevel(self.root); top.configure(bg=C["bg"]); top.title("✂ " + T("ai_snip_title"))
+        top.attributes("-topmost", True)
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        sc = min((sw * 0.86) / im.width, (sh * 0.78) / im.height, 1.0)
+        dw, dh = max(1, int(im.width * sc)), max(1, int(im.height * sc))
+        ph = ImageTk.PhotoImage(im.resize((dw, dh)))
+        tk.Label(top, text=T("ai_snip_info"), bg=C["bg"], fg=C["text"], font=(FONT, 10, "bold")).pack(anchor="w", padx=px(12), pady=(px(10), px(4)))
+        cv = tk.Canvas(top, width=dw, height=dh, bg="black", highlightthickness=0, cursor="crosshair"); cv.pack(padx=px(12))
+        cv.create_image(0, 0, image=ph, anchor="nw"); cv._ph = ph
+        old = (self.cfg.get("scan_snip") or {}).get(view)
+        st = {"box": [old[0] * dw, old[1] * dh, old[2] * dw, old[3] * dh] if old else None, "a": None}
+        rid = cv.create_rectangle(0, 0, 0, 0, outline=C["gold"], width=3)
+        shade = [cv.create_rectangle(0, 0, 0, 0, fill="black", stipple="gray50", outline="") for _ in range(4)]
+
+        def draw():
+            b = st["box"]
+            if not b:
+                cv.coords(rid, 0, 0, 0, 0)
+                for s_ in shade:
+                    cv.coords(s_, 0, 0, 0, 0)
+                return
+            x0, y0, x1, y1 = min(b[0], b[2]), min(b[1], b[3]), max(b[0], b[2]), max(b[1], b[3])
+            cv.coords(rid, x0, y0, x1, y1)
+            for s_, c_ in zip(shade, ((0, 0, dw, y0), (0, y1, dw, dh), (0, y0, x0, y1), (x1, y0, dw, y1))):
+                cv.coords(s_, *c_)
+            cv.tag_raise(rid)
+
+        def down(e):
+            st["a"] = (e.x, e.y); st["box"] = [e.x, e.y, e.x, e.y]; draw()
+
+        def move(e):
+            if st["a"]:
+                st["box"] = [st["a"][0], st["a"][1], max(0, min(dw, e.x)), max(0, min(dh, e.y))]; draw()
+        cv.bind("<ButtonPress-1>", down); cv.bind("<B1-Motion>", move); cv.bind("<ButtonRelease-1>", lambda e: (move(e), st.__setitem__("a", None)))
+        draw()
+        vr = tk.BooleanVar(value=True)
+        br = tk.Frame(top, bg=C["bg"]); br.pack(fill="x", padx=px(12), pady=px(10))
+
+        def ok(full=False):
+            b = st["box"]
+            if full or not b or abs(b[2] - b[0]) < 12 or abs(b[3] - b[1]) < 12:
+                rel = None if not full else [0.0, 0.0, 1.0, 1.0]
+                if rel is None:
+                    self.flash("✂ " + T("ai_snip_need")); return
+            else:
+                rel = [min(b[0], b[2]) / dw, min(b[1], b[3]) / dh, max(b[0], b[2]) / dw, max(b[1], b[3]) / dh]
+            if vr.get():
+                self.cfg.setdefault("scan_snip", {})[view] = [round(x, 4) for x in rel]; save_cfg(self.cfg)
+            top.destroy(); cb(rel)
+        Btn(br, "✔ " + T("ai_snip_ok"), ok, "gold", small=True).pack(side="left")
+        Btn(br, "⬜ " + T("ai_snip_full"), lambda: ok(True), "ghost", small=True).pack(side="left", padx=px(6))
+        Btn(br, "✕ " + T("sc_close"), lambda: (top.destroy(), cb(None)), "ghost", small=True).pack(side="left", padx=px(6))
+        Toggle(br, T("ai_snip_keep"), vr, lambda: None).pack(side="left", padx=px(14))
+        top.bind("<Return>", lambda e: ok()); top.bind("<Escape>", lambda e: (top.destroy(), cb(None)))
+        top.update_idletasks()
+        top.geometry("+%d+%d" % (max(0, (sw - top.winfo_width()) // 2), max(0, (sh - top.winfo_height()) // 3)))
+        top.focus_force()
+
+    # ---------- v1.8.8: Scannen mit KI (Bild -> Website -> Claude, Bild wird nicht gespeichert) ----------
+    AI_VIEWS = [("items", "🎒", "ai_v_items"), ("speedups", "⏩", "ai_v_speedups"), ("resources", "🌾", "ai_v_res"), ("ap", "🧪", "ai_v_ap"),
+                ("vip", "👑", "ai_v_vip"), ("gems", "💎", "ai_v_gems"), ("gear", "🛡", "ai_v_gear")]
+
+    def scan_ai(self, view, resnip=False):
+        if getattr(self, "_scan_busy", False):
+            return
+        if not self.cfg.get("token"):
+            self.flash("⚠ " + self.t("ai_login")); return
+        self._scan_busy = True
+        ses = self.scan_sess()
+        ses["msg"] = "⏳ " + self.t("sc_busy")
+        if self.page in ("scan", "gear"):
+            self.render()
+
+        def fail(msg):
+            ses["msg"] = msg + "  · " + datetime.now().strftime("%H:%M:%S")
+            self._scan_busy = False
+            self.flash(msg)
+            if self.page in ("scan", "gear"):
+                self.render()
+
+        def got(im, title):
+            if im is None:
+                fail("⚠ " + self.t(title)); return
+            ses["win"] = title
+            rel = (self.cfg.get("scan_snip") or {}).get(view)
+            if rel and not resnip:
+                send(im, rel)
+            else:
+                self.snip(im, view, lambda r: send(im, r) if r else fail("✕ " + self.t("ai_snip_cancel")))
+
+        def send(im, rel):
+            try:
+                W, H = im.size
+                box = (int(rel[0] * W), int(rel[1] * H), max(int(rel[0] * W) + 8, int(rel[2] * W)), max(int(rel[1] * H) + 8, int(rel[3] * H)))
+                cut = im.crop(box).convert("RGB")
+                mx = 1568
+                if max(cut.size) > mx:
+                    f_ = mx / float(max(cut.size)); cut = cut.resize((max(1, int(cut.width * f_)), max(1, int(cut.height * f_))))
+                bio = io.BytesIO(); cut.save(bio, "JPEG", quality=86)
+                b64 = base64.b64encode(bio.getvalue()).decode("ascii")
+            except Exception as ex:
+                fail("⚠ " + str(ex)); return
+            finally:
+                im = None                                        # Bild sofort verwerfen
+            ses["msg"] = "🤖 " + self.t("ai_busy")
+            if self.page in ("scan", "gear"):
+                self.render()
+            names = []
+            for it in (self.sync_data() or {}).get("bpitems") or []:
+                names.append(str(it[1]))
+
+            def work():
+                try:
+                    r = self.api(None, {"mode": view, "images": [{"media_type": "image/jpeg", "data": b64}], "names": names[:300]}, path="/api/scan")
+                    js = scan_ai_json(r.get("text") or "")
+                    if not js:
+                        raise RuntimeError(self.t("ai_bad"))
+                    n = self.scan_ai_merge(view, js)
+                    msg = "✅ " + self.t("ai_ok", n=n) + ((" · " + str(js.get("notes"))[:80]) if js.get("notes") else "")
+                except Exception as ex:
+                    log("scan_ai: %s" % ex); msg = "⚠ " + str(ex)
+                self.root.after(0, lambda: fail(msg))
+            threading.Thread(target=work, daemon=True).start()
+        self.capture_hidden(got)
+
+    def scan_ai_merge(self, view, js):
+        """KI-Antwort in die Scan-Sitzung uebernehmen. Gibt die Zahl der erkannten Werte/Items zurueck."""
+        ses = self.scan_sess()
+        v, n = ses["v"], 0
+        num = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+        if view == "gear":
+            self._gear_scan = {"slots": js.get("slots") or {}, "t": time.time(), "conf": js.get("confidence"), "notes": js.get("notes")}
+            return len([k for k, x in (js.get("slots") or {}).items() if x])
+        if view == "items":
+            ai = ses.setdefault("ai", {})
+            for it in js.get("items") or []:
+                if not isinstance(it, dict) or num(it.get("count")) is None:
+                    continue
+                k = "%s|%s|%s|%s" % (it.get("cat"), str(it.get("name") or "").strip().lower(), it.get("size"), it.get("kind"))
+                ai[k] = {"name": str(it.get("name") or "?")[:60], "cat": str(it.get("cat") or "other"), "size": num(it.get("size")),
+                         "n": int(it["count"]), "kind": it.get("kind"), "item": it.get("item_id")}
+                n += 1
+            for k_, x in (js.get("values") or {}).items():
+                if num(x) is not None and k_ in ("ap_bar", "gems", "vip_lvl", "vip_pts", "vip_next"):
+                    v[k_] = num(x); n += 1
+        elif view == "speedups":
+            for a, b in (("healing", "spd_heal"), ("training", "spd_train"), ("universal", "spd_uni"), ("building", "spd_build"), ("research", "spd_research")):
+                x = num((js.get("speedups") or {}).get(a))
+                if x is not None:
+                    v[b] = int(x); n += 1
+        elif view == "ap":
+            a = js.get("ap") or {}
+            tot = sum((num(a.get("ap_%d" % s_)) or 0) * s_ for s_ in (50, 100, 500, 1000))
+            if any(num(a.get("ap_%d" % s_)) is not None for s_ in (50, 100, 500, 1000)):
+                v["ap_items"] = int(tot); n += 1
+        elif view in ("resources", "vip", "gems"):
+            for r_ in ("food", "wood", "stone", "gold"):
+                o = (js.get("resources") or {}).get(r_) or {}
+                if num(o.get("rucksack")) is not None:
+                    v["item_" + r_] = int(o["rucksack"]); n += 1
+                hand = num(o.get("aufHand"))
+                if hand is None and num(o.get("gesamt")) is not None and num(o.get("rucksack")) is not None:
+                    hand = o["gesamt"] - o["rucksack"]
+                if hand is not None:
+                    v["city_" + r_] = int(hand); n += 1
+            vp = js.get("vip") or {}
+            if num(vp.get("current_level")) is not None:
+                v["vip_lvl"] = int(vp["current_level"]); n += 1
+            if num(vp.get("current_points")) is not None:
+                v["vip_pts"] = int(vp["current_points"]); n += 1
+            if num(vp.get("level_requirement")) is not None and num(vp.get("progress_in_level")) is not None:
+                v["vip_next"] = max(0, int(vp["level_requirement"] - vp["progress_in_level"])); n += 1
+            if num(js.get("gems")) is not None:
+                v["gems"] = int(js["gems"]); n += 1
+        ses["ok"] -= set(v)
+        return n
+    # ---------- v1.8.8: Gear in der App bearbeiten (Tier, Refine, Blaupausen) + Gear-Scan ----------
+    GEAR_POS = {"helm": (1, 0), "chest": (1, 1), "weapon": (0, 2), "gloves": (2, 2), "legs": (1, 3), "acc1": (0, 4), "acc2": (2, 4), "boots": (1, 5)}
+
+    def gear_pending(self):
+        return self.cfg.setdefault("gear_pending", {})
+
+    def gear_apply_pending(self):
+        """Offene App-Aenderungen auf die Website-Daten legen (Overlay zeigt sie sofort). Neuere Website-Aenderung gewinnt."""
+        sd = self.sync_data() or {}
+        pend = self.gear_pending()
+        for sid in list(pend):
+            p = pend[sid]
+            s = next((x for x in sd.get("sets") or [] if x.get("id") == sid), None)
+            if s is None:
+                continue
+            if p.get("sent") and (s.get("upd") or 0) >= p.get("t", 0) * 1000 - 5000:
+                pend.pop(sid, None); continue                    # Website hat die Aenderung uebernommen
+            if not p.get("sent") and (s.get("upd") or 0) > p.get("t", 0) * 1000:
+                pend.pop(sid, None); continue                    # auf der Website spaeter geaendert -> die gewinnt
+            for x in s.get("slots") or []:
+                e = (p.get("slots") or {}).get(x.get("s"))
+                if e:
+                    if "tier" in e:
+                        x["t"] = e["tier"]
+                    if "refine" in e:
+                        x["r"] = e["refine"]; x["crit"] = e["refine"] >= 100
+                if x.get("id") and str(x["id"]) in (p.get("bp") or {}):
+                    x["bp"] = p["bp"][str(x["id"])]
+            s["crit"] = len([x for x in s.get("slots") or [] if x.get("crit") and x.get("n")])
+
+    def gear_edit(self, sid, slot, **kw):
+        p = self.gear_pending().setdefault(sid, {"slots": {}, "bp": {}, "t": time.time()})
+        p["sent"] = False; p["t"] = time.time()
+        if "bp_item" in kw:
+            p.setdefault("bp", {})[str(kw["bp_item"])] = kw["bp"]
+        else:
+            p.setdefault("slots", {}).setdefault(slot, {}).update(kw)
+        save_cfg(self.cfg); self.gear_apply_pending(); self._sig_reset(); self.render()
+
+    def gear_send(self, sid):
+        p = self.gear_pending().get(sid)
+        if not p:
+            return
+        data = {"set": sid, "t": int(p["t"] * 1000), "slots": p.get("slots") or {}, "bp": p.get("bp") or {}}
+
+        def done(d, e):
+            if e:
+                self.flash("⚠ " + str(e)); return
+            p["sent"] = True; save_cfg(self.cfg)
+            self.flash("✅ " + self.t("ge_sent")); self.render()
+        self.run_bg(lambda: self.api("app_edit", {"kind": "gear", "data": data}), done)
+
+    def gear_editor(self, parent, s):
+        T = self.t
+        sl = self.SLOT_DE if self.cfg.get("lang") == "de" else self.SLOT_EN
+        p = self.gear_pending().get(s.get("id")) or {}
+        g = tk.Frame(parent, bg=C["card"]); g.pack(fill="x", pady=(px(8), 0))
+        for i in range(3):
+            g.grid_columnconfigure(i, weight=1, uniform="ge")
+        for x in s.get("slots") or []:
+            k = x.get("s")
+            col, row = self.GEAR_POS.get(k, (1, 6))
+            ch = k in (p.get("slots") or {}) or (x.get("id") and str(x.get("id")) in (p.get("bp") or {}))
+            f = tk.Frame(g, bg=C["card2"], padx=px(8), pady=px(5), highlightthickness=1, highlightbackground=C["gold"] if ch else C["line"])
+            f.grid(row=row, column=col, sticky="nsew", padx=px(3), pady=px(3))
+            tk.Label(f, text=sl.get(k, k), bg=C["card2"], fg=C["muted"], font=(FONT, 8, "bold")).pack(anchor="w")
+            tk.Label(f, text=(x.get("n") or "–")[:24], bg=C["card2"], fg=C["text"] if x.get("n") else C["dim"], font=(FONT, 9, "bold"), anchor="w").pack(anchor="w", fill="x")
+            if not x.get("n"):
+                continue
+            r1 = tk.Frame(f, bg=C["card2"]); r1.pack(anchor="w", pady=(px(3), 0))
+            t_ = int(x.get("t") or 0)
+            Btn(r1, "▼", lambda k=k, t_=t_: self.gear_edit(s["id"], k, tier=max(0, t_ - 1)), "ghost", small=True).pack(side="left")
+            tk.Label(r1, text=" %s " % (self.ROMAN.get(t_, t_) if t_ else "–"), bg=C["card2"], fg=C["gold"], font=(FONT, 10, "bold"), width=5).pack(side="left")
+            Btn(r1, "▲", lambda k=k, t_=t_: self.gear_edit(s["id"], k, tier=min(5, t_ + 1)), "ghost", small=True).pack(side="left")
+            r2 = tk.Frame(f, bg=C["card2"]); r2.pack(anchor="w", pady=(px(3), 0))
+            r_ = int(x.get("r") or 0)
+            for v in (0, 25, 50, 75, 100):
+                lab = "🔴" if v == 100 else str(v)
+                c_ = Chip(r2, lab, r_ == v, lambda k=k, v=v: self.gear_edit(s["id"], k, refine=v))
+                c_.pack(side="left", padx=(0, px(2)))
+            if x.get("id"):
+                r3 = tk.Frame(f, bg=C["card2"]); r3.pack(anchor="w", pady=(px(3), 0))
+                tk.Label(r3, text="📜", bg=C["card2"], fg=C["muted"], font=(FONT, 9)).pack(side="left")
+                vb = tk.StringVar(value=fmt_dec(x.get("bp") or 0, "en").rstrip("0").rstrip(".") if x.get("bp") else "0")
+                e = entry(r3, vb, 5, center=True); e.pack(side="left", padx=(px(4), 0))
+
+                def setbp(_e=None, it=x.get("id"), vb=vb, old=x.get("bp") or 0):
+                    try:
+                        nv = max(0, int(float(vb.get().replace(",", "."))))
+                    except ValueError:
+                        return
+                    if nv != int(old or 0):
+                        self.gear_edit(s["id"], None, bp_item=it, bp=nv)
+                e.bind("<Return>", setbp); e.bind("<FocusOut>", setbp)
+        b = Flow(parent, C["card"], gap=8, vgap=4); b.pack(fill="x", pady=(px(8), 0))
+        if p and not p.get("sent"):
+            b.add(Btn(b, "⬆ " + T("ge_send"), lambda: self.gear_send(s["id"]), "gold", small=True))
+            b.add(Btn(b, "↺ " + T("ge_undo"), lambda: (self.gear_pending().pop(s["id"], None), save_cfg(self.cfg), self.sync_fetch(True), self.render()), "ghost", small=True))
+            b.add(tk.Label(b, text=T("ge_pending"), bg=C["card"], fg="#fbbf24", font=(FONT, 8)))
+        elif p.get("sent"):
+            b.add(tk.Label(b, text="⏳ " + T("ge_wait"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        b.add(tk.Label(b, text=T("ge_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+
+    def gear_scan_card(self, body, sets):
+        T = self.t
+        gs = getattr(self, "_gear_scan", None)
+        o, c = card(body, "📸 " + T("ge_scan_title")); o.pack(fill="x", pady=(0, px(10)))
+        tk.Label(c, text=T("ge_scan_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w")
+        r = Flow(c, C["card"], gap=8, vgap=4); r.pack(fill="x", pady=(px(6), 0))
+        r.add(Btn(r, "🛡 " + T("ge_scan_btn"), lambda: self.scan_ai("gear"), "gold", small=True))
+        r.add(Btn(r, "✂ " + T("ai_resnip"), lambda: self.scan_ai("gear", True), "ghost", small=True))
+        msg = self.scan_sess().get("msg")
+        if msg:
+            r.add(tk.Label(r, text=msg, bg=C["card"], fg=C["text"], font=(FONT, 8)))
+        if not gs:
+            return
+        sl = self.SLOT_DE if self.cfg.get("lang") == "de" else self.SLOT_EN
+        names = {str(i[0]): i[1] for i in (self.sync_data() or {}).get("bpitems") or []}
+        rar = {"legendary": "#f59e0b", "epic": "#c084fc", "elite": "#60a5fa", "advanced": "#4ade80", "normal": C["muted"]}
+        g = tk.Frame(c, bg=C["card"]); g.pack(fill="x", pady=(px(8), 0))
+        for i in range(3):
+            g.grid_columnconfigure(i, weight=1, uniform="gs")
+        for k, (col, row) in self.GEAR_POS.items():
+            x = (gs.get("slots") or {}).get(k)
+            f = tk.Frame(g, bg=C["card2"], padx=px(8), pady=px(4)); f.grid(row=row, column=col, sticky="nsew", padx=px(3), pady=px(3))
+            tk.Label(f, text=sl.get(k, k), bg=C["card2"], fg=C["muted"], font=(FONT, 8, "bold")).pack(anchor="w")
+            if not x:
+                tk.Label(f, text="–", bg=C["card2"], fg=C["dim"], font=(FONT, 9)).pack(anchor="w"); continue
+            nm = x.get("name") or names.get(str(x.get("item_id"))) or ("❓ " + (x.get("description") or T("ai_unknown")))
+            tk.Label(f, text=str(nm)[:26], bg=C["card2"], fg=rar.get(x.get("rarity"), C["text"]), font=(FONT, 9, "bold")).pack(anchor="w")
+            t_ = int(x.get("tier") or 0); rf = int(x.get("refine") or 0)
+            tk.Label(f, text="%s · %s" % (self.ROMAN.get(t_, t_) if t_ else "–", "🔴" if (x.get("refine_full") or rf >= 100) else "%d %%" % rf),
+                     bg=C["card2"], fg=C["gold"], font=(FONT, 9)).pack(anchor="w")
+        if not sets:
+            return
+        tk.Label(c, text=T("ge_scan_to"), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(8), px(2)))
+        tgt = getattr(self, "_gear_scan_set", None) or sets[0].get("id")
+        ch = Flow(c, C["card"], gap=6, vgap=4); ch.pack(fill="x")
+        for s in sets:
+            ch.add(Chip(ch, s.get("name", "Set")[:24], s.get("id") == tgt, lambda sid=s.get("id"): (setattr(self, "_gear_scan_set", sid), self.render())))
+        b = Flow(c, C["card"], gap=8, vgap=4); b.pack(fill="x", pady=(px(8), 0))
+
+        def apply_():
+            slots = {}
+            for k, x in (gs.get("slots") or {}).items():
+                if not x or not x.get("item_id"):
+                    continue
+                slots[k] = {"item": x.get("item_id"), "tier": int(x.get("tier") or 0), "refine": 100 if x.get("refine_full") else int(x.get("refine") or 0),
+                            "rarity": x.get("rarity"), "refType": x.get("refine_type")}
+            if not slots:
+                self.flash("⚠ " + T("ge_scan_none")); return
+
+            def done(d, e):
+                if e:
+                    self.flash("⚠ " + str(e)); return
+                self._gear_scan = None
+                self.flash("✅ " + T("ge_scan_sent")); self.render()
+            self.run_bg(lambda: self.api("app_edit", {"kind": "gear_scan", "data": {"set": tgt, "t": int(time.time() * 1000), "slots": slots}}), done)
+        b.add(Btn(b, "⬆ " + T("ge_scan_apply"), apply_, "gold", small=True))
+        b.add(Btn(b, "🗑 " + T("sc_discard"), lambda: (setattr(self, "_gear_scan", None), self.render()), "ghost", small=True))
+        if gs.get("notes"):
+            b.add(tk.Label(b, text="ℹ " + str(gs["notes"])[:120], bg=C["card"], fg=C["dim"], font=(FONT, 8)))
 
     # ---------- v1.8.7: 📸 Scannen ----------
     SCAN_CATS = [("ap", "🧪", "sc_c_ap", "sc_u_ap"), ("spd_heal", "❤", "sc_c_heal", "sc_u_min"), ("spd_train", "⚔", "sc_c_train", "sc_u_min"),
@@ -11549,6 +12271,7 @@ class App:
             try:
                 SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
                 im, title = scan_capture()
+                self.root.after(250, lambda: self.ov_show(hid))
                 if im is not None:
                     ses["win"] = title
                 if im is None:
@@ -11581,7 +12304,8 @@ class App:
                 ses["msg"] = msg + "  · " + datetime.now().strftime("%H:%M:%S")
                 self._scan_busy = False
                 self.root.after(0, lambda: (self.flash(msg), self.render() if self.page == "scan" else None))
-        threading.Thread(target=work, daemon=True).start()
+        hid = self.ov_hide()                                 # v1.8.8: Overlays kurz weg, damit sie nicht im Bild sind
+        self.root.after(150, lambda: threading.Thread(target=work, daemon=True).start())
 
     def scan_totals(self):
         """Sitzung -> Werte fuer die Website: {v:{...}, bp:[...], chests:[...], items:[...]}."""
@@ -11603,6 +12327,24 @@ class App:
                 chests.append({"name": e.get("name") or "", "kind": e.get("kind") or "bp", "slot": e.get("slot") or "", "item": e.get("item") or "", "n": n})
             else:
                 other.append({"name": e.get("name") or "", "cat": cat, "n": n})
+        for a in (ses.get("ai") or {}).values():          # v1.8.8: KI-Erkennung
+            cat, n, sz = a.get("cat") or "other", int(a.get("n") or 0), float(a.get("size") or 0)
+            if a.get("name", "").lower() in ("unbekannt", "unknown"):
+                other.append({"name": "❓ " + a["name"], "cat": "unknown", "n": n}); continue
+            if cat.startswith("spd_"):
+                k = {"spd_universal": "spd_uni", "spd_training": "spd_train", "spd_healing": "spd_heal", "spd_building": "spd_build", "spd_research": "spd_research"}.get(cat)
+                if k and sz:
+                    sums[k] = sums.get(k, 0) + n * sz
+            elif cat.startswith("res_") and sz:
+                k = cat.replace("res_", "item_"); sums[k] = sums.get(k, 0) + n * sz
+            elif cat == "ap" and sz:
+                sums["ap_items"] = sums.get("ap_items", 0) + n * sz
+            elif cat == "bp":
+                bp.append({"item": a.get("item") or "", "name": a.get("name") or "", "t": "fr" if a.get("kind") == "fr" else "bp", "n": n})
+            elif cat == "bp_chest":
+                chests.append({"name": a.get("name") or "", "kind": "fr" if a.get("kind") == "fr" else "bp", "slot": "", "item": a.get("item") or "", "n": n})
+            else:
+                other.append({"name": a.get("name") or "", "cat": cat, "n": n, "size": a.get("size")})
         for k, x in sums.items():
             if k not in v:                                  # Werte aus der Ressourcen-Ansicht (Text) haben Vorrang
                 v[k] = int(round(x))
@@ -11684,6 +12426,7 @@ class App:
 
     SCAN_SHOW = [("gems", "💎", "sc_f_gems"), ("ap_total", "🧪", "sc_k_aptotal"), ("ap_bar", "⚡", "sc_k_apbar"), ("ap_items", "🧪", "sc_k_apitems"),
                  ("spd_heal", "❤", "sc_c_heal"), ("spd_train", "⚔", "sc_c_train"), ("spd_uni", "⏩", "sc_c_uni"),
+                 ("spd_build", "🔨", "sc_c_build"), ("spd_research", "🔬", "sc_c_research"),
                  ("vip_lvl", "👑", "sc_f_viplvl"), ("vip_pts", "👑", "sc_k_vippts"), ("vip_next", "👑", "sc_k_vipnext"),
                  ("city_food", "🌾", "sc_f_cfood"), ("city_wood", "🪵", "sc_f_cwood"), ("city_stone", "🪨", "sc_f_cstone"), ("city_gold", "🪙", "sc_f_cgold"),
                  ("item_food", "🌾", "sc_f_ifood"), ("item_wood", "🪵", "sc_f_iwood"), ("item_stone", "🪨", "sc_f_istone"), ("item_gold", "🪙", "sc_f_igold")]
@@ -11698,9 +12441,24 @@ class App:
         pil = self.cfg.get("pilot_on") and self.cfg.get("pilot_gid")
         tk.Label(who, text=T("sc_for") + " " + (("🎮 " if pil else "⭐ ") + (self.acc_name(gid) or "?") + (" (%s)" % gid if gid else "")),
                  bg=C["card"], fg="#c4b5fd" if pil else C["gold"], font=(FONT, 10, "bold")).pack(side="left")
-        tk.Label(c, text=T("sc_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), px(8)))
+        # v1.8.8: KI (empfohlen) – Ausschnitt waehlen, Website fragt Claude, Bild wird nicht gespeichert
+        tk.Label(c, text="🤖 " + T("ai_title"), bg=C["card"], fg=C["gold"], font=(FONT, 11, "bold")).pack(anchor="w", pady=(px(8), 0))
+        tk.Label(c, text=T("ai_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(2), px(6)))
+        ra = Flow(c, C["card"], gap=8, vgap=6); ra.pack(fill="x")
+        for vk, ic, lab in self.AI_VIEWS:
+            if vk == "gear":
+                continue
+            ra.add(Btn(ra, ic + " " + T(lab), lambda vk=vk: self.scan_ai(vk), "gold" if vk == "items" else "ghost", small=True))
+        ra2 = Flow(c, C["card"], gap=8, vgap=6); ra2.pack(fill="x", pady=(px(6), 0))
+        snips = self.cfg.get("scan_snip") or {}
+        ra2.add(tk.Label(ra2, text="✂ " + T("ai_resnip") + ":", bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        for vk, ic, lab in self.AI_VIEWS:
+            if vk != "gear":
+                ra2.add(Chip(ra2, ic + (" ✔" if vk in snips else ""), False, lambda vk=vk: self.scan_ai(vk, True)))
+        tk.Label(c, text="🆓 " + T("sc_local_title"), bg=C["card"], fg=C["muted"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(12), 0))
+        tk.Label(c, text=T("sc_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(2), px(8)))
         r = Flow(c, C["card"], gap=8, vgap=6); r.pack(fill="x")
-        r.add(Btn(r, "📸 " + T("sc_btn_auto"), lambda: self.scan_now("auto"), "gold", small=True))
+        r.add(Btn(r, "📸 " + T("sc_btn_auto"), lambda: self.scan_now("auto"), small=True))
         r.add(Btn(r, "🎒 " + T("sc_btn_grid"), lambda: self.scan_now("grid"), small=True))
         for vk, ic, _f in self.SCAN_VIEWS:
             r.add(Btn(r, ic + " " + T("sc_v_" + vk), lambda vk=vk: self.scan_now(vk), small=True))
@@ -11722,7 +12480,7 @@ class App:
         new = [p for p in ses["cells"] if p.get("st") in ("new", "cov")]
         amb = [p for p in ses["cells"] if p.get("st") == "amb"]
         o, c = card(body, "🧾 " + T("sc_result")); o.pack(fill="x", pady=(px(10), 0))
-        if not ses["cells"] and not ses["v"]:
+        if not ses["cells"] and not ses["v"] and not ses.get("ai"):
             tk.Label(c, text=T("sc_empty"), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
         else:
             if new:
@@ -11754,7 +12512,7 @@ class App:
                 grid.grid_columnconfigure(i, weight=1)
             lists = [("📜 " + T("sc_c_bp"), ["%s%s · %s" % (b["name"] or "?", " (" + T("sc_frag") + ")" if b["t"] == "fr" else "", b["n"]) for b in tot["bp"]]),
                      ("🎁 " + T("sc_c_chest"), ["%s · %s" % (x["name"] or "?", x["n"]) for x in tot["chests"]]),
-                     ("📦 " + T("sc_other"), ["%s · %s" % (x["name"] or "?", x["n"]) for x in tot["items"]])]
+                     ("📦 " + T("sc_other"), ["%s%s · %s" % (x["name"] or "?", (" (%s)" % fmt_num(x["size"], self.cfg["lang"])) if x.get("size") else "", x["n"]) for x in tot["items"]])]
             for title, L in lists:
                 if L:
                     tk.Label(c, text=title + ": " + "  ·  ".join(L), bg=C["card"], fg=C["text"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
@@ -12050,12 +12808,18 @@ class App:
             log("aoo note: %s" % ex)
 
     def aoo_ui_loop(self):
-        self.root.after(2000, self.aoo_ui_loop)
+        self.root.after(1500, self.aoo_ui_loop)
         v = self.aoorec.ver
         if v != getattr(self, "_aoo_drawn", None):
             self._aoo_drawn = v
             if self.page == "aoo" and not self._typing():
-                self.render()
+                ms = list(self.aoorec.matches)
+                struct = tuple((m["id"], bool(m.get("live")), bool(m.get("done")), bool(m.get("al")), m["id"] in (self.aoorec.have or {})) for m in ms)
+                if struct == getattr(self, "_aoo_struct", None) and getattr(self, "_aoo_livew", None):
+                    self.aoo_live_upd(ms)                   # nur Fortschritt geaendert -> Karte oben direkt aktualisieren (kein Neuaufbau)
+                else:
+                    self._aoo_struct = struct
+                    self.render()
 
     def _typing(self):
         try:
@@ -12077,88 +12841,168 @@ class App:
             return [(txt, "✅", C["good"])]
         return [(txt, "⚠ %d %s" % (len(m["miss"]), T("aoo_gaps")) if m["miss"] else T("aoo_loading"), "#fbbf24")]
 
+    def pagetop_aoo(self, bar):
+        """v1.8.8: feste Leiste oben (scrollt nicht mit)."""
+        T, R = self.t, self.aoorec
+        ms, dirs, have = list(R.matches), R.dirs(), R.have or {}
+        top = Flow(bar, C["bg"], gap=8, vgap=6); top.pack(fill="x")
+        new = [m["id"] for m in ms if m["id"] not in have]
+        if new and self.cfg.get("token"):
+            top.add(Btn(top, "⬆ " + T("aoo_up_new", n=len(new)), lambda: self.aoo_open(new), "gold", small=True))
+        top.add(Btn(top, "↻ " + T("aoo_rescan"), lambda: (threading.Thread(target=lambda: (R.scan(), R.fetch_have()), daemon=True).start(),
+                                                          self.flash("↻ " + T("aoo_reading"))), small=True))
+        if dirs and hasattr(os, "startfile"):
+            top.add(Btn(top, "📂 " + T("aoo_folder"), lambda: os.startfile(dirs[0]), small=True))
+        top.add(Btn(top, "⚙ " + T("aoo_opts"), lambda: (setattr(self, "_aoo_opts", not getattr(self, "_aoo_opts", False)), self.render()),
+                    "gold" if getattr(self, "_aoo_opts", False) else "ghost", small=True))
+        n_ok = sum(1 for m in ms if m.get("done"))
+        top.add(tk.Label(top, text=T("aoo_count", n=len(ms), d=n_ok, s=len(ms) - len(new)), bg=C["bg"], fg=C["dim"], font=(FONT, 9)))
+
+    def aoo_status(self, m):
+        tot = m["exp"] * AOO_PART_S // 60
+        if m.get("done"):
+            return "✅ " + self.t("aoo_full", t=tot), C["good"]
+        return "⚠ " + self.t("aoo_part", m=fmt_dec(m["mins"], self.cfg["lang"]).rstrip("0").rstrip(",.") or "0", t=tot), "#fbbf24"
+
+    def aoo_bar(self, parent, m, h, bg):
+        bar = tk.Canvas(parent, height=px(h), bg=bg, highlightthickness=0)
+
+        def drawbar(e=None, bar=bar):
+            mm = bar._m
+            bar.delete("all"); w = max(10, bar.winfo_width()); tt = mm["exp"] * AOO_PART_S
+            rrect(bar, 0, 0, w, px(h), px(h) // 2, fill=C["card2"], outline="")
+            have_ = set(mm["parts"])
+            for n in range(1, mm["exp"] + 1):
+                if n in have_:
+                    x0, x1 = (n - 1) * AOO_PART_S / tt * w, n * AOO_PART_S / tt * w
+                    bar.create_rectangle(x0, 0, x1 + 0.6, px(h), fill=C["good"] if mm.get("done") else C["gold"], outline="")
+        bar._m, bar._draw = m, drawbar
+        bar.bind("<Configure>", drawbar)
+        return bar
+
+    def aoo_live_upd(self, ms):
+        w = getattr(self, "_aoo_livew", None) or {}
+        m = next((x for x in ms if x.get("live")), None)
+        if not m or w.get("id") != m["id"]:
+            self._aoo_struct = None; self.render(); return
+        try:
+            w["bar"]._m = m; w["bar"]._draw()
+            txt, col = self.aoo_status(m)
+            w["st"].configure(text=txt, fg=col)
+            w["eta"].configure(text=self.aoo_eta_txt(m))
+            w["gap"].configure(text=self.aoo_gap_txt(m))
+        except tk.TclError:
+            pass
+
+    def aoo_eta_txt(self, m):
+        if m.get("done"):
+            return ""
+        if m.get("eta"):
+            return "⏳ " + self.t("aoo_eta", t=self.aoo_mm(max(0, m["eta"])))
+        return "⏳ " + self.t("aoo_loading")
+
+    def aoo_gap_txt(self, m):
+        if not m["miss"]:
+            return ""
+        return self.t("aoo_missing") + " " + ", ".join("%s–%s" % (self.aoo_mm(a), self.aoo_mm(b)) for a, b in m["miss"][:6]) + (" …" if len(m["miss"]) > 6 else "")
+
+    def aoo_names(self, m, sc=None):
+        al = m.get("al") or []
+        if not al:
+            return "#" + m["id"] + " · " + self.t("aoo_nohead_wait" if m.get("hs") == "wait" else "aoo_nohead")
+        sc = sc if sc is not None else (m.get("score") or {})
+        win = None
+        if len(al) >= 2 and m.get("done"):
+            a, b = sc.get(str(al[0]["id"]), 0), sc.get(str(al[1]["id"]), 0)
+            win = al[0]["id"] if a > b else (al[1]["id"] if b > a else None)
+        return "  vs  ".join("%s[%s] %s" % ("🏆 " if a["id"] == win else "", a.get("tag") or "?", (a.get("name") or "")[:22]) for a in al[:2])
+
     def page_aoo(self, body):
         T, lang = self.t, self.cfg["lang"]
         R = self.aoorec
         ms = list(R.matches)
         dirs = R.dirs()
         have = R.have or {}
-        top = Flow(body, C["bg"], gap=8, vgap=6); top.pack(fill="x", pady=(0, px(8)))
-        top.add(Btn(top, "↻ " + T("aoo_rescan"), lambda: (threading.Thread(target=lambda: (R.scan(), R.fetch_have()), daemon=True).start(),
-                                                          self.flash("↻ " + T("aoo_reading"))), small=True))
-        new = [m["id"] for m in ms if m["id"] not in have]
-        if new and self.cfg.get("token"):
-            top.add(Btn(top, "⬆ " + T("aoo_up_new", n=len(new)), lambda: self.aoo_open(new), "gold", small=True))
-        if dirs and hasattr(os, "startfile"):
-            top.add(Btn(top, "📂 " + T("aoo_folder"), lambda: os.startfile(dirs[0]), small=True))
-        tk.Label(body, text=T("aoo_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(8)))
+        opn = self.__dict__.setdefault("_aoo_open", set())
+        self._aoo_livew = None
+        if getattr(self, "_aoo_opts", False):
+            o, c = card(body, "⚙ " + T("aoo_opts")); o.pack(fill="x", pady=(0, px(10)))
+            for k, lab in (("aoo_live_ov", "aoo_opt_live"), ("aoo_note", "aoo_opt_note"), ("aoo_on", "aoo_opt_on")):
+                v = tk.BooleanVar(value=self.cfg.get(k, True))
+                Toggle(c, T(lab), v, lambda k=k, v=v: (self.cfg.__setitem__(k, v.get()), save_cfg(self.cfg))).pack(anchor="w", pady=(0, px(4)))
+            tk.Label(c, text=T("aoo_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
+            tk.Label(c, text=T("aoo_bridge_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
         if not dirs:
             tk.Label(body, text=T("aoo_nodir"), bg=C["bg"], fg=C["muted"], font=(FONT, 10), wraplength=px(600), justify="left").pack(anchor="w", pady=px(8))
         elif not ms:
             tk.Label(body, text=T("aoo_none"), bg=C["bg"], fg=C["muted"], font=(FONT, 10), wraplength=px(600), justify="left").pack(anchor="w", pady=px(8))
         if not self.cfg.get("token"):
             tk.Label(body, text=T("aoo_login"), bg=C["bg"], fg="#fbbf24", font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(8)))
-        for m in ms:
-            al = m.get("al") or []
-            o, c = card(body, None); o.pack(fill="x", pady=(0, px(10)))
+        # 1) gerade angeschaut (live) -> grosse Karte ganz oben
+        lv = next((m for m in ms if m.get("live")), None)
+        if lv:
+            o, c = card(body, None); o.pack(fill="x", pady=(0, px(12)))
+            try:
+                o.configure(highlightbackground=C["bad"], highlightthickness=2)
+            except tk.TclError:
+                pass
             h = tk.Frame(c, bg=C["card"]); h.pack(fill="x")
-            tk.Label(h, text="🏛 " + self.aoo_when(m), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(side="left")
-            if m.get("live"):
-                tk.Label(h, text="  🔴 " + T("aoo_live"), bg=C["card"], fg=C["bad"], font=(FONT, 9, "bold")).pack(side="left")
+            tk.Label(h, text="🔴 " + T("aoo_watching"), bg=C["card"], fg=C["bad"], font=(FONT, 10, "bold")).pack(side="left")
+            tk.Label(h, text=self.aoo_when(lv), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(side="right")
+            tk.Label(c, text=self.aoo_names(lv), bg=C["card"], fg=C["text"], font=(FONT, 13, "bold"), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
+            bar = self.aoo_bar(c, lv, 18, C["card"]); bar.pack(fill="x", pady=(px(8), px(4)))
+            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x")
+            txt, col = self.aoo_status(lv)
+            st = tk.Label(r, text=txt, bg=C["card"], fg=col, font=(FONT, 11, "bold")); st.pack(side="left")
+            eta = tk.Label(r, text=self.aoo_eta_txt(lv), bg=C["card"], fg=C["gold"], font=(FONT, 11, "bold")); eta.pack(side="right")
+            gap = tk.Label(c, text=self.aoo_gap_txt(lv), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left"); gap.pack(anchor="w")
+            tk.Label(c, text=T("aoo_watch_hint"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
+            self._aoo_livew = {"id": lv["id"], "bar": bar, "st": st, "eta": eta, "gap": gap}
+        # 2) alle Matches als eine Zeile, aufklappbar
+        for m in ms:
+            if lv and m["id"] == lv["id"]:
+                continue
             hv = have.get(m["id"])
-            tk.Label(h, text=("✅ " + T("aoo_on_site")) if hv else ("🆕 " + T("aoo_not_site")), bg=C["card"],
-                     fg=C["good"] if hv else "#93c5fd", font=(FONT, 9, "bold")).pack(side="right")
-            # wer gegen wen + Punkte
-            sc = m.get("score") or {}
-            row = tk.Frame(c, bg=C["card"]); row.pack(fill="x", pady=(px(6), 0))
-            win = None
-            if len(al) >= 2 and m.get("done"):
-                a, b = (sc.get(str(al[0]["id"]), 0), sc.get(str(al[1]["id"]), 0))
-                win = al[0]["id"] if a > b else (al[1]["id"] if b > a else None)
-            for i, a in enumerate(al[:2]):
-                if i:
-                    tk.Label(row, text="  vs  ", bg=C["card"], fg=C["dim"], font=(FONT, 10, "bold")).pack(side="left")
-                col = C["gold"] if a["id"] == win else C["text"]
-                tk.Label(row, text="%s[%s] %s" % ("🏆 " if a["id"] == win else "", a.get("tag") or "?", a.get("name") or ""), bg=C["card"],
-                         fg=col, font=(FONT, 11, "bold")).pack(side="left")
-                tk.Label(row, text=" K%s · %s" % (a.get("kd") or "?", fmt_num(sc.get(str(a["id"]), 0), lang)), bg=C["card"],
-                         fg=C["muted"], font=(FONT, 9)).pack(side="left")
-            if not al:
-                tk.Label(row, text="#" + m["id"] + " · " + T("aoo_nohead"), bg=C["card"], fg=C["muted"], font=(FONT, 10)).pack(side="left")
-            # Vollstaendigkeit
-            tot = m["exp"] * AOO_PART_S // 60
-            bar = tk.Canvas(c, height=px(10), bg=C["card"], highlightthickness=0); bar.pack(fill="x", pady=(px(8), px(2)))
-
-            def drawbar(e=None, bar=bar, m=m):
-                bar.delete("all"); w = max(10, bar.winfo_width()); tt = m["exp"] * AOO_PART_S
-                rrect(bar, 0, 0, w, px(10), px(5), fill=C["card2"], outline="")
-                have_ = set(m["parts"])
-                for n in range(1, m["exp"] + 1):
-                    if n in have_:
-                        x0, x1 = (n - 1) * AOO_PART_S / tt * w, n * AOO_PART_S / tt * w
-                        bar.create_rectangle(x0, 0, x1 + 0.6, px(10), fill=C["good"] if m.get("done") else C["gold"], outline="")
-            bar.bind("<Configure>", drawbar)
-            st = "✅ " + T("aoo_full", t=tot) if m.get("done") else "⚠ " + T("aoo_part", m=fmt_dec(m["mins"], lang).rstrip("0").rstrip(",.") or "0", t=tot)
-            tk.Label(c, text=st, bg=C["card"], fg=C["good"] if m.get("done") else "#fbbf24", font=(FONT, 9, "bold")).pack(anchor="w")
-            if m["miss"]:
-                gaps = ", ".join("%s–%s" % (self.aoo_mm(a), self.aoo_mm(b)) for a, b in m["miss"][:6]) + (" …" if len(m["miss"]) > 6 else "")
-                tk.Label(c, text=T("aoo_missing") + " " + gaps, bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
-            # Knoepfe
-            br = Flow(c, C["card"], gap=8, vgap=4); br.pack(fill="x", pady=(px(8), 0))
+            isopen = m["id"] in opn
+            o = tk.Frame(body, bg=C["card"], highlightbackground=C["line"], highlightthickness=1); o.pack(fill="x", pady=(0, px(4)))
+            row = tk.Frame(o, bg=C["card"], cursor="hand2"); row.pack(fill="x", padx=px(10), pady=px(6))
+            arrow = tk.Label(row, text="▾" if isopen else "▸", bg=C["card"], fg=C["muted"], font=(FONT, 10, "bold"), width=2); arrow.pack(side="left")
+            d = datetime.fromtimestamp(((m.get("t0") or 0) / 1000.0) or m.get("mt") or 0)
+            tk.Label(row, text=d.strftime("%d.%m. %H:%M"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=12, anchor="w").pack(side="left")
             if self.cfg.get("token"):
-                br.add(Btn(br, ("⬆ " + T("aoo_up")) if not hv else ("↻ " + T("aoo_up_again")), lambda m=m: self.aoo_open([m["id"]]),
-                           "gold" if not hv else "ghost", small=True))
+                Btn(row, ("⬆ " + T("aoo_up")) if not hv else "↻", lambda m=m: self.aoo_open([m["id"]]), "gold" if not hv else "ghost", small=True).pack(side="right")
+            tk.Label(row, text=("✅" if hv else "🆕"), bg=C["card"], fg=C["good"] if hv else "#93c5fd", font=(FONT, 10)).pack(side="right", padx=(px(6), px(6)))
+            stc = C["good"] if m.get("done") else "#fbbf24"
+            tk.Label(row, text=("✔" if m.get("done") else "%d/%d′" % (int(m["mins"]), m["exp"] * AOO_PART_S // 60)), bg=C["card"], fg=stc, font=(FONT, 9, "bold")).pack(side="right", padx=(px(6), 0))
+            nm = tk.Label(row, text=self.aoo_names(m), bg=C["card"], fg=C["text"] if m.get("al") else C["muted"], font=(FONT, 10, "bold"), anchor="w")
+            nm.pack(side="left", fill="x", expand=True)
+
+            def tog(e=None, k=m["id"]):
+                (opn.discard if k in opn else opn.add)(k); self._aoo_struct = None; self.render()
+            for w in (row, arrow, nm):
+                w.bind("<Button-1>", tog)
+            if not isopen:
+                continue
+            c = tk.Frame(o, bg=C["card"]); c.pack(fill="x", padx=px(14), pady=(0, px(8)))
+            al, sc = m.get("al") or [], m.get("score") or {}
+            if al:
+                tk.Label(c, text="   ·   ".join("[%s] K%s · %s" % (a.get("tag") or "?", a.get("kd") or "?", fmt_num(sc.get(str(a["id"]), 0), lang)) for a in al[:2]),
+                         bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w")
+            tk.Label(c, text="🏛 " + self.aoo_when(m), bg=C["card"], fg=C["dim"], font=(FONT, 9)).pack(anchor="w")
+            self.aoo_bar(c, m, 10, C["card"]).pack(fill="x", pady=(px(6), px(2)))
+            txt, col = self.aoo_status(m)
+            tk.Label(c, text=txt, bg=C["card"], fg=col, font=(FONT, 9, "bold")).pack(anchor="w")
+            if m["miss"]:
+                tk.Label(c, text=self.aoo_gap_txt(m), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
+            if not al:
+                tk.Label(c, text=T("aoo_nohead_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w")
+            br = Flow(c, C["card"], gap=8, vgap=4); br.pack(fill="x", pady=(px(6), 0))
             if hasattr(os, "startfile"):
                 br.add(Btn(br, "📂", lambda m=m: os.startfile(m["dir"]), small=True))
             br.add(tk.Label(br, text="%s · %d %s · %.1f MB" % ("#" + m["id"], len(m["parts"]), T("aoo_files"), m["bytes"] / 1e6),
                             bg=C["card"], fg=C["dim"], font=(FONT, 8)))
             if not m.get("done") and not hv:
                 br.add(tk.Label(br, text=T("aoo_part_hint"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
-        o, c = card(body, "⚙ " + T("aoo_opts")); o.pack(fill="x", pady=(px(4), 0))
-        for k, lab in (("aoo_live_ov", "aoo_opt_live"), ("aoo_note", "aoo_opt_note"), ("aoo_on", "aoo_opt_on")):
-            v = tk.BooleanVar(value=self.cfg.get(k, True))
-            Toggle(c, T(lab), v, lambda k=k, v=v: (self.cfg.__setitem__(k, v.get()), save_cfg(self.cfg))).pack(anchor="w", pady=(0, px(4)))
-        tk.Label(c, text=T("aoo_bridge_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
 
     def ov_extra_lines(self, now):
         """Zusatz-Zeilen im Overlay: Notizen, Gear-Sets (Website), naechste Erinnerung."""
@@ -12661,6 +13505,9 @@ class App:
 
     def default_profile(self, m, ov):
         p = copy.deepcopy(ov)
+        if m == "ark":                                       # v1.8.8: Ark of Osiris – nur das laufende Match
+            p.update(metrics=["m_kp", "m_dead", "m_severe", "m_loss_trade", "m_pvp"], range="r_ark", mod_off=["markers", "exp", "frenzy"])
+            return p
         if m == "off":                                       # Offseason: Barbaren-Werte statt KP
             p.update(metrics=["m_barb", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_forts"], march_kind="pve", march_slots=[None] * 7,
                      feed_pve=True, goal_kp=0, goal_acc=0, range="r_today", mod_off=["markers", "exp"])
@@ -12668,8 +13515,11 @@ class App:
 
     def set_mode(self, m, auto=False):
         cur = self.mode()
-        if m == cur or m not in ("fight", "off"):
+        if m == cur or m not in ("fight", "off", "ark"):
             return
+        if m == "ark" and auto:
+            self.cfg["ark_prev"] = cur                       # nach dem Match hierhin zurueck
+        self._ark_auto_in = bool(auto and m == "ark")
         ov = self.cfg["overlay"]
         profs = self.cfg.setdefault("profiles", {})
         profs[cur] = copy.deepcopy({k: v for k, v in ov.items() if k not in self.SHARED_OV})
@@ -12696,8 +13546,57 @@ class App:
         if self.page in ("home", "ov"):
             self.render()
 
+    def ark_filter(self, bs, ids):
+        """Ark-Modus: nur Ark-Berichte; bei Zeitraum „aktuelles Match“ nur das neueste Match (RoomId)."""
+        ab = [b for b in bs if b.get("aoo") and (ids is None or b["pid"] in ids)]
+        last = max(ab, key=lambda b: b["t"]) if ab else None
+        self._ark_room = last.get("aoo") if last else None
+        self._ark_last_t = last["t"] if last else 0
+        if self.cfg["overlay"].get("range", "r_ark") == "r_ark":
+            return [b for b in ab if b.get("aoo") == self._ark_room]
+        return ab
+
+    def ark_sum(self, room, ids):
+        bs = [b for b in self.cur_battles() if b.get("aoo") == room and (ids is None or b["pid"] in ids)]
+        t = {"kp": 0, "dead": 0, "sev": 0, "edead": 0, "esev": 0, "ekp": 0, "n": 0}
+        for b in bs:
+            for f in b["fights"]:
+                if len(f) > 20 and f[20] == "sum":
+                    continue
+                t["kp"] += f[1]; t["ekp"] += f[2]; t["dead"] += f[3]; t["sev"] += f[4]; t["edead"] += f[6]; t["esev"] += f[7]; t["n"] += 1
+        return t
+
+    def ark_check(self, now):
+        """v1.8.8: Ark-Match vorbei (10 Min. kein Ark-Bericht) -> Zusammenfassung + zurueck in den vorherigen Modus."""
+        if self.mode() != "ark" or not self.cfg.get("ark_auto", True):
+            return
+        lt = getattr(self, "_ark_last_t", 0)
+        room = getattr(self, "_ark_room", None)
+        if not lt or not room or now - lt < 600 or getattr(self, "_ark_done", None) == room:
+            return
+        self._ark_done = room
+        T, lang = self.t, self.cfg["lang"]
+        s_ = self.ark_sum(room, getattr(self, "_ids_cur", None))
+        tr = fmt_trade(trade_of({"en": s_["edead"] + s_["esev"], "own": s_["dead"] + s_["sev"], "kp": s_["kp"], "ekp": s_["ekp"]}))
+        sub = T("ark_sum", kp=fmt_num(s_["kp"], lang), d=fmt_num(s_["dead"], lang), s=fmt_num(s_["sev"], lang), t=tr, n=s_["n"])
+        try:
+            self.toast.show_msg("🏛", T("ark_over"), sub, "#c4b5fd", "boss")
+        except Exception as ex:
+            log("ark sum: %s" % ex)
+        if getattr(self, "_ark_auto_in", False) or self.cfg.get("mode_auto"):
+            self.set_mode(self.cfg.get("ark_prev") or "fight", True)
+
     def auto_mode(self, bs, ids):
         """Automatisch umschalten: 5 Barbaren-Angriffe hintereinander -> Offseason · Kampf mit Kill Points -> Fight."""
+        if self.cfg.get("ark_auto", True) and self.mode() != "ark":     # v1.8.8: neuer Ark-Bericht (letzte 10 Min.) -> Ark-Modus
+            ab = [b for b in bs if b.get("aoo") and (ids is None or b["pid"] in ids) and b["t"] >= time.time() - 600]
+            if ab:
+                room = max(ab, key=lambda b: b["t"]).get("aoo")
+                if room != getattr(self, "_ark_done", None):
+                    self.set_mode("ark", True)
+                    return
+        if self.mode() == "ark":
+            return
         if not self.cfg.get("mode_auto"):
             return
         own = [g for g in reports(bs, ids, False) if g["t"] >= time.time() - 6 * 3600]
@@ -12922,6 +13821,7 @@ class App:
             TRADE_FMT["kind"] = ov.get("trade_kind", "loss")
             STREAK_GAP["v"] = int(ov.get("streak_gap", 1800) or 1800)
             AP_COST.update(self.cfg.get("ap_cost") or {})
+            self.fort_ctx()
             GEMS_SRC["v"], GEMS_SRC["speed"] = self.cfg.get("gems_src", "both"), self.cfg.get("speed_mode", "sep")
             nk = getattr(self, "new_karuak", None)
             if nk:
@@ -12932,19 +13832,29 @@ class App:
             self.scanner.calc_every = every
             if ver != getattr(self, "_ver_used", None) and now - getattr(self, "_calc_at", 0) >= every:
                 self._ver_used = ver                                   # im grossen Kampf hoechstens alle X s neu rechnen
-            sig = (getattr(self, "_ver_used", 0), rng, int(since // 60), ov.get("pvp_only", True),
+            sig = (getattr(self, "_ver_used", 0), rng, int(since // 60), ov.get("pvp_only", True), self.mode(),
                    tuple(sorted(ids)) if ids is not None else None, self.cfg.get("lang"), int(now // 30))
             sig_changed = sig != getattr(self, "_sig", None)
             if sig_changed:
                 self._sig = sig
                 self._calc_at = now
                 bs = self.cur_battles()
+                if self.mode() == "ark":                       # v1.8.8: nur Ark (laufendes Match)
+                    bs = self.ark_filter(bs, ids)
+                    if rng == "r_ark":
+                        since = 0
                 self._local = compute(bs, ids, rng, since, ov.get("pvp_only", True), self.cfg.get("lang", "de"))
-                if ov.get("source", "web") == "web" and getattr(self, "_web_stats", None) and self.cfg.get("token"):
+                if ov.get("source", "web") == "web" and getattr(self, "_web_stats", None) and self.cfg.get("token") and self.mode() != "ark":
                     self._vals = web_vals(self._web_stats, self._local, self.cfg.get("lang", "de"))   # bis neue Website-Zahlen da sind
                 else:
                     self._vals = self._local
-            web = ov.get("source", "web") == "web" and self.cfg.get("token") and not getattr(self, "demo", False)
+            web = ov.get("source", "web") == "web" and self.cfg.get("token") and not getattr(self, "demo", False) and self.mode() != "ark"
+            if self.mode() == "ark":
+                self._vals = self._local
+                try:
+                    self.ark_check(now)
+                except Exception as ex:
+                    log("ark_check: %s" % ex)
             if getattr(self, "demo", False):
                 self._vals = self._local
             q = "stats&since=%d&pvp=%d&pilot=%d&only=%s" % (int(since) // 60 * 60, 1 if ov.get("pvp_only", True) else 0,
