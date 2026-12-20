@@ -38,6 +38,7 @@
         <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
         <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
       </div>
+      ${!testMode && mApp ? appBox() : ''}
       <div class="mt-3 grid grid-cols-2 ${adm ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
       ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}</div>` : ''}
       ${area === 'stats' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('profile', t.tProfile)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
@@ -117,6 +118,7 @@
       const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { if (!confirm(WX3().delSt)) return; delStatic(sdel.dataset.aooSdel); return; }
       const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
       const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
+      if (e.target.closest('[data-aoo-appx]')) { mApp = false; if (!(mUp && mUp.st)) mUp = null; render(); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
       const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
@@ -396,6 +398,7 @@
 
     let last = null; try { last = localStorage.getItem('rok_view'); } catch (e) {}
     if (R.view === 'aoo' || last === 'aoo') { R.view = 'aoo'; R.applyView && R.applyView(); }
+    if (/[?&]aoo_app=/.test(location.search)) { R.view = 'aoo'; R.applyView && R.applyView(); setTimeout(appBridge, 500); }   // v1.8.6: Replay aus der App
   }
   async function loadStateQuiet() {
     const sb = db(); if (!sb || noTable) return;

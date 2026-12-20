@@ -117,7 +117,7 @@
     const folder = ids[0];
     // Sammelstrukturen
     let t0 = null, tLast = null, nMsg = 0;
-    const P = new Map(), score = new Map(), events = [], SCD = new Map(), CTY = new Map(), SPT = new Map();
+    const P = new Map(), score = new Map(), events = [], SCD = new Map(), CTY = new Map(), SPT = new Map(), RSP = new Map(), GAT = new Map();
     const objs = new Map(), m1023 = new Map(), p398 = new Map(), c1016 = [], c1083 = [], c1158 = [], reports = [], other = { 3606: [], 7022: [], 7533: [], 3115: [] };
     const marches = new Map(); const alInfo = new Map();
     // Wege & Truppen je Marsch-Objekt (für Linien, Mitte-Analyse)
@@ -152,9 +152,15 @@
           try { const q = pb(p[1][2]); const key = U8R.decode(q.find((x) => x[0] === 1)[2]); const kv = q.filter((x) => x[0] === 4).map((x) => U8R.decode(x[2])); const dd = new Map(); for (let i = 0; i + 1 < kv.length; i += 2) dd.set(kv[i], kv[i + 1]); events.push([ts, key, dd]); } catch (er) { /* skip */ }
         }
         // --- Teil 2: generisch entschlüsselte Nachrichten
-        if (![1016, 1083, 1158, 7019, 1023, 1024, 1026, 1036, 398, 3606, 7022, 7533, 3115, 1082, 1098].includes(ty)) continue;
+        if (![1016, 1083, 1158, 7019, 1023, 1024, 1026, 1036, 398, 3606, 7022, 7533, 3115, 1082, 1098, 1027].includes(ty)) continue;
         const dd = todict(g(b, 0)); if (falsy(dd)) continue;
         let x = get(dd, '2'); const body = x; if (!isObj(x)) x = { _: x };
+        if (ty === 1027) {   // Ressourcen-Feld: erstes Auftauchen = Spawn; mit Spielername = jemand sammelt dort (Start, Stadt-Position, Rate)
+          try { const q = or(get(x, '1'), {}), h = or(get(q, '1'), {}), pos = or(get(h, '3'), {}), oid = get(h, '1'), px = get(pos, '1'), py_ = get(pos, '2');
+            if (oid != null && typeof px === 'number') { if (!RSP.has(oid)) RSP.set(oid, [ts, px, py_, get(q, '3') || 0, get(q, '4') || 0]);
+              const nm = get(q, '10'); if (nm) { const st0 = typeof get(q, '6') === 'number' && get(q, '6') > 1e12 ? get(q, '6') : ts, al = or(get(h, '7'), {}), c = or(get(q, '12'), {}), key = oid + '|' + nm + '|' + st0;
+                if (!GAT.has(key)) GAT.set(key, [st0, oid, px, py_, get(q, '3') || 0, get(q, '4') || 0, String(nm), get(al, '3') || '', get(c, '1'), get(c, '2'), get(q, '7') || 0]); } } } catch (er) { /* egal */ }
+          continue; }
         if (ty === 1082) { const t7 = or(get(x, '7'), {}), q = or(get(t7, '2'), {}); smp(get(x, '1'), ts, get(x, '4'), get(q, '2'), get(q, '3')); continue; }
         if (ty === 1098) { smp(get(x, '1'), ts, get(x, '6'), null, null); const f4 = get(x, '4'); if (isObj(f4) && get(x, '1') !== get(x, '2')) EF.push([ts, get(x, '1'), get(x, '2'), get(f4, '1')]); continue; }
         if (ty === 1016) { const pp = or(get(x, '3'), {}); c1016.push([ts, get(x, '1'), get(x, '2'), get(pp, '1'), get(pp, '2'), get(x, '8'), get(x, '4') || 0, get(x, '5') || 0]); smp(get(x, '1'), ts, get(x, '9'), null, null); smp(get(x, '2'), ts, get(x, '3'), null, null); }
@@ -217,6 +223,9 @@
       const PN = [...new Set(files.map((f) => fileKey(f).part))].sort((a, b) => a - b), MS = [];
       for (let i = 1; i < PN.length; i++) for (let n = PN[i - 1] + 1; n < PN[i]; n++) { const a = (n - 1) * 30, b = n * 30, l = MS[MS.length - 1]; if (l && l[1] === a) l[1] = b; else MS.push([a, b]); }
       out.sheets['Missing Parts'] = [['From (s)', 'To (s)', 'From', 'To']].concat(MS.map(([a, b]) => [a, b, tstr(t0 + a * 1000), tstr(t0 + b * 1000)]));
+      const s_ = (ms) => Math.round((ms - t0) / 100) / 10;
+      out.sheets['Resource Spawns'] = [['Sec.', 'Field', 'X', 'Y', 'Level', 'Amount']].concat([...RSP.entries()].map(([oid, r]) => [s_(r[0]), oid, r[1], r[2], r[3], r[4]]).sort((a, b) => a[0] - b[0]));
+      out.sheets['Gathering'] = [['Sec.', 'Field', 'X', 'Y', 'Level', 'Amount', 'Player', 'Alliance', 'City X', 'City Y', 'Rate']].concat([...GAT.values()].map((r) => [s_(r[0])].concat(r.slice(1))).sort((a, b) => a[0] - b[0]));
       out.sheets['Score Details'] = [['Alliance', 'Occupation', 'Ark', 'Provisions', 'Total', 'Teleports', 'Kills', 'Severely wounded', 'Resources', 'Players']].concat(SD);
       const sc = (ts) => Math.round((ts - t0) / 100) / 10;
       if (out.trk) out.trk.cty = [...CTY.entries()].filter(([ow]) => P.has(ow)).map(([ow, L]) => [P.get(ow).name || String(ow), AL.get(P.get(ow).al) || '', L.map(([ts, x, y]) => [sc(ts), Math.round(x), Math.round(y)])]);

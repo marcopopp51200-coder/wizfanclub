@@ -150,9 +150,9 @@
   const teamCol = (L) => TEAM_COL[LETTERS.indexOf(L)] || '#94a3b8';
 
   let R0 = null, rootEl = null;
-  let sub = LS.get('aoo_sub', 'plan'); if (!['plan', 'players', 'troops', 'profile', 'map', 'fill', 'stats', 'matches', 'games', 'admin'].includes(sub)) sub = 'plan';
+  let sub = LS.get('aoo_sub', 'plan'); if (!['plan', 'players', 'troops', 'profile', 'map', 'fill', 'stats', 'matches', 'games', 'admin', 'gather', 'lead'].includes(sub)) sub = 'plan';
   let wCat = LS.get('aoo_cat', 'kark') === 'other' ? 'other' : 'kark';   // Kingdom Ark / Other Games
-  const PLAN_SUBS = ['plan', 'players', 'troops', 'map'], STAT_SUBS = ['profile', 'fill', 'stats', 'games'];
+  const PLAN_SUBS = ['plan', 'players', 'troops', 'map', 'gather'], STAT_SUBS = ['profile', 'fill', 'stats', 'games'];
   const catOf = (M) => (M.cat === 'kark' || M.cat === 'other' ? M.cat : 'other');
 
   // =====================================================================

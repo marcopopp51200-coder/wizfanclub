@@ -470,14 +470,14 @@ window.RokMods.battles = (R) => {
     const n = Math.max(1, Math.round((to - from) / 86400000) + 1);
     return { from, n };
   }
-  var KB_TOP = { kvk: ['battles', 'heat', 'ana', 'kvkpve', 'pilot', 'ach', 'feed', 'hist'], pve: ['pveo', 'loot', 'res'], maps: ['maps'] };   // KvK: erst die 4 Kern-Reiter, dann der Rest · Karten eigener Reiter (Admin)
+  var KB_TOP = { kvk: ['battles', 'heat', 'ana', 'kvkpve', 'pilot', 'ach', 'feed', 'hist'], pve: ['pveo', 'loot', 'res', 'scan'], maps: ['maps'] };   // KvK: erst die 4 Kern-Reiter, dann der Rest · Karten eigener Reiter (Admin)
   function kbTopOf(page) { return KB_TOP.pve.includes(page) ? 'pve' : KB_TOP.maps.includes(page) ? 'maps' : 'kvk'; }
   function kbSubTabs() { const page = kbSt().page || 'battles', top = kbTopOf(page);   // zwei Spalten oben: ⚔️ KvK · 🌾 PvE
-    const T = { battles: ['⚔️', 'Battles', '#f43f5e'], heat: ['🔥', 'Heatmap', '#fb923c'], ana: ['📊', 'Analyse', '#a78bfa'], hist: ['📚', 'History', '#60a5fa'], pilot: ['🕹️', 'Pilot', '#c084fc'], kvkpve: ['💎', 'KvK-PvE', '#38bdf8'], loot: ['🎁', 'Loot', '#f5c542'], res: ['🌾', 'Ressourcen', '#34d399'], pveo: ['📈', 'Übersicht', '#22c55e'], ach: ['🏆', 'Achievements', '#facc15'], feed: ['📣', 'Feed', '#f472b6'], maps: ['🗺️', 'Karten & Camps', '#e879f9'] };
+    const T = { battles: ['⚔️', 'Battles', '#f43f5e'], heat: ['🔥', 'Heatmap', '#fb923c'], ana: ['📊', 'Analyse', '#a78bfa'], hist: ['📚', 'History', '#60a5fa'], pilot: ['🕹️', 'Pilot', '#c084fc'], kvkpve: ['💎', 'KvK-PvE', '#38bdf8'], loot: ['🎁', 'Loot', '#f5c542'], res: ['🌾', 'Ressourcen', '#34d399'], scan: ['📸', 'Scans', '#38bdf8'], pveo: ['📈', 'Übersicht', '#22c55e'], ach: ['🏆', 'Achievements', '#facc15'], feed: ['📣', 'Feed', '#f472b6'], maps: ['🗺️', 'Karten & Camps', '#e879f9'] };
     const tile = (k) => { const [i, l, c] = T[k]; return `<button type="button" class="hub-tile panel !min-h-[4.25rem] sm:!min-h-[5.25rem]" data-kbpage="${k}" role="tab" aria-pressed="${page === k}"><span class="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl grid place-items-center text-lg sm:text-2xl" style="background:linear-gradient(135deg,${c}33,${c}11);border:1px solid ${c}55">${i}</span><span class="font-display text-xs sm:text-sm text-white tracking-wide">${l}</span></button>`; };
     const big = (k, i, l, sub) => `<button type="button" data-kbtop="${k}" aria-pressed="${top === k}" class="seg-btn rounded-2xl px-5 py-3 sm:py-4 text-left transition"><div class="flex items-center gap-3"><span class="text-3xl leading-none">${i}</span><span><span class="block font-display text-xl tracking-wide">${l}</span><span class="block text-[11px] opacity-80">${sub}</span></span></div></button>`;
     return `<div class="max-w-6xl mx-auto mt-2"><div class="grid ${kbIsAdm ? 'grid-cols-3' : 'grid-cols-2'} gap-2 p-1.5 rounded-2xl bg-ink-950 border border-ink-700" role="tablist">${big('kvk', '⚔️', 'KvK', 'Battles, Heatmap, Pilot, KvK-PvE, Erfolge')}${big('pve', '🌾', 'PvE', 'Barbaren, Forts, Baulurs, Loot, Ressourcen')}${kbIsAdm ? big('maps', '🗺️', 'Karten', 'Karten & Camps bearbeiten') : ''}</div>
-      ${top === 'kvk' ? `<div class="grid grid-cols-4 gap-2 sm:gap-3 mt-2" role="tablist">${KB_TOP.kvk.slice(0, 4).map(tile).join('')}</div><div class="grid grid-cols-4 gap-2 sm:gap-3 mt-2" role="tablist">${KB_TOP.kvk.slice(4).map(tile).join('')}</div>` : `<div class="grid ${top === 'pve' ? 'grid-cols-3' : 'grid-cols-1 max-w-xs'} gap-2 sm:gap-3 mt-2" role="tablist">${KB_TOP[top].map(tile).join('')}</div>`}</div>`; }
+      ${top === 'kvk' ? `<div class="grid grid-cols-4 gap-2 sm:gap-3 mt-2" role="tablist">${KB_TOP.kvk.slice(0, 4).map(tile).join('')}</div><div class="grid grid-cols-4 gap-2 sm:gap-3 mt-2" role="tablist">${KB_TOP.kvk.slice(4).map(tile).join('')}</div>` : `<div class="grid ${top === 'pve' ? 'grid-cols-4' : 'grid-cols-1 max-w-xs'} gap-2 sm:gap-3 mt-2" role="tablist">${KB_TOP[top].map(tile).join('')}</div>`}</div>`; }
   function kbLiveBar() {   // „… kämpft gerade“: Kampf in den letzten 15 min – auf allen Seiten (Heatmap hat ihre eigene Anzeige mit Freunden)
     const L = new Map(), now = Date.now(); kbCache.forEach(rows => { for (const r of rows || []) { const t = Date.parse(r.battle_start || ''); if (!t || now - t > 15 * 6e4) break; if (!r.is_pvp || !kbMine(r.player_id)) continue; const k = String(r.player_id), o = L.get(k); if (!o || t > o.t) L.set(k, { t, name: hmPName(k, r.self_name), n: (o?.n || 0) + 1 }); else o.n++; } });
     if (!L.size) return '';
@@ -582,6 +582,9 @@ window.RokMods.battles = (R) => {
     const page = st.page || 'battles';
     const subTabs = kbSubTabs() + kbAccBar() + kbLiveBar();
     const pageHead = (icon, t, sub) => `<section class="panel rounded-2xl p-5"><h2 class="font-display text-lg text-gold-300">${icon} ${t}</h2><p class="text-xs text-slate-400 mb-3">${sub}</p>`;
+    if (page === 'scan') {                                        // v1.8.7: Scans aus der WizFanClub-App
+      el.innerHTML = wip + subTabs + scHtml(st); kbBind(el); scBind(el, st); return;
+    }
     if (page === 'res') {
       if (!rsRows && !rsLoading) loadRes();
       el.innerHTML = wip + subTabs + rsHtml(timeRow('', accsRes)) + (rsRows ? pvRsPlusHtml(st, rsFiltered()) : '');
@@ -861,6 +864,57 @@ window.RokMods.battles = (R) => {
   function rsGroupLabel(g) { return ((kbSt().rsGroupNames || {})[g] || '').trim() || 'Gruppe ' + (RS_GROUPS.indexOf(g) + 1); }
   function rsNameOf(pid, fallback) { return ((kbSt().rsNames || {})[String(pid)] || '').trim() || fallback || ('Farm ' + pid); }
   function rsFiltered(noGroup) { const st = kbSt(), rz = +st.rsResetSum || 0; return (rsRows || []).filter(r => (!st.rsAcc || String(r.pid) === st.rsAcc) && (noGroup || !st.rsGroup || rsGroupOf(r.pid) === (st.rsGroup === '–' ? '' : st.rsGroup)) && kxInRange(r.t) && (!rz || Date.parse(r.t || 0) >= rz)); }   // ↺ Gesammelt: zählt erst ab dem Zurücksetzen
+  // ================= 📸 Scans aus der App (Edelsteine, AP, Speed-ups, Ressourcen, VIP, Blaupausen, Truhen) =================
+  // Die App liest die Zahlen aus dem RoK-Fenster und schickt nur Zahlen (keine Bilder) in public.rok_scans.
+  let scRows = null, scLoading = false, scErr = '', scFor = '';
+  const SC_KEYS = [['gems', '💎', 'Edelsteine'], ['ap_total', '🧪', 'AP gesamt'], ['ap_bar', '⚡', 'AP-Leiste'], ['ap_items', '🧪', 'AP in Tränken'],
+    ['spd_heal', '❤️', 'Speed-ups Heilen', 'min'], ['spd_train', '⚔️', 'Speed-ups Training', 'min'], ['spd_uni', '⏩', 'Speed-ups Universal', 'min'],
+    ['vip_lvl', '👑', 'VIP-Stufe'], ['vip_pts', '👑', 'VIP-Punkte'], ['vip_next', '👑', 'bis zur nächsten Stufe'],
+    ['city_food', '🌾', 'Nahrung (Stadt)'], ['city_wood', '🪵', 'Holz (Stadt)'], ['city_stone', '🪨', 'Stein (Stadt)'], ['city_gold', '🪙', 'Gold (Stadt)'],
+    ['item_food', '🌾', 'Nahrung (Items)'], ['item_wood', '🪵', 'Holz (Items)'], ['item_stone', '🪨', 'Stein (Items)'], ['item_gold', '🪙', 'Gold (Items)']];
+  const scDays = (m) => { m = +m || 0; const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${fmt(d)} T ${h} h` : `${h} h ${Math.round(m % 60)} min`; };
+  const scVal = (k, v) => { const u = (SC_KEYS.find(x => x[0] === k) || [])[3]; return u === 'min' ? scDays(v) : fmt(Math.round(+v || 0)); };
+  async function scLoad(gid) {
+    const db = RokAuth.db?.(); if (!db) { scErr = 'Bitte einloggen.'; scRows = []; return; }
+    scLoading = true; scErr = ''; scFor = gid;
+    try { let q = db.from('rok_scans').select('id,governor_id,data,created_at').order('created_at', { ascending: false }).limit(200);
+      if (gid) q = q.eq('governor_id', gid);
+      const { data, error } = await q; if (error) throw error; scRows = data || [];
+    } catch (e) { scErr = /rok_scans|42P01|does not exist|schema cache/i.test(e?.message || '') ? 'Die Tabelle rok_scans fehlt noch – bitte das SQL aus v1.8.7 ausführen.' : (e?.message || String(e)); scRows = []; }
+    scLoading = false; if (kbSt().page === 'scan') renderKampf();
+  }
+  // aktueller Stand = je Wert der neueste Scan, der ihn enthält
+  function scState(rows) { const cur = {}, at = {}; let bp = null, chests = null, items = null, bpAt = '', chAt = '';
+    (rows || []).forEach(r => { const v = (r.data && r.data.v) || {}; Object.entries(v).forEach(([k, x]) => { if (x != null && cur[k] == null) { cur[k] = x; at[k] = r.created_at; } });
+      if (!bp && Array.isArray(r.data?.bp) && r.data.bp.length) { bp = r.data.bp; bpAt = r.created_at; }
+      if (!chests && Array.isArray(r.data?.chests) && r.data.chests.length) { chests = r.data.chests; chAt = r.created_at; }
+      if (!items && Array.isArray(r.data?.items) && r.data.items.length) items = r.data.items; });
+    return { cur, at, bp: bp || [], chests: chests || [], items: items || [], bpAt, chAt }; }
+  function scHtml(st) {
+    const gid = String(st.acc || kbProfileId() || '');
+    if ((scRows === null || scFor !== gid) && !scLoading) scLoad(gid);
+    const when = (t) => t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
+    if (scRows === null || scLoading) return '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-400">Lade Scans …</section>';
+    if (scErr) return `<section class="panel rounded-2xl p-5 text-sm text-red-300">⚠️ ${esc(scErr)}</section>`;
+    if (!scRows.length) return `<section class="panel rounded-2xl p-6 text-sm text-slate-300"><h2 class="font-display text-lg text-gold-300">📸 Scans aus der App</h2><p class="mt-1 text-slate-400">Noch keine Scans für diesen Account. In der WizFanClub-App: Reiter <b>📸 Scannen</b> → Ansicht im Spiel öffnen → Scannen → <b>An Website senden</b>. Es werden nur Zahlen gespeichert, keine Bilder.</p></section>`;
+    const S = scState(scRows);
+    const tiles = SC_KEYS.filter(([k]) => S.cur[k] != null).map(([k, i, l]) => `<div class="rounded-xl border border-ink-700 bg-ink-950/70 p-3"><div class="flex items-center gap-2 text-xs text-slate-400"><span class="text-base leading-none">${i}</span><span>${l}</span></div><div class="font-display text-xl tabular-nums text-gold-200 mt-1">${scVal(k, S.cur[k])}</div><div class="text-[10px] text-slate-500">${when(S.at[k])}</div></div>`).join('');
+    const bpRows = S.bp.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de')).map(b => `<tr class="border-t border-ink-800"><td class="py-1 pr-3">${esc(b.name || b.item || '?')}</td><td class="py-1 pr-3 text-slate-400">${b.t === 'fr' ? 'Fragmente' : 'Blaupause'}</td><td class="py-1 text-right tabular-nums text-gold-200">${fmt(b.n || 0)}</td></tr>`).join('');
+    const chRows = S.chests.map(c => `<tr class="border-t border-ink-800"><td class="py-1 pr-3">${esc(c.name || '?')}</td><td class="py-1 pr-3 text-slate-400">${c.kind === 'fr' ? 'Fragmente' : 'ganze BP'}${c.slot ? ' · ' + esc(c.slot) : ''}</td><td class="py-1 text-right tabular-nums text-gold-200">${fmt(c.n || 0)}</td></tr>`).join('');
+    const hist = scRows.slice(0, 40).map(r => { const v = r.data?.v || {}; const c = (k) => v[k] != null ? scVal(k, v[k]) : '<span class="text-slate-600">–</span>';
+      return `<tr class="border-t border-ink-800"><td class="py-1 pr-3 whitespace-nowrap text-slate-400">${when(r.created_at)}</td><td class="py-1 pr-3 text-right tabular-nums">${c('gems')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('ap_total')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('spd_heal')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('spd_uni')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('vip_lvl')}</td><td class="py-1 text-right"><button type="button" data-scdel="${r.id}" title="Diesen Scan löschen" class="text-slate-500 hover:text-red-300">✕</button></td></tr>`; }).join('');
+    return `<section class="panel rounded-2xl p-5"><div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="font-display text-lg text-gold-300">📸 Scans aus der App</h2><button type="button" data-screload class="px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">↻ Neu laden</button></div>
+      <p class="text-xs text-slate-400 mb-3">Aktueller Stand – je Wert der neueste Scan. Gespeichert sind nur Zahlen mit Uhrzeit, keine Bilder.</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${tiles || '<div class="text-sm text-slate-400">–</div>'}</div></section>
+      ${bpRows ? `<section class="panel rounded-2xl p-5"><h3 class="font-display text-base text-gold-300">📜 Blaupausen <span class="text-xs text-slate-500">${when(S.bpAt)}</span></h3><p class="text-[11px] text-slate-400 mb-2">Werden in ⚒️ Craft → Gear beim Item als Bestand übernommen.</p><table class="w-full text-sm">${bpRows}</table></section>` : ''}
+      ${chRows ? `<section class="panel rounded-2xl p-5"><h3 class="font-display text-base text-gold-300">🎁 Blaupausen-Truhen <span class="text-xs text-slate-500">${when(S.chAt)}</span></h3><table class="w-full text-sm">${chRows}</table></section>` : ''}
+      <section class="panel rounded-2xl p-5"><h3 class="font-display text-base text-gold-300">🕒 Verlauf</h3><div class="overflow-x-auto"><table class="w-full text-sm"><tr class="text-[11px] text-slate-500"><th class="text-left font-normal">Zeit</th><th class="text-right font-normal">💎</th><th class="text-right font-normal">🧪 AP</th><th class="text-right font-normal">❤️ Heilen</th><th class="text-right font-normal">⏩ Universal</th><th class="text-right font-normal">👑 VIP</th><th></th></tr>${hist}</table></div></section>`;
+  }
+  function scBind(el, st) {
+    el.querySelector('[data-screload]')?.addEventListener('click', () => { scRows = null; renderKampf(); });
+    el.querySelectorAll('[data-scdel]').forEach(b => b.onclick = async () => { if (!confirm('Diesen Scan löschen?')) return; const db = RokAuth.db?.(); if (!db) return;
+      const { error } = await db.from('rok_scans').delete().eq('id', +b.dataset.scdel); if (error) { alert(error.message); return; } scRows = null; renderKampf(); });
+  }
   function rsHtml(timeBar) {
     if (!rsRows) return '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-400">Lade Sammel-Mails …</section>';
     const st = kbSt(), rows = rsFiltered(), by = {};

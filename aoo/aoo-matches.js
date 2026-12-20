@@ -1001,6 +1001,51 @@
   };
   const DEF = () => Object.assign({ arkWin: 1, snap: 5, soll: 0, afkS: 20 }, (st && st.def) || {});
   let mPend = [];   // hochgeladene Matches, die noch auf die Auswahl Kingdom Ark / Other Games warten
+  // Status + Vorschau der eingelesenen Matches (Auswahl Kingdom Ark / Other Games) – im Testmodus und beim Import aus der App
+  function pendBox(busy) {
+    const R5 = WX5();
+    return `${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.warn ? 'text-amber-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${busy ? '⏳ ' : ''}${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}
+        ${mPend.length ? `<div class="mt-2 text-[10px] uppercase tracking-wider text-slate-500">${R5.prev}</div>${mPend.map((P, i) => { const M = P.M; return `<div class="mt-1 rounded-xl bg-ink-950/70 p-2 border border-ink-700"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">${M.al.map((a, k) => `<span style="color:${ALC[k]}">${esc(a.tag)}</span>`).join(' vs ')}</b><span class="font-display tabular-nums">${M.al.map((a, k) => `<span style="color:${ALC[k]}">${fmt((a.sd || {}).tot || a.score || 0)}</span>`).join(' : ')}</span></div>
+          <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.al.map((a) => a.n + ' ' + R5.players).join(' / ')}${M.miss && M.miss.length ? ` · <span class="text-amber-300">⚠️ ${WX4().miss}: ${M.miss.map((r) => `${r[2]}–${r[3]}`).join(', ')}</span>` : ''}</div>
+          ${(() => { const tg = M.al.map((a) => a.tag).sort().join('|'); const ex = (mList || []).find((o) => o.id === KD + '_' + M.id || (o.date === M.date && (o.al || []).map((a) => a.tag).sort().join('|') === tg));
+            return ex ? `<div class="mt-1 text-xs text-amber-300">⚠️ ${lang() === 'de' ? 'Dieses Match gibt es schon' : 'This match already exists'} (${(ex.cat || 'kark') === 'other' ? R5.inO : R5.inK}) – ${lang() === 'de' ? 'Speichern überschreibt es.' : 'saving replaces it.'}</div>` : ''; })()}
+          <div class="flex flex-wrap gap-1 mt-1"><button type="button" data-aoo-pend="${i}|kark" class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${R5.toK}</button><button type="button" data-aoo-pend="${i}|other" class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 text-xs font-semibold">${R5.toO}</button><button type="button" data-aoo-pend="${i}|x" class="px-2.5 py-1 rounded-md border border-ink-600 text-slate-400 text-xs">${R5.drop}</button></div></div>`; }).join('')}` : ''}`;
+  }
+  // v1.8.6: Import aus der WizFanClub-App – die App gibt die Replay-Dateien über 127.0.0.1 an diese Seite (Link mit ?aoo_app=Port&k=Schlüssel&m=Match-IDs)
+  let mApp = false;
+  function appBox() {
+    const busy = mUp && mUp.st, de = lang() === 'de';
+    return `<div class="mt-3 panel rounded-2xl p-3 border-2 border-sky-400/40"><div class="flex items-center justify-between gap-2"><div class="font-display text-lg text-gold-300">🖥 ${de ? 'Replay aus der App' : 'Replay from the app'}</div><button type="button" data-aoo-appx class="px-2 text-sm text-slate-400 hover:text-gold-300">✕</button></div>
+      <div class="text-[11px] text-slate-400">${de ? 'Die WizFanClub-App hat die Replay-Dateien direkt an diese Seite gegeben. Nach dem Einlesen „Kingdom Ark“ oder „Other Games“ wählen – erst dann wird gespeichert.' : 'The WizFanClub app handed the replay files straight to this page. After reading, choose “Kingdom Ark” or “Other Games” – only then it is saved.'}</div>
+      ${isLead ? '' : `<div class="mt-1 text-xs text-amber-300">${de ? 'Speichern können nur Ark-Leader und Admins.' : 'Only ark leaders and admins can save.'}</div>`}${pendBox(busy)}</div>`;
+  }
+  async function appBridge() {
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const port = parseInt(q.get('aoo_app'), 10), k = q.get('k') || '', m = q.get('m') || '';
+    if (!port || !k || !m) return;
+    try { const u = new URL(location.href); ['aoo_app', 'k', 'm'].forEach((x) => u.searchParams.delete(x)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* egal */ }
+    const de = lang() === 'de';
+    mApp = true; sub = 'matches'; LS.set('aoo_sub', 'matches'); selM = '';
+    mUp = { st: de ? 'Hole die Replay-Dateien aus der App …' : 'Getting the replay files from the app …' }; render();
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* egal */ }
+    const base = 'http://127.0.0.1:' + port, enc = encodeURIComponent;
+    try {
+      const r = await fetch(`${base}/list?k=${enc(k)}&m=${enc(m)}`);
+      if (!r.ok) throw new Error(r.status === 403 ? (de ? 'Link abgelaufen – in der App nochmal auf Hochladen drücken.' : 'Link expired – press Upload in the app again.') : 'HTTP ' + r.status);
+      const L = await r.json(); if (!L.length) throw new Error(de ? 'Die App hat keine Dateien gefunden.' : 'The app found no files.');
+      const files = []; let mb = 0;
+      for (let i = 0; i < L.length; i++) {
+        if (i % 4 === 0) { mUp = { st: (de ? 'Hole Datei ' : 'Getting file ') + (i + 1) + '/' + L.length + ' · ' + mb.toFixed(0) + ' MB' }; render(); }
+        const f = await fetch(`${base}/f?k=${enc(k)}&p=${enc(L[i])}`); if (!f.ok) throw new Error('HTTP ' + f.status + ' · ' + L[i]);
+        const b = await f.blob(); mb += b.size / 1e6; files.push(new File([b], L[i].split('/').pop()));
+      }
+      await uploadReplay(files);
+    } catch (e) {
+      const msg = (e && e.message) || String(e);
+      mUp = { err: (/fetch|network|load failed/i.test(msg) ? (de ? 'Die App ist nicht erreichbar. Läuft die WizFanClub-App? Fragt der Browser nach „Zugriff auf lokales Netzwerk“: bitte erlauben und in der App nochmal auf Hochladen drücken. ' : 'The app cannot be reached. Is the WizFanClub app running? If the browser asks for “local network access”: allow it and press Upload in the app again. ') : '') + '(' + msg + ')' };
+      render();
+    }
+  }
   function testPanel() {
     if (!isLead) return ''; const R5 = WX5(), D = DEF(), X = MX(), busy = mUp && mUp.st;
     const num = (k, v, mx) => `<label class="flex items-center gap-2 text-[11px] text-slate-300"><span class="flex-1">${k[1]}</span><input type="number" min="0" max="${mx}" step="${k[0] === 'arkWin' ? 0.5 : 1}" value="${v}" data-aoo-def="${k[0]}" class="w-20 rounded-md bg-ink-950 border border-ink-700 px-2 py-1 text-sm tabular-nums"></label>`;
@@ -1010,10 +1055,7 @@
           <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:border-gold-500/60'}">${X.up}<input type="file" accept=".xlsx" data-aoo-mup class="hidden"></label>
           <button type="button" data-aoo-import class="px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 hover:text-gold-300">📥 ${lang() === 'de' ? 'Alte aoo/-Dateien übernehmen' : 'Take over old aoo/ files'}</button></div>
         <div class="mt-1 text-[11px] text-slate-400">${X.rpDrop}</div>
-        ${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.warn ? 'text-amber-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${busy ? '⏳ ' : ''}${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}
-        ${mPend.length ? `<div class="mt-2 text-[10px] uppercase tracking-wider text-slate-500">${R5.prev}</div>${mPend.map((P, i) => { const M = P.M; return `<div class="mt-1 rounded-xl bg-ink-950/70 p-2 border border-ink-700"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">${M.al.map((a, k) => `<span style="color:${ALC[k]}">${esc(a.tag)}</span>`).join(' vs ')}</b><span class="font-display tabular-nums">${M.al.map((a, k) => `<span style="color:${ALC[k]}">${fmt((a.sd || {}).tot || a.score || 0)}</span>`).join(' : ')}</span></div>
-          <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.al.map((a) => a.n + ' ' + R5.players).join(' / ')}${M.miss && M.miss.length ? ` · <span class="text-amber-300">⚠️ ${WX4().miss}: ${M.miss.map((r) => `${r[2]}–${r[3]}`).join(', ')}</span>` : ''}</div>
-          <div class="flex flex-wrap gap-1 mt-1"><button type="button" data-aoo-pend="${i}|kark" class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${R5.toK}</button><button type="button" data-aoo-pend="${i}|other" class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 text-xs font-semibold">${R5.toO}</button><button type="button" data-aoo-pend="${i}|x" class="px-2.5 py-1 rounded-md border border-ink-600 text-slate-400 text-xs">${R5.drop}</button></div></div>`; }).join('')}` : ''}</div>
+        ${pendBox(busy)}</div>
       <div class="panel rounded-2xl p-3"><div class="font-display text-lg text-gold-300">${R5.set}</div><div class="text-[11px] text-slate-400">${R5.setD}</div>
         <div class="mt-2 space-y-1">${num(['arkWin', R5.setWin], D.arkWin, 30)}${num(['snap', R5.setSnap], D.snap, 30)}${num(['soll', R5.setSoll], D.soll, 999)}${num(['afkS', R5.setAfk], D.afkS, 600)}
           <div class="text-[11px] text-slate-400">${R5.setBox}: ${st && st.box ? `s ${st.box.s0}–${st.box.s1} · d ${st.box.d0}–${st.box.d1}` : (lang() === 'de' ? 'Standard' : 'default')} (${R5.setBoxE})</div></div></div></div>`;

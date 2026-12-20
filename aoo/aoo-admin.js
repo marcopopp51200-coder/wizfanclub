@@ -5,6 +5,13 @@
   // =====================================================================
   //  🛡️ Admin: Kommandanten-Liste (Rolle & AoE) – nur für Admins
   // =====================================================================
+  // 👑 Leadership: KD-Einstellungen, Mitte-Kasten, Hochladen (nur Leitung)
+  function leadHtml() {
+    const de = lang() === 'de';
+    if (!mList && !mErr) loadMatches(); if (!st && !stLoading) loadState(false);
+    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">👑 Leadership</div><div class="text-[11px] text-slate-400">${de ? 'Hochladen, KD-Einstellungen und Mitte-Kasten – gilt für alle Matches dieses Kingdoms.' : 'Upload, KD settings and mid box – applies to all matches of this kingdom.'}</div></div>
+      <div class="space-y-3">${testPanel()}<div class="grid lg:grid-cols-2 gap-2">${secMidBox(null, WX())}<div>${secBoxEdit(null).replace('<details ', '<details open ')}</div></div></div>`;
+  }
   function adminHtml() {
     const R5 = WX5(), W = WX();
     if (!mList && !mErr) loadMatches(); if (!st && !stLoading) loadState(false);
