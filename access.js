@@ -80,14 +80,16 @@
     if (!R || !acc().ready) return;
     if (!allowed(v)) { const to = firstAllowed(); if (to !== v && R.goView) setTimeout(() => R.goView(to), 0); }
   });
-  let myDl = false;   // Häkchen „Ark Downloader“ (eigene Zeile in user_access)
+  let myDl = false, myRp = false;   // Häkchen „Ark Downloader“ / „AoO-Replay“ (eigene Zeile in user_access)
   async function loadMyDl() {
-    const a = acc(); if (a.admin) { myDl = true; document.dispatchEvent(new CustomEvent('rok:arkdl')); return; }
+    const a = acc(); if (a.admin) { myDl = true; myRp = true; document.dispatchEvent(new CustomEvent('rok:arkdl')); return; }
     try {
       const sb = A().db(), uid = A().myId ? A().myId() : (await sb.auth.getUser()).data?.user?.id;
       const r = await sb.from('user_access').select('ark_dl').eq('user_id', uid).maybeSingle();
       myDl = !r.error && !!(r.data && r.data.ark_dl);
-    } catch (e) { myDl = false; }
+      const q = await sb.from('user_access').select('ark_rp').eq('user_id', uid).maybeSingle();   // eigene Abfrage: Spalte gibt es erst nach dem Replay-SQL
+      myRp = !q.error && !!(q.data && q.data.ark_rp);
+    } catch (e) { myDl = false; myRp = false; }
     document.dispatchEvent(new CustomEvent('rok:arkdl'));
   }
   document.addEventListener('rok:access', () => { injectCss(); applyBodyClasses(); loadMyDl(); if (acc().admin) refreshBadge(); });
@@ -130,6 +132,7 @@
     try {
       const row = { user_id: uid, ark: !!r.ark, battles: !!r.battles, rest: !!r.rest, ark_lead: !!r.ark_lead, ark_dl: !!r.ark_dl, kingdoms: r.kingdoms || [],
         updated_at: new Date().toISOString(), updated_by: A().myId ? A().myId() : null };
+      if (r.ark_rp !== undefined) row.ark_rp = !!r.ark_rp;   // Spalte erst nach dem Replay-SQL vorhanden
       const { error } = await A().db().from('user_access').upsert(row);
       if (error) throw error;
       r.has_row = true; st.saved[uid] = true;
@@ -142,11 +145,11 @@
   const fmtD = (d) => (d ? new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '–');
   const SW = [['rest', 'Alles andere', 'Darf: Dashboard, Feed, Rangliste, Kingdom, Craft, Help Me … und erscheint dort'], ['battles', 'My Battles', 'Darf: My Data / Battles der App'],
     ['ark', 'Ark', 'Darf: Ark seiner Kingdoms ansehen'], ['ark_lead', 'Ark-Leader', 'Darf: in der Ark hochladen und bearbeiten'],
-    ['ark_dl', 'Ark Downloader', 'Darf: den Ark Downloader herunterladen']];
+    ['ark_dl', 'Ark Downloader', 'Darf: den Ark Downloader herunterladen'], ['ark_rp', 'AoO-Replay', 'Darf: AoO-Replays seiner Kingdoms ansehen (🎬 Replay)']];
   function rowHtml(r) {
     const pend = isPending(r), uid = esc(r.user_id);
     const sw = (k, label, tip) => {
-      const dis = r.is_admin || ((k === 'ark_lead' || k === 'ark_dl') && !r.ark);
+      const dis = r.is_admin || ((k === 'ark_lead' || k === 'ark_dl' || k === 'ark_rp') && !r.ark) || (k === 'ark_rp' && r.ark_rp === undefined);
       return `<label class="flex items-center gap-2 cursor-pointer select-none" title="${esc(tip)}">
         <button type="button" role="switch" class="acc-sw" data-acc-sw="${k}" data-uid="${uid}" aria-checked="${!!(r.is_admin || r[k])}" ${dis ? 'disabled' : ''} aria-label="${esc(label)}"></button>
         <span class="text-sm ${r[k] || r.is_admin ? 'text-slate-100' : 'text-slate-400'}">${label}</span></label>`;
@@ -211,7 +214,7 @@
     if (t.dataset.accSw && !t.disabled) {
       const r = (st.rows || []).find((x) => x.user_id === t.dataset.uid); if (!r) return;
       const k = t.dataset.accSw, v = !r[k], patch = { [k]: v };
-      if (k === 'ark' && !v) { patch.ark_lead = false; patch.ark_dl = false; }
+      if (k === 'ark' && !v) { patch.ark_lead = false; patch.ark_dl = false; if (r.ark_rp !== undefined) patch.ark_rp = false; }
       save(r.user_id, patch);
     }
   });
@@ -227,5 +230,5 @@
   // Start: sobald die App läuft
   const start = () => { injectCss(); applyBodyClasses(); ensureView(); if (acc().admin) refreshBadge(); };
   document.addEventListener('rok:view', function once() { start(); document.removeEventListener('rok:view', once); });
-  window.RokAccess = { arkDl: () => acc().admin || (acc().ark && myDl), allowed, access: acc, kingdoms: () => acc().kingdoms || [], isLead: (kd) => { const a = acc(); return a.admin || (a.ark_lead && (a.kingdoms || []).includes(Number(kd))); } };
+  window.RokAccess = { arkDl: () => acc().admin || (acc().ark && myDl), arkRp: () => acc().admin || (acc().ark && myRp), allowed, access: acc, kingdoms: () => acc().kingdoms || [], isLead: (kd) => { const a = acc(); return a.admin || (a.ark_lead && (a.kingdoms || []).includes(Number(kd))); } };
 })();
