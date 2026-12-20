@@ -1007,6 +1007,8 @@
     return `${mUp ? `<div class="mt-1 text-xs ${mUp.err ? 'text-red-300' : mUp.warn ? 'text-amber-300' : mUp.ok ? 'text-emerald-300' : 'text-sky-300'}">${busy ? '⏳ ' : ''}${esc(mUp.err || mUp.ok || mUp.st)}</div>` : ''}
         ${mPend.length ? `<div class="mt-2 text-[10px] uppercase tracking-wider text-slate-500">${R5.prev}</div>${mPend.map((P, i) => { const M = P.M; return `<div class="mt-1 rounded-xl bg-ink-950/70 p-2 border border-ink-700"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">${M.al.map((a, k) => `<span style="color:${ALC[k]}">${esc(a.tag)}</span>`).join(' vs ')}</b><span class="font-display tabular-nums">${M.al.map((a, k) => `<span style="color:${ALC[k]}">${fmt((a.sd || {}).tot || a.score || 0)}</span>`).join(' : ')}</span></div>
           <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.al.map((a) => a.n + ' ' + R5.players).join(' / ')}${M.miss && M.miss.length ? ` · <span class="text-amber-300">⚠️ ${WX4().miss}: ${M.miss.map((r) => `${r[2]}–${r[3]}`).join(', ')}</span>` : ''}</div>
+          ${(() => { const tg = M.al.map((a) => a.tag).sort().join('|'); const ex = (mList || []).find((o) => o.id === KD + '_' + M.id || (o.date === M.date && (o.al || []).map((a) => a.tag).sort().join('|') === tg));
+            return ex ? `<div class="mt-1 text-xs text-amber-300">⚠️ ${lang() === 'de' ? 'Dieses Match gibt es schon' : 'This match already exists'} (${(ex.cat || 'kark') === 'other' ? R5.inO : R5.inK}) – ${lang() === 'de' ? 'Speichern überschreibt es.' : 'saving replaces it.'}</div>` : ''; })()}
           <div class="flex flex-wrap gap-1 mt-1"><button type="button" data-aoo-pend="${i}|kark" class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${R5.toK}</button><button type="button" data-aoo-pend="${i}|other" class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 text-xs font-semibold">${R5.toO}</button><button type="button" data-aoo-pend="${i}|x" class="px-2.5 py-1 rounded-md border border-ink-600 text-slate-400 text-xs">${R5.drop}</button></div></div>`; }).join('')}` : ''}`;
   }
   // v1.8.6: Import aus der WizFanClub-App – die App gibt die Replay-Dateien über 127.0.0.1 an diese Seite (Link mit ?aoo_app=Port&k=Schlüssel&m=Match-IDs)
@@ -1025,6 +1027,7 @@
     const de = lang() === 'de';
     mApp = true; sub = 'matches'; LS.set('aoo_sub', 'matches'); selM = '';
     mUp = { st: de ? 'Hole die Replay-Dateien aus der App …' : 'Getting the replay files from the app …' }; render();
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* egal */ }
     const base = 'http://127.0.0.1:' + port, enc = encodeURIComponent;
     try {
       const r = await fetch(`${base}/list?k=${enc(k)}&m=${enc(m)}`);

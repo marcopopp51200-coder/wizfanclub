@@ -38,10 +38,11 @@
         <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
         <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
       </div>
+      ${!testMode && mApp ? appBox() : ''}
       <div class="mt-3 grid grid-cols-2 ${adm ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
       ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}</div>` : ''}
       ${area === 'stats' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('profile', t.tProfile)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
-      ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>${testPanel()}` : mApp ? appBox() : ''}
+      ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>${testPanel()}` : ''}
       <div class="space-y-4 mt-3" ${sub !== 'matches' || !selM ? `data-aoo-body="o:${sub}"` : ''}>${body}</div>`;
     paintSave();
     try { enhance(); } catch (e) { console.warn('AoO enhance', e); }
