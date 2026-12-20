@@ -3,7 +3,7 @@
 // Der API-Key kommt ausschließlich aus der Umgebungsvariable ANTHROPIC_API_KEY und verlässt nie den Server.
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const MODES = new Set(['resources', 'vip', 'gems', 'speedups', 'ap', 'governor', 'mats', 'gear', 'armament', 'passports', 'goldheads', 'keys', 'armaments']);
+const MODES = new Set(['items', 'resources', 'vip', 'gems', 'speedups', 'ap', 'governor', 'mats', 'gear', 'armament', 'passports', 'goldheads', 'keys', 'armaments']);
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_IMAGES = 5;
 const MAX_TOTAL_B64 = 4_300_000; // Vercel erlaubt max. 4,5 MB pro Anfrage
@@ -13,7 +13,31 @@ const REF_KINDS = new Set(['gear', 'gear2', 'commanders']);   // Referenztafeln 
 // Braucht SUPABASE_SERVICE_ROLE_KEY in Vercel (wie api/uploader.js). Fehlt er, läuft der Scan wie bisher ohne Prüfung.
 const GATE_URL = (process.env.SUPABASE_URL || 'https://tqkhnicaiokyckiqwvpw.supabase.co').replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
 const GATE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
+// v1.8.8: Die WizFanClub-App scannt mit ihrem Geräte-Token (X-Device-Token) – gleiche Freigabe + Tageslimit (AI_DAILY_LIMIT, Standard 40).
+const shaHex = (x) => require('crypto').createHash('sha256').update(String(x)).digest('hex');
+async function appGate(req) {
+  if (!GATE_KEY) return { code: 500, msg: 'Server ist nicht konfiguriert: SUPABASE_SERVICE_ROLE_KEY fehlt.' };
+  const tok = String(req.headers['x-device-token'] || '');
+  const H = { apikey: GATE_KEY, Authorization: `Bearer ${GATE_KEY}`, 'Content-Type': 'application/json' };
+  try {
+    const d = await (await fetch(`${GATE_URL}/rest/v1/uploader_devices?token_hash=eq.${shaHex(tok)}&select=user_id`, { headers: H })).json().catch(() => []);
+    const uid = d && d[0] && d[0].user_id; if (!uid) return { code: 401, msg: 'App nicht verbunden – auf der Startseite der App neu verbinden.' };
+    const [a, f] = await Promise.all([
+      fetch(`${GATE_URL}/rest/v1/user_access?user_id=eq.${uid}&select=rest`, { headers: H }),
+      fetch(`${GATE_URL}/rest/v1/feature_access?user_id=eq.${uid}&feature=eq.admin&select=feature`, { headers: H })]);
+    const rows = a.ok ? await a.json().catch(() => []) : [], adm = f.ok ? await f.json().catch(() => []) : [];
+    if (a.ok && !((rows[0] && rows[0].rest) || (adm && adm.length))) return { code: 403, msg: 'Für den Scanner fehlt dir die Freigabe – frag den Admin.' };
+    const lim = Math.max(1, +(process.env.AI_DAILY_LIMIT || 40)), day = new Date().toISOString().slice(0, 10);
+    const u = await fetch(`${GATE_URL}/rest/v1/rok_ai_use?user_id=eq.${uid}&day=eq.${day}&select=n`, { headers: H });
+    if (!u.ok) return { code: 500, msg: 'Tabelle rok_ai_use fehlt – bitte das SQL aus v1.8.8 ausführen.' };
+    const n = ((await u.json().catch(() => []))[0] || {}).n || 0;
+    if (n >= lim && !(adm && adm.length)) return { code: 429, msg: `Tageslimit erreicht (${lim} KI-Scans) – morgen wieder.` };
+    await fetch(`${GATE_URL}/rest/v1/rok_ai_use?on_conflict=user_id,day`, { method: 'POST', headers: { ...H, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: uid, day, n: n + 1 }) });
+    return { ok: true, left: Math.max(0, lim - n - 1) };
+  } catch (e) { return { code: 502, msg: 'Freigabe konnte nicht geprüft werden.' }; }
+}
 async function scanGate(req) {
+  if (req.headers['x-device-token']) { const g = await appGate(req); return g && g.ok ? null : g; }
   if (!GATE_KEY) return null;
   const h = req.headers.authorization || '', jwt = h.startsWith('Bearer ') ? h.slice(7) : '';
   if (!jwt) return { code: 401, msg: 'Bitte einloggen, um zu scannen.' };
@@ -474,6 +498,35 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON, ohne Markdown, in genau diesem Form
 }`;
 
 // Der Prompt liegt auf dem Server: so kann die Route nicht als allgemeiner Claude-Proxy missbraucht werden.
+// ---------- v1.8.8: Lager / Gegenstände aus der App (Ausschnitt) ----------
+const PROMPT_ITEMS = (catalog, names) => `${INTRO}
+
+MODUS: Gegenstände (Lager / Rucksack). Der Ausschnitt zeigt Kacheln mit Symbol und Anzahl (Anzahl unten rechts, Punkt/Komma = Tausendertrennzeichen: "1.575" = 1575).
+Erkenne JEDE Kachel und ordne sie GENAU EINEM Namen aus den erlaubten Listen zu. Passt nichts sicher: "name": "unbekannt" (nichts erfinden!).
+
+Erlaubte Kategorien und Namen:
+- Beschleuniger: cat "spd_universal" | "spd_training" | "spd_healing" | "spd_building" | "spd_research", "size" = Minuten je Stück (1, 5, 10, 15, 30, 60, 180, 480, 900, 1440, 4320, 10080, 43200), name z. B. "Speedup 60 Min."
+- Ressourcen-Items: cat "res_food" | "res_wood" | "res_stone" | "res_gold", "size" = Menge je Stück (z. B. 1000, 10000, 50000, 150000, 500000, 1500000, 5000000), name z. B. "Holz 150K"
+- AP-Tränke: cat "ap", "size" = 50 | 100 | 500 | 1000
+- Edelstein-Truhen/-Beutel: cat "gems", "size" = Edelsteine je Stück
+- VIP-Punkte: cat "vip", "size" = Punkte je Stück
+- Blaupausen-Truhen (Truhe mit Ausrüstungs-Symbol): cat "bp_chest", "kind" = "fr" (nur Fragmente) oder "bp" (ganze Blaupause), name möglichst genau aus der Truhen-Beschriftung
+- Blaupausen / Fragmente einzelner Items: cat "bp", "kind" = "bp" | "fr", "item_id" + "name" NUR aus diesem Katalog (Format: id | slot | Name):
+${catalog.length ? catalog.map(c => `- ${clean(c.id, 80)} | ${clean(c.slot, 12)} | ${clean(c.name, 60)}`).join('\n') : '(Katalog leer)'}
+${names.length ? 'Weitere erlaubte Namen (von der Website): ' + names.map(n => clean(n, 50)).join('; ') : ''}
+- Alles andere: cat "other" mit kurzem Namen, oder "unbekannt".
+
+Zusätzlich, falls sichtbar: "ap_bar" = aktuelle AP-Leiste (Zahl vor dem Schrägstrich bei "450/1000"), "gems" = Edelsteine oben in der Leiste, "vip_lvl", "vip_pts" (aktuelle Punkte), "vip_next" (Punkte bis zur nächsten Stufe).
+
+Antworte AUSSCHLIESSLICH mit gültigem JSON, ohne Markdown:
+{
+  "type": "items",
+  "items": [{"name": string, "cat": string, "size": number|null, "count": number, "kind": "bp"|"fr"|null, "item_id": string|null}],
+  "values": {"ap_bar": number|null, "gems": number|null, "vip_lvl": number|null, "vip_pts": number|null, "vip_next": number|null},
+  "confidence": "hoch" | "mittel" | "niedrig",
+  "notes": "kurzer Hinweis auf Deutsch"
+}`;
+
 const PROMPT = (m) => m === 'armament' ? PROMPT_ARMAMENT : m === 'speedups' ? PROMPT_SPEEDUPS : m === 'ap' ? PROMPT_AP : m === 'passports' ? PROMPT_PASSPORTS : m === 'goldheads' ? PROMPT_GOLDHEADS : m === 'keys' ? PROMPT_KEYS : m === 'armaments' ? PROMPT_ARMAMENTS : m === 'governor' ? PROMPT_GOVERNOR : m === 'mats' ? PROMPT_MATS : PROMPT_CLASSIC(m);
 
 module.exports = async (req, res) => {
@@ -516,7 +569,8 @@ module.exports = async (req, res) => {
   }
   if (total > MAX_TOTAL_B64) return res.status(413).json({ error: 'Die Bilder sind zusammen zu groß.' });
 
-  const promptText = mode === 'gear' ? PROMPT_GEAR(await gearCatalog()) : PROMPT(mode);
+  const names = Array.isArray(body?.names) ? body.names.filter((x) => typeof x === 'string').slice(0, 300) : [];
+  const promptText = mode === 'gear' ? PROMPT_GEAR(await gearCatalog()) : mode === 'items' ? PROMPT_ITEMS(await gearCatalog(), names) : PROMPT(mode);
 
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -524,7 +578,7 @@ module.exports = async (req, res) => {
       headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 2000,
+        max_tokens: mode === 'items' ? 4000 : 2000,
         messages: [{
           role: 'user',
           content: [

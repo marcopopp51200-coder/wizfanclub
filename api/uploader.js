@@ -20,6 +20,7 @@
 //    GET  lead_me                     -> {ok} darf diese ID Leadership-Nachrichten senden? (Tabelle lead_access)
 //    POST lead_send {text, sub, secs, test}  -> Nachricht mit Countdown an alle Apps (test = nur an mich)
 //    GET  appsync                     -> Gear-Sets, Blaupausen, Kalender (von der Website, user_state.app_sync)
+//    POST app_edit {kind, data}       -> Änderung aus der App (Gear bearbeiten / Gear-Scan) in rok_app_edits, Website übernimmt sie
 //    POST mention {key, text, norm, x, y}  -> Name im Marker? Einmal (egal wie viele Apps ihn sehen) in Discord posten + Person markieren
 //    GET  mention_me                  -> eigene Discord-Einstellung
 //    POST mention_reg {on, discord_id, name} -> „Ich wurde erwähnt → Discord“ an/aus (nur Main-Name in normalen Buchstaben)
@@ -415,6 +416,19 @@ module.exports = async (req, res) => {
       if (txt.length > 60000) return res.status(400).json({ error: 'Scan zu groß.' });
       const row = (await rest('POST', 'rok_scans', { user_id: u.id, governor_id: gid || null, data: d }, 'return=representation')) || [];
       return res.json({ ok: true, id: row[0] && row[0].id, at: row[0] && row[0].created_at });
+    }
+    // ---------- 🛡 v1.8.8: Änderungen aus der App (Gear bearbeiten / Gear-Scan) – Website übernimmt sie (neuere Änderung gewinnt) ----------
+    if (action === 'app_edit') {
+      const kind = String(body.kind || '');
+      if (!['gear', 'gear_scan'].includes(kind)) return res.status(400).json({ error: 'Unbekannte Änderung.' });
+      const d = body.data && typeof body.data === 'object' ? body.data : null;
+      if (!d || JSON.stringify(d).length > 20000) return res.status(400).json({ error: 'Änderung fehlt oder ist zu groß.' });
+      try {
+        const row = (await rest('POST', 'rok_app_edits', { user_id: u.id, kind, data: d }, 'return=representation')) || [];
+        return res.json({ ok: true, id: row[0] && row[0].id });
+      } catch (e) {
+        return res.status(500).json({ error: /rok_app_edits|42P01|does not exist|schema cache/i.test(e.message || '') ? 'Tabelle rok_app_edits fehlt – bitte das SQL aus v1.8.8 ausführen.' : e.message });
+      }
     }
     if (action === 'scan_get') {
       const gid = gidOf(body.governor_id);
