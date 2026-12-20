@@ -1012,15 +1012,66 @@
           <div class="flex flex-wrap gap-1 mt-1"><button type="button" data-aoo-pend="${i}|kark" class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${R5.toK}</button><button type="button" data-aoo-pend="${i}|other" class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 text-xs font-semibold">${R5.toO}</button><button type="button" data-aoo-pend="${i}|x" class="px-2.5 py-1 rounded-md border border-ink-600 text-slate-400 text-xs">${R5.drop}</button></div></div>`; }).join('')}` : ''}`;
   }
   // v1.8.6: Import aus der WizFanClub-App – die App gibt die Replay-Dateien über 127.0.0.1 an diese Seite (Link mit ?aoo_app=Port&k=Schlüssel&m=Match-IDs)
-  let mApp = false;
+  let mApp = false, mAppList = null, mAppBase = '';
+  // v1.8.9: Link aus der App sofort merken (bevor Login/Weiterleitung die Adresse ändert)
+  const APP_Q = (() => { try { const q = location.search; if (/[?&]aoo_app=/.test(q)) { sessionStorage.setItem('aoo_app_q', q); return q; } return sessionStorage.getItem('aoo_app_q') || ''; } catch (e) { return ''; } })();
+  const APP_PORTS = [47911, 47912, 47913, 47914, 47915];
+  // 🖥 Aus der App holen: die laufende WizFanClub-App zeigt ihre Replays (nur für diese Website freigegeben)
+  async function appList() {
+    const de = lang() === 'de'; mApp = true; mAppList = null; mUp = { st: de ? 'Suche die WizFanClub-App …' : 'Looking for the WizFanClub app …' }; render();
+    for (const p of APP_PORTS) {
+      try {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 1500);
+        const r = await fetch(`http://127.0.0.1:${p}/matches`, { signal: ctl.signal }); clearTimeout(t);
+        if (!r.ok) continue; const L = await r.json(); if (!Array.isArray(L)) continue;
+        mAppBase = `http://127.0.0.1:${p}`; mAppList = L; mUp = null; render(); return;
+      } catch (e) { /* nächster Port */ }
+    }
+    mUp = { err: de ? 'Die App ist nicht erreichbar. Läuft die WizFanClub-App (ab v1.8.9)? Fragt der Browser nach „Zugriff auf Geräte im lokalen Netzwerk“: erlauben und nochmal drücken.' : 'The app cannot be reached. Is the WizFanClub app (v1.8.9+) running? If the browser asks for “access to devices on your local network”: allow it and press again.' };
+    render();
+  }
+  async function appGet(id) {
+    const de = lang() === 'de', enc = encodeURIComponent;
+    try {
+      mUp = { st: de ? 'Hole die Replay-Dateien aus der App …' : 'Getting the replay files from the app …' }; render();
+      const r = await fetch(`${mAppBase}/list?m=${enc(id)}`); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const L = await r.json(); if (!L.length) throw new Error(de ? 'Keine Dateien.' : 'No files.');
+      const files = []; let mb = 0;
+      for (let i = 0; i < L.length; i++) {
+        if (i % 4 === 0) { mUp = { st: (de ? 'Hole Datei ' : 'Getting file ') + (i + 1) + '/' + L.length + ' · ' + mb.toFixed(0) + ' MB' }; render(); }
+        const f = await fetch(`${mAppBase}/f?p=${enc(L[i])}`); if (!f.ok) throw new Error('HTTP ' + f.status + ' · ' + L[i]);
+        const b = await f.blob(); mb += b.size / 1e6; files.push(new File([b], L[i].split('/').pop()));
+      }
+      await uploadReplay(files);
+    } catch (e) { mUp = { err: (de ? 'Fehler beim Holen: ' : 'Error: ') + ((e && e.message) || e) }; render(); }
+  }
+  // 📂 Ordner wählen: der Browser merkt sich den zuletzt gewählten Ordner (abrecords) – Chrome/Edge
+  async function pickDir() {
+    if (!window.showDirectoryPicker) return false;
+    let dh; try { dh = await window.showDirectoryPicker({ id: 'aoo-abrecords', mode: 'read' }); } catch (e) { return true; }
+    const out = [];
+    async function walk(h, depth) { for await (const e of h.values()) { if (e.kind === 'file' && /_\d+_d$/.test(e.name)) out.push(await e.getFile()); else if (e.kind === 'directory' && depth < 2) await walk(e, depth + 1); } }
+    try { await walk(dh, 0); } catch (e) { mUp = { err: String((e && e.message) || e) }; render(); return true; }
+    uploadReplay(out); return true;
+  }
+  function appListHtml() {
+    if (!mAppList) return '';
+    const de = lang() === 'de', fm = (t) => t ? new Date(t).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' }) : '–';
+    if (!mAppList.length) return `<div class="mt-2 text-xs text-slate-400">${de ? 'Die App hat keine Replays gefunden (save\\abrecords).' : 'The app found no replays (save\\abrecords).'}</div>`;
+    return `<div class="mt-2 space-y-1">${mAppList.map((m) => `<div class="flex flex-wrap items-center gap-2 rounded-lg bg-ink-950/70 border border-ink-700 px-2 py-1.5 text-sm">
+      <span class="text-slate-400 tabular-nums">${esc(fm(m.t0))}</span><b class="flex-1 min-w-[10rem]">${esc(m.vs || ('#' + m.id))}</b>
+      <span class="text-xs ${m.done ? 'text-emerald-300' : 'text-amber-300'}">${m.done ? '✔ ' + (de ? 'komplett' : 'complete') : `${Math.round(m.mins || 0)}/${m.tot || 60} min`}</span>
+      ${m.have ? `<span class="text-xs text-emerald-300">✅ ${de ? 'auf der Website' : 'on the website'}</span>` : ''}
+      <button type="button" data-aoo-appone="${esc(m.id)}" class="px-2.5 py-1 rounded-md ${m.have ? 'border border-ink-600 text-slate-300' : 'bg-gold-500/90 text-ink-950'} text-xs font-semibold">${m.have ? (de ? '↻ nochmal' : '↻ again') : (de ? '⬆ Einlesen' : '⬆ Read')}</button></div>`).join('')}</div>`;
+  }
   function appBox() {
     const busy = mUp && mUp.st, de = lang() === 'de';
     return `<div class="mt-3 panel rounded-2xl p-3 border-2 border-sky-400/40"><div class="flex items-center justify-between gap-2"><div class="font-display text-lg text-gold-300">🖥 ${de ? 'Replay aus der App' : 'Replay from the app'}</div><button type="button" data-aoo-appx class="px-2 text-sm text-slate-400 hover:text-gold-300">✕</button></div>
       <div class="text-[11px] text-slate-400">${de ? 'Die WizFanClub-App hat die Replay-Dateien direkt an diese Seite gegeben. Nach dem Einlesen „Kingdom Ark“ oder „Other Games“ wählen – erst dann wird gespeichert.' : 'The WizFanClub app handed the replay files straight to this page. After reading, choose “Kingdom Ark” or “Other Games” – only then it is saved.'}</div>
-      ${isLead ? '' : `<div class="mt-1 text-xs text-amber-300">${de ? 'Speichern können nur Ark-Leader und Admins.' : 'Only ark leaders and admins can save.'}</div>`}${pendBox(busy)}</div>`;
+      ${isLead ? '' : `<div class="mt-1 text-xs text-amber-300">${de ? 'Speichern können nur Ark-Leader und Admins.' : 'Only ark leaders and admins can save.'}</div>`}${appListHtml()}${pendBox(busy)}</div>`;
   }
   async function appBridge() {
-    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    let q; try { q = new URLSearchParams(APP_Q || location.search); sessionStorage.removeItem('aoo_app_q'); } catch (e) { return; }
     const port = parseInt(q.get('aoo_app'), 10), k = q.get('k') || '', m = q.get('m') || '';
     if (!port || !k || !m) return;
     try { const u = new URL(location.href); ['aoo_app', 'k', 'm'].forEach((x) => u.searchParams.delete(x)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* egal */ }
@@ -1052,6 +1103,8 @@
     return `<div class="mt-2 grid lg:grid-cols-2 gap-2">
       <div data-aoo-drop class="panel rounded-2xl p-3 border-2 border-dashed border-fuchsia-400/40"><div class="font-display text-lg text-gold-300">${R5.up}</div>
         <div class="flex flex-wrap items-center gap-2 mt-1"><label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-500/90 hover:bg-gold-400 text-ink-950 text-sm font-semibold ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}">${X.rpUp}<input type="file" webkitdirectory directory multiple data-aoo-rpup class="hidden"></label>
+          ${window.showDirectoryPicker ? `<button type="button" data-aoo-rpdir class="px-2 py-1 rounded-lg border border-gold-500/60 text-xs text-gold-200 ${busy ? 'opacity-50 pointer-events-none' : ''}">📂 ${lang() === 'de' ? 'Ordner wählen (merkt sich abrecords)' : 'Pick folder (remembers abrecords)'}</button>` : ''}
+          <button type="button" data-aoo-appget class="px-2 py-1 rounded-lg border border-sky-400/60 text-xs text-sky-200">🖥 ${lang() === 'de' ? 'Aus der App holen' : 'Get from the app'}</button>
           <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:border-gold-500/60'}">${X.up}<input type="file" accept=".xlsx" data-aoo-mup class="hidden"></label>
           <button type="button" data-aoo-import class="px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 hover:text-gold-300">📥 ${lang() === 'de' ? 'Alte aoo/-Dateien übernehmen' : 'Take over old aoo/ files'}</button></div>
         <div class="mt-1 text-[11px] text-slate-400">${X.rpDrop}</div>
