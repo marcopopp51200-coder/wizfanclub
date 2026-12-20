@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.8"
+APP_VERSION = "1.8.9"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -3386,6 +3386,10 @@ TXT["de"].update({"mode_ark": "Ark", "r_ark": "Aktuelles Ark-Match", "ark_over":
 TXT["en"].update({"mode_ark": "Ark", "r_ark": "Current ark match", "ark_over": "Ark match over", "ark_sum": "⚔ {kp} KP · 💀 {d} dead · ✚ {s} severe · ⚖ {t} · {n} fights", "ark_auto": "Detect ark matches automatically (overlay → Ark, then back)", "ark_info": "Ark of Osiris has its own overlay (values, windows, marches, feed). The app detects ark reports (own ark map) and switches; 10 min after the last ark report you get a summary and it goes back to the previous mode."})
 TXT["de"].update({"ai_snip_title": "Ausschnitt wählen", "ai_snip_info": "Rechteck um den Bereich ziehen, den die KI lesen soll (z. B. nur die Gegenstände). Wird für diese Ansicht gemerkt.", "ai_snip_need": "Bitte erst ein Rechteck ziehen", "ai_snip_ok": "Übernehmen", "ai_snip_full": "Ganzes Fenster", "ai_snip_keep": "Ausschnitt merken", "ai_snip_cancel": "Abgebrochen", "ai_v_items": "Lager / Gegenstände", "ai_v_speedups": "Speed-ups", "ai_v_res": "Ressourcen", "ai_v_ap": "AP", "ai_v_vip": "VIP", "ai_v_gems": "Edelsteine", "ai_v_gear": "Ausrüstung", "ai_login": "Für den KI-Scan muss die App mit der Website verbunden sein", "ai_busy": "KI liest den Ausschnitt …", "ai_bad": "KI-Antwort nicht lesbar – bitte nochmal", "ai_ok": "{n} Werte/Items erkannt", "ai_unknown": "unbekannt", "ai_title": "Scannen mit KI (empfohlen)", "ai_info": "Ansicht im Spiel öffnen und Knopf drücken: Beim ersten Mal ziehst du einen Rahmen um den Bereich (wie beim Snipping-Tool) – danach merkt die App ihn. Die Overlays verschwinden kurz. Der Ausschnitt geht an die Website, die KI liest Namen + Anzahl (nur Namen aus der Website-Liste, sonst „unbekannt“), das Bild wird nirgends gespeichert. Tageslimit je Account.", "ai_resnip": "Ausschnitt neu wählen", "sc_local_title": "Ohne KI (kostenlos, lokal)", "sc_c_build": "Speed-up Bauen", "sc_c_research": "Speed-up Forschung", "ge_edit": "Bearbeiten", "ge_send": "An Website senden", "ge_undo": "Verwerfen", "ge_pending": "Noch nicht gesendet – das Overlay zeigt es schon.", "ge_wait": "Gesendet – wartet, bis die Website es übernimmt (beim nächsten Öffnen von ⚒️ Craft)", "ge_info": "Neuere Änderung gewinnt: Änderst du danach auf der Website, gilt die Website.", "ge_sent": "An die Website geschickt", "ge_scan_title": "Ausrüstung scannen (KI)", "ge_scan_info": "Im Spiel die Ausrüstung eines Kommandanten öffnen (Rauten-Ansicht) und scannen. Die KI erkennt Item (aus der Website-Liste), Stufe I–V, Seltenheit und das rote Refine-Symbol (komplett rot = gecrittet). Danach ein Set wählen und übernehmen.", "ge_scan_btn": "Ausrüstung scannen", "ge_scan_to": "In welches Set übernehmen?", "ge_scan_apply": "In Set übernehmen (Website)", "ge_scan_none": "Kein Item sicher erkannt – nichts zu übernehmen", "ge_scan_sent": "Gesendet – die Website übernimmt es beim nächsten Öffnen von ⚒️ Craft"})
 TXT["en"].update({"ai_snip_title": "Pick area", "ai_snip_info": "Drag a rectangle around the area the AI should read (e.g. only the items). It is remembered for this view.", "ai_snip_need": "Please drag a rectangle first", "ai_snip_ok": "Use", "ai_snip_full": "Whole window", "ai_snip_keep": "Remember area", "ai_snip_cancel": "Cancelled", "ai_v_items": "Bag / items", "ai_v_speedups": "Speedups", "ai_v_res": "Resources", "ai_v_ap": "AP", "ai_v_vip": "VIP", "ai_v_gems": "Gems", "ai_v_gear": "Equipment", "ai_login": "The AI scan needs the app to be connected to the website", "ai_busy": "AI is reading the area …", "ai_bad": "AI answer not readable – please try again", "ai_ok": "{n} values/items found", "ai_unknown": "unknown", "ai_title": "Scan with AI (recommended)", "ai_info": "Open the view in game and press the button: the first time you drag a frame around the area (like the snipping tool) – then the app remembers it. The overlays disappear briefly. The area goes to the website, the AI reads names + counts (only names from the website list, otherwise “unknown”), the picture is not stored anywhere. Daily limit per account.", "ai_resnip": "Pick area again", "sc_local_title": "Without AI (free, local)", "sc_c_build": "Building speedup", "sc_c_research": "Research speedup", "ge_edit": "Edit", "ge_send": "Send to website", "ge_undo": "Discard", "ge_pending": "Not sent yet – the overlay already shows it.", "ge_wait": "Sent – waiting for the website to take it over (next time ⚒️ Craft is opened)", "ge_info": "Newer change wins: if you change it on the website afterwards, the website counts.", "ge_sent": "Sent to the website", "ge_scan_title": "Scan equipment (AI)", "ge_scan_info": "Open a commander's equipment in game (diamond view) and scan. The AI detects the item (from the website list), tier I–V, rarity and the red refine symbol (fully red = crit). Then pick a set and apply.", "ge_scan_btn": "Scan equipment", "ge_scan_to": "Apply to which set?", "ge_scan_apply": "Apply to set (website)", "ge_scan_none": "No item detected for sure – nothing to apply", "ge_scan_sent": "Sent – the website takes it over next time ⚒️ Craft is opened"})
+TXT["de"].update({"sc_k_vipitems": "VIP-Punkte in Items", "sc_k_gemitems": "Edelsteine in Items"})
+TXT["en"].update({"sc_k_vipitems": "VIP points in items", "sc_k_gemitems": "Gems in items"})
+TXT["de"].update({"sc_k_gemshand": "Edelsteine (auf der Hand)", "sc_k_gemstot": "Edelsteine gesamt", "sc_k_ap50": "AP 50 (Anzahl)", "sc_k_ap100": "AP 100 (Anzahl)", "sc_k_ap500": "AP 500 (Anzahl)", "sc_k_ap1000": "AP 1.000 (Anzahl)", "sc_min_hint": "in Minuten (Klick zum Ändern)", "sc_k_vipcur": "Aktuelle VIP-Punkte", "sc_k_vipafter": "Nach dem Einlösen", "sc_res_city": "Stadt", "sc_res_bag": "Rucksack", "sc_res_tot": "Gesamt", "sc_r_food": "Nahrung", "sc_r_wood": "Holz", "sc_r_stone": "Stein", "sc_r_gold": "Gold", "sc_edit_info": "So rechnet auch die Website. Stimmt eine Zahl nicht: draufklicken, korrigieren, Enter.", "sc_send_info": "Landet auf der Website im Scanner (Verlauf, Dashboards, Rangliste) – wie ein Bild-Upload.", "sc_empty": "Noch nichts gescannt. Ansicht im Spiel öffnen und oben den passenden Knopf drücken. Mehrere Seiten gehen: runterscrollen und nochmal – die App fügt alles zusammen."})
+TXT["en"].update({"sc_k_gemshand": "Gems (on hand)", "sc_k_gemstot": "Gems total", "sc_k_ap50": "AP 50 (count)", "sc_k_ap100": "AP 100 (count)", "sc_k_ap500": "AP 500 (count)", "sc_k_ap1000": "AP 1,000 (count)", "sc_min_hint": "in minutes (click to change)", "sc_k_vipcur": "Current VIP points", "sc_k_vipafter": "After using items", "sc_res_city": "City", "sc_res_bag": "Backpack", "sc_res_tot": "Total", "sc_r_food": "Food", "sc_r_wood": "Wood", "sc_r_stone": "Stone", "sc_r_gold": "Gold", "sc_edit_info": "The website calculates the same way. If a number is wrong: click it, fix it, Enter.", "sc_send_info": "Goes into the website scanner (history, dashboards, ranking) – like an image upload.", "sc_empty": "Nothing scanned yet. Open the view in game and press the matching button above. Several pages work: scroll down and scan again – the app merges everything."})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -6064,25 +6068,52 @@ def _aoo_str(v):
         return ""
 
 
+def _aoo_find_info(b, depth=0):
+    """Match-Info suchen: Nachricht mit Feld 5/6 (Start/Ende in ms) und mehreren Allianzen (Feld 1: 2=ID, 3=Tag, 4=Name, 7=Kingdom)."""
+    if depth > 6:
+        return None
+    try:
+        f = _aoo_fields(b)
+    except Exception:
+        return None
+    al = []
+    for a in f.get(1, []):
+        if isinstance(a, (bytes, bytearray)):
+            try:
+                g = _aoo_fields(a)
+            except Exception:
+                continue
+            if isinstance(g.get(2, [None])[0], int) and isinstance(g.get(3, [None])[0], (bytes, bytearray)) and isinstance(g.get(4, [None])[0], (bytes, bytearray)):
+                al.append({"id": g[2][0], "tag": _aoo_str(g[3][0]), "name": _aoo_str(g[4][0]), "kd": g.get(7, [0])[0]})
+    t0, t1 = f.get(5, [0])[0], f.get(6, [0])[0]
+    if len(al) >= 2 and isinstance(t0, int) and t0 > 1e12:
+        return {"t0": int(t0), "t1": int(t1 or 0) if isinstance(t1, int) else 0, "mid": f.get(14, [0])[0], "al": al}
+    for vs in f.values():
+        for v in vs:
+            if isinstance(v, (bytes, bytearray)) and len(v) > 20:
+                r = _aoo_find_info(v, depth + 1)
+                if r:
+                    return r
+    return None
+
+
+AOO_HEAD_PFX = (b"\x08\xab\x18", b"\x08\xbe\x18")       # Match-Info: 3115 (aktuell) und 3134 (alte Replays)
+
+
 def aoo_read_head(path):
     """Teil 0: Match-ID, Start, Ende, beide Allianzen (Tag, Name, Kingdom)."""
     d = _aoo_inflate(open(path, "rb").read())
     for ts, b in _aoo_frames(d):
-        if not b.startswith(b"\x08\xbe\x18"):        # Nachricht 3134 = Match-Info
+        if not b.startswith(AOO_HEAD_PFX):
             continue
         try:
-            m = _aoo_fields(b)
-            body = _aoo_fields(m[2][0])
-            info = _aoo_fields(body[5][0])
-            al = []
-            for a in info.get(1, []):
-                f = _aoo_fields(a)
-                al.append({"id": f.get(2, [0])[0], "tag": _aoo_str(f.get(3, [b""])[0]), "name": _aoo_str(f.get(4, [b""])[0]),
-                           "kd": f.get(7, [0])[0]})
-            return {"t0": int(info.get(5, [0])[0] or ts), "t1": int(info.get(6, [0])[0] or 0), "mid": info.get(14, [0])[0], "al": al}
+            r = _aoo_find_info(b)
+            if r:
+                if not r["t0"]:
+                    r["t0"] = ts
+                return r
         except Exception as ex:
             log("aoo head %s: %s" % (os.path.basename(path), ex))
-            return None
     return None
 
 
@@ -6120,6 +6151,8 @@ class AooRec:
             self.cache = json.load(open(self.file, encoding="utf-8"))
         except Exception:
             self.cache = {}
+        if self.cache.get("_v") != 2:                  # v1.8.8: neuer Kopf-Leser (Nachricht 3115) -> alles einmal neu lesen
+            self.cache = {"_v": 2, "_seen": self.cache.get("_seen") or []}
         self.matches, self.ver, self.busy, self.err = [], 0, False, ""
         self.have, self.have_t, self._dirty = {}, 0, False
         self._seen_ids = set(self.cache.get("_seen") or [])
@@ -6224,7 +6257,7 @@ class AooRec:
         if self._dirty:
             try:
                 live_paths = {os.path.join(m["dir"]) for m in res}
-                self.cache = {k: v for k, v in self.cache.items() if k == "_seen" or os.path.dirname(k.split("|")[0]) in live_paths}
+                self.cache = {k: v for k, v in self.cache.items() if k in ("_seen", "_v") or os.path.dirname(k.split("|")[0]) in live_paths}
                 self.cache["_seen"] = sorted(self._seen_ids | {m["id"] for m in res})
                 tmp = self.file + ".tmp"
                 json.dump(self.cache, open(tmp, "w", encoding="utf-8"))
@@ -6268,6 +6301,9 @@ class AooRec:
             log("aoo have: %s" % ex)
 
 
+AOO_BRIDGE_PORTS = [47911, 47912, 47913, 47914, 47915]
+
+
 class AooBridge:
     """Mini-Server nur auf 127.0.0.1: gibt der Website (im Browser) die Replay-Dateien eines Matches – mit Einmal-Schluessel."""
 
@@ -6307,9 +6343,22 @@ class AooBridge:
                 try:
                     u = urllib.parse.urlparse(self.path)
                     q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
-                    if q.get("k") != bridge.key:
+                    o = (self.headers.get("Origin") or "").rstrip("/")
+                    site = urllib.parse.urlparse(app.cfg.get("api_base", "https://wiz-fanclub.vercel.app"))
+                    trusted = bool(o) and o == "%s://%s" % (site.scheme, site.netloc)     # v1.8.9: nur die eigene Website (Browser setzt Origin selbst)
+                    if q.get("k") != bridge.key and not trusted:
                         return self._err(403, "key")
                     by = {m["id"]: m for m in app.aoorec.matches}
+                    if u.path == "/matches":                     # Liste fuer „🖥 Aus der App holen“ auf der Website
+                        have = app.aoorec.have or {}
+                        out = [{"id": m["id"], "t0": m.get("t0") or int((m.get("mt") or 0) * 1000), "vs": app.aoo_vs(m), "done": bool(m.get("done")),
+                                "mins": m.get("mins"), "tot": m["exp"] * AOO_PART_S // 60, "have": m["id"] in have, "live": bool(m.get("live"))}
+                               for m in app.aoorec.matches]
+                        b = json.dumps(out).encode("utf-8")
+                        self.send_response(200); self._cors()
+                        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+                        self.end_headers(); self.wfile.write(b)
+                        return
                     if u.path == "/list":
                         out = []
                         for mid in (q.get("m") or "").split(","):
@@ -6345,7 +6394,13 @@ class AooBridge:
                         pass
 
         try:
-            self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+            self.srv = None
+            for p_ in AOO_BRIDGE_PORTS + [0]:                # feste Ports, damit die Website die App findet (0 = irgendein freier)
+                try:
+                    self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", p_), H)
+                    break
+                except OSError:
+                    continue
             self.srv.daemon_threads = True
             self.port = self.srv.server_address[1]
             threading.Thread(target=self.srv.serve_forever, daemon=True).start()
@@ -6357,7 +6412,7 @@ class AooBridge:
 
     def url(self, ids):
         base = self.app.cfg.get("api_base", "https://wiz-fanclub.vercel.app").rstrip("/")
-        return "%s/?aoo_app=%d&k=%s&m=%s" % (base, self.port, self.key, ",".join(ids))
+        return "%s/?view=aoo&aoo_app=%d&k=%s&m=%s" % (base, self.port, self.key, ",".join(ids))
 
 
 
@@ -6712,6 +6767,17 @@ def _sc_visible(hwnd, rect):
     return True
 
 
+AP_SIZES_SC = (50, 100, 500, 1000)                 # AP-Traenke (wie Website-Scanner)
+
+
+def fmt_num_full(x, lang="de"):
+    """12345678 -> '12.345.678' (de) / '12,345,678' (en) – ganze Zahl, nicht abgekuerzt."""
+    try:
+        return "{:,}".format(int(round(float(x)))).replace(",", "." if lang == "de" else ",")
+    except (TypeError, ValueError):
+        return str(x)
+
+
 def scan_ai_json(txt):
     """KI-Antwort -> dict (auch wenn sie in ```json … ``` steht)."""
     t = str(txt or "").strip()
@@ -6881,6 +6947,8 @@ class App:
         self.noteswin = NotesWin(self, "notesw")             # v1.8.5: Notizen-Fenster
         self.aoorec = AooRec(self)                           # v1.8.6: AoO-Replays (save\\abrecords)
         self.aoobridge = AooBridge(self)
+        if self.cfg.get("aoo_on", True):                     # v1.8.9: Website kann Replays direkt holen („🖥 Aus der App holen“)
+            self.root.after(3000, self.aoobridge.start)
         self.edge = EdgeFlash(self)
         self.compact = False
         self.toast = Toast(self)
@@ -8486,8 +8554,8 @@ class App:
         elif act.startswith("hk_g") and act[4:].isdigit():
             if int(act[4:]) < len(self.gem_presets()):
                 self.timer_toggle("g" + act[4:])
-        elif act == "hk_scan":                              # v1.8.7: RoK-Fenster scannen
-            self.scan_now("auto")
+        elif act == "hk_scan":                              # v1.8.9: KI-Scan der zuletzt gewaehlten Ansicht
+            self.scan_ai(self.cfg.get("scan_last_view") or "items")
         elif act in ("hk_gear", "hk_notes"):                 # v1.8.5: Gear-/Notizen-Fenster ein/aus
             k = "gear" if act == "hk_gear" else "notesw"
             self.sw_set(k, not self.sw_get(k))
@@ -11896,7 +11964,7 @@ class App:
         self.capture_hidden(got)
 
     def scan_ai_merge(self, view, js):
-        """KI-Antwort in die Scan-Sitzung uebernehmen. Gibt die Zahl der erkannten Werte/Items zurueck."""
+        """KI-Antwort in die Scan-Sitzung uebernehmen (v1.8.9: gleiche Felder wie der Website-Scanner). Gibt die Zahl der Werte zurueck."""
         ses = self.scan_sess()
         v, n = ses["v"], 0
         num = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
@@ -11913,8 +11981,8 @@ class App:
                          "n": int(it["count"]), "kind": it.get("kind"), "item": it.get("item_id")}
                 n += 1
             for k_, x in (js.get("values") or {}).items():
-                if num(x) is not None and k_ in ("ap_bar", "gems", "vip_lvl", "vip_pts", "vip_next"):
-                    v[k_] = num(x); n += 1
+                if num(x) is not None and k_ in ("ap_bar", "gems", "vip_lvl", "vip_pts"):
+                    v[k_] = int(num(x)); n += 1
         elif view == "speedups":
             for a, b in (("healing", "spd_heal"), ("training", "spd_train"), ("universal", "spd_uni"), ("building", "spd_build"), ("research", "spd_research")):
                 x = num((js.get("speedups") or {}).get(a))
@@ -11922,9 +11990,10 @@ class App:
                     v[b] = int(x); n += 1
         elif view == "ap":
             a = js.get("ap") or {}
-            tot = sum((num(a.get("ap_%d" % s_)) or 0) * s_ for s_ in (50, 100, 500, 1000))
-            if any(num(a.get("ap_%d" % s_)) is not None for s_ in (50, 100, 500, 1000)):
-                v["ap_items"] = int(tot); n += 1
+            for s_ in AP_SIZES_SC:
+                x = num(a.get("ap_%d" % s_))
+                if x is not None:
+                    v["ap_%d" % s_] = int(x); n += 1
         elif view in ("resources", "vip", "gems"):
             for r_ in ("food", "wood", "stone", "gold"):
                 o = (js.get("resources") or {}).get(r_) or {}
@@ -11936,16 +12005,28 @@ class App:
                 if hand is not None:
                     v["city_" + r_] = int(hand); n += 1
             vp = js.get("vip") or {}
+            its = [x for x in vp.get("items") or [] if isinstance(x, dict) and num(x.get("points_each")) and num(x.get("quantity")) is not None]
+            if its:
+                ses["vip_list"] = [{"name": str(x.get("name") or "")[:40], "points_each": int(x["points_each"]), "quantity": int(x["quantity"])} for x in its]; n += len(its)
             if num(vp.get("current_level")) is not None:
                 v["vip_lvl"] = int(vp["current_level"]); n += 1
             if num(vp.get("current_points")) is not None:
                 v["vip_pts"] = int(vp["current_points"]); n += 1
-            if num(vp.get("level_requirement")) is not None and num(vp.get("progress_in_level")) is not None:
-                v["vip_next"] = max(0, int(vp["level_requirement"] - vp["progress_in_level"])); n += 1
-            if num(js.get("gems")) is not None:
+            for k_ in ("progress_in_level", "level_requirement"):
+                if num(vp.get(k_)) is not None:
+                    ses.setdefault("vip_raw", {})[k_] = int(vp[k_])
+            hand, bag = num(js.get("gems_hand")), num(js.get("gems_bag"))
+            if hand is not None or bag is not None:
+                if hand is not None:
+                    v["gems"] = int(hand)
+                if bag is not None:
+                    v["gem_items"] = int(bag)
+                n += 1
+            elif num(js.get("gems")) is not None:
                 v["gems"] = int(js["gems"]); n += 1
         ses["ok"] -= set(v)
         return n
+
     # ---------- v1.8.8: Gear in der App bearbeiten (Tier, Refine, Blaupausen) + Gear-Scan ----------
     GEAR_POS = {"helm": (1, 0), "chest": (1, 1), "weapon": (0, 2), "gloves": (2, 2), "legs": (1, 3), "acc1": (0, 4), "acc2": (2, 4), "boots": (1, 5)}
 
@@ -12308,26 +12389,11 @@ class App:
         self.root.after(150, lambda: threading.Thread(target=work, daemon=True).start())
 
     def scan_totals(self):
-        """Sitzung -> Werte fuer die Website: {v:{...}, bp:[...], chests:[...], items:[...]}."""
+        """Sitzung -> Werte fuer die Website. v1.8.9: dazu raw = KI-Format je Modus, das die Website genauso verarbeitet wie ein Bild-Upload."""
         ses = self.scan_sess()
-        items = {e["id"]: e for e in self.scan_cat().get("items") or []}
         v = dict(ses["v"])
-        sums, bp, chests, other = {}, [], [], []
-        for p in ses["cells"]:
-            e = items.get(p.get("eid"))
-            if not e or p.get("n") is None or e.get("cat") == "ignore":
-                continue
-            n, cat = int(p["n"]), e.get("cat")
-            if cat in ("ap", "spd_heal", "spd_train", "spd_uni", "res_food", "res_wood", "res_stone", "res_gold"):
-                k = {"ap": "ap_items"}.get(cat, cat.replace("res_", "item_"))
-                sums[k] = sums.get(k, 0) + n * float(e.get("val") or 0)
-            elif cat == "bp":
-                bp.append({"item": e.get("item") or "", "name": e.get("name") or "", "t": e.get("kind") or "bp", "n": n})
-            elif cat == "bp_chest":
-                chests.append({"name": e.get("name") or "", "kind": e.get("kind") or "bp", "slot": e.get("slot") or "", "item": e.get("item") or "", "n": n})
-            else:
-                other.append({"name": e.get("name") or "", "cat": cat, "n": n})
-        for a in (ses.get("ai") or {}).values():          # v1.8.8: KI-Erkennung
+        bp, chests, other, sums, cnt, vipl = [], [], [], {}, {}, []
+        for a in (ses.get("ai") or {}).values():          # KI-Erkennung „Lager / Gegenstaende“
             cat, n, sz = a.get("cat") or "other", int(a.get("n") or 0), float(a.get("size") or 0)
             if a.get("name", "").lower() in ("unbekannt", "unknown"):
                 other.append({"name": "❓ " + a["name"], "cat": "unknown", "n": n}); continue
@@ -12337,20 +12403,50 @@ class App:
                     sums[k] = sums.get(k, 0) + n * sz
             elif cat.startswith("res_") and sz:
                 k = cat.replace("res_", "item_"); sums[k] = sums.get(k, 0) + n * sz
-            elif cat == "ap" and sz:
-                sums["ap_items"] = sums.get("ap_items", 0) + n * sz
+            elif cat == "ap" and int(sz) in AP_SIZES_SC:
+                cnt["ap_%d" % int(sz)] = cnt.get("ap_%d" % int(sz), 0) + n
+            elif cat == "vip" and sz:
+                vipl.append({"name": a.get("name") or "VIP %d" % sz, "points_each": int(sz), "quantity": n})
+            elif cat == "gems" and sz:
+                sums["gem_items"] = sums.get("gem_items", 0) + n * sz
             elif cat == "bp":
                 bp.append({"item": a.get("item") or "", "name": a.get("name") or "", "t": "fr" if a.get("kind") == "fr" else "bp", "n": n})
             elif cat == "bp_chest":
                 chests.append({"name": a.get("name") or "", "kind": "fr" if a.get("kind") == "fr" else "bp", "slot": "", "item": a.get("item") or "", "n": n})
             else:
                 other.append({"name": a.get("name") or "", "cat": cat, "n": n, "size": a.get("size")})
-        for k, x in sums.items():
-            if k not in v:                                  # Werte aus der Ressourcen-Ansicht (Text) haben Vorrang
+        for k, x in list(sums.items()) + list(cnt.items()):
+            if k not in v:                                  # direkt gelesene Werte (Uebersicht/Korrektur) haben Vorrang
                 v[k] = int(round(x))
+        vipl = ses.get("vip_list") or vipl
+        if any(("ap_%d" % s_) in v for s_ in AP_SIZES_SC):
+            v["ap_items"] = sum(int(v.get("ap_%d" % s_) or 0) * s_ for s_ in AP_SIZES_SC)
         if "ap_bar" in v or "ap_items" in v:
             v["ap_total"] = int(v.get("ap_bar") or 0) + int(v.get("ap_items") or 0)
-        return {"v": v, "bp": bp, "chests": chests, "items": other}
+        if vipl:
+            v["vip_items"] = sum(x["points_each"] * x["quantity"] for x in vipl)
+        if "vip_pts" in v or "vip_items" in v:
+            v["vip_after"] = int(v.get("vip_pts") or 0) + int(v.get("vip_items") or 0)
+        # raw: dasselbe Format wie die KI-Antwort beim Website-Scanner (api/scan.js) -> Website rechnet selbst, wie bei einem Bild-Upload
+        raw = {}
+        if all(("city_" + r_) in v for r_ in ("food", "wood", "stone", "gold")):      # nur komplette Ressourcen-Ansicht (sonst falsche Summen)
+            raw["resources"] = {"type": "resources", "confidence": "App", "resources": {r_: {"rucksack": v.get("item_" + r_), "aufHand": v.get("city_" + r_),
+                                "gesamt": (int(v.get("item_" + r_) or 0) + int(v.get("city_" + r_) or 0)) if (("item_" + r_) in v or ("city_" + r_) in v) else None}
+                                for r_ in ("food", "wood", "stone", "gold")}}
+        if any(k in v for k in ("spd_heal", "spd_train", "spd_uni", "spd_build", "spd_research")):
+            raw["speedups"] = {"type": "speedups", "confidence": "App", "speedups": {"building": v.get("spd_build"), "research": v.get("spd_research"),
+                               "training": v.get("spd_train"), "healing": v.get("spd_heal"), "universal": v.get("spd_uni")}}
+        if any(("ap_%d" % s_) in v for s_ in AP_SIZES_SC):
+            raw["ap"] = {"type": "ap", "confidence": "App", "ap": {"ap_%d" % s_: v.get("ap_%d" % s_) for s_ in AP_SIZES_SC}}
+        if "gems" in v or "gem_items" in v:
+            raw["gems"] = {"type": "gems", "confidence": "App", "gems": int(v.get("gems") or 0) + int(v.get("gem_items") or 0),
+                           "gems_hand": v.get("gems"), "gems_bag": v.get("gem_items")}
+        if "vip_pts" in v or vipl:
+            vr = ses.get("vip_raw") or {}
+            raw["vip"] = {"type": "vip", "confidence": "App", "vip": {"current_points": v.get("vip_pts"), "current_level": v.get("vip_lvl"),
+                          "progress_in_level": vr.get("progress_in_level"), "level_requirement": vr.get("level_requirement"),
+                          "items": [{"name": x["name"], "points_each": x["points_each"], "quantity": x["quantity"]} for x in vipl]}}
+        return {"v": v, "bp": bp, "chests": chests, "items": other, "raw": raw, "vip_list": vipl}
 
     def scan_check(self, tot):
         """Plausibilitaet: Wert 10x groesser (oder viel kleiner) als beim letzten Senden -> nachfragen."""
@@ -12428,45 +12524,97 @@ class App:
                  ("spd_heal", "❤", "sc_c_heal"), ("spd_train", "⚔", "sc_c_train"), ("spd_uni", "⏩", "sc_c_uni"),
                  ("spd_build", "🔨", "sc_c_build"), ("spd_research", "🔬", "sc_c_research"),
                  ("vip_lvl", "👑", "sc_f_viplvl"), ("vip_pts", "👑", "sc_k_vippts"), ("vip_next", "👑", "sc_k_vipnext"),
+                 ("vip_items", "👑", "sc_k_vipitems"), ("gem_items", "💎", "sc_k_gemitems"),
                  ("city_food", "🌾", "sc_f_cfood"), ("city_wood", "🪵", "sc_f_cwood"), ("city_stone", "🪨", "sc_f_cstone"), ("city_gold", "🪙", "sc_f_cgold"),
                  ("item_food", "🌾", "sc_f_ifood"), ("item_wood", "🪵", "sc_f_iwood"), ("item_stone", "🪨", "sc_f_istone"), ("item_gold", "🪙", "sc_f_igold")]
 
-    def page_scan(self, body):
+    def sc_tile(self, grid, col, k, icon, lab, val, edit=True, fmt=None, sub=None):
+        """Wert-Kachel: Zahl gross; Klick = Feld zum Nachjustieren (Enter / woanders hinklicken speichert)."""
         T = self.t
+        f = tk.Frame(grid, bg=C["card2"], padx=px(8), pady=px(5))
+        f.grid(row=col // 3, column=col % 3, sticky="ew", padx=px(3), pady=px(3))
+        tk.Label(f, text="%s %s" % (icon, T(lab)), bg=C["card2"], fg=C["muted"], font=(FONT, 8)).pack(anchor="w")
+        txt = (fmt or (lambda x: fmt_num_full(x, self.cfg["lang"])))(val) if val is not None else "–"
+        l_ = tk.Label(f, text=txt + ("  ✏" if edit else ""), bg=C["card2"], fg=C["gold"] if val is not None else C["dim"], font=(FONT, 12, "bold"),
+                      cursor="hand2" if edit else "")
+        l_.pack(anchor="w")
+        if sub:
+            tk.Label(f, text=sub, bg=C["card2"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w")
+        if not edit:
+            return
+
+        def open_(e=None):
+            l_.pack_forget()
+            var = tk.StringVar(value=fmt_num_full(val, self.cfg["lang"]) if val is not None else "")
+            en = entry(f, var, 14); en.pack(anchor="w")
+
+            def done(_e=None):
+                t_ = var.get().strip()
+                ses = self.scan_sess()
+                if not t_:
+                    ses["v"].pop(k, None)
+                else:
+                    x = scan_parse_num(t_)
+                    if x is None:
+                        return
+                    ses["v"][k] = int(x); ses["ok"].add(k)
+                self.root.after(10, self.render)
+            en.bind("<Return>", done); en.bind("<FocusOut>", done)
+            try:
+                en.focus_set()
+            except Exception:
+                pass
+        l_.bind("<Button-1>", open_)
+
+    def sc_cell_edit(self, lb, k, x):
+        """Tabellen-Zelle (Ressourcen) zum Nachjustieren oeffnen."""
+        p = lb.master
+        info = lb.grid_info()
+        lb.grid_forget()
+        var = tk.StringVar(value=fmt_num_full(x, self.cfg["lang"]) if x is not None else "")
+        en = entry(p, var, 14); en.grid(row=info["row"], column=info["column"], sticky="ew", padx=px(4))
+
+        def done(_e=None):
+            t_ = var.get().strip()
+            ses = self.scan_sess()
+            if not t_:
+                ses["v"].pop(k, None)
+            else:
+                y = scan_parse_num(t_)
+                if y is None:
+                    return
+                ses["v"][k] = int(y); ses["ok"].add(k)
+            self.root.after(10, self.render)
+        en.bind("<Return>", done); en.bind("<FocusOut>", done)
+        try:
+            en.focus_set()
+        except Exception:
+            pass
+
+    def page_scan(self, body):
+        T, lang = self.t, self.cfg["lang"]
         ses = self.scan_sess()
         gid = self.scan_gid()
-        # --- Knopfleiste
+        # --- Knopfleiste (nur KI – gleiche Auswertung wie der Scanner auf der Website)
         o, c = card(body, "📸 " + T("tab_scan")); o.pack(fill="x")
         who = tk.Frame(c, bg=C["card"]); who.pack(fill="x")
         pil = self.cfg.get("pilot_on") and self.cfg.get("pilot_gid")
         tk.Label(who, text=T("sc_for") + " " + (("🎮 " if pil else "⭐ ") + (self.acc_name(gid) or "?") + (" (%s)" % gid if gid else "")),
                  bg=C["card"], fg="#c4b5fd" if pil else C["gold"], font=(FONT, 10, "bold")).pack(side="left")
-        # v1.8.8: KI (empfohlen) – Ausschnitt waehlen, Website fragt Claude, Bild wird nicht gespeichert
-        tk.Label(c, text="🤖 " + T("ai_title"), bg=C["card"], fg=C["gold"], font=(FONT, 11, "bold")).pack(anchor="w", pady=(px(8), 0))
-        tk.Label(c, text=T("ai_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(2), px(6)))
+        tk.Label(c, text=T("ai_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), px(8)))
         ra = Flow(c, C["card"], gap=8, vgap=6); ra.pack(fill="x")
         for vk, ic, lab in self.AI_VIEWS:
             if vk == "gear":
                 continue
-            ra.add(Btn(ra, ic + " " + T(lab), lambda vk=vk: self.scan_ai(vk), "gold" if vk == "items" else "ghost", small=True))
-        ra2 = Flow(c, C["card"], gap=8, vgap=6); ra2.pack(fill="x", pady=(px(6), 0))
+            ra.add(Btn(ra, ic + " " + T(lab), lambda vk=vk: (self.cfg.__setitem__("scan_last_view", vk), self.scan_ai(vk)), "gold" if vk == "items" else "ghost", small=True))
+        ra2 = Flow(c, C["card"], gap=6, vgap=4); ra2.pack(fill="x", pady=(px(8), 0))
         snips = self.cfg.get("scan_snip") or {}
         ra2.add(tk.Label(ra2, text="✂ " + T("ai_resnip") + ":", bg=C["card"], fg=C["dim"], font=(FONT, 8)))
         for vk, ic, lab in self.AI_VIEWS:
             if vk != "gear":
                 ra2.add(Chip(ra2, ic + (" ✔" if vk in snips else ""), False, lambda vk=vk: self.scan_ai(vk, True)))
-        tk.Label(c, text="🆓 " + T("sc_local_title"), bg=C["card"], fg=C["muted"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(12), 0))
-        tk.Label(c, text=T("sc_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(2), px(8)))
-        r = Flow(c, C["card"], gap=8, vgap=6); r.pack(fill="x")
-        r.add(Btn(r, "📸 " + T("sc_btn_auto"), lambda: self.scan_now("auto"), small=True))
-        r.add(Btn(r, "🎒 " + T("sc_btn_grid"), lambda: self.scan_now("grid"), small=True))
-        for vk, ic, _f in self.SCAN_VIEWS:
-            r.add(Btn(r, ic + " " + T("sc_v_" + vk), lambda vk=vk: self.scan_now(vk), small=True))
-        r2 = Flow(c, C["card"], gap=8, vgap=6); r2.pack(fill="x", pady=(px(8), 0))
-        r2.add(Btn(r2, "✏ " + T("sc_regions"), lambda: self.scan_teach_regions(None, None), "ghost", small=True))
-        r2.add(Btn(r2, "📚 " + T("sc_catalog", n=len(self.scan_cat().get("items") or [])), self.scan_teach_catalog, "ghost", small=True))
         hk = hotkey_combos(self, "hk_scan")
-        r2.add(tk.Label(r2, text="⌨ " + T("sc_hotkey") + ": " + (" / ".join(hk) if hk else "–"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        ra2.add(tk.Label(ra2, text="⌨ " + T("sc_hotkey") + ": " + (" / ".join(hk) if hk else "–"), bg=C["card"], fg=C["dim"], font=(FONT, 8)), px(12))
         r3 = Flow(c, C["card"], gap=6, vgap=4); r3.pack(fill="x", pady=(px(8), 0))
         r3.add(tk.Label(r3, text="🪟 " + T("sc_win") + ": " + (ses.get("win") or "–"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
         r3.add(tk.Label(r3, text=T("sc_win_own"), bg=C["card"], fg=C["dim"], font=(FONT, 8)), px(12))
@@ -12477,57 +12625,70 @@ class App:
             tk.Label(c, text=ses["msg"], bg=C["card"], fg=C["text"], font=(FONT, 9, "bold"), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(8), 0))
         # --- Ergebnis (noch nicht gesendet)
         tot = self.scan_totals()
-        new = [p for p in ses["cells"] if p.get("st") in ("new", "cov")]
-        amb = [p for p in ses["cells"] if p.get("st") == "amb"]
+        v = tot["v"]
         o, c = card(body, "🧾 " + T("sc_result")); o.pack(fill="x", pady=(px(10), 0))
-        if not ses["cells"] and not ses["v"] and not ses.get("ai"):
-            tk.Label(c, text=T("sc_empty"), bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
-        else:
-            if new:
-                rn = tk.Frame(c, bg=C["card"]); rn.pack(fill="x", pady=(0, px(6)))
-                tk.Label(rn, text="❓ " + T("sc_new_n", n=len(new)), bg=C["card"], fg="#fbbf24", font=(FONT, 10, "bold")).pack(side="left")
-                Btn(rn, "🧠 " + T("sc_teach"), self.scan_teach_catalog, "gold", small=True).pack(side="left", padx=px(8))
-            if amb:
-                tk.Label(c, text="⚠ " + T("sc_amb_info", n=len(amb)), bg=C["card"], fg="#fbbf24", font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(6)))
-            grid = tk.Frame(c, bg=C["card"]); grid.pack(fill="x")
-            col = 0
-            for k, ic, lab in self.SCAN_SHOW:
-                if k not in tot["v"]:
-                    continue
-                f = tk.Frame(grid, bg=C["card2"], padx=px(8), pady=px(4))
-                f.grid(row=col // 3, column=col % 3, sticky="ew", padx=px(3), pady=px(3)); col += 1
-                tk.Label(f, text="%s %s" % (ic, T(lab)), bg=C["card2"], fg=C["muted"], font=(FONT, 8)).pack(anchor="w")
-                if k in ses["v"]:                           # Text-Werte: korrigierbar
-                    var = tk.StringVar(value=str(ses["v"][k]))
-                    e = entry(f, var, 12); e.pack(anchor="w")
+        tk.Label(c, text=T("sc_edit_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(4)))
+        days = lambda k: (lambda x: self.scan_fmt(k, x))
 
-                    def setv(_e=None, k=k, var=var):
-                        x = scan_parse_num(var.get())
-                        if x is not None:
-                            self.scan_sess()["v"][k] = x; self.scan_sess()["ok"].add(k)
-                    e.bind("<Return>", setv)
-                else:
-                    tk.Label(f, text=self.scan_fmt(k, tot["v"][k]), bg=C["card2"], fg=C["gold"], font=(FONT, 11, "bold")).pack(anchor="w")
+        def section(title, tiles):
+            tk.Label(c, text=title, bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(8), px(2)))
+            g = tk.Frame(c, bg=C["card"]); g.pack(fill="x")
             for i in range(3):
-                grid.grid_columnconfigure(i, weight=1)
-            lists = [("📜 " + T("sc_c_bp"), ["%s%s · %s" % (b["name"] or "?", " (" + T("sc_frag") + ")" if b["t"] == "fr" else "", b["n"]) for b in tot["bp"]]),
-                     ("🎁 " + T("sc_c_chest"), ["%s · %s" % (x["name"] or "?", x["n"]) for x in tot["chests"]]),
-                     ("📦 " + T("sc_other"), ["%s%s · %s" % (x["name"] or "?", (" (%s)" % fmt_num(x["size"], self.cfg["lang"])) if x.get("size") else "", x["n"]) for x in tot["items"]])]
-            for title, L in lists:
-                if L:
-                    tk.Label(c, text=title + ": " + "  ·  ".join(L), bg=C["card"], fg=C["text"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
-            bad = self.scan_check(tot)
-            for k, l, x in bad:
-                rb = tk.Frame(c, bg=C["card"]); rb.pack(fill="x", pady=(px(6), 0))
-                lab = next((T(lb) for kk, _i, lb in self.SCAN_SHOW if kk == k), k)
-                tk.Label(rb, text="⚠ " + T("sc_plaus", w=lab, a=self.scan_fmt(k, l), b=self.scan_fmt(k, x)), bg=C["card"], fg=C["bad"], font=(FONT, 9, "bold"),
-                         wraplength=px(480), justify="left").pack(side="left")
-                Btn(rb, "✔ " + T("sc_plaus_ok"), lambda k=k: (self.scan_sess()["ok"].add(k), self.render()), "ghost", small=True).pack(side="left", padx=px(6))
-            rs = Flow(c, C["card"], gap=8, vgap=6); rs.pack(fill="x", pady=(px(10), 0))
-            if self.cfg.get("token"):
-                send = Btn(rs, "⬆ " + T("sc_send"), self.scan_send if not bad else (lambda: self.flash("⚠ " + T("sc_plaus_first"))), "gold" if not bad else "ghost", small=True)
-                rs.add(send)
-            rs.add(Btn(rs, "🗑 " + T("sc_discard"), lambda: (setattr(self, "_scan_sess", None), self.render()), "ghost", small=True))
+                g.grid_columnconfigure(i, weight=1, uniform="sct")
+            for i, t_ in enumerate(tiles):
+                self.sc_tile(g, i, *t_)
+        if "gems" in v or "gem_items" in v:
+            section("💎 " + T("sc_v_gems"), [("gems", "💎", "sc_k_gemshand", v.get("gems")), ("gem_items", "💎", "sc_k_gemitems", v.get("gem_items")),
+                                            ("_gt", "💎", "sc_k_gemstot", int(v.get("gems") or 0) + int(v.get("gem_items") or 0), False)])
+        if any(k in v for k in ("ap_bar", "ap_items")):
+            section("🧪 AP", [("ap_total", "🧪", "sc_k_aptotal", v.get("ap_total"), False), ("ap_bar", "⚡", "sc_k_apbar", v.get("ap_bar")),
+                              ("ap_items", "🧪", "sc_k_apitems", v.get("ap_items"), False)] +
+                    [("ap_%d" % s_, "🧴", "sc_k_ap%d" % s_, v.get("ap_%d" % s_)) for s_ in AP_SIZES_SC if ("ap_%d" % s_) in v])
+        if any(k in v for k in ("spd_heal", "spd_train", "spd_uni", "spd_build", "spd_research")):
+            section("⏩ Speed-ups", [(k, ic, lab, v.get(k), True, days(k), T("sc_min_hint")) for k, ic, lab in
+                                    (("spd_uni", "⏩", "sc_c_uni"), ("spd_heal", "❤", "sc_c_heal"), ("spd_train", "⚔", "sc_c_train"),
+                                     ("spd_build", "🔨", "sc_c_build"), ("spd_research", "🔬", "sc_c_research")) if k in v])
+        # VIP: Feld fuer die aktuellen Punkte immer da
+        section("👑 VIP", [("vip_pts", "👑", "sc_k_vipcur", v.get("vip_pts")), ("vip_lvl", "👑", "sc_f_viplvl", v.get("vip_lvl"), True, lambda x: str(int(x))),
+                           ("vip_items", "👑", "sc_k_vipitems", v.get("vip_items"), False), ("vip_after", "👑", "sc_k_vipafter", v.get("vip_after"), False)])
+        if tot.get("vip_list"):
+            tk.Label(c, text="   ".join("%s × %s" % (fmt_num_full(x["points_each"], lang), fmt_num_full(x["quantity"], lang)) for x in tot["vip_list"]),
+                     bg=C["card"], fg=C["muted"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(2), 0))
+        # Ressourcen als Tabelle: Stadt | Rucksack | Gesamt
+        if any(("city_" + r_) in v or ("item_" + r_) in v for r_ in ("food", "wood", "stone", "gold")):
+            tk.Label(c, text="🌾 " + T("sc_v_res"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(10), px(2)))
+            tb = tk.Frame(c, bg=C["card2"], padx=px(8), pady=px(6)); tb.pack(fill="x")
+            for i in range(4):
+                tb.grid_columnconfigure(i, weight=1 if i else 0, uniform=None if not i else "rt")
+            for j, h in enumerate(("", T("sc_res_city"), T("sc_res_bag"), T("sc_res_tot"))):
+                tk.Label(tb, text=h, bg=C["card2"], fg=C["muted"], font=(FONT, 8, "bold"), anchor="e" if j else "w").grid(row=0, column=j, sticky="ew", padx=px(6))
+            for i, (r_, ic, lab) in enumerate((("food", "🌾", "sc_r_food"), ("wood", "🪵", "sc_r_wood"), ("stone", "🪨", "sc_r_stone"), ("gold", "🪙", "sc_r_gold"))):
+                tk.Label(tb, text="%s %s" % (ic, T(lab)), bg=C["card2"], fg=C["text"], font=(FONT, 10, "bold"), anchor="w").grid(row=i + 1, column=0, sticky="w", padx=px(6), pady=px(3))
+                a_, b_ = v.get("city_" + r_), v.get("item_" + r_)
+                for j, (k, x) in enumerate((("city_" + r_, a_), ("item_" + r_, b_), (None, (a_ or 0) + (b_ or 0) if (a_ is not None or b_ is not None) else None))):
+                    lb = tk.Label(tb, text=fmt_num(x, lang) if x is not None else "–", bg=C["card2"], fg=C["gold"] if k is None else C["text"],
+                                  font=(FONT, 10, "bold" if k is None else "normal"), anchor="e", cursor="hand2" if k else "")
+                    lb.grid(row=i + 1, column=j + 1, sticky="ew", padx=px(6), pady=px(3))
+                    if k:
+                        lb.bind("<Button-1>", lambda e, k=k, x=x, lb=lb: self.sc_cell_edit(lb, k, x))
+        lists = [("📜 " + T("sc_c_bp"), ["%s%s · %s" % (b["name"] or "?", " (" + T("sc_frag") + ")" if b["t"] == "fr" else "", b["n"]) for b in tot["bp"]]),
+                 ("🎁 " + T("sc_c_chest"), ["%s · %s" % (x["name"] or "?", x["n"]) for x in tot["chests"]]),
+                 ("📦 " + T("sc_other"), ["%s%s · %s" % (x["name"] or "?", (" (%s)" % fmt_num(x["size"], lang)) if x.get("size") else "", x["n"]) for x in tot["items"]])]
+        for title, L in lists:
+            if L:
+                tk.Label(c, text=title + ": " + "  ·  ".join(L), bg=C["card"], fg=C["text"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
+        bad = self.scan_check(tot)
+        for k, l, x in bad:
+            rb = tk.Frame(c, bg=C["card"]); rb.pack(fill="x", pady=(px(6), 0))
+            lab = next((T(lb) for kk, _i, lb in self.SCAN_SHOW if kk == k), k)
+            tk.Label(rb, text="⚠ " + T("sc_plaus", w=lab, a=self.scan_fmt(k, l), b=self.scan_fmt(k, x)), bg=C["card"], fg=C["bad"], font=(FONT, 9, "bold"),
+                     wraplength=px(480), justify="left").pack(side="left")
+            Btn(rb, "✔ " + T("sc_plaus_ok"), lambda k=k: (self.scan_sess()["ok"].add(k), self.render()), "ghost", small=True).pack(side="left", padx=px(6))
+        rs = Flow(c, C["card"], gap=8, vgap=6); rs.pack(fill="x", pady=(px(10), 0))
+        if self.cfg.get("token"):
+            rs.add(Btn(rs, "⬆ " + T("sc_send"), self.scan_send if not bad else (lambda: self.flash("⚠ " + T("sc_plaus_first"))), "gold" if not bad else "ghost", small=True))
+        rs.add(Btn(rs, "🗑 " + T("sc_discard"), lambda: (setattr(self, "_scan_sess", None), self.render()), "ghost", small=True))
+        rs.add(tk.Label(rs, text=T("sc_send_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
         # --- Zuletzt auf der Website
         w = getattr(self, "_scan_web", None)
         if self.cfg.get("token") and (w is None or w.get("gid") != gid or time.time() - w.get("t", 0) > 300):
