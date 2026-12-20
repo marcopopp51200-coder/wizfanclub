@@ -29,10 +29,10 @@
     }
     const t = T();
     const btn = (k, l) => `<button type="button" data-aoo-sub="${k}" aria-pressed="${sub === k}" class="seg-btn rounded-lg px-3 sm:px-4 py-2 text-sm font-semibold transition whitespace-nowrap">${l}</button>`;
-    const W = WX(), R5 = WX5(), area = sub === 'matches' ? wCat : sub === 'admin' ? 'admin' : PLAN_SUBS.includes(sub) ? 'plan' : 'stats', adm = accInfo().admin;
+    const W = WX(), R5 = WX5(), area = sub === 'matches' ? wCat : sub === 'admin' ? 'admin' : sub === 'replay' ? 'replay' : PLAN_SUBS.includes(sub) ? 'plan' : 'stats', adm = accInfo().admin, rpOk = canReplay();
     const acard = (k, ic, ti, de) => `<button type="button" data-aoo-area="${k}" aria-pressed="${area === k}" class="text-left rounded-2xl px-4 py-3 border transition ${area === k ? 'border-gold-300 shadow-lg shadow-gold-500/20' : 'bg-ink-950/60 border-ink-700 hover:border-gold-500/60'}" ${area === k ? 'style="background:linear-gradient(135deg,#f5c542,#c8941c)"' : ''}>
         <div class="flex items-center gap-3"><span class="text-3xl">${ic}</span><div class="min-w-0"><div class="font-display text-xl ${area === k ? 'text-ink-950' : 'text-gold-200'}">${ti}</div><div class="text-[11px] ${area === k ? 'text-ink-900' : 'text-slate-400'}">${de}</div></div></div></button>`;
-    const body = sub === 'admin' ? (adm ? adminHtml() : '') : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
+    const body = sub === 'replay' ? (rpOk ? '<div data-aoo-live></div>' : `<div class="panel rounded-2xl p-5 text-sm text-slate-300">🔒 ${lang() === 'de' ? 'Für Replays fehlt dir das Häkchen „AoO-Replay“ – frag den Admin.' : 'You need the “AoO Replay” tick for replays – ask the admin.'}</div>`) : sub === 'admin' ? (adm ? adminHtml() : '') : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
@@ -40,13 +40,23 @@
         <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button></div>
       </div>
       ${!testMode && mApp ? appBox() : ''}
-      <div class="mt-3 grid grid-cols-2 ${adm ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
+      <div class="mt-3 grid grid-cols-2 ${['lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6'][(adm ? 1 : 0) + (rpOk ? 1 : 0)]} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${rpOk ? acard('replay', '🎬', 'Replay', lang() === 'de' ? 'Match als Video ansehen' : 'Watch a match like a video') : ''}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
       ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}</div>` : ''}
       ${area === 'stats' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('profile', t.tProfile)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
       ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>${testPanel()}` : ''}
       <div class="space-y-4 mt-3" ${sub !== 'matches' || !selM ? `data-aoo-body="o:${sub}"` : ''}>${body}</div>`;
     paintSave();
     try { enhance(); } catch (e) { console.warn('AoO enhance', e); }
+    if (sub === 'replay' && rpOk) liveMount();
+  }
+  // 🎬 Replay: Teil aoo/aoo-live.js wird erst hier geladen; sein Bereich bleibt beim Neuzeichnen erhalten
+  function canReplay() { const a = accInfo(); return !!(a.admin || (window.RokAccess && window.RokAccess.arkRp && window.RokAccess.arkRp())); }
+  function liveMount() {
+    const ph = rootEl && rootEl.querySelector('[data-aoo-live]'); if (!ph) return;
+    const go = () => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2 && window.AooLive) window.AooLive.panel(p2, { db: db(), kd: KD, lead: isLead }); };
+    if (window.AooLive) { go(); return; }
+    ph.innerHTML = `<div class="text-sm text-slate-500 text-center py-6">⏳ ${lang() === 'de' ? 'Replay wird geladen …' : 'Loading replay …'}</div>`;
+    loadScript('/aoo/aoo-live.js').then(go).catch(() => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2) p2.innerHTML = '<div class="text-sm text-red-300">⚠️ aoo/aoo-live.js fehlt.</div>'; });
   }
 
   const fv = (f, n) => { const x = f.querySelector(`[name="${n}"]`); return x ? x.value : ''; };
@@ -125,7 +135,7 @@
       if (e.target.closest('[data-aoo-rpdir]')) { pickDir(); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
-      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
+      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else if (k === 'replay') sub = 'replay'; else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
         LS.set('aoo_sub', sub); render(); return; }
       const pd = e.target.closest('[data-aoo-pend]'); if (pd) { const [i, c] = pd.dataset.aooPend.split('|'); const P = mPend[+i]; if (!P) return; if (c === 'x') { mPend.splice(+i, 1); render(); return; }
         (async () => { const id = await saveMatch(P.M, c); if (id) { mPend = mPend.filter((q) => q !== P); mUp = { ok: P.M.al.map((a) => a.tag).join(' vs ') + ' ' + WX5().saved + ' · ' + (c === 'kark' ? WX5().inK : WX5().inO) }; wCat = c; LS.set('aoo_cat', c); if (!mPend.length) { sub = 'matches'; selM = id; LS.set('aoo_sub', sub); } mList = null; loadMatches(); } else render(); })(); return; }

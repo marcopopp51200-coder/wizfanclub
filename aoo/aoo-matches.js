@@ -73,6 +73,8 @@
         try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk, null, { box: st && st.box }) || undefined; if (M.x) delete M.rt;
           if (M.x) (M.cmd || []).forEach((c) => { const pi = M.x.pl.findIndex((p) => p[0] === c[0]); c[5] = []; c[7] = (c[7] || []).filter((pq) => { const rr = M.x.roles[pi + '|' + String(pq[0]).split(' + ')[0]]; return rr === 'r' || rr === 'g'; }); }); } } catch (e) { console.warn('AoO-Analyse', e); }
         mPend.push({ M, id });
+        // 🎬 Replay (Karte/Märsche/Ticker) mitspeichern – nur Admin / Ark-Leader; Fehler bremsen den Import nicht
+        if (isLead) { try { await loadScript('/aoo/aoo-live.js'); if (window.AooLive) await window.AooLive.importFiles(G[id], { db: sb, kd: KD, say: (t) => { mUp = { st: pre + t }; render(); } }); } catch (e) { bad.push('🎬 Replay: ' + ((e && e.message) || e)); } }
         ok.push(M.al.map((a) => a.tag).join(' vs ') + (M.miss && M.miss.length ? ` ⚠️ ${WX4().miss}: ${M.miss.map((r) => `${r[2]}–${r[3]}`).join(', ')}` : '')); lastId = KD + '_' + M.id; have.add(id);
       } catch (e) { bad.push(`${id}: ${(e && e.message) || e}`); }
     }
