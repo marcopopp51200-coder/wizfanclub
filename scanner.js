@@ -436,6 +436,48 @@ window.RokApp = () => {
       pushRanking(true);   // neuer Scan → Rangliste
     }
   }
+  // v1.8.9: Scans aus der WizFanClub-App (Tabelle rok_scans, Feld data.raw = KI-Antwort je Modus) genauso verarbeiten
+  // wie ein hier hochgeladenes Bild: gleicher Weg (showResult) → Verlauf, Dashboards, Rangliste. Jeder App-Scan nur einmal.
+  async function importAppScans() {
+    if (importAppScans.busy) return; importAppScans.busy = true;
+    const keep = R.mode; let n = 0;
+    try {
+      const db = window.RokAuth?.db?.(); if (!db) return;
+      const done = +(LS.get('rok_scanner_appscan_done', '0') || 0);
+      let pid = ''; try { pid = String((window.RokAuth?.ownMeta?.() || {}).governor_id || '').replace(/\D/g, ''); } catch {}
+      if (!pid) return;                                   // Profil noch nicht geladen → in 1 Min. nochmal
+      const { data, error } = await db.from('rok_scans').select('id,governor_id,data,created_at').gt('id', done).order('id', { ascending: true }).limit(30);
+      if (error || !data || !data.length) return;
+      let last = done;
+      for (const row of data) {
+        last = Math.max(last, +row.id);
+        if (row.governor_id && String(row.governor_id) !== pid) continue;       // nur der eigene Main (keine Piloten/Farmen)
+        const raw = row.data && row.data.raw; if (!raw || typeof raw !== 'object') continue;
+        for (const mode of ['resources', 'speedups', 'ap', 'gems', 'vip']) {
+          const js = raw[mode]; if (!js || typeof js !== 'object') continue;
+          try {
+            R.mode = mode;
+            if (mode === 'vip') {
+              const cur = js.vip && js.vip.current_points;
+              if (cur != null) { setVipInput(cur); LS.set(CUR, String(Math.round(+cur))); vipCurrent = Math.round(+cur); }
+              if (!(js.vip && Array.isArray(js.vip.items) && js.vip.items.length)) {          // nur aktuelle Punkte → Gegenstände vom letzten Scan behalten
+                if (cur == null) continue;
+                addHistory({ id: newId(), ts: Date.now(), type: 'vip', confidence: 'App', ...vipNumbers() }); pushRanking(true); n++;
+                try { if (!$('vipSection').classList.contains('hidden')) renderVip(); else renderCredits(); } catch {}
+                continue;
+              }
+            }
+            showResult(js); n++;
+          } catch (e) { console.warn('App-Scan', mode, e); }
+        }
+      }
+      LS.set('rok_scanner_appscan_done', String(last));
+    } catch (e) { console.warn('App-Scans', e); }
+    finally { R.mode = keep; try { applyMode(); } catch {} importAppScans.busy = false; if (n) { try { RokAuth.saveNow?.(); } catch {} try { R.toast?.(`📲 ${n} Scan(s) aus der App übernommen`); } catch {} } }
+  }
+  R.importAppScans = importAppScans;
+  setTimeout(() => { importAppScans(); }, 6000);
+  setInterval(() => { if (!document.hidden) importAppScans(); }, 60000);
   let activeVipEntryId = null;
   let vipScanLoaded = false, hasRes = false, hasVip = false, hasGems = false, hasSpeed = false, hasAp = false, hasMats = false, hasPass = false;
   const LAST = 'rok_scanner_last_scan';

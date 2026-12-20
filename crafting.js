@@ -625,9 +625,9 @@ window.RokMods.crafting = (R) => {
         try { const g = goalCalc(s, st); pct = g.pct; bpNeed = +(g.calc.need?.bp || 0); } catch {}
         const slots = GEAR_SLOTS.map(sl => { const v = s.ist[sl.k] || {}, z = s.ziel[sl.k] || {}, it = gItem(v.item);
           let bp = null; try { const bi = z.item || v.item; if (bi) { bp = Math.round(bpInv(bi) * 10) / 10; if (z.item) bpHave += bp; } } catch {}
-          return { s: sl.k, n: it?.name || '', ic: it?.icon || '', t: +v.tier || 0, r: +v.refine || 0, rar: it?.rarity || v.rarity || '',
+          return { s: sl.k, id: v.item || '', n: it?.name || '', ic: it?.icon || '', t: +v.tier || 0, r: +v.refine || 0, rar: it?.rarity || v.rarity || '',
             crit: (+v.refine || 0) >= 100, bp, x: sl.x, y: sl.y }; });
-        return { id: s.id, name: s.name, char: s.char || '', main: !!s.main, pct: pct == null ? null : Math.round(pct * 1000) / 10,
+        return { id: s.id, name: s.name, char: s.char || '', main: !!s.main, upd: +s.updated || 0, pct: pct == null ? null : Math.round(pct * 1000) / 10,
           crit: slots.filter(x => x.crit && x.n).length, slots, bp_need: Math.round(bpNeed * 10) / 10, bp_have: Math.round(bpHave * 10) / 10 };
       });
       let cal = []; try { cal = (R.calAllEvents?.(60) || []).slice(0, 60); } catch {}
@@ -1763,6 +1763,36 @@ window.RokMods.crafting = (R) => {
     } catch (e) { console.warn('Blaupausen aus Scan', e); } finally { bpFromScan.busy = false; }
   }
   setTimeout(() => { bpFromScan(); }, 9000);
+  // v1.8.8: Änderungen aus der WizFanClub-App (Tier/Refine/Blaupausen bearbeitet oder Gear-Scan) übernehmen – neuere Änderung gewinnt
+  async function gearFromApp() {
+    if (gearFromApp.busy) return; gearFromApp.busy = true;
+    try {
+      const db = window.RokAuth?.db?.(); if (!db) return;
+      const done = +(R.LS.get('rok_scanner_gear_appdone', '0') || 0);
+      const { data, error } = await db.from('rok_app_edits').select('id,kind,data,created_at').gt('id', done).order('id', { ascending: true }).limit(100);
+      if (error || !data || !data.length) return;
+      let last = done, chg = 0, bpChg = 0;
+      for (const e of data) {
+        last = Math.max(last, +e.id); const d = e.data || {}, set = gear.sets.find(x => x.id === d.set); const t = +d.t || Date.parse(e.created_at) || 0;
+        if (set && d.slots && t > (+set.updated || 0)) {
+          GEAR_SLOTS.forEach(sl => { const v = d.slots[sl.k]; if (!v || typeof v !== 'object') return; const cur = set.ist[sl.k] || (set.ist[sl.k] = {});
+            if (e.kind === 'gear_scan' && v.item) { cur.item = String(v.item); if (v.rarity) cur.rarity = R.gRar(v.rarity); }
+            if (v.tier != null) cur.tier = gTier(v.tier);
+            if (v.refine != null) cur.refine = gRefine(v.refine);
+            if (v.refType) cur.refType = gRefType(v.refType); });
+          set.updated = t; chg++;
+        }
+        if (d.bp && typeof d.bp === 'object') { const st = bpState();
+          Object.entries(d.bp).forEach(([it, n]) => { if (!it) return; const v = st.inv[it] = st.inv[it] || { bp: 0, bpc: 0, fr: 0, frc: 0 }; v.bp = Math.max(0, Math.round(+n || 0)); bpChg++; }); }
+      }
+      if (chg) R.LS.set(GEAR_SETS, JSON.stringify(gear));
+      if (bpChg) bpSave();
+      R.LS.set('rok_scanner_gear_appdone', String(last));
+      if (chg || bpChg) { try { appSyncPublish(); renderGear(); } catch {} try { R.toast?.(`📲 ${chg + bpChg} Änderung(en) aus der App übernommen`); } catch {} }
+    } catch (e) { console.warn('Gear aus der App', e); } finally { gearFromApp.busy = false; }
+  }
+  setTimeout(() => { gearFromApp(); }, 7000);
+  setInterval(() => { if (!document.hidden) gearFromApp(); }, 60000);
   // Bestand eines Items in Fragmenten (BP und BP-Kisten ×30 + Fragmente + Fragment-Kisten)
   function bpInvFr(item) { const st = bpState(), v = st.inv[item]; return v ? (v.bp + v.bpc) * BP_FRAG + v.fr + v.frc * st.fpc : 0; }
   const bpInv = (item) => bpInvFr(item) / BP_FRAG;
