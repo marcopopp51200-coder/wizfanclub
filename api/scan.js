@@ -508,8 +508,9 @@ Erlaubte Kategorien und Namen:
 - Beschleuniger: cat "spd_universal" | "spd_training" | "spd_healing" | "spd_building" | "spd_research", "size" = Minuten je Stück (1, 5, 10, 15, 30, 60, 180, 480, 900, 1440, 4320, 10080, 43200), name z. B. "Speedup 60 Min."
 - Ressourcen-Items: cat "res_food" | "res_wood" | "res_stone" | "res_gold", "size" = Menge je Stück (z. B. 1000, 10000, 50000, 150000, 500000, 1500000, 5000000), name z. B. "Holz 150K"
 - AP-Tränke: cat "ap", "size" = 50 | 100 | 500 | 1000
-- Edelstein-Truhen/-Beutel: cat "gems", "size" = Edelsteine je Stück
-- VIP-Punkte: cat "vip", "size" = Punkte je Stück
+- Edelsteine: rote Edelstein-Kachel mit Zahl OBEN (z. B. 5, 10, 50, 100) → cat "gems", "size" = diese Zahl (Edelsteine je Stück); auch Edelstein-Truhen/-Beutel
+- VIP-Punkte: Kachel mit goldenem „V“ in einer Raute und Zahl OBEN (5, 10, 50, 100, 200, 500, 1000, 5000, 10000) → cat "vip", "size" = diese Zahl (Punkte je Stück), name z. B. "VIP 500"
+  WICHTIG: Bei allen Kacheln steht der Wert je Stück OBEN, die Anzahl UNTEN RECHTS. Nicht verwechseln!
 - Blaupausen-Truhen (Truhe mit Ausrüstungs-Symbol): cat "bp_chest", "kind" = "fr" (nur Fragmente) oder "bp" (ganze Blaupause), name möglichst genau aus der Truhen-Beschriftung
 - Blaupausen / Fragmente einzelner Items: cat "bp", "kind" = "bp" | "fr", "item_id" + "name" NUR aus diesem Katalog (Format: id | slot | Name):
 ${catalog.length ? catalog.map(c => `- ${clean(c.id, 80)} | ${clean(c.slot, 12)} | ${clean(c.name, 60)}`).join('\n') : '(Katalog leer)'}
