@@ -868,8 +868,8 @@ window.RokMods.battles = (R) => {
   // Die App liest die Zahlen aus dem RoK-Fenster und schickt nur Zahlen (keine Bilder) in public.rok_scans.
   let scRows = null, scLoading = false, scErr = '', scFor = '';
   const SC_KEYS = [['gems', '💎', 'Edelsteine'], ['ap_total', '🧪', 'AP gesamt'], ['ap_bar', '⚡', 'AP-Leiste'], ['ap_items', '🧪', 'AP in Tränken'],
-    ['spd_heal', '❤️', 'Speed-ups Heilen', 'min'], ['spd_train', '⚔️', 'Speed-ups Training', 'min'], ['spd_uni', '⏩', 'Speed-ups Universal', 'min'],
-    ['vip_lvl', '👑', 'VIP-Stufe'], ['vip_pts', '👑', 'VIP-Punkte'], ['vip_next', '👑', 'bis zur nächsten Stufe'],
+    ['spd_heal', '❤️', 'Speed-ups Heilen', 'min'], ['spd_train', '⚔️', 'Speed-ups Training', 'min'], ['spd_uni', '⏩', 'Speed-ups Universal', 'min'], ['spd_build', '🔨', 'Speed-ups Bauen', 'min'], ['spd_research', '🔬', 'Speed-ups Forschung', 'min'],
+    ['vip_lvl', '👑', 'VIP-Stufe'], ['vip_pts', '👑', 'VIP-Punkte'], ['vip_next', '👑', 'bis zur nächsten Stufe'], ['vip_items', '👑', 'VIP-Punkte in Items'], ['gem_items', '💎', 'Edelsteine in Items'],
     ['city_food', '🌾', 'Nahrung (Stadt)'], ['city_wood', '🪵', 'Holz (Stadt)'], ['city_stone', '🪨', 'Stein (Stadt)'], ['city_gold', '🪙', 'Gold (Stadt)'],
     ['item_food', '🌾', 'Nahrung (Items)'], ['item_wood', '🪵', 'Holz (Items)'], ['item_stone', '🪨', 'Stein (Items)'], ['item_gold', '🪙', 'Gold (Items)']];
   const scDays = (m) => { m = +m || 0; const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${fmt(d)} T ${h} h` : `${h} h ${Math.round(m % 60)} min`; };
@@ -896,14 +896,18 @@ window.RokMods.battles = (R) => {
     const when = (t) => t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
     if (scRows === null || scLoading) return '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-400">Lade Scans …</section>';
     if (scErr) return `<section class="panel rounded-2xl p-5 text-sm text-red-300">⚠️ ${esc(scErr)}</section>`;
-    if (!scRows.length) return `<section class="panel rounded-2xl p-6 text-sm text-slate-300"><h2 class="font-display text-lg text-gold-300">📸 Scans aus der App</h2><p class="mt-1 text-slate-400">Noch keine Scans für diesen Account. In der WizFanClub-App: Reiter <b>📸 Scannen</b> → Ansicht im Spiel öffnen → Scannen → <b>An Website senden</b>. Es werden nur Zahlen gespeichert, keine Bilder.</p></section>`;
+    const apBox = `<section class="panel rounded-2xl p-4"><div class="flex flex-wrap items-end gap-2"><label class="text-xs text-slate-400">🧪 Mein AP jetzt <span class="text-slate-500">(Leiste + Tränke, z. B. vom Handy)</span><br>
+      <input data-scap type="number" min="0" max="99999999" inputmode="numeric" class="mt-1 w-40 rounded-lg border border-ink-600 bg-ink-950 px-2 py-1 text-sm text-slate-100" placeholder="z. B. 125000"></label>
+      <button type="button" data-scapsave class="rounded-lg border border-gold-400 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-100">Speichern</button>
+      <span class="text-[11px] text-slate-500">Die App nimmt den neuesten Wert (Scan oder hier), zieht danach verbrauchte AP ab und rechnet Fort-AP dazu.</span></div></section>`;
+    if (!scRows.length) return apBox + `<section class="panel rounded-2xl p-6 text-sm text-slate-300"><h2 class="font-display text-lg text-gold-300">📸 Scans aus der App</h2><p class="mt-1 text-slate-400">Noch keine Scans für diesen Account. In der WizFanClub-App: Reiter <b>📸 Scannen</b> → Ansicht im Spiel öffnen → Scannen → <b>An Website senden</b>. Es werden nur Zahlen gespeichert, keine Bilder.</p></section>`;
     const S = scState(scRows);
     const tiles = SC_KEYS.filter(([k]) => S.cur[k] != null).map(([k, i, l]) => `<div class="rounded-xl border border-ink-700 bg-ink-950/70 p-3"><div class="flex items-center gap-2 text-xs text-slate-400"><span class="text-base leading-none">${i}</span><span>${l}</span></div><div class="font-display text-xl tabular-nums text-gold-200 mt-1">${scVal(k, S.cur[k])}</div><div class="text-[10px] text-slate-500">${when(S.at[k])}</div></div>`).join('');
     const bpRows = S.bp.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de')).map(b => `<tr class="border-t border-ink-800"><td class="py-1 pr-3">${esc(b.name || b.item || '?')}</td><td class="py-1 pr-3 text-slate-400">${b.t === 'fr' ? 'Fragmente' : 'Blaupause'}</td><td class="py-1 text-right tabular-nums text-gold-200">${fmt(b.n || 0)}</td></tr>`).join('');
     const chRows = S.chests.map(c => `<tr class="border-t border-ink-800"><td class="py-1 pr-3">${esc(c.name || '?')}</td><td class="py-1 pr-3 text-slate-400">${c.kind === 'fr' ? 'Fragmente' : 'ganze BP'}${c.slot ? ' · ' + esc(c.slot) : ''}</td><td class="py-1 text-right tabular-nums text-gold-200">${fmt(c.n || 0)}</td></tr>`).join('');
     const hist = scRows.slice(0, 40).map(r => { const v = r.data?.v || {}; const c = (k) => v[k] != null ? scVal(k, v[k]) : '<span class="text-slate-600">–</span>';
       return `<tr class="border-t border-ink-800"><td class="py-1 pr-3 whitespace-nowrap text-slate-400">${when(r.created_at)}</td><td class="py-1 pr-3 text-right tabular-nums">${c('gems')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('ap_total')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('spd_heal')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('spd_uni')}</td><td class="py-1 pr-3 text-right tabular-nums">${c('vip_lvl')}</td><td class="py-1 text-right"><button type="button" data-scdel="${r.id}" title="Diesen Scan löschen" class="text-slate-500 hover:text-red-300">✕</button></td></tr>`; }).join('');
-    return `<section class="panel rounded-2xl p-5"><div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="font-display text-lg text-gold-300">📸 Scans aus der App</h2><button type="button" data-screload class="px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">↻ Neu laden</button></div>
+    return apBox + `<section class="panel rounded-2xl p-5"><div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="font-display text-lg text-gold-300">📸 Scans aus der App</h2><button type="button" data-screload class="px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">↻ Neu laden</button></div>
       <p class="text-xs text-slate-400 mb-3">Aktueller Stand – je Wert der neueste Scan. Gespeichert sind nur Zahlen mit Uhrzeit, keine Bilder.</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${tiles || '<div class="text-sm text-slate-400">–</div>'}</div></section>
       ${bpRows ? `<section class="panel rounded-2xl p-5"><h3 class="font-display text-base text-gold-300">📜 Blaupausen <span class="text-xs text-slate-500">${when(S.bpAt)}</span></h3><p class="text-[11px] text-slate-400 mb-2">Werden in ⚒️ Craft → Gear beim Item als Bestand übernommen.</p><table class="w-full text-sm">${bpRows}</table></section>` : ''}
@@ -912,6 +916,15 @@ window.RokMods.battles = (R) => {
   }
   function scBind(el, st) {
     el.querySelector('[data-screload]')?.addEventListener('click', () => { scRows = null; renderKampf(); });
+    el.querySelector('[data-scapsave]')?.addEventListener('click', async () => {      // v1.8.8: AP von Hand (neuester Wert gilt)
+      const n = Math.round(+(el.querySelector('[data-scap]')?.value || '').replace(/[^0-9]/g, ''));
+      if (!(n >= 0) || String(el.querySelector('[data-scap]')?.value || '').trim() === '') { alert('Bitte eine Zahl eintragen.'); return; }
+      const db = RokAuth.db?.(); if (!db) { alert('Bitte einloggen.'); return; }
+      const { data: ud } = await db.auth.getUser(); const uid = ud?.user?.id; if (!uid) { alert('Bitte einloggen.'); return; }
+      const gid = String(st.acc || kbProfileId() || '') || null;
+      const { error } = await db.from('rok_scans').insert({ user_id: uid, governor_id: gid ? +gid : null, data: { v: { ap_total: n }, src: 'web' } });
+      if (error) { alert(/policy|permission|42501/i.test(error.message) ? 'Speichern nicht erlaubt – bitte das SQL aus v1.8.8 ausführen.' : error.message); return; }
+      scRows = null; renderKampf(); });
     el.querySelectorAll('[data-scdel]').forEach(b => b.onclick = async () => { if (!confirm('Diesen Scan löschen?')) return; const db = RokAuth.db?.(); if (!db) return;
       const { error } = await db.from('rok_scans').delete().eq('id', +b.dataset.scdel); if (error) { alert(error.message); return; } scRows = null; renderKampf(); });
   }

@@ -36,7 +36,8 @@
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3"><h2 class="font-display text-3xl gold-text">🏺 ${t.title}</h2>${kdBar()}</div>
-        <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button>
+        <div class="flex flex-wrap items-center gap-2">${isLead ? `<button type="button" data-aoo-appget class="px-2.5 py-1.5 rounded-lg border border-sky-400/60 bg-sky-500/10 text-xs font-semibold text-sky-200 hover:border-sky-300">🖥 ${lang() === 'de' ? 'Replays aus der App holen' : 'Get replays from the app'}</button>` : ''}
+        <button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button></div>
       </div>
       ${!testMode && mApp ? appBox() : ''}
       <div class="mt-3 grid grid-cols-2 ${adm ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${adm ? acard('admin', '🛡️', 'Admin', R5.aAdmD) : ''}</div>
@@ -118,7 +119,10 @@
       const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { if (!confirm(WX3().delSt)) return; delStatic(sdel.dataset.aooSdel); return; }
       const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
       const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
-      if (e.target.closest('[data-aoo-appx]')) { mApp = false; if (!(mUp && mUp.st)) mUp = null; render(); return; }
+      if (e.target.closest('[data-aoo-appx]')) { mApp = false; mAppList = null; if (!(mUp && mUp.st)) mUp = null; render(); return; }
+      if (e.target.closest('[data-aoo-appget]')) { appList(); return; }
+      const ao = e.target.closest('[data-aoo-appone]'); if (ao) { appGet(ao.dataset.aooAppone); return; }
+      if (e.target.closest('[data-aoo-rpdir]')) { pickDir(); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
       const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
@@ -398,7 +402,10 @@
 
     let last = null; try { last = localStorage.getItem('rok_view'); } catch (e) {}
     if (R.view === 'aoo' || last === 'aoo') { R.view = 'aoo'; R.applyView && R.applyView(); }
-    if (/[?&]aoo_app=/.test(location.search)) { R.view = 'aoo'; R.applyView && R.applyView(); setTimeout(appBridge, 500); }   // v1.8.6: Replay aus der App
+    if (APP_Q) {                                     // v1.8.6/1.8.9: Replay aus der App – AoO-Seite erzwingen, auch wenn danach etwas anderes die Startseite zeigt
+      const go = () => { if (R.view !== 'aoo') { R.view = 'aoo'; R.applyView && R.applyView(); } window.scrollTo({ top: 0 }); };
+      go(); [300, 1000, 2500, 5000].forEach((t) => setTimeout(go, t)); setTimeout(appBridge, 700);
+    }
   }
   async function loadStateQuiet() {
     const sb = db(); if (!sb || noTable) return;
