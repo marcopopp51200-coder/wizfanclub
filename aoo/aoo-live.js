@@ -6,7 +6,7 @@
 // Keine Spielgrafiken: Karte, Gebäude und Märsche werden selbst gezeichnet.
 (function (root) {
   'use strict';
-  const VERSION = 2;
+  const VERSION = 3;
 
   // ======================================================================
   //  Namen
@@ -116,7 +116,7 @@
     const ensureAl = (id, tag, name, kd) => { if (!id) return; if (!AL.has(id)) { AL.set(id, { id, tag: tag || '', name: name || '', kd: kd || 0 }); alOrder.push(id); } else { const a = AL.get(id); if (tag) a.tag = tag; if (name) a.name = name; if (kd) a.kd = kd; } };
     const ensurePl = (pid, name, al) => { if (!pid) return; const p = PL.get(pid) || { name: '', al: 0 }; if (name) p.name = name; if (al) p.al = al; PL.set(pid, p); };
 
-    function march(oid) { let m = M.get(oid); if (!m) { m = { oid, pid: 0, al: 0, h1: 0, h2: 0, tt: 0, mx: 0, s: null, e: null, d: 0, o: [], tr: [], smp: [], anc: [] }; M.set(oid, m); } return m; }
+    function march(oid) { let m = M.get(oid); if (!m) { m = { oid, pid: 0, al: 0, h1: 0, h2: 0, tt: 0, mx: 0, s: null, e: null, d: 0, o: [], tr: [], smp: [], anc: [], dg: [0, 0], ae: [0, 0, 0, 0], v: 0, mix: 0 }; M.set(oid, m); } return m; }
     function addDmg(pid, bk, k, v) { let D = DMG.get(pid); if (!D) { D = new Map(); DMG.set(pid, D); } let x = D.get(bk); if (!x) { x = [0, 0]; D.set(bk, x); } x[k] += v; }
     function posAt(o, t) {   // o = [ts, te, x0, y0, t1, x1, y1, …]
       if (t <= o[0] || o.length < 5) return [o[2], o[3]];
@@ -131,6 +131,7 @@
       const p0 = xy(sub(P, 2)), spd = one(P, 4), st = one(P, 5);
       if (!p0 || !(spd > 0)) return;
       const t = T(Math.max(ts, typeof st === 'number' && st > 1e11 ? st : ts));
+      if (!m.v) m.v = Math.round(spd * 1000) / 1000;
       const o = [t, 0, r1(p0[0]), r1(p0[1])];
       let cx = p0[0], cy = p0[1], ct_ = t;
       for (const w of all(P, 3)) {
@@ -176,9 +177,10 @@
             const ai = alIdx(OAL.get(a)); if (ai >= 0 && a) z.a[ai].add(a);
             const b2 = one(E, 2), bi = alIdx(OAL.get(b2)); if (bi >= 0 && b2) z.a[bi].add(b2);
             // Schaden: Feld 4 = Treffer {3: {1 Ziel, 2 Schaden}}
-            const ma = M.get(a), bk = Math.floor(tt / 100);
-            for (const hv of all(E, 4)) { const h = pb(hv); const q = sub(h, 3); if (!q) continue; const tg = one(q, 1), dm = one(q, 2) || 0; if (!dm) continue;
-              if (ma && ma.pid) addDmg(ma.pid, bk, 0, dm); const mt = M.get(tg); if (mt && mt.pid) addDmg(mt.pid, bk, 1, dm); }
+            const ma = M.get(a), bk = Math.floor(tt / 100); const tgs = new Set();
+            for (const hv of all(E, 4)) { const h = pb(hv); const q = sub(h, 3); if (!q) continue; const tg = one(q, 1), dm = one(q, 2) || 0; if (!dm) continue; tgs.add(tg);
+              if (ma && ma.pid) { addDmg(ma.pid, bk, 0, dm); ma.dg[0] += dm; } const mt = M.get(tg); if (mt) { mt.dg[1] += dm; if (mt.pid) addDmg(mt.pid, bk, 1, dm); } }
+            if (ma && tgs.size) { ma.ae[0]++; if (tgs.size >= 3) ma.ae[1]++; ma.ae[2] += tgs.size; if (tgs.size > ma.ae[3]) ma.ae[3] = tgs.size; }
             break;
           }
           case 1083: {   // Weg-Änderungen
@@ -211,6 +213,8 @@
                 for (const x of all(inf, 14)) { const q = pb(x); if (!q) continue; const c = one(q, 3) || one(q, 2) || 0; if (c > best) { best = c; m.tt = one(q, 1) || 0; } }
                 const tot = all(inf, 14).map((x) => pb(x)).filter(Boolean).reduce((s, q) => s + (one(q, 2) || 0), 0), mxs = all(inf, 14).map((x) => pb(x)).filter(Boolean).reduce((s, q) => s + (one(q, 3) || 0), 0);
                 if (mxs > m.mx) m.mx = mxs; if (!m.tr.length && tot) m.tr.push(T(ts), tot);
+                const cats = {}; for (const x of all(inf, 14)) { const q = pb(x); if (!q) continue; const id = one(q, 1) || 0, c = TROOP_U[id] ? TROOP_U[id][2] : id >= 1 && id <= 20 ? (id - 1) % 4 : -1; cats[c] = (cats[c] || 0) + (one(q, 3) || one(q, 2) || 0); }
+                const cv = Object.values(cats).sort((a, b) => b - a); if (cv.length > 1 && cv[1] >= 0.15 * (cv[0] + cv[1])) m.mix = 1;
               }
               const p = xy(sub(h, 3)); if (p && !m.o.length) m.smp.push(T(ts), r1(p[0]), r1(p[1]));
               addOrder(m, ts, sub(e, 4));
@@ -426,17 +430,26 @@
     const pl = [...PL.entries()].filter(([pid, p]) => ai(p.al) >= 0 && pid > 0 && pid < 1e13).map(([pid, p]) => [pid, p.name || String(pid), ai(p.al)]);
     const pi = new Map(pl.map((p, i) => [p[0], i]));
     const tEnd = T(tLast);
-    const marches = [];
+    const marches = [], lan = [];
+    for (const m of M.values()) {   // Laternen (Verborgener Wachposten): Objekte mit riesiger „Spieler“-ID
+      if (m.pid >= 1e13) { const p = m.o.length ? [m.o[0][2], m.o[0][3]] : m.smp.length ? [m.smp[1], m.smp[2]] : null; if (p) lan.push([m.s == null ? 0 : m.s, m.e == null ? tEnd : m.e, p[0], p[1], ai(m.al)]); }
+    }
     for (const m of M.values()) {
       if (!pi.has(m.pid)) continue;
       if (!m.o.length && m.smp.length < 3) continue;
       const s = m.s == null ? (m.o.length ? m.o[0][0] : m.smp[0]) : m.s, e = m.e == null ? tEnd : m.e;
       if (m.o.length) { m.o[m.o.length - 1][1] = e; if (m.ep) m.anc.push(e, m.ep[0], m.ep[1]); const A = m.anc, idx = []; for (let i = 0; i < A.length; i += 3) idx.push(i); idx.sort((a, b) => A[a] - A[b]); m.anc = idx.flatMap((i) => [A[i], A[i + 1], A[i + 2]]); try { retime(m); } catch (er) { /* Weg bleibt wie geplant */ } }
-      const row = { p: pi.get(m.pid), a: ai(m.al) >= 0 ? ai(m.al) : pl[pi.get(m.pid)][2], h: [m.h1, m.h2], tt: m.tt, mx: m.mx, s, e, d: m.d, o: m.o, tr: m.tr };
+      const row = { p: pi.get(m.pid), a: ai(m.al) >= 0 ? ai(m.al) : pl[pi.get(m.pid)][2], h: [m.h1, m.h2], tt: m.tt, mx: m.mx, s, e, d: m.d, o: m.o, tr: m.tr, dg: [Math.round(m.dg[0]), Math.round(m.dg[1])], ae: m.ae, v: m.v };
+      if (m.mix) row.mix = 1;
       if (!m.o.length) row.k = m.smp;
       marches.push(row);
     }
     marches.sort((a, b) => a.s - b.s);
+    // Rückmarsch nach Niederlage: neuer Marsch gleicher Spieler/Kommandant am Ort der Niederlage
+    { const byP = new Map(); marches.forEach((m) => { if (!byP.has(m.p)) byP.set(m.p, []); byP.get(m.p).push(m); });
+      for (const m of marches) { if (!m.d || !m.o.length) continue; const lo = m.o[m.o.length - 1], ep = [lo[lo.length - 2], lo[lo.length - 1]];
+        const nx = (byP.get(m.p) || []).find((q) => q !== m && q.s >= m.e - 5 && q.s <= m.e + 50 && q.h[0] === m.h[0] && q.o.length && Math.hypot(q.o[0][2] - ep[0], q.o[0][3] - ep[1]) < 15);
+        if (nx) nx.rb = 1; } }
     const bl = [...B.values()].sort((a, b) => a.i - b.i).map((b) => [b.cfg, b.x, b.y]);
     const boo = bo.map(([t, i, own]) => [t, i, own ? ai(own) : -1]);
     const ht = [...HT.entries()].map(([k, n]) => { const [tb, gx, gy] = k.split('|').map(Number); return [tb * 20, gx * 8, gy * 8, n]; }).sort((a, b) => a[0] - b[0]);
@@ -454,7 +467,7 @@
     const sco_ = [...SCO.values()].map((s) => ({ a: ai(s.al), p: pi.has(s.pid) ? pi.get(s.pid) : -1, k: s.k, e: s.t1 == null ? s.k[s.k.length - 3] + 50 : s.t1 }));
     const sko = [...SKO.values()].map((s) => [s.t0, s.t1 == null ? s.t0 + 70 : s.t1, s.x, s.y, ai(s.al)]);
     say(L(`🎬 Replay fertig: ${marches.length} Märsche, ${evo.length} Ereignisse`, `🎬 Replay ready: ${marches.length} marches, ${evo.length} events`));
-    return { v: VERSION, id: matchId, t0, start: mStart || t0, end: mEnd || (t0 + 3600000), dur: tEnd, al, pl, bd: bl, bo: boo, ct: cto, m: marches, sc: sco, kl: klo, ev: evo, ht, fin, n: nMsg, rs: rso, gat, gr, dmg: dmo, scs: scso, scout: sco_, sko };
+    return { v: VERSION, id: matchId, t0, start: mStart || t0, end: mEnd || (t0 + 3600000), dur: tEnd, al, pl, bd: bl, bo: boo, ct: cto, m: marches, sc: sco, kl: klo, ev: evo, ht, fin, n: nMsg, rs: rso, gat, gr, dmg: dmo, scs: scso, scout: sco_, sko, lan };
   }
 
   // ======================================================================
@@ -508,7 +521,7 @@
   // ======================================================================
   //  Hilfen
   // ======================================================================
-  const COL = [{ c: '#2563eb', d: '#1e3a8a', l: '#93c5fd', t: '#1d4ed8', bg: 'rgba(37,99,235,.30)' }, { c: '#dc2626', d: '#7f1d1d', l: '#fca5a5', t: '#b91c1c', bg: 'rgba(220,38,38,.24)' }];
+  const COL = [{ c: '#2563eb', d: '#1e3a8a', l: '#93c5fd', t: '#1d4ed8', bg: 'rgba(59,130,246,.40)' }, { c: '#dc2626', d: '#7f1d1d', l: '#fca5a5', t: '#b91c1c', bg: 'rgba(220,38,38,.24)' }];
   const NEU = { c: '#78716c', d: '#44403c', l: '#cbd5e1', t: '#57534e', bg: 'rgba(87,83,78,.10)' };
   const col = (i) => (i === 0 || i === 1 ? COL[i] : NEU);
   const RSC = ['#65a30d', '#65a30d', '#eab308', '#ea580c'];   // Ressourcen-Stufe 1/2/3
@@ -553,7 +566,11 @@
       .alv-ban{pointer-events:none;transition:opacity .3s}`;
     document.head.appendChild(s);
   }
-  // Sand-Muster (selbst erzeugt)
+  // Symbole (icons/aoo/*.png) – fehlt eins, wird ein eigenes Ersatz-Symbol gezeichnet
+  const ICON = {}; let iconBase = '/icons/aoo/';
+  function icon(k) { let im = ICON[k]; if (!im) { im = new Image(); im.decoding = 'async'; im.src = iconBase + k + '.png'; ICON[k] = im; } return im.complete && im.naturalWidth ? im : null; }
+  ['inf', 'cav', 'arc', 'sie', 'mix', 'gar', 'ark'].forEach((k) => { try { icon(k); } catch (e) { /* egal */ } });
+  const BG = '#d6c29b';
   let SAND = null;
   function sandTile() {
     if (SAND) return SAND;
@@ -591,6 +608,9 @@
     // Arche: Träger-Marsch je Aufnahme
     const ark = []; { const open = new Map(); for (const e of R.ev) { if (e[1] === 'ark1') open.set(e[3], e); if (e[1] === 'ark2' && open.has(e[3])) { ark.push([open.get(e[3])[0], e[0], e[3], e[2]]); open.delete(e[3]); } } for (const [n, e] of open) ark.push([e[0], dur, n, e[2]]); }
     for (const a of ark) { const pi = nameIdx.has(a[2]) ? nameIdx.get(a[2]) : -1; a.push(pi); let best = null, bd = 1e9; for (const m of R.m) { if (m.p !== pi || m.s > a[0] + 20 || m.e < a[0]) continue; const p = mPos(m, a[0]); if (!p) continue; const d = Math.hypot(p[0] - 1077, p[1] - 1077); if (d < bd) { bd = d; best = m; } } a.push(best); }
+    const arkB = R.bd.findIndex((b) => b[0] === 48), arkPos = arkB >= 0 ? [R.bd[arkB][1], R.bd[arkB][2]] : [1077.1, 1077.1];
+    const arkSpawn = R.ev.filter((e) => e[1] === 'flag1').map((e) => e[0]);
+    const arkAtCenter = (t) => arkSpawn.some((f) => { if (t < f) return false; const pk = ark.find((a) => a[0] >= f - 5); return !pk || t < pk[0]; });
     const pairs = (() => { const P = new Map(); for (const m of R.m) { if (!m.h[0]) continue; const k = m.a + '|' + m.h[0] + '|' + m.h[1]; const x = P.get(k) || { a: m.a, h: m.h, n: 0, d: 0 }; x.n++; if (m.d) x.d++; P.set(k, x); } return [...P.values()].sort((a, b) => b.n - a.n); })();
     // Verluste je Spieler (aus Truppen-Abnahme) und Sammeln je Spieler
     const lossEv = []; for (const m of R.m) { const tr = m.tr || []; for (let i = 3; i < tr.length; i += 2) { const d = tr[i - 2] - tr[i]; if (d > 0) lossEv.push([tr[i - 1], m.p, d]); } } lossEv.sort((a, b) => a[0] - b[0]);
@@ -639,16 +659,20 @@
       <div class="flex flex-wrap items-center gap-1 text-[11px]">
         <span class="text-slate-500 mr-0.5">${de ? 'Linien' : 'Lines'}:</span>
         <span class="inline-flex rounded-md border border-ink-600 overflow-hidden">${[['all', de ? 'Alle' : 'All'], ['0', esc(R.al[0] ? R.al[0].tag : 'A')], ['1', esc(R.al[1] ? R.al[1].tag : 'B')], ['off', de ? 'Aus' : 'Off']].map(([k, l]) => `<button type="button" data-alv-ln="${k}" class="alv-chip px-2 py-0.5">${l}</button>`).join('')}</span>
-        ${sw('mar', de ? 'Märsche' : 'Marches')}${sw('nm', de ? 'Namen' : 'Names')}${sw('tp', 'Teleports')}${sw('arr', de ? 'Pfeile' : 'Arrows')}${sw('rs', de ? 'Ressourcen' : 'Resources')}${sw('heat', de ? 'Kämpfe' : 'Fights')}${sw('hm', 'Heatmap')}${sw('tr', de ? 'Spur 30 s' : 'Trail 30 s')}${sw('idle', de ? '💤 Untätig' : '💤 Idle')}${sw('mid', de ? 'Mitte' : 'Middle')}${sw('wall', de ? 'Mauern' : 'Walls')}${plan ? sw('plan', de ? 'Plan-Lanes' : 'Plan lanes') : ''}${sw('focus', de ? 'Spieler-Fokus' : 'Player focus')}
+        ${sw('mar', de ? 'Märsche' : 'Marches')}${sw('nm', de ? 'Namen' : 'Names')}${sw('tp', 'Teleports')}${sw('arr', de ? 'Pfeile' : 'Arrows')}${sw('rs', de ? 'Ressourcen' : 'Resources')}${sw('heat', de ? 'Kämpfe' : 'Fights')}${sw('hm', 'Heatmap')}${sw('tr', de ? 'Spur 30 s' : 'Trail 30 s')}${sw('idle', de ? '💤 Untätig' : '💤 Idle')}${sw('mid', de ? 'Mitte' : 'Middle')}${sw('wall', de ? 'Mauern' : 'Walls')}${plan ? sw('plan', de ? 'Plan-Lanes' : 'Plan lanes') : ''}${sw('focus', de ? 'Spieler-Fokus' : 'Player focus')}${sw('groute', de ? 'Sammel-Routen' : 'Gather routes')}
+        <button type="button" data-alv-unfocus class="hidden px-2 py-0.5 rounded-md border border-amber-400 text-amber-200 bg-amber-500/10"></button>
+        <button type="button" data-alv-follow-ark class="px-2 py-0.5 rounded-md border border-ink-600 bg-ink-950">🎥 ${de ? 'Arche folgen' : 'Follow Ark'}</button>
+        <button type="button" data-alv-unfollow class="hidden px-2 py-0.5 rounded-md border border-sky-400 text-sky-200 bg-sky-500/10">✕ ${de ? 'Folgen beenden' : 'Stop following'}</button>
       </div>
       <div class="alv-main grid gap-2 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div class="alv-mapwrap relative rounded-xl overflow-hidden border border-ink-700" style="aspect-ratio:${W0}/${H0};min-height:280px;background:#d8c39a">
           <canvas data-alv-map class="absolute inset-0 w-full h-full cursor-crosshair" role="img" aria-label="${de ? 'Karte des Replays' : 'Replay map'}"></canvas>
           <div data-alv-tip class="alv-tip hidden"></div>
+          <div data-alv-pop class="alv-tip hidden" style="pointer-events:auto;max-width:18rem"></div>
           <div data-alv-ban0 class="alv-ban absolute left-2 bottom-7 flex flex-col gap-1 items-start"></div>
           <div data-alv-ban1 class="alv-ban absolute right-2 bottom-7 flex flex-col gap-1 items-end"></div>
           <div class="absolute bottom-1 left-1.5 text-[10px] text-stone-700/80 pointer-events-none">${de ? 'Mausrad = Zoom · Ziehen = Verschieben · Doppelklick = zurück' : 'Wheel = zoom · drag = pan · double-click = reset'}</div>
-          <div class="absolute top-1 right-1.5 text-[10px] text-stone-700/90 pointer-events-none">■ ${de ? 'Inf.' : 'Inf.'} ▲ ${de ? 'Kav.' : 'Cav.'} ◆ ${de ? 'Bogen' : 'Arch.'} ● ${de ? 'Bel.' : 'Siege'} · ☠ ${de ? 'besiegt' : 'defeated'}</div>
+          <div class="absolute top-1 right-1.5 text-[10px] text-stone-800/90 pointer-events-none bg-[#d6c29b]/80 rounded px-1">● ${de ? 'Marsch (Symbol = Truppenart, Flagge = Garnison)' : 'March (icon = troop type, flag = garrison)'} · ▲ Rally · ☠ ${de ? 'Rückmarsch nach Niederlage' : 'return after defeat'} · 🏮 ${de ? 'Laterne' : 'lantern'}</div>
         </div>
         <div class="alv-side flex flex-col gap-2 min-h-0 lg:max-h-[46rem]">
           <div class="grid grid-cols-3 gap-1.5" data-alv-cnt></div>
@@ -661,12 +685,13 @@
           <div data-alv-tick class="flex-1 min-h-[8rem] max-h-[20rem] lg:max-h-none overflow-y-auto rounded-xl border border-ink-700 bg-ink-900/40 text-xs divide-y divide-ink-800" aria-label="Live-Ticker"></div>
         </div>
       </div>
-      <div class="relative"><canvas data-alv-spark class="w-full h-24 rounded-lg border border-ink-700 bg-ink-900/40 cursor-pointer" role="img" aria-label="${de ? 'Zeitleiste mit Punkten, Phasen und Markierungen – klicken zum Springen' : 'Timeline with score, phases and markers – click to jump'}"></canvas><div data-alv-tip2 class="alv-tip hidden"></div></div>
-      <div class="relative"><canvas data-alv-gantt class="w-full rounded-lg border border-ink-700 bg-ink-900/40 cursor-pointer" style="height:${R.bd.length * 6 + 6}px" role="img" aria-label="${de ? 'Gebäude-Zeitleiste' : 'Building timeline'}"></canvas><div data-alv-tip3 class="alv-tip hidden"></div></div>
+      <div class="relative"><canvas data-alv-spark class="w-full h-36 rounded-lg border border-ink-700 bg-ink-900/40 cursor-pointer" role="img" aria-label="${de ? 'Zeitleiste mit Punkten, Phasen und Markierungen – klicken zum Springen' : 'Timeline with score, phases and markers – click to jump'}"></canvas><div data-alv-tip2 class="alv-tip hidden"></div></div>
       <div class="flex flex-wrap items-center gap-1.5">
         <button type="button" data-alv-hl="-1" class="px-2 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300" title="${de ? 'vorheriges Highlight' : 'previous highlight'}">◀ ⭐</button>
         <button type="button" data-alv-play class="px-3 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-semibold text-sm min-w-[5.5rem]">▶ Play</button>
         <button type="button" data-alv-hl="1" class="px-2 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300" title="${de ? 'nächstes Highlight' : 'next highlight'}">⭐ ▶</button>
+        ${CTX.canMark ? `<button type="button" data-alv-addhl="all" class="px-2 py-1.5 rounded-lg border border-gold-500/60 text-xs text-gold-200 hover:bg-gold-500/10" title="${de ? 'Highlight für alle setzen (Ark-Leader)' : 'Set highlight for everyone (Ark leader)'}">⭐ ${de ? 'Highlight' : 'Highlight'}</button>` : ''}
+        <button type="button" data-alv-addhl="fav" class="px-2 py-1.5 rounded-lg border border-pink-400/60 text-xs text-pink-200 hover:bg-pink-500/10" title="${de ? 'Favorit nur für dich' : 'Favourite just for you'}">★ ${de ? 'Favorit' : 'Favourite'}</button>
         <button type="button" data-alv-step="-10" class="px-2 py-1 rounded-md border border-ink-600 text-xs" title="−1 s">−1s</button><button type="button" data-alv-step="10" class="px-2 py-1 rounded-md border border-ink-600 text-xs" title="+1 s">+1s</button>
         ${[0.5, 1, 2, 4, 8, 16].map((v) => `<button type="button" data-alv-spd="${v}" class="alv-chip px-2 py-1 rounded-md border border-ink-600 text-xs">${v === 0.5 ? '½' : v}×</button>`).join('')}
         <input type="range" data-alv-rng min="0" max="${dur}" step="1" value="0" class="flex-1 min-w-[8rem] accent-amber-400" aria-label="${de ? 'Zeitleiste' : 'Timeline'}">
@@ -685,7 +710,7 @@
       <div class="text-[10px] text-slate-500">${de ? 'Tasten: Leertaste = Play/Pause · ←/→ = 1 s · Shift+←/→ = 10 s · +/− = Tempo · F = Vollbild · N/B = nächstes/voriges Highlight' : 'Keys: space = play/pause · ←/→ = 1 s · shift+←/→ = 10 s · +/− = speed · F = fullscreen · N/B = next/previous highlight'}</div>
       <div data-alv-stats></div>`;
     const $ = (s) => host.querySelector(s);
-    const cv = $('[data-alv-map]'), ctx = cv.getContext('2d'), sp = $('[data-alv-spark]'), sctx = sp.getContext('2d'), gc = $('[data-alv-gantt]'), gctx = gc.getContext('2d');
+    const cv = $('[data-alv-map]'); let ctx = cv.getContext('2d'); const sp = $('[data-alv-spark]'), sctx = sp.getContext('2d');
     const CATS = [['all', de ? 'Alle' : 'All', null], ['tp', 'Teleports', ['tp']], ['bld', de ? 'Gebäude' : 'Buildings', ['fb', 'occ', 'chg']], ['ark', de ? 'Arche' : 'Ark', ['ark1', 'ark2']], ['fight', de ? 'Kämpfe' : 'Fights', ['fight']], ['sk', de ? 'Skills & Bosse' : 'Skills & bosses', ['sk', 'boss', 'bossk']]];
     $('[data-alv-cats]').innerHTML = CATS.map(([k, l]) => `<button type="button" data-alv-cat="${k}" class="alv-chip px-2 py-0.5 rounded-md border border-ink-600">${l}</button>`).join('');
 
@@ -708,7 +733,13 @@
       return out.sort((a, b) => a.t - b.t);
     })();
     const waves = (() => { const T_ = R.rs.map((r) => r[3]).sort((a, b) => a - b), out = []; for (let i = 0; i < T_.length; i++) { let j = i; while (j < T_.length && T_[j] - T_[i] < 100) j++; if (j - i >= 8) { out.push(T_[i]); i = j - 1; } } return out; })();
-    const MARKS = [];
+    let MARKS = [], marksVer = 0;
+    const favKey = 'aoo_fav_' + (CTX.id || R.id);
+    const loadFav = () => { try { return JSON.parse(localStorage.getItem(favKey) || '[]'); } catch (e) { return []; } };
+    let FAV = loadFav();
+    const ownHL = () => (Array.isArray(S.marks.hl) ? S.marks.hl : []);
+    function buildMarks() {
+    MARKS = [];
     for (const e of R.ev) {
       if (e[1] === 'ark1') MARKS.push({ t: e[0], ic: '🏺', tx: `${e[3]} (${(R.al[e[2]] || {}).tag || ''}) ${de ? 'nimmt die Arche' : 'takes the Ark'}`, row: 0 });
       if (e[1] === 'ark2') MARKS.push({ t: e[0], ic: '✅', tx: `${e[3]} (${(R.al[e[2]] || {}).tag || ''}) ${de ? 'liefert die Arche ab' : 'delivers the Ark'}`, row: 0 });
@@ -718,18 +749,24 @@
     }
     waves.forEach((t) => MARKS.push({ t, ic: '🌾', tx: de ? 'Ressourcen-Welle' : 'Resource wave', row: 1 }));
     HL.forEach((h) => MARKS.push(Object.assign({ row: 2 }, h)));
+    ownHL().forEach((h, i) => MARKS.push({ t: h.t, ic: '⭐', tx: h.ti || (de ? 'Highlight' : 'Highlight'), row: 2, own: i }));
+    FAV.forEach((h, i) => MARKS.push({ t: h.t, ic: '★', tx: h.ti || (de ? 'Favorit' : 'Favourite'), row: 3, fav: i }));
+    marksVer++;
+    }
+    buildMarks();
+    const allHL = () => MARKS.filter((m) => m.row >= 2).sort((a, b) => a.t - b.t);
 
     // ---- Zeichnen
     let cw = 0, chh = 0, scl = 1, ox = 0, oy = 0, dpr = 1;
     function fit() {
-      const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = cv.getBoundingClientRect(); dpr = Math.min(1.5, window.devicePixelRatio || 1);
       cw = Math.max(50, r.width); chh = Math.max(50, r.height);
       cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
-      const s0 = Math.min(cw / W0, chh / H0); scl = s0 * S.view.k;
-      ox = (cw - W0 * s0) / 2 + S.view.x; oy = (chh - H0 * s0) / 2 + S.view.y;
-      for (const c of [sp, gc]) { const rr = c.getBoundingClientRect(); c.width = Math.round(rr.width * dpr); c.height = Math.round(rr.height * dpr); }
+      fitView();
+      { const rr = sp.getBoundingClientRect(); sp.width = Math.round(rr.width * dpr); sp.height = Math.round(rr.height * dpr); }
       hmCache = null;
     }
+    function fitView() { const s0 = Math.min(cw / W0, chh / H0); scl = s0 * S.view.k; ox = (cw - W0 * s0) / 2 + S.view.x; oy = (chh - H0 * s0) / 2 + S.view.y; }
     const X = (x) => ox + (x - x0) * scl, Y = (y) => oy + (y1 - y) * scl;
     const WX_ = (px) => (px - ox) / scl + x0, WY_ = (py) => y1 - (py - oy) / scl;
     function bldSym(cfg, x, y, r, o) {
@@ -742,7 +779,7 @@
       else if (k === 'life') { g.beginPath(); g.arc(x, y, r * 1.05, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.moveTo(x, y + r * 0.65); g.bezierCurveTo(x - r * 1.1, y - r * 0.1, x - r * 0.45, y - r * 0.85, x, y - r * 0.3); g.bezierCurveTo(x + r * 0.45, y - r * 0.85, x + r * 1.1, y - r * 0.1, x, y + r * 0.65); g.fill(); }
       else if (k === 'des') { poly([[0, -1.3], [1.3, 0], [0, 1.3], [-1.3, 0]]); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(x, y + r * 0.15, r * 0.5, Math.PI, 0); g.fill(); g.fillRect(x - r * 0.65, y + r * 0.15, r * 1.3, r * 0.18); }
       else if (k === 'sky') { poly([[0, -1.3], [1.3, 0], [0, 1.3], [-1.3, 0]]); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.25 : r * 0.62; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
-      else if (k === 'ark') { g.fillStyle = '#f5c542'; g.strokeStyle = '#78350f'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.55 : r * 1.35; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); g.stroke(); }
+      else if (k === 'ark') { g.strokeStyle = 'rgba(161,98,7,.8)'; g.setLineDash([3, 3]); g.lineWidth = 2; g.beginPath(); g.arc(x, y, r * 1.4, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
       else if (k === 'anu') { g.strokeStyle = 'rgba(68,64,60,.85)'; g.lineWidth = r * 0.3; g.beginPath(); g.arc(x, y, r * 1.6, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#44403c'; poly([[-0.55, 0.9], [-0.55, -0.3], [-0.2, -1.1], [0.05, -0.55], [0.55, -0.55], [0.55, 0.9]]); }
       else { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); }
       g.restore();
@@ -755,10 +792,37 @@
       else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill(); ctx.stroke();
     }
-    function wall(pts, w) {
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(120,88,52,.95)'; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke();
-      ctx.strokeStyle = 'rgba(214,190,150,.9)'; ctx.lineWidth = Math.max(1, w * 0.35); ctx.setLineDash([w * 0.9, w * 0.7]); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+    function wall(pts, w) {   // Steinmauer: Schatten, Mauerkörper, helle Oberkante, Fugen, Türme an den Enden
+      if (pts.length < 2) return;
+      const P = pts.map((p) => [X(p[0]), Y(p[1])]);
+      const path = (dx, dy) => { ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p[0] + dx, p[1] + dy) : ctx.moveTo(p[0] + dx, p[1] + dy))); };
+      ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(60,45,28,.35)'; ctx.lineWidth = w * 1.15; path(w * 0.35, w * 0.45); ctx.stroke();
+      ctx.strokeStyle = '#7a5a36'; ctx.lineWidth = w; path(0, 0); ctx.stroke();
+      ctx.strokeStyle = '#b8935f'; ctx.lineWidth = w * 0.55; path(-w * 0.12, -w * 0.14); ctx.stroke();
+      ctx.strokeStyle = 'rgba(70,50,30,.75)'; ctx.lineWidth = Math.max(1, w * 0.12);
+      const step = Math.max(5, w * 1.6);
+      for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L_ = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L_ < 1) continue; const ux = (b[0] - a[0]) / L_, uy = (b[1] - a[1]) / L_, nx = -uy, ny = ux;
+        for (let d = step / 2; d < L_; d += step) { const cx = a[0] + ux * d, cy = a[1] + uy * d; ctx.beginPath(); ctx.moveTo(cx + nx * w * 0.5, cy + ny * w * 0.5); ctx.lineTo(cx - nx * w * 0.5, cy - ny * w * 0.5); ctx.stroke(); } }
+      for (const p of [P[0], P[P.length - 1]]) { ctx.fillStyle = 'rgba(60,45,28,.35)'; ctx.beginPath(); ctx.arc(p[0] + w * 0.35, p[1] + w * 0.45, w * 0.85, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#7a5a36'; ctx.beginPath(); ctx.arc(p[0], p[1], w * 0.85, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#c2a06b'; ctx.beginPath(); ctx.arc(p[0] - w * 0.12, p[1] - w * 0.14, w * 0.5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+    // Marsch-Abzeichen: Kreis (Rally: Dreieck) in Teamfarbe mit weißem Symbol
+    const KIND_ICON = ['inf', 'cav', 'arc', 'sie'];
+    function badge(kind, x, y, r, c, on) {
+      ctx.save(); ctx.globalAlpha = on ? 1 : 0.18;
+      ctx.fillStyle = kind === 'rb' ? '#292524' : c.c; ctx.strokeStyle = kind === 'rb' ? c.c : '#0c0a09'; ctx.lineWidth = kind === 'rb' ? 2 : 1.2;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (kind === 'rb') { ctx.fillStyle = '#f5f5f4'; ctx.font = `${Math.round(r * 1.5)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('☠', x, y + r * 0.08); }
+      else { const im = icon(kind); if (im && r >= 3.5) ctx.drawImage(im, x - r * 0.72, y - r * 0.72, r * 1.44, r * 1.44);
+        else { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(x, y, r * 0.35, 0, Math.PI * 2); ctx.fill(); } }
+      ctx.restore();
+    }
+    function lantern(x, y, r, c) {
+      ctx.save(); ctx.fillStyle = 'rgba(250,204,21,.35)'; ctx.beginPath(); ctx.arc(x, y, r * 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c.c; ctx.strokeStyle = '#0c0a09'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x - r * 0.7, y - r * 0.6); ctx.lineTo(x + r * 0.7, y - r * 0.6); ctx.lineTo(x + r * 0.55, y + r * 0.9); ctx.lineTo(x - r * 0.55, y + r * 0.9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.fillRect(x - r * 0.3, y - r * 0.35, r * 0.6, r * 0.95);
+      ctx.strokeStyle = '#0c0a09'; ctx.beginPath(); ctx.arc(x, y - r * 0.85, r * 0.35, Math.PI, 0); ctx.stroke(); ctx.restore();
     }
     let hmCache = null;
     function heatmap() {
@@ -789,16 +853,13 @@
       return idleSeg;
     }
     const idleNow = (m, t) => { if (!idleSeg) return 0; const L_ = idleSeg.get(m); if (!L_) return 0; for (const [a, b] of L_) if (t >= a + 600 && t <= b) return t - a; return 0; };
-    const nowMs = () => performance.now();
-    function draw(realDt) {
-      if (!host.isConnected) return;
-      const t = S.t; const smooth = S.play && S.lastT != null && Math.abs(t - S.lastT) < 40 && realDt > 0; S.lastT = t;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, chh);
-      // Sand
-      const pat = ctx.createPattern(sandTile(), 'repeat'); if (pat.setTransform) pat.setTransform(new DOMMatrix().translateSelf(ox, oy).scaleSelf(Math.max(0.6, scl * 0.9)));
-      ctx.fillStyle = pat; ctx.fillRect(0, 0, cw, chh);
+
+    // ---- feste Ebene
+    const statC = document.createElement('canvas'); let statKey2 = '';
+    function drawStatic() {
+      statC.width = cv.width; statC.height = cv.height; const main = ctx; ctx = statC.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = BG; ctx.fillRect(0, 0, cw, chh);
       if (O.hm) heatmap();
-      // Plan-Lanes
       if (O.plan && plan) { ctx.save(); ctx.strokeStyle = 'rgba(68,64,60,.55)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; for (const Ln of LINES) { ctx.beginPath(); let f = true; for (let ix = -200; ix <= 1800; ix += 40) { const g = i2g(ix, Ln.y + Ln.k * (ix - Ln.x)); if (f) { ctx.moveTo(X(g[0]), Y(g[1])); f = false; } else ctx.lineTo(X(g[0]), Y(g[1])); } ctx.stroke(); } ctx.setLineDash([]);
         const lab = { 1: [1450, 330], 2: [1490, 700], 3: [760, 560], 4: [70, 270], 5: [90, 1060] }; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
         for (let z = 1; z <= 5; z++) { const g = i2g(...lab[z]); const tms = [plan.lanes && plan.lanes[z], z === 3 ? (plan.mid || []).join('+') : ''].filter(Boolean).join(' '); ctx.fillStyle = 'rgba(28,25,23,.8)'; ctx.fillText(ZN[z] + (tms ? ' · ' + tms : ''), Math.min(cw - 40, Math.max(40, X(g[0]))), Math.min(chh - 10, Math.max(14, Y(g[1])))); } ctx.restore(); }
@@ -806,13 +867,32 @@
       if (O.mid) { const c = [[BOX.s0, BOX.d0], [BOX.s0, BOX.d1], [BOX.s1, BOX.d1], [BOX.s1, BOX.d0]].map(([s, d]) => [(s + d) / 2, (s - d) / 2]); ctx.save(); ctx.fillStyle = 'rgba(250,204,21,.10)'; ctx.strokeStyle = 'rgba(161,98,7,.85)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.beginPath(); c.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
       // Mauern
       if (O.wall) { const w = Math.max(3, 4.5 * scl); WALLS.forEach((W) => wall(W, w)); rings.forEach((rg) => { if (!rg) return; const P = []; for (let a = 0; a <= 360; a += 6) { const r_ = a * Math.PI / 180, dd = Math.abs(((r_ - rg.g + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dd < 0.42) { if (P.length > 1) wall(P.splice(0), w); P.length = 0; continue; } P.push([rg.x + Math.cos(r_) * rg.r, rg.y + Math.sin(r_) * rg.r]); } if (P.length > 1) wall(P, w); }); }
+
+      if (O.rs) { ctx.strokeStyle = 'rgba(87,70,45,.45)'; ctx.lineWidth = 1; for (const s of RSPOTS) { ctx.beginPath(); ctx.arc(X(s[0]), Y(s[1]), Math.max(1.8, 2.4 * Math.min(1.6, scl)), 0, Math.PI * 2); ctx.stroke(); } }
+      ctx = main;
+    }
+    const nowMs = () => performance.now();
+    let gatNow = [];
+    function draw(realDt) {
+      if (!host.isConnected) return;
+      const t = S.t; const smooth = S.play && S.lastT != null && Math.abs(t - S.lastT) < 40 && realDt > 0; S.lastT = t;
+      if (S.follow) { let tp = null; if (S.follow === 'ark') { const a = ark.find((x) => x[0] <= t && t <= x[1] && x[5]); tp = a ? mPos(a[5], Math.min(t, a[5].e)) : arkAtCenter(t) ? arkPos : null; } else { const m = S.follow.m; if (t >= m.s && t <= m.e) tp = (m._p && Math.abs((m._pt || 0) - t) < 40) ? m._p : mPos(m, t); }
+        if (tp) { if (S.view.k < 2) S.view.k = 2.2; fitView(); S.view.x += cw / 2 - X(tp[0]); S.view.y += chh / 2 - Y(tp[1]); fitView(); } }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, chh);
+      // feste Ebene (Boden, Heatmap, Lanes, Mitte, Mauern, Ressourcen-Plätze) – nur neu zeichnen, wenn sich Ansicht/Schalter ändern
+      const sk = [cw, chh, dpr, scl.toFixed(4), ox.toFixed(1), oy.toFixed(1), O.hm, O.plan, O.mid, O.wall, O.rs].join('|');
+      if (sk !== statKey2) { statKey2 = sk; drawStatic(); }
+      ctx.drawImage(statC, 0, 0, cw, chh);
       // Gebäude-Zonen
       R.bd.forEach((b, i) => { const o = ownerAt(i, t), k = BLD[b[0]] ? BLD[b[0]][3] : ''; if (k === 'anu' || k === 'ark') return; ctx.fillStyle = col(o).bg; ctx.beginPath(); ctx.arc(X(b[1]), Y(b[2]), 22 * scl, 0, Math.PI * 2); ctx.fill(); });
       // Ressourcen
       if (O.rs) {
-        ctx.strokeStyle = 'rgba(68,64,60,.35)'; ctx.lineWidth = 1; for (const s of RSPOTS) { ctx.beginPath(); ctx.arc(X(s[0]), Y(s[1]), Math.max(1.5, 2 * scl), 0, Math.PI * 2); ctx.stroke(); }
-        R.rs.forEach((r, i) => { if (r[3] > t || r[4] <= t) return; const rr = Math.max(2.2, (2 + r[0] * 0.6) * Math.min(1.6, scl)); ctx.fillStyle = RSC[r[0]] || RSC[1]; ctx.strokeStyle = '#292524'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X(r[1]), Y(r[2]), rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); const g = gathererAt(i, t); if (g >= 0) { ctx.strokeStyle = col(plTeam(g)).c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(r[1]), Y(r[2]), rr + 3, 0, Math.PI * 2); ctx.stroke(); } });
+        R.rs.forEach((r, i) => { if (r[3] > t || r[4] <= t) return; const rr = (3 + r[0] * 0.9) * Math.max(1, Math.min(1.7, scl)), x = X(r[1]), y = Y(r[2]);
+          ctx.fillStyle = RSC[r[0]] || RSC[1]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#292524'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y, rr + 1.4, 0, Math.PI * 2); ctx.stroke();
+          if (rr >= 5) { ctx.fillStyle = '#1c1917'; ctx.font = `bold ${Math.round(rr * 1.1)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(r[0]), x, y + 0.5); ctx.textBaseline = 'alphabetic'; }
+          const g = gathererAt(i, t); if (g >= 0) { const pu = 0.5 + 0.5 * Math.sin(nowMs() / 220); ctx.strokeStyle = col(plTeam(g)).c; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, rr + 3 + 3 * pu, 0, Math.PI * 2); ctx.stroke(); } });
       }
+      if (O.groute) drawRoutes(t);
       // Kampf-Hitze jetzt
       if (O.heat) { const a0 = Math.max(0, lastIdx(R.ht, t - 30)); for (let i = a0; i < R.ht.length && R.ht[i][0] <= t; i++) { const h = R.ht[i]; if (h[0] < t - 30) continue; const age = (t - h[0]) / 30, rr = Math.min(18, 4 + Math.sqrt(h[3]) * 1.6) * Math.max(0.6, scl); ctx.fillStyle = `rgba(234,88,12,${(0.5 * (1 - age)).toFixed(3)})`; ctx.beginPath(); ctx.arc(X(h[1]), Y(h[2]), rr, 0, Math.PI * 2); ctx.fill(); } }
       // Map-Skills (Wirkbereich)
@@ -821,6 +901,10 @@
       // Städte
       for (let pi = 0; pi < R.pl.length; pi++) { const c = cityAt(pi, t); if (!c) continue; const a = plTeam(pi), on = isOn(a, pi); ctx.globalAlpha = on ? 0.95 : 0.3; ctx.fillStyle = col(a).c; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; const s = Math.max(3, 4 * Math.min(1.6, scl)); ctx.fillRect(X(c[0]) - s, Y(c[1]) - s, s * 2, s * 2); ctx.strokeRect(X(c[0]) - s, Y(c[1]) - s, s * 2, s * 2); }
       ctx.globalAlpha = 1;
+      // Laternen (Verborgener Wachposten)
+      for (const l of R.lan || []) { if (l[0] > t || l[1] < t) continue; lantern(X(l[2]), Y(l[3]), Math.max(4, 5 * Math.min(1.6, scl)), col(l[4])); }
+      // Arche-Statue in der Mitte, bis sie aufgehoben wird
+      if (arkAtCenter(t) && arkPos) { const im = icon('ark'), h = Math.max(26, 30 * Math.min(1.6, scl)), pu = 0.5 + 0.5 * Math.sin(nowMs() / 200); ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(arkPos[0]), Y(arkPos[1]), h * 0.55 + 3 * pu, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); if (im) ctx.drawImage(im, X(arkPos[0]) - h * 0.43, Y(arkPos[1]) - h * 0.75, h * 0.86, h); }
       // Teleports
       if (O.tp) for (const e of tps) { if (e[0] > t || e[0] < t - 100) continue; const a = plTeam(e[2]), mk = S.marks.tp[e[2] + '_' + e[0]], age = (t - e[0]) / 100; ctx.strokeStyle = col(a).c; ctx.globalAlpha = 1 - age * 0.8; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(e[3]), Y(e[4])); ctx.lineTo(X(e[5]), Y(e[6])); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 2.5; ctx.strokeStyle = mk === 1 ? '#16a34a' : mk === 0 ? '#dc2626' : col(a).c; ctx.beginPath(); ctx.arc(X(e[5]), Y(e[6]), 7, 0, Math.PI * 2); ctx.stroke(); if (O.nm || mk != null) { ctx.fillStyle = '#1c1917'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText((mk === 1 ? '✅ ' : mk === 0 ? '❌ ' : '🌀 ') + plName(e[2]), X(e[5]), Y(e[6]) - 11); } ctx.globalAlpha = 1; }
       // Gebäude
@@ -836,7 +920,8 @@
       const alive = []; for (const m of R.m) { if (m.s > t) break; if (m.e < t) continue; alive.push(m); }
       const carriers = ark.filter((a) => a[0] <= t && t <= a[1] && a[5]);
       const k_ = realDt > 0 ? 1 - Math.exp(-realDt * 14) : 1;
-      for (const m of alive) { const p = mPos(m, t); if (!p) { m._p = null; continue; } if (smooth && m._p && m._pt != null && Math.abs(m._pt - t) < 40) { m._p = [m._p[0] + (p[0] - m._p[0]) * k_, m._p[1] + (p[1] - m._p[1]) * k_]; } else m._p = p; m._pt = t; }
+      for (const m of alive) { const p = mPos(m, t); if (!p) { m._p = null; continue; } const hop = m._p ? Math.hypot(p[0] - m._p[0], p[1] - m._p[1]) : 0; if (smooth && m._p && m._pt != null && Math.abs(m._pt - t) < 40 && hop > 2.5 && hop < 40) { m._p = [m._p[0] + (p[0] - m._p[0]) * Math.min(1, k_ * 1.6), m._p[1] + (p[1] - m._p[1]) * Math.min(1, k_ * 1.6)]; } else m._p = p; m._pt = t; }
+      gatNow = []; if (O.rs) R.rs.forEach((r, i) => { if (r[3] <= t && t < r[4]) { const g = gathererAt(i, t); if (g >= 0) gatNow.push([g, r[1], r[2]]); } });
       // Arche-Weg
       for (const a of carriers) { const m = a[5]; ctx.strokeStyle = 'rgba(202,138,4,.95)'; ctx.lineWidth = 3; ctx.beginPath(); let f = true; for (let tt = a[0]; tt <= t; tt += 20) { const q = mPos(m, Math.min(tt, m.e)); if (!q) continue; if (f) { ctx.moveTo(X(q[0]), Y(q[1])); f = false; } else ctx.lineTo(X(q[0]), Y(q[1])); } ctx.stroke(); }
       // Spieler-Fokus: alle Wege des Spielers im ganzen Match
@@ -850,13 +935,14 @@
         }
         for (const m of alive) {
           const p = m._p; if (!p) continue; const on = isOn(m.a, m.p), c = col(m.a);
-          const tr = trAt(m.tr, t), rr = (2.6 + 3.2 * Math.sqrt(Math.min(1, (tr || 0) / 400000))) * Math.max(0.85, Math.min(1.8, scl));
-          ctx.globalAlpha = on ? 1 : 0.15; ctx.fillStyle = c.c; ctx.strokeStyle = '#0c0a09'; ctx.lineWidth = 1.1; marchSym(troopCat(m.tt), X(p[0]), Y(p[1]), rr);
+          const tr = trAt(m.tr, t), rr = (4.6 + 2.6 * Math.sqrt(Math.min(1, (tr || 0) / 400000))) * Math.max(0.9, Math.min(1.7, scl));
+          const kind = m.rb ? 'rb' : (!mRoute(m, t) && R.bd.some((b, i) => Math.abs(b[1] - p[0]) < 14 && Math.abs(b[2] - p[1]) < 14 && ownerAt(i, t) === m.a)) ? 'gar' : m.mix ? 'mix' : (KIND_ICON[troopCat(m.tt)] || 'inf');
+          badge(kind, X(p[0]), Y(p[1]), rr, c, on);
           if (on) {
-            if (carriers.some((a) => a[5] === m)) { ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), rr + 4.5, 0, Math.PI * 2); ctx.stroke(); }
+            if (carriers.some((a) => a[5] === m)) { const pu = 0.5 + 0.5 * Math.sin(nowMs() / 180); ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 14; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), rr + 6 + 3 * pu, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); const im = icon('ark'); if (im) ctx.drawImage(im, X(p[0]) - 11, Y(p[1]) - rr - 34, 22, 26); else { ctx.font = '18px system-ui'; ctx.fillText('🏺', X(p[0]), Y(p[1]) - rr - 10); } }
             if (S.sel && S.sel.m === m) { ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), rr + 7, 0, Math.PI * 2); ctx.stroke(); }
             if (O.idle && idleNow(m, t)) { ctx.font = '13px system-ui'; ctx.fillText('💤', X(p[0]) + rr + 6, Y(p[1]) - rr - 2); }
-            if (O.rs) { for (let i = 0; i < R.rs.length; i++) { const r = R.rs[i]; if (r[3] <= t && t < r[4] && Math.abs(r[1] - p[0]) < 4 && Math.abs(r[2] - p[1]) < 4 && gathererAt(i, t) === m.p) { ctx.font = '11px system-ui'; ctx.fillText('🌾', X(p[0]) - rr - 7, Y(p[1]) - rr); break; } } }
+            if (O.rs && gatNow.length) { for (const g of gatNow) if (g[0] === m.p && Math.abs(g[1] - p[0]) < 4 && Math.abs(g[2] - p[1]) < 4) { ctx.font = '11px system-ui'; ctx.fillText('🌾', X(p[0]) - rr - 7, Y(p[1]) - rr); break; } }
             if (O.nm && scl > 0.7) { ctx.fillStyle = '#1c1917'; ctx.font = '600 10px system-ui, sans-serif'; ctx.fillText(plName(m.p), X(p[0]), Y(p[1]) - rr - 4); }
           }
         }
@@ -871,7 +957,7 @@
       // Aufnahme: Uhr und Stand ins Bild
       if (S.rec) { const sc = scoreAt(t); ctx.fillStyle = 'rgba(7,9,15,.78)'; ctx.fillRect(8, 8, 250, 30); ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'left'; ctx.fillStyle = COL[0].l; ctx.fillText(`${(R.al[0] || {}).tag || ''} ${fmtN(sc[0])}`, 16, 28); ctx.fillStyle = '#fde68a'; ctx.fillText(mmss((clockEnd - t) / 10), 112, 28); ctx.fillStyle = COL[1].l; ctx.fillText(`${fmtN(sc[1])} ${(R.al[1] || {}).tag || ''}`, 165, 28); }
       S._alive = alive;
-      drawSpark(); drawGantt(); hud(alive); banners();
+      drawSpark(); hud(alive); banners();
     }
     function arrowAt(m, rt, p, t) {
       const end = rt[rt.length - 1], prev = rt.length > 1 ? rt[rt.length - 2] : p; let kind = 0, bi = -1;
@@ -885,23 +971,39 @@
     const cityIdx = R.pl.map(() => []); for (const c of R.ct) if (cityIdx[c[0]]) cityIdx[c[0]].push([c[1], c[2], c[3]]);
     function cityAt(pi, t) { const L_ = cityIdx[pi]; if (!L_ || !L_.length) return null; const k = lastIdx(L_, t); return k < 0 ? null : [L_[k][1], L_[k][2]]; }
     // ---- Zeitleiste (Phasen, Punkte, Marken) und Gebäude-Balken
-    const TLX = (t, w) => 6 + (t / dur) * (w - 12);
+    const TL0 = 78;
+    const TLX = (t, w) => TL0 + (t / dur) * (w - TL0 - 8);
+    const sparkC = document.createElement('canvas'); let sparkKey = '';
+    const ROWS = [[de ? 'Arche' : 'Ark', 0], [de ? 'Anubis · 🚩 · 🌾' : 'Anubis · 🚩 · 🌾', 1], ['Highlights', 2], [de ? 'Favoriten' : 'Favourites', 3]];
+    const rowY = (r, h) => h - 54 + r * 14;
     function drawSpark() {
-      const w = sp.width / dpr, h = sp.height / dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
-      const bands = [[0, ph1, 'rgba(148,163,184,.10)', de ? 'Vorbereitung' : 'Preparation'], [ph1, ph2 || dur, 'rgba(59,130,246,.07)', 'Phase 1'], [ph2 || dur, dur, 'rgba(234,179,8,.08)', 'Phase 2']];
-      sctx.font = '9px system-ui'; sctx.textAlign = 'left';
-      for (const [a, b, c, l] of bands) { if (b <= a) continue; sctx.fillStyle = c; sctx.fillRect(TLX(a, w), 0, TLX(b, w) - TLX(a, w), h); sctx.fillStyle = 'rgba(148,163,184,.7)'; sctx.fillText(l, TLX(a, w) + 3, 10); }
-      const top = 14, bot = h - 34;
-      if (R.sc.length) { const mx = Math.max(1, ...R.sc[R.sc.length - 1].slice(1)); [0, 1].forEach((i) => { sctx.strokeStyle = i ? '#ef4444' : '#3b82f6'; sctx.lineWidth = 1.6; sctx.beginPath(); R.sc.forEach((s, k) => { const xx = TLX(s[0], w), yy = bot - (s[1 + i] / mx) * (bot - top); k ? sctx.lineTo(xx, yy) : sctx.moveTo(xx, yy); }); sctx.stroke(); }); }
-      sctx.font = '12px system-ui'; sctx.textAlign = 'center';
-      for (const m of MARKS) { const xx = TLX(m.t, w), yy = h - 22 + (m.row === 2 ? 12 : m.row === 1 ? 0 : -12) + 6; m._x = xx; m._y = yy; sctx.fillText(m.ic, xx, yy + 4); }
-      sctx.fillStyle = '#fde68a'; sctx.fillRect(TLX(S.t, w) - 1, 0, 2, h);
+      const w = sp.width / dpr, h = sp.height / dpr; if (w < 50) return;
+      const key = [sp.width, sp.height, marksVer].join('|');
+      if (key !== sparkKey) {
+        sparkKey = key; sparkC.width = sp.width; sparkC.height = sp.height; const g = sparkC.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const bands = [[0, ph1, 'rgba(148,163,184,.10)', de ? 'Vorbereitung' : 'Preparation'], [ph1, ph2 || dur, 'rgba(59,130,246,.08)', 'Phase 1'], [ph2 || dur, dur, 'rgba(234,179,8,.08)', 'Phase 2']];
+        g.font = '10px system-ui'; g.textAlign = 'left';
+        for (const [a, b, c, l] of bands) { if (b <= a) continue; g.fillStyle = c; g.fillRect(TLX(a, w), 0, TLX(b, w) - TLX(a, w), h); g.fillStyle = 'rgba(148,163,184,.8)'; g.fillText(l, TLX(a, w) + 4, 11); }
+        const top = 16, bot = h - 64;
+        g.fillStyle = 'rgba(148,163,184,.75)'; g.fillText(de ? 'Punkte' : 'Score', 6, (top + bot) / 2 + 3);
+        if (R.sc.length) { const mx = Math.max(1, ...R.sc[R.sc.length - 1].slice(1)); [0, 1].forEach((i) => { g.strokeStyle = i ? '#ef4444' : '#3b82f6'; g.lineWidth = 1.8; g.beginPath(); R.sc.forEach((sv, k) => { const xx = TLX(sv[0], w), yy = bot - (sv[1 + i] / mx) * (bot - top); k ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }); g.stroke(); }); }
+        ROWS.forEach(([l, r]) => { const yy = rowY(r, h); g.fillStyle = 'rgba(148,163,184,.10)'; g.fillRect(TL0, yy - 7, w - TL0 - 8, 13); g.fillStyle = 'rgba(203,213,225,.85)'; g.font = '10px system-ui'; g.textAlign = 'left'; g.fillText(l, 6, yy + 3); });
+        g.font = '12px system-ui'; g.textAlign = 'center';
+        for (const m of MARKS) { const xx = TLX(m.t, w), yy = rowY(m.row, h); m._x = xx; m._y = yy; g.fillStyle = m.row === 3 ? '#f472b6' : m.own != null ? '#facc15' : '#fff'; g.fillText(m.ic, xx, yy + 4); }
+      }
+      sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, sp.width, sp.height); sctx.drawImage(sparkC, 0, 0);
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.fillStyle = '#fde68a'; sctx.fillRect(TLX(S.t, w) - 1, 0, 2, h);
     }
     const GORD = R.bd.map((b, i) => i).sort((a, b) => (BLD[R.bd[a][0]] ? BLD[R.bd[a][0]][2] : 0) - (BLD[R.bd[b][0]] ? BLD[R.bd[b][0]][2] : 0) || a - b).reverse();
     function drawGantt() {
-      const w = gc.width / dpr, h = gc.height / dpr; gctx.setTransform(dpr, 0, 0, dpr, 0, 0); gctx.clearRect(0, 0, w, h);
-      GORD.forEach((bi, row) => { const L_ = bOwn[bi]; const yy = 3 + row * 6; for (let k = 0; k < L_.length; k++) { const a = L_[k][1]; if (a !== 0 && a !== 1) continue; const ta = L_[k][0], tb = k + 1 < L_.length ? L_[k + 1][0] : dur; gctx.fillStyle = a ? 'rgba(239,68,68,.8)' : 'rgba(59,130,246,.8)'; gctx.fillRect(TLX(ta, w), yy, Math.max(1, TLX(tb, w) - TLX(ta, w)), 4.5); } });
-      gctx.fillStyle = '#fde68a'; gctx.fillRect(TLX(S.t, w) - 1, 0, 2, h);
+      const c = host.querySelector('[data-alv-gantt]'); if (!c) return; const r = c.getBoundingClientRect(); if (r.width < 50) return;
+      c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = r.width, LW = 120, X2 = (t) => LW + (t / dur) * (w - LW - 6);
+      g.font = '10px system-ui'; g.textAlign = 'left';
+      GORD.forEach((bi, row) => { const L_ = bOwn[bi]; const yy = 4 + row * 14; const o = ownerAt(bi, S.t); g.fillStyle = o >= 0 ? col(o).l : '#94a3b8'; g.fillText(bldName(R.bd[bi][0]), 4, yy + 9);
+        g.fillStyle = 'rgba(148,163,184,.12)'; g.fillRect(LW, yy, w - LW - 6, 10);
+        for (let k = 0; k < L_.length; k++) { const a = L_[k][1]; if (a !== 0 && a !== 1) continue; const ta = L_[k][0], tb = k + 1 < L_.length ? L_[k + 1][0] : dur; g.fillStyle = a ? 'rgba(239,68,68,.85)' : 'rgba(59,130,246,.85)'; g.fillRect(X2(ta), yy, Math.max(1, X2(tb) - X2(ta)), 10); } });
+      g.fillStyle = '#fde68a'; g.fillRect(X2(S.t) - 1, 0, 2, r.height);
     }
     // ---- Zähler, Uhr, Ticker, Banner
     const scoreAt = (t) => { const k = lastIdx(R.sc, t); return k < 0 ? [0, 0] : [R.sc[k][1], R.sc[k][2]]; };
@@ -935,7 +1037,7 @@
           + box(de ? 'Gesammelt' : 'Gathered', gt[0], gt[1], fmtN) + `<div class="rounded-lg bg-ink-900/70 border border-ink-800 px-2 py-1"><div class="text-[10px] text-slate-500 truncate">${de ? 'Kampf-Orte jetzt' : 'Fight spots now'}</div><div class="text-sm font-semibold tabular-nums text-orange-300">${fights}</div></div>`
           + box(de ? 'Punkte/Min' : 'Points/min', rate[0], rate[1]) + catRow + laneBars;
       }
-      ticker(); selInfo(); if (S.tabStat !== 'end' && S.tabStat !== 'cmd') statsLive();
+      ticker(); selInfo(); if (['pl', 'trade', 'src', 'idle', 'plan', 'bld'].includes(S.tabStat)) statsLive();
     }
     let banKey = '';
     function banners() {
@@ -983,11 +1085,12 @@
       else if (s.m) {
         const m = s.m, tr = trAt(m.tr, t), st = t < m.s ? (de ? 'noch nicht da' : 'not yet') : t > m.e ? (m.d ? (de ? '☠ besiegt' : '☠ defeated') : (de ? 'zurück / aufgelöst' : 'returned')) : mRoute(m, t) ? (de ? '🚶 marschiert' : '🚶 marching') : (de ? '⏸ steht' : '⏸ standing');
         const loss = m.mx ? Math.max(0, 1 - (tr || 0) / m.mx) : 0, idl = idleNow(m, t);
-        html = `<div class="flex items-center justify-between gap-2"><b style="color:${col(m.a).l}">${esc(plName(m.p))}</b><span class="flex gap-1"><button type="button" data-alv-only="${m.p}" class="text-[10px] px-1.5 py-0.5 rounded border border-ink-600 hover:text-gold-300">${de ? 'nur er' : 'only him'}</button><button type="button" data-alv-fokus="${m.p}" class="text-[10px] px-1.5 py-0.5 rounded border border-ink-600 hover:text-gold-300">${de ? 'Fokus' : 'Focus'}</button></span></div>
+        html = `<div class="flex items-center justify-between gap-2"><b style="color:${col(m.a).l}">${esc(plName(m.p))}</b><span class="flex gap-1"><button type="button" data-alv-only="${m.p}" class="text-[10px] px-1.5 py-0.5 rounded border border-ink-600 hover:text-gold-300">${de ? 'nur er' : 'only him'}</button><button type="button" data-alv-fokus="${m.p}" class="text-[10px] px-1.5 py-0.5 rounded border border-ink-600 hover:text-gold-300">${de ? 'Fokus' : 'Focus'}</button><button type="button" data-alv-follow class="text-[10px] px-1.5 py-0.5 rounded border border-ink-600 hover:text-sky-300">🎥</button></span></div>
           <div class="text-slate-300 mt-0.5">${esc(heroName(m.h[0]))}${m.h[1] ? ' + ' + esc(heroName(m.h[1])) : ''}</div>
           <div class="text-slate-400">${TICON[troopCat(m.tt)] || ''} ${esc(troopName(m.tt))} · ${st}${idl ? ` · 💤 ${mmss(idl / 10)}` : ''}</div>
           <div class="mt-1 tabular-nums">${de ? 'Truppen' : 'Troops'} <b class="text-white">${fmtN(tr)}</b> / ${fmtN(m.mx)} ${loss > 0.005 ? `<span class="text-red-300">(−${Math.round(loss * 100)} %)</span>` : ''}</div>
-          <div class="h-1.5 rounded bg-ink-800 mt-1 overflow-hidden"><div class="h-full" style="width:${Math.round((1 - loss) * 100)}%;background:${col(m.a).c}"></div></div>`;
+          <div class="h-1.5 rounded bg-ink-800 mt-1 overflow-hidden"><div class="h-full" style="width:${Math.round((1 - loss) * 100)}%;background:${col(m.a).c}"></div></div>
+          <div class="mt-1 text-slate-400 tabular-nums">${de ? 'Tempo' : 'Speed'} ${m.v ? m.v.toFixed(2) : '–'} ${de ? 'Felder/s' : 'tiles/s'}${mSpeed(m) ? ` · ${de ? 'gemessen' : 'measured'} ${mSpeed(m).toFixed(2)}` : ''}${m.dg ? ` · Trade <b class="${tradeCls(m.dg)}">${tradeTxt(m.dg)}</b>` : ''}</div>`;
       } else if (s.b != null) {
         const b = R.bd[s.b], o = ownerAt(s.b, t), L_ = bOwn[s.b] || [], held = [0, 0];
         for (let i = 0; i < L_.length; i++) { const a = L_[i][1], ts = L_[i][0], te = i + 1 < L_.length ? L_[i + 1][0] : dur; if ((a === 0 || a === 1) && ts < t) held[a] += Math.min(te, t) - ts; }
@@ -1003,12 +1106,43 @@
       }
       if (html !== S.lastSel) { el.innerHTML = html; S.lastSel = html; }
     }
+    // ---- Auswertungen (Trade, Tempo, Sammeln)
+    const tradeR = (dg) => (dg[1] > 0 ? dg[0] / dg[1] : dg[0] > 0 ? Infinity : null);
+    const tradeTxt = (dg) => { const r = tradeR(dg); return r == null ? '–' : r === Infinity ? '∞' : r.toFixed(2).replace('.', de ? ',' : '.'); };
+    const tradeCls = (dg) => { const r = tradeR(dg); return r == null ? 'text-slate-500' : r >= 1 ? 'text-emerald-300' : 'text-red-300'; };
+    function mSpeed(m) {
+      if (m._ms !== undefined) return m._ms; const v = [];   // Median über längere Laufstücke (kurze Gleit-Stücke zählen nicht)
+      for (const o of m.o || []) { let pt = o[0], px = o[2], py = o[3]; for (let i = 4; i + 2 < o.length; i += 3) { if (o[i] > o[1]) break; const dd = Math.hypot(o[i + 1] - px, o[i + 2] - py), tt = o[i] - pt; if (dd > 2 && tt >= 20) v.push((dd / tt) * 10); pt = o[i]; px = o[i + 1]; py = o[i + 2]; } }
+      v.sort((a_, b_) => a_ - b_); m._ms = v.length ? v[Math.floor(v.length / 2)] : 0; return m._ms;
+    }
+    let GS = null;   // Sammel-Sitzungen je Spieler: {ri, t0, t1, amt}
+    function gatherSessions() {
+      if (GS) return GS; GS = R.pl.map(() => []); const open = new Map();
+      for (const g of R.gat) { const [t, ri, pi, amt, k] = g; if (k === 2) { open.set(ri, { ri, pi, t0: t, t1: null, amt: 0 }); } else if (k === 1) { const x = open.get(ri); if (x && x.pi === pi) x.amt += amt; else GS[pi] && GS[pi].push({ ri, t0: t, t1: t, amt }); } else if (k === 0) { const x = open.get(ri); if (x) { x.t1 = t; GS[x.pi].push(x); open.delete(ri); } } }
+      for (const x of open.values()) { x.t1 = R.rs[x.ri][4]; GS[x.pi].push(x); }
+      GS.forEach((L_) => L_.sort((a, b) => a.t0 - b.t0));
+      // Wege bewerten: gab es beim Verlassen einen näheren freien Punkt?
+      GS.forEach((L_, pi) => { const sp_ = (() => { const v = R.m.filter((m) => m.p === pi && !m.rb && m.v).map((m) => m.v).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 1.6; })();
+        for (let k = 1; k < L_.length; k++) { const A = R.rs[L_[k - 1].ri], B = R.rs[L_[k].ri], tA = L_[k - 1].t1; const dAB = Math.hypot(A[1] - B[1], A[2] - B[2]); let dMin = dAB, best = L_[k].ri;
+          R.rs.forEach((r, i) => { if (i === L_[k - 1].ri || r[3] > tA || r[4] <= tA || gathererAt(i, tA) >= 0) return; const d = Math.hypot(A[1] - r[1], A[2] - r[2]); if (d < dMin) { dMin = d; best = i; } });
+          L_[k].gap = L_[k].t0 - tA; L_[k].det = Math.max(0, (dAB - dMin) / sp_); L_[k].better = best !== L_[k].ri && L_[k].det > 15 ? best : -1; } });
+      return GS;
+    }
+    function drawRoutes(t) {
+      const G = gatherSessions(), only = S.pl >= 0 ? [S.pl] : R.pl.map((p, i) => i);
+      for (const pi of only) { const L_ = (G[pi] || []).filter((x) => x.t0 <= t); if (!L_.length) continue; const c = col(plTeam(pi)), sel = S.pl === pi;
+        ctx.save(); ctx.strokeStyle = c.c; ctx.globalAlpha = sel ? 0.9 : 0.35; ctx.lineWidth = sel ? 2.5 : 1.2; ctx.setLineDash(sel ? [] : [2, 3]); ctx.beginPath();
+        L_.forEach((x, k) => { const r = R.rs[x.ri]; k ? ctx.lineTo(X(r[1]), Y(r[2])) : ctx.moveTo(X(r[1]), Y(r[2])); }); ctx.stroke(); ctx.setLineDash([]);
+        if (sel) L_.forEach((x, k) => { const r = R.rs[x.ri], xx = X(r[1]), yy = Y(r[2]) - 12; ctx.globalAlpha = 1; ctx.fillStyle = x.better >= 0 ? '#b91c1c' : c.d; ctx.beginPath(); ctx.arc(xx, yy, 7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(k + 1), xx, yy + 3);
+          if (x.better >= 0) { const b = R.rs[x.better]; ctx.strokeStyle = '#16a34a'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; const pr = R.rs[L_[k - 1].ri]; ctx.beginPath(); ctx.moveTo(X(pr[1]), Y(pr[2])); ctx.lineTo(X(b[1]), Y(b[2])); ctx.stroke(); ctx.setLineDash([]); } });
+        ctx.restore(); }
+    }
     // ---- Statistik
     let statKey = '';
     function statsLive() { const k = S.tabStat + '|' + Math.floor(S.t / 20) + '|' + S.sort.join(','); if (k === statKey) return; statKey = k; stats(); }
     function stats() {
       const F = R.fin, el = $('[data-alv-stats]'), t = S.t;
-      const tabs = [['end', de ? '🏁 Endstand' : '🏁 Final'], ['pl', de ? '👥 Spieler live' : '👥 Players live'], ['src', de ? '📈 Punkte-Quellen' : '📈 Score sources'], ['cmd', de ? '⚔️ Kommandanten-Paare' : '⚔️ Commander pairs'], ['idle', de ? '💤 Untätige' : '💤 Idle']].concat(plan ? [['plan', de ? '🧭 Plan vs. Wirklichkeit' : '🧭 Plan vs reality']] : []);
+      const tabs = [['end', de ? '🏁 Endstand' : '🏁 Final'], ['pl', de ? '👥 Spieler live' : '👥 Players live'], ['trade', '⚖️ Trade'], ['best', de ? '🏅 Beste Märsche' : '🏅 Best marches'], ['aoe', '💥 AoE'], ['gat', de ? '🌾 Sammeln & Routen' : '🌾 Gathering & routes'], ['speed', de ? '🏃 Tempo' : '🏃 Speed'], ['bld', de ? '🏛 Gebäude-Zeiten' : '🏛 Building times'], ['src', de ? '📈 Punkte-Quellen' : '📈 Score sources'], ['hl', '⭐ Highlights'], ['cmd', de ? '⚔️ Kommandanten-Paare' : '⚔️ Commander pairs'], ['idle', de ? '💤 Untätige' : '💤 Idle']].concat(plan ? [['plan', de ? '🧭 Plan vs. Wirklichkeit' : '🧭 Plan vs reality']] : []);
       let body = '';
       if (S.tabStat === 'end') {
         if (F && F.al.length === 2) {
@@ -1032,6 +1166,44 @@
       } else if (S.tabStat === 'src') {
         const v = srcAt(t), names = ['Ark of Osiris', de ? 'Besetzung' : 'Occupation', de ? 'Proviant' : 'Provisions'];
         body = `<div class="grid md:grid-cols-[16rem_1fr] gap-3 items-center"><table class="text-sm"><tbody>${names.map((n, k) => `<tr class="border-t border-ink-800"><td class="py-1 pr-3 text-right tabular-nums" style="color:${COL[0].l}">${fmtN(v[0][k])}</td><td class="py-1 text-slate-400 text-center">${n}</td><td class="py-1 pl-3 tabular-nums" style="color:${COL[1].l}">${fmtN(v[1][k])}</td></tr>`).join('')}</tbody></table><canvas data-alv-src class="w-full h-32 rounded-lg border border-ink-800 bg-ink-950/50"></canvas></div><div class="text-[10px] text-slate-500 mt-1">${de ? 'Linien: durchgezogen = Besetzung, gestrichelt = Arche, gepunktet = Proviant.' : 'Lines: solid = occupation, dashed = Ark, dotted = provisions.'}</div>`;
+      } else if (S.tabStat === 'bld') {
+        body = `<canvas data-alv-gantt class="w-full cursor-pointer" style="height:${GORD.length * 14 + 8}px"></canvas><div class="text-[10px] text-slate-500 mt-1">${de ? 'Blau/Rot = wer das Gebäude hielt. Klick springt an die Stelle.' : 'Blue/red = who held the building. Click to jump.'}</div>`;
+      } else if (S.tabStat === 'hl') {
+        const row = (h, kind, i, ic) => `<tr class="border-t border-ink-800"><td class="py-1 px-1.5 tabular-nums"><button type="button" data-alv-hlj="${h.t}" class="hover:text-gold-300">${ic} ${mmss((clockEnd - h.t) / 10)}</button></td><td class="py-1 px-1.5">${esc(h.ti || h.tx || '')}</td><td class="py-1 px-1.5 text-right whitespace-nowrap">${kind ? `<button type="button" data-alv-hle="${kind}|${i}|e" class="px-1.5 rounded border border-ink-600 text-[10px]">✏️</button> <button type="button" data-alv-hle="${kind}|${i}|d" class="px-1.5 rounded border border-ink-600 text-[10px]">🗑</button>` : ''}</td></tr>`;
+        body = `<div class="grid md:grid-cols-3 gap-3 text-xs">
+          <div><div class="font-semibold text-gold-200 mb-1">⭐ ${de ? 'Highlights (für alle)' : 'Highlights (everyone)'}</div><table class="w-full"><tbody>${ownHL().map((h, i) => row(h, CTX.canMark ? 'all' : '', i, '⭐')).join('') || `<tr><td class="text-slate-500 py-1">${de ? 'Noch keine. Ark-Leader setzen sie mit „⭐ Highlight“.' : 'None yet.'}</td></tr>`}</tbody></table></div>
+          <div><div class="font-semibold text-pink-200 mb-1">★ ${de ? 'Meine Favoriten (nur ich)' : 'My favourites (only me)'}</div><table class="w-full"><tbody>${FAV.map((h, i) => row(h, 'fav', i, '★')).join('') || `<tr><td class="text-slate-500 py-1">${de ? 'Noch keine. Mit „★ Favorit“ setzen.' : 'None yet.'}</td></tr>`}</tbody></table></div>
+          <div><div class="font-semibold text-slate-200 mb-1">🤖 ${de ? 'Automatisch' : 'Automatic'}</div><table class="w-full"><tbody>${HL.map((h) => row(h, '', 0, h.ic)).join('')}</tbody></table></div></div>`;
+      } else if (S.tabStat === 'trade') {
+        const rows = R.pl.map((p, i) => { const d = dmgAt(i, t); return [i, p[2], d[0], d[1]]; }).filter((r) => r[2] || r[3]).sort((a, b) => (tradeR([b[2], b[3]]) || 0) - (tradeR([a[2], a[3]]) || 0));
+        const best = [0, 1].map((a) => rows.filter((r) => r[1] === a && r[2] > 2e5));
+        const pr = pairs.map((p) => { const ms = R.m.filter((m) => m.a === p.a && m.h[0] === p.h[0] && m.h[1] === p.h[1]); const dg = ms.reduce((s_, m) => [s_[0] + (m.dg ? m.dg[0] : 0), s_[1] + (m.dg ? m.dg[1] : 0)], [0, 0]); return Object.assign({ dg }, p); }).filter((p) => p.dg[0] + p.dg[1] > 3e5).sort((a, b) => (tradeR(b.dg) || 0) - (tradeR(a.dg) || 0));
+        body = `<div class="grid md:grid-cols-2 gap-3 text-xs"><div><div class="font-semibold mb-1">${de ? 'Spieler (live bis jetzt)' : 'Players (live)'}</div><table class="w-full"><thead><tr class="text-slate-400"><th class="text-left px-1">${de ? 'Spieler' : 'Player'}</th><th class="text-left px-1">${de ? 'Schaden raus' : 'Dealt'}</th><th class="text-left px-1">${de ? 'rein' : 'Taken'}</th><th class="text-left px-1">Trade</th></tr></thead><tbody>${rows.map((r) => `<tr class="border-t border-ink-800 cursor-pointer hover:bg-ink-900/60" data-alv-only="${r[0]}"><td class="px-1 py-0.5" style="color:${col(r[1]).l}">${esc(plName(r[0]))}</td><td class="px-1 tabular-nums">${fmtK(r[2])}</td><td class="px-1 tabular-nums">${fmtK(r[3])}</td><td class="px-1 tabular-nums font-semibold ${tradeCls([r[2], r[3]])}">${tradeTxt([r[2], r[3]])}</td></tr>`).join('')}</tbody></table></div>
+          <div><div class="font-semibold mb-1">${de ? 'Bester / schlechtester Trade je Team (ab 200k Schaden)' : 'Best / worst trade per team'}</div>${[0, 1].map((a) => { const L_ = best[a]; return L_.length ? `<div class="mb-1"><span style="color:${COL[a].l}">${esc((R.al[a] || {}).tag)}</span>: 🟢 ${esc(plName(L_[0][0]))} ${tradeTxt([L_[0][2], L_[0][3]])} · 🔴 ${esc(plName(L_[L_.length - 1][0]))} ${tradeTxt([L_[L_.length - 1][2], L_[L_.length - 1][3]])}</div>` : ''; }).join('')}
+          <div class="font-semibold mt-2 mb-1">${de ? 'Kommandanten-Paare (ganzes Match)' : 'Commander pairs (whole match)'}</div><table class="w-full"><tbody>${pr.slice(0, 14).map((p) => `<tr class="border-t border-ink-800"><td class="px-1 py-0.5" style="color:${COL[p.a].l}">${esc(heroName(p.h[0]))}${p.h[1] ? ' + ' + esc(heroName(p.h[1])) : ''}</td><td class="px-1 tabular-nums">${p.n}×</td><td class="px-1 tabular-nums font-semibold ${tradeCls(p.dg)}">${tradeTxt(p.dg)}</td></tr>`).join('')}</tbody></table></div></div>
+          <div class="text-[10px] text-slate-500 mt-1">${de ? 'Trade = Schaden ausgeteilt ÷ Schaden eingesteckt (aus den Kampf-Ticks). Über 1 = gut getradet.' : 'Trade = damage dealt ÷ damage taken. Above 1 = good trade.'}</div>`;
+      } else if (S.tabStat === 'best') {
+        const L_ = R.m.map((m, i) => [m, i]).filter(([m]) => m.dg && m.dg[0] > 0).sort((a, b) => b[0].dg[0] - a[0].dg[0]).slice(0, 25);
+        body = `<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-slate-400"><th class="text-left px-1">#</th><th class="text-left px-1">${de ? 'Spieler' : 'Player'}</th><th class="text-left px-1">${de ? 'Kommandanten' : 'Commanders'}</th><th class="text-left px-1">${de ? 'Truppen' : 'Troops'}</th><th class="text-left px-1">${de ? 'Schaden raus' : 'Dealt'}</th><th class="text-left px-1">${de ? 'rein' : 'Taken'}</th><th class="text-left px-1">Trade</th><th class="text-left px-1">${de ? 'Dauer' : 'Time'}</th><th class="text-left px-1">${de ? 'Ende' : 'End'}</th></tr></thead><tbody>
+          ${L_.map(([m, i], k) => `<tr class="border-t border-ink-800 hover:bg-ink-900/60 cursor-pointer" data-alv-mj="${i}"><td class="px-1 py-0.5 text-slate-500">${k + 1}</td><td class="px-1" style="color:${col(m.a).l}">${esc(plName(m.p))}</td><td class="px-1">${esc(heroName(m.h[0]))}${m.h[1] ? ' + ' + esc(heroName(m.h[1])) : ''}</td><td class="px-1">${TICON[troopCat(m.tt)] || ''} ${fmtK(m.mx)}</td><td class="px-1 tabular-nums">${fmtK(m.dg[0])}</td><td class="px-1 tabular-nums">${fmtK(m.dg[1])}</td><td class="px-1 tabular-nums font-semibold ${tradeCls(m.dg)}">${tradeTxt(m.dg)}</td><td class="px-1 tabular-nums">${mmss((m.e - m.s) / 10)}</td><td class="px-1">${m.d ? '☠' : '↩'}</td></tr>`).join('')}</tbody></table></div><div class="text-[10px] text-slate-500 mt-1">${de ? 'Die 25 Märsche mit dem meisten ausgeteilten Schaden. Klick = hinspringen und dem Marsch folgen.' : 'Top 25 marches by damage dealt. Click = jump and follow.'}</div>`;
+      } else if (S.tabStat === 'aoe') {
+        const H = new Map(), P_ = new Map();
+        for (const m of R.m) { if (!m.ae || !m.ae[0]) continue; for (const [M_, k] of [[H, m.h[0]], [P_, m.p]]) { const x = M_.get(k) || { n: 0, hits: 0, aoe: 0, sum: 0, max: 0, a: m.a }; x.n++; x.hits += m.ae[0]; x.aoe += m.ae[1]; x.sum += m.ae[2]; x.max = Math.max(x.max, m.ae[3]); M_.set(k, x); } }
+        const tb = (M_, nm, min) => [...M_.entries()].filter(([, x]) => x.hits >= min).sort((a, b) => b[1].sum / b[1].hits - a[1].sum / a[1].hits).slice(0, 15).map(([k, x]) => `<tr class="border-t border-ink-800"><td class="px-1 py-0.5" style="color:${col(x.a).l}">${esc(nm(k))}</td><td class="px-1 tabular-nums">${(x.sum / x.hits).toFixed(2)}</td><td class="px-1 tabular-nums">${Math.round((x.aoe / x.hits) * 100)} %</td><td class="px-1 tabular-nums">${x.max}</td><td class="px-1 tabular-nums text-slate-500">${x.hits}</td></tr>`).join('');
+        const th = `<thead><tr class="text-slate-400"><th class="text-left px-1"></th><th class="text-left px-1">${de ? 'Ø Ziele' : 'Ø targets'}</th><th class="text-left px-1">${de ? '3+ Ziele' : '3+ targets'}</th><th class="text-left px-1">Max</th><th class="text-left px-1">${de ? 'Treffer' : 'Hits'}</th></tr></thead>`;
+        body = `<div class="grid md:grid-cols-2 gap-3 text-xs"><div><div class="font-semibold mb-1">${de ? 'Je Haupt-Kommandant' : 'Per main commander'}</div><table class="w-full">${th}<tbody>${tb(H, heroName, 40)}</tbody></table></div><div><div class="font-semibold mb-1">${de ? 'Je Spieler' : 'Per player'}</div><table class="w-full">${th}<tbody>${tb(P_, plName, 40)}</tbody></table></div></div><div class="text-[10px] text-slate-500 mt-1">${de ? 'Gezählt werden Schadens-Ticks: Wie viele Gegner trifft ein Marsch gleichzeitig? „3+ Ziele“ = Anteil der Treffer mit mindestens 3 Zielen (gute AoE-Nutzung).' : 'Damage ticks: how many enemies a march hits at once.'}</div>`;
+      } else if (S.tabStat === 'gat') {
+        const G = gatherSessions();
+        const rows = G.map((L_, pi) => { if (!L_.length) return null; const amt = L_.reduce((s_, x) => s_ + x.amt, 0), act = L_.reduce((s_, x) => s_ + (x.t1 - x.t0), 0), tr = L_.slice(1), gap = tr.length ? tr.reduce((s_, x) => s_ + x.gap, 0) / tr.length : 0, det = tr.reduce((s_, x) => s_ + x.det, 0), opt = tr.length ? tr.filter((x) => x.better < 0).length / tr.length : 1; return [pi, L_.length, amt, act ? amt / (act / 600) : 0, gap, det, opt]; }).filter(Boolean).sort((a, b) => b[2] - a[2]);
+        body = rows.length ? `<table class="w-full text-xs"><thead><tr class="text-slate-400"><th class="text-left px-1">${de ? 'Sammler' : 'Gatherer'}</th><th class="text-left px-1">${de ? 'Punkte' : 'Spots'}</th><th class="text-left px-1">${de ? 'Gesammelt' : 'Gathered'}</th><th class="text-left px-1">${de ? 'pro Min. sammeln' : 'per gather min'}</th><th class="text-left px-1">${de ? 'Ø Laufzeit dazwischen' : 'Ø travel between'}</th><th class="text-left px-1">${de ? 'Umweg gesamt' : 'Total detour'}</th><th class="text-left px-1">${de ? 'beste Wahl' : 'best choice'}</th></tr></thead><tbody>
+          ${rows.map((r) => `<tr class="border-t border-ink-800 hover:bg-ink-900/60 cursor-pointer" data-alv-groute="${r[0]}"><td class="px-1 py-0.5" style="color:${col(plTeam(r[0])).l}">${esc(plName(r[0]))}</td><td class="px-1 tabular-nums">${r[1]}</td><td class="px-1 tabular-nums">${fmtN(r[2])}</td><td class="px-1 tabular-nums">${r[3].toFixed(1)}</td><td class="px-1 tabular-nums">${mmss(r[4] / 10)}</td><td class="px-1 tabular-nums ${r[5] > 300 ? 'text-red-300' : ''}">${mmss(r[5] / 10)}</td><td class="px-1 tabular-nums ${r[6] >= 0.8 ? 'text-emerald-300' : r[6] >= 0.5 ? 'text-amber-300' : 'text-red-300'}">${Math.round(r[6] * 100)} %</td></tr>`).join('')}</tbody></table>
+          <div class="text-[10px] text-slate-500 mt-1">${de ? 'Klick auf einen Sammler = seine Route auf der Karte (nummeriert). Rote Nummer = es gab einen näheren freien Punkt (grün gestrichelt). Umweg = zusätzliche Laufzeit gegenüber dem nächsten freien Punkt (mit seinem Marsch-Tempo).' : 'Click a gatherer = route on the map. Red number = a closer free spot existed (green dashed).'}</div>` : `<div class="text-xs text-slate-400">${de ? 'Keine Sammel-Daten (Replay neu hochladen).' : 'No gathering data.'}</div>`;
+      } else if (S.tabStat === 'speed') {
+        const rows = R.pl.map((p, i) => { const ms = R.m.filter((m) => m.p === i && !m.rb && m.v); if (!ms.length) return null; const pv = ms.map((m) => m.v).sort((a, b) => a - b), med = pv[Math.floor(pv.length / 2)]; const meas = ms.map(mSpeed).filter((v) => v > 0).sort((a, b) => a - b); return [i, p[2], ms.length, med, meas.length ? meas[Math.floor(meas.length / 2)] : 0, pv[0], pv[pv.length - 1]]; }).filter(Boolean).sort((a, b) => a[3] - b[3]);
+        const all_ = rows.map((r) => r[3]).sort((a, b) => a - b), mid = all_.length ? all_[Math.floor(all_.length / 2)] : 0;
+        body = `<table class="w-full text-xs"><thead><tr class="text-slate-400"><th class="text-left px-1">${de ? 'Spieler' : 'Player'}</th><th class="text-left px-1">${de ? 'Märsche' : 'Marches'}</th><th class="text-left px-1">${de ? 'Tempo (Median)' : 'Speed (median)'}</th><th class="text-left px-1">${de ? 'gemessen' : 'measured'}</th><th class="text-left px-1">${de ? 'langsamster / schnellster' : 'slowest / fastest'}</th></tr></thead><tbody>
+          ${rows.map((r) => `<tr class="border-t border-ink-800 hover:bg-ink-900/60 cursor-pointer" data-alv-only="${r[0]}"><td class="px-1 py-0.5" style="color:${col(r[1]).l}">${esc(plName(r[0]))}</td><td class="px-1 tabular-nums">${r[2]}</td><td class="px-1 tabular-nums ${r[3] < mid * 0.92 ? 'text-red-300' : ''}">${r[3].toFixed(2)}</td><td class="px-1 tabular-nums">${r[4] ? r[4].toFixed(2) : '–'}</td><td class="px-1 tabular-nums text-slate-400">${r[5].toFixed(2)} / ${r[6].toFixed(2)}</td></tr>`).join('')}</tbody></table>
+          <div class="text-[10px] text-slate-500 mt-1">${de ? `Felder pro Sekunde (Rückmärsche nach Niederlage nicht gezählt). Rot = über 8 % langsamer als der Durchschnitt (${mid.toFixed(2)}). „gemessen“ = wirklich gelaufenes Tempo inkl. Stehen im Weg. Die Zahl im Spiel kann ich umrechnen, sobald ich eine Tempo-Anzeige aus dem Spiel habe.` : 'Tiles per second (returns after defeat excluded). Red = over 8 % slower than average.'}</div>`;
       } else if (S.tabStat === 'cmd') {
         const top = (a) => pairs.filter((p) => p.a === a).slice(0, 10);
         body = `<div class="grid md:grid-cols-2 gap-3">${[0, 1].map((a) => `<div><div class="font-semibold mb-1" style="color:${COL[a].l}">${esc(R.al[a] ? R.al[a].tag : '')}</div><table class="w-full text-xs"><tbody>${top(a).map((p) => `<tr class="border-t border-ink-800"><td class="py-1 pr-2">${esc(heroName(p.h[0]))}${p.h[1] ? ' + ' + esc(heroName(p.h[1])) : ''}</td><td class="py-1 tabular-nums text-right whitespace-nowrap">${p.n}× <span class="text-slate-500">· ${de ? 'besiegt' : 'defeated'} ${p.d}</span></td></tr>`).join('')}</tbody></table></div>`).join('')}</div>`;
@@ -1052,6 +1224,7 @@
       }
       el.innerHTML = `<div class="rounded-xl border border-ink-700 bg-ink-900/40 p-2 sm:p-3"><div class="flex flex-wrap gap-1 mb-2">${tabs.map(([k, l]) => `<button type="button" data-alv-st="${k}" aria-pressed="${S.tabStat === k}" class="alv-chip px-2.5 py-1 rounded-md border border-ink-600 text-xs">${l}</button>`).join('')}</div>${body}</div>`;
       if (S.tabStat === 'src') drawSrc();
+      if (S.tabStat === 'bld') drawGantt();
     }
     function drawSrc() {
       const c = host.querySelector('[data-alv-src]'); if (!c || !R.scs.length) return; const r = c.getBoundingClientRect(); c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
@@ -1068,6 +1241,8 @@
       host.querySelectorAll('[data-alv-cat]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.alvCat === S.cat)));
       $('[data-alv-play]').textContent = S.play ? '⏸ Pause' : '▶ Play';
       $('[data-alv-team]').value = String(S.team); $('[data-alv-pl]').value = String(S.pl);
+      const uf = $('[data-alv-unfocus]'); uf.classList.toggle('hidden', S.pl < 0); if (S.pl >= 0) uf.textContent = '✕ ' + (de ? 'Fokus: ' : 'Focus: ') + plName(S.pl);
+      $('[data-alv-unfollow]').classList.toggle('hidden', !S.follow); $('[data-alv-follow-ark]').classList.toggle('hidden', !!S.follow || !ark.length);
     };
     const seek = (t) => { S.t = Math.max(0, Math.min(dur, t)); S.lastT = null; draw(0); };
     let raf = 0;
@@ -1080,9 +1255,24 @@
     }
     const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
     const flashAt = (x, y) => { S.flash = [x, y, nowMs() + 5000]; kick(); };
-    const jumpHL = (dir) => { const cur = S.t + 31 * dir; const h = dir > 0 ? HL.find((x) => x.t - 30 > S.t + 1) : [...HL].reverse().find((x) => x.t - 30 < S.t - 1); if (!h) return; seek(Math.max(0, h.t - 30)); if (h.x != null) flashAt(h.x, h.y); void cur; };
+    const jumpHL = (dir) => { const L_ = allHL(); const h = dir > 0 ? L_.find((x) => x.t - 30 > S.t + 1) : [...L_].reverse().find((x) => x.t - 30 < S.t - 1); if (!h) return; seek(Math.max(0, h.t - 30)); if (h.x != null) flashAt(h.x, h.y); };
+    async function addHL(kind) {
+      const ti = prompt(kind === 'all' ? (de ? 'Titel für das Highlight (für alle sichtbar):' : 'Highlight title (visible to everyone):') : (de ? 'Titel für deinen Favoriten:' : 'Title for your favourite:'), mmss((clockEnd - S.t) / 10));
+      if (ti == null) return; const h = { t: Math.round(S.t), ti: String(ti).slice(0, 80) };
+      if (kind === 'all') { S.marks.hl = ownHL().concat([h]).sort((a, b) => a.t - b.t); buildMarks(); statKey = ''; if (CTX.saveMarks) { const err = await CTX.saveMarks(S.marks); if (err) alert(err); } }
+      else { FAV = FAV.concat([h]).sort((a, b) => a.t - b.t); try { localStorage.setItem(favKey, JSON.stringify(FAV)); } catch (e) { /* egal */ } buildMarks(); statKey = ''; }
+      draw(0); if (S.tabStat === 'hl') stats();
+    }
+    async function editHL(kind, i, del) {
+      const L_ = kind === 'all' ? ownHL().slice() : FAV.slice(); if (!L_[i]) return;
+      if (del) { if (!confirm(de ? 'Löschen?' : 'Delete?')) return; L_.splice(i, 1); } else { const ti = prompt(de ? 'Neuer Titel:' : 'New title:', L_[i].ti || ''); if (ti == null) return; L_[i] = Object.assign({}, L_[i], { ti: String(ti).slice(0, 80) }); }
+      if (kind === 'all') { S.marks.hl = L_; buildMarks(); if (CTX.saveMarks) { const err = await CTX.saveMarks(S.marks); if (err) alert(err); } }
+      else { FAV = L_; try { localStorage.setItem(favKey, JSON.stringify(FAV)); } catch (e) { /* egal */ } buildMarks(); }
+      statKey = ''; stats(); draw(0);
+    }
     async function saveMark(key, v) {
       if (v === 'x') delete S.marks.tp[key]; else S.marks.tp[key] = +v;
+      { const pop = $('[data-alv-pop]'); if (!pop.classList.contains('hidden')) { const [pp, tt] = key.split('_').map(Number); pop.innerHTML = popHtml(pp, tps.find((x) => x[2] === pp && x[0] === tt)); } }
       S.lastSel = '#'; ticker(true); draw(0);
       if (CTX.saveMarks) { const err = await CTX.saveMarks(S.marks); if (err) alert(err); }
     }
@@ -1104,7 +1294,17 @@
       if ((b = g('[data-alv-spd]'))) { S.spd = +b.dataset.alvSpd; press(); return; }
       if ((b = g('[data-alv-step]'))) { S.play = false; press(); seek(S.t + +b.dataset.alvStep); return; }
       if ((b = g('[data-alv-hl]'))) { jumpHL(+b.dataset.alvHl); return; }
-      if ((b = g('[data-alv-o]'))) { const k = b.dataset.alvO; O[k] = !O[k]; if (k === 'focus' && O.focus && S.pl < 0 && S.sel && S.sel.m) S.pl = S.sel.m.p; saveOpt(O); press(); if (k === 'idle' && O.idle) calcIdle(); statKey = ''; draw(0); return; }
+      if ((b = g('[data-alv-o]'))) { const k = b.dataset.alvO; O[k] = !O[k]; if (k === 'focus' && O.focus && S.pl < 0 && S.sel && S.sel.m) S.pl = S.sel.m.p; if (k === 'focus' && !O.focus) S.pl = -1; saveOpt(O); press(); if (k === 'idle' && O.idle) calcIdle(); statKey = ''; draw(0); return; }
+      if ((b = g('[data-alv-unfocus]'))) { S.pl = -1; O.focus = false; saveOpt(O); press(); statKey = ''; draw(0); return; }
+      if ((b = g('[data-alv-addhl]'))) { addHL(b.dataset.alvAddhl); return; }
+      if ((b = g('[data-alv-hle]'))) { const [k, i, x] = b.dataset.alvHle.split('|'); editHL(k, +i, x === 'd'); return; }
+      if ((b = g('[data-alv-hlj]'))) { seek(Math.max(0, +b.dataset.alvHlj - 30)); return; }
+      if ((b = g('[data-alv-follow]'))) { const m = S.sel && S.sel.m; if (m) { S.follow = { m }; press(); kick(); draw(0); } return; }
+      if ((b = g('[data-alv-follow-ark]'))) { S.follow = 'ark'; press(); kick(); draw(0); return; }
+      if ((b = g('[data-alv-unfollow]'))) { S.follow = null; press(); return; }
+      if ((b = g('[data-alv-groute]'))) { S.pl = +b.dataset.alvGroute; O.groute = true; O.rs = true; saveOpt(O); press(); draw(0); host.querySelector('[data-alv-map]').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if ((b = g('[data-alv-popx]'))) { $('[data-alv-pop]').classList.add('hidden'); return; }
+      if ((b = g('[data-alv-mj]'))) { const m = R.m[+b.dataset.alvMj]; if (m) { S.sel = { m }; S.lastSel = '#'; S.follow = { m }; press(); seek(Math.max(0, m.s - 20)); } return; }
       if ((b = g('[data-alv-ln]'))) { O.ln = b.dataset.alvLn; saveOpt(O); press(); draw(0); return; }
       if ((b = g('[data-alv-cat]'))) { S.cat = b.dataset.alvCat; press(); draw(0); return; }
       if ((b = g('[data-alv-st]'))) { S.tabStat = b.dataset.alvSt; statKey = ''; stats(); return; }
@@ -1118,13 +1318,15 @@
       if ((b = g('[data-alv-crec]'))) { if (S.rec) stopRec(); else startRec(); return; }
       if ((b = g('[data-alv-fs]'))) { if (document.fullscreenElement) document.exitFullscreen(); else if (host.requestFullscreen) host.requestFullscreen().catch(() => {}); return; }
     });
+    host.addEventListener('pointerdown', (e) => { const c = e.target.closest && e.target.closest('[data-alv-gantt]'); if (!c) return; const r = c.getBoundingClientRect(); const LW = 120; seek(Math.max(0, ((e.clientX - r.left - LW) / (r.width - LW - 6)) * dur)); stats(); });
     host.addEventListener('change', (e) => {
       if (e.target.matches('[data-alv-team]')) { S.team = +e.target.value; S.pl = -1; press(); draw(0); }
-      if (e.target.matches('[data-alv-pl]')) { S.pl = +e.target.value; press(); draw(0); }
+      if (e.target.matches('[data-alv-pl]')) { S.pl = +e.target.value; if (S.pl < 0) O.focus = false; saveOpt(O); press(); draw(0); }
     });
     host.addEventListener('input', (e) => { if (e.target.matches('[data-alv-rng]')) seek(+e.target.value); });
     host.addEventListener('keydown', (e) => {
       if (e.target.matches('input,select,textarea') && e.key !== ' ') return;
+      if (e.key === 'Escape') { S.pl = -1; S.sel = null; S.follow = null; O.focus = false; saveOpt(O); $('[data-alv-pop]').classList.add('hidden'); S.lastSel = '#'; press(); draw(0); return; }
       if (e.key === ' ') { e.preventDefault(); if (S.t >= dur) S.t = 0; S.play = !S.play; S.lastT = null; press(); kick(); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); seek(S.t + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 100 : 10)); }
       else if (e.key === '+' || e.key === '=') { const L_ = [0.5, 1, 2, 4, 8, 16]; S.spd = L_[Math.min(5, L_.indexOf(S.spd) + 1)]; press(); }
@@ -1134,8 +1336,10 @@
       else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else host.requestFullscreen && host.requestFullscreen().catch(() => {}); }
     });
     // Karte: Klick, Ziehen, Zoom, Infos beim Drüberfahren
+    const tpsBy = R.pl.map(() => []); for (const e of tps) if (tpsBy[e[2]]) tpsBy[e[2]].push(e);
     function hitAt(px, py) {
       const t = S.t; let best = null, bd = 12;
+      for (let pi = 0; pi < R.pl.length; pi++) { const c = cityAt(pi, t); if (!c) continue; const d = Math.hypot(X(c[0]) - px, Y(c[1]) - py); if (d < 9 && d < bd) { bd = d; best = { city: pi }; } }
       if (O.tp) for (const e of tps) { if (e[0] > t || e[0] < t - 100) continue; const d = Math.hypot(X(e[5]) - px, Y(e[6]) - py); if (d < bd) { bd = d; best = { tp: e }; } }
       if (O.mar) for (const m of S._alive || []) { if (!m._p || !isOn(m.a, m.p)) continue; const d = Math.hypot(X(m._p[0]) - px, Y(m._p[1]) - py); if (d < bd) { bd = d; best = { m }; } }
       if (!best) R.bd.forEach((b, i) => { const d = Math.hypot(X(b[1]) - px, Y(b[2]) - py); if (d < Math.max(bd, 16)) { bd = d; best = { b: i }; } });
@@ -1147,14 +1351,22 @@
       if (h.m) { const m = h.m; return `<b style="color:${col(m.a).l}">${esc(plName(m.p))}</b><br>${esc(heroName(m.h[0]))}${m.h[1] ? ' + ' + esc(heroName(m.h[1])) : ''}<br>${TICON[troopCat(m.tt)] || ''} ${fmtN(trAt(m.tr, t))} / ${fmtN(m.mx)}`; }
       if (h.b != null) { const b = R.bd[h.b], o = ownerAt(h.b, t); return `<b>${esc(bldName(b[0]))}</b>${BLD[b[0]] && BLD[b[0]][2] ? ' +' + BLD[b[0]][2] + '/m' : ''}<br>${o >= 0 ? esc(R.al[o].tag) : (de ? 'neutral' : 'neutral')} · ${de ? 'Garnison' : 'garrison'} ${garAt(h.b, t)}`; }
       if (h.tp) { const e = h.tp, mk = S.marks.tp[e[2] + '_' + e[0]]; return `🌀 <b>${esc(plName(e[2]))}</b> ${mmss((clockEnd - e[0]) / 10)}${mk === 1 ? ' ✅' : mk === 0 ? ' ❌' : ''}`; }
+      if (h.city != null) { const L_ = tpsBy[h.city].filter((e) => e[0] <= t), e = L_[L_.length - 1]; return `🏠 <b style="color:${col(plTeam(h.city)).l}">${esc(plName(h.city))}</b>${e ? `<br>🌀 ${de ? 'teleportiert' : 'teleported'} ${mmss((clockEnd - e[0]) / 10)} <span style="color:#94a3b8">(${de ? 'Spielzeit' : 'time'} ${mmss(e[0] / 10)})</span>` : `<br><span style="color:#94a3b8">${de ? 'noch nicht teleportiert' : 'not teleported yet'}</span>`}`; }
       if (h.r != null) { const r = R.rs[h.r], g = gathererAt(h.r, t); return `🌾 ${de ? 'Ressource Stufe' : 'Resource level'} ${r[0]} (${r[5] || '?'})${g >= 0 ? '<br>' + (de ? 'sammelt: ' : 'gathering: ') + esc(plName(g)) : ''}`; }
       return '';
+    }
+    function popHtml(pi, e) {
+      const key = e ? e[2] + '_' + e[0] : '', mk = e ? S.marks.tp[key] : undefined, pl = planOf.get(pi);
+      return `<div class="flex items-start justify-between gap-2"><b style="color:${col(plTeam(pi)).l}">🏠 ${esc(plName(pi))}</b><button type="button" data-alv-popx class="text-slate-400 hover:text-white px-1" aria-label="${de ? 'Schließen' : 'Close'}">✕</button></div>`
+        + (e ? `<div>🌀 ${de ? 'teleportiert um' : 'teleported at'} <b>${mmss((clockEnd - e[0]) / 10)}</b> <span class="text-slate-400">(${de ? 'Spielzeit' : 'time'} ${mmss(e[0] / 10)})</span></div><div class="text-slate-400 tabular-nums">${de ? 'von' : 'from'} ${Math.round(e[3])}|${Math.round(e[4])} → ${Math.round(e[5])}|${Math.round(e[6])}</div>` : `<div class="text-slate-400">${de ? 'Noch nicht teleportiert.' : 'Not teleported yet.'}</div>`)
+        + (pl && pl.slot ? `<div>${de ? 'Plan-Platz' : 'Plan slot'}: <b>${esc(pl.slot)}</b></div>` : '')
+        + (e ? `<div class="mt-1 flex items-center gap-1">${mk === 1 ? `<span class="text-emerald-300 font-semibold">✅ ${de ? 'richtig' : 'correct'}</span>` : mk === 0 ? `<span class="text-red-300 font-semibold">❌ ${de ? 'falsch' : 'wrong'}</span>` : `<span class="text-slate-500">${de ? 'nicht bewertet' : 'not rated'}</span>`}${CTX.canMark ? `<span class="ml-auto flex gap-1"><button type="button" data-alv-mk="1" data-alv-mkk="${key}" class="px-1.5 rounded border border-emerald-500/60">✅</button><button type="button" data-alv-mk="0" data-alv-mkk="${key}" class="px-1.5 rounded border border-red-500/60">❌</button><button type="button" data-alv-mk="x" data-alv-mkk="${key}" class="px-1.5 rounded border border-ink-600">↺</button></span>` : ''}</div>` : '');
     }
     let drag = null; const tip = $('[data-alv-tip]');
     cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } });
     cv.addEventListener('pointermove', (e) => {
       const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-      if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; if (drag.moved) { S.view.x = drag.vx + dx; S.view.y = drag.vy + dy; fit(); draw(0); tip.classList.add('hidden'); return; } }
+      if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; if (drag.moved) { if (S.follow) { S.follow = null; press(); } S.view.x = drag.vx + dx; S.view.y = drag.vy + dy; fit(); draw(0); tip.classList.add('hidden'); return; } }
       const h = hitAt(px, py), tx = h ? tipText(h) : ''; if (!tx) { tip.classList.add('hidden'); return; }
       tip.innerHTML = tx; tip.classList.remove('hidden'); tip.style.left = Math.min(r.width - 180, px + 14) + 'px'; tip.style.top = Math.max(4, py - 10) + 'px';
     });
@@ -1162,6 +1374,8 @@
     cv.addEventListener('pointerup', (e) => {
       const d = drag; drag = null; if (!d || d.moved) return;
       const r = cv.getBoundingClientRect(), h = hitAt(e.clientX - r.left, e.clientY - r.top);
+      const pop = $('[data-alv-pop]'); pop.classList.add('hidden');
+      if (h && h.city != null) { const L_ = tpsBy[h.city].filter((x) => x[0] <= S.t), ev = L_[L_.length - 1]; S.sel = ev ? { tp: ev } : null; pop.innerHTML = popHtml(h.city, ev); pop.classList.remove('hidden'); pop.style.left = Math.min(r.width - 250, e.clientX - r.left + 12) + 'px'; pop.style.top = Math.max(4, Math.min(r.height - 140, e.clientY - r.top - 20)) + 'px'; S.lastSel = '#'; if (ev) flashAt(ev[5], ev[6]); draw(0); return; }
       S.sel = h && !(h.r != null) ? h : null; S.lastSel = '#';
       if (h && h.tp) flashAt(h.tp[5], h.tp[6]);
       draw(0);
@@ -1171,18 +1385,15 @@
       const wx = WX_(px), wy = WY_(py), k = Math.max(1, Math.min(8, S.view.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
       S.view.k = k; fit(); S.view.x += px - X(wx); S.view.y += py - Y(wy); if (k === 1) { S.view.x = 0; S.view.y = 0; } fit(); draw(0);
     }, { passive: false });
-    cv.addEventListener('dblclick', () => { S.view = { k: 1, x: 0, y: 0 }; fit(); draw(0); });
+    cv.addEventListener('dblclick', () => { S.follow = null; press(); S.view = { k: 1, x: 0, y: 0 }; fit(); draw(0); });
     // Zeitleiste: Klick auf Marke springt dorthin, sonst an die Stelle; Info beim Drüberfahren
     const tip2 = $('[data-alv-tip2]');
     const markAt = (px, py) => { let best = null, bd = 9; for (const m of MARKS) { if (m._x == null) continue; const d = Math.hypot(m._x - px, m._y - py); if (d < bd) { bd = d; best = m; } } return best; };
     sp.addEventListener('pointerdown', (e) => { const r = sp.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; const m = markAt(px, py); if (m) { seek(Math.max(0, m.t - 30)); if (m.x != null) flashAt(m.x, m.y); } else seek(((px - 6) / (r.width - 12)) * dur); });
     sp.addEventListener('pointermove', (e) => { const r = sp.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, m = markAt(px, py); if (!m) { tip2.classList.add('hidden'); return; } tip2.innerHTML = `${m.ic} <b>${mmss((clockEnd - m.t) / 10)}</b> · ${esc(m.tx)}`; tip2.classList.remove('hidden'); tip2.style.left = Math.min(r.width - 200, px + 10) + 'px'; tip2.style.top = '-6px'; });
     sp.addEventListener('pointerleave', () => tip2.classList.add('hidden'));
-    const tip3 = $('[data-alv-tip3]');
-    gc.addEventListener('pointerdown', (e) => { const r = gc.getBoundingClientRect(); seek(((e.clientX - r.left - 6) / (r.width - 12)) * dur); });
-    gc.addEventListener('pointermove', (e) => { const r = gc.getBoundingClientRect(), row = Math.floor((e.clientY - r.top - 3) / 6), bi = GORD[row]; if (bi == null) { tip3.classList.add('hidden'); return; } tip3.textContent = bldName(R.bd[bi][0]); tip3.classList.remove('hidden'); tip3.style.left = Math.min(r.width - 140, e.clientX - r.left + 10) + 'px'; tip3.style.top = (e.clientY - r.top - 24) + 'px'; });
-    gc.addEventListener('pointerleave', () => tip3.classList.add('hidden'));
-    const ro = new ResizeObserver(() => { fit(); draw(0); }); ro.observe(cv); ro.observe(sp); ro.observe(gc);
+
+    const ro = new ResizeObserver(() => { fit(); draw(0); }); ro.observe(cv); ro.observe(sp);
     document.addEventListener('fullscreenchange', () => setTimeout(() => { fit(); draw(0); }, 60));
     // Start
     S.t = Math.max(0, Math.min(dur, (R.m.length ? R.m[0].s : 0) - 50));

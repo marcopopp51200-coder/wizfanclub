@@ -23,6 +23,7 @@
   const gearSlug = (n) => { const en = (EQN && EQN[n]) || n; return String(en || '').toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
   const gearDia = (n) => `<div class="aoo-dia" title="${esc(n)}"><img src="/icons/gear/${esc(gearSlug(n))}.webp" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','_purple.webp')}else{this.replaceWith(document.createTextNode('•'))}"></div>`;
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
+  const LIVE_JS = '/aoo/aoo-live.js?v=3';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -74,7 +75,7 @@
           if (M.x) (M.cmd || []).forEach((c) => { const pi = M.x.pl.findIndex((p) => p[0] === c[0]); c[5] = []; c[7] = (c[7] || []).filter((pq) => { const rr = M.x.roles[pi + '|' + String(pq[0]).split(' + ')[0]]; return rr === 'r' || rr === 'g'; }); }); } } catch (e) { console.warn('AoO-Analyse', e); }
         mPend.push({ M, id });
         // 🎬 Replay (Karte/Märsche/Ticker) mitspeichern – nur Admin / Ark-Leader; Fehler bremsen den Import nicht
-        if (isLead) { try { await loadScript('/aoo/aoo-live.js'); if (window.AooLive) await window.AooLive.importFiles(G[id], { db: sb, kd: KD, say: (t) => { mUp = { st: pre + t }; render(); } }); } catch (e) { bad.push('🎬 Replay: ' + ((e && e.message) || e)); } }
+        if (isLead) { try { await loadScript(LIVE_JS); if (window.AooLive) await window.AooLive.importFiles(G[id], { db: sb, kd: KD, say: (t) => { mUp = { st: pre + t }; render(); } }); } catch (e) { bad.push('🎬 Replay: ' + ((e && e.message) || e)); } }
         ok.push(M.al.map((a) => a.tag).join(' vs ') + (M.miss && M.miss.length ? ` ⚠️ ${WX4().miss}: ${M.miss.map((r) => `${r[2]}–${r[3]}`).join(', ')}` : '')); lastId = KD + '_' + M.id; have.add(id);
       } catch (e) { bad.push(`${id}: ${(e && e.message) || e}`); }
     }

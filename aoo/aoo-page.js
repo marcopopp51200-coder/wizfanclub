@@ -59,7 +59,7 @@
     const go = () => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2 && window.AooLive) { window.AooLive.panel(p2, { db: db(), kd: KD, lead: isLead, plan, box: st && st.box, open: rpOpen }); rpOpen = null; } };
     if (window.AooLive) { go(); return; }
     ph.innerHTML = `<div class="text-sm text-slate-500 text-center py-6">⏳ ${lang() === 'de' ? 'Replay wird geladen …' : 'Loading replay …'}</div>`;
-    loadScript('/aoo/aoo-live.js').then(go).catch(() => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2) p2.innerHTML = '<div class="text-sm text-red-300">⚠️ aoo/aoo-live.js fehlt.</div>'; });
+    loadScript(LIVE_JS).then(go).catch(() => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2) p2.innerHTML = '<div class="text-sm text-red-300">⚠️ aoo/aoo-live.js fehlt.</div>'; });
   }
 
   const fv = (f, n) => { const x = f.querySelector(`[name="${n}"]`); return x ? x.value : ''; };
