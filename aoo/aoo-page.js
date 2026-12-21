@@ -50,10 +50,13 @@
     if (sub === 'replay' && rpOk) liveMount();
   }
   // 🎬 Replay: Teil aoo/aoo-live.js wird erst hier geladen; sein Bereich bleibt beim Neuzeichnen erhalten
+  // Link „?aoo_rp=<id>&t=<Sek.>“ oder Sprung aus der Match-Ansicht → Replay direkt öffnen
+  var rpOpen = (() => { try { const q = new URLSearchParams(location.search); const id = q.get('aoo_rp'); if (!id) return null; const t = q.get('t'); return { id, t: t != null ? +t : null }; } catch (e) { return null; } })();
   function canReplay() { const a = accInfo(); return !!(a.admin || (window.RokAccess && window.RokAccess.arkRp && window.RokAccess.arkRp())); }
   function liveMount() {
     const ph = rootEl && rootEl.querySelector('[data-aoo-live]'); if (!ph) return;
-    const go = () => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2 && window.AooLive) window.AooLive.panel(p2, { db: db(), kd: KD, lead: isLead }); };
+    const plan = st ? { players: (st.players || []).map((p) => ({ name: p.name, team: p.team, mid: !!p.mid })), lanes: st.lanes || {}, mid: st.mid || [], etp: st.etp || null } : null;
+    const go = () => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2 && window.AooLive) { window.AooLive.panel(p2, { db: db(), kd: KD, lead: isLead, plan, box: st && st.box, open: rpOpen }); rpOpen = null; } };
     if (window.AooLive) { go(); return; }
     ph.innerHTML = `<div class="text-sm text-slate-500 text-center py-6">⏳ ${lang() === 'de' ? 'Replay wird geladen …' : 'Loading replay …'}</div>`;
     loadScript('/aoo/aoo-live.js').then(go).catch(() => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2) p2.innerHTML = '<div class="text-sm text-red-300">⚠️ aoo/aoo-live.js fehlt.</div>'; });
@@ -135,7 +138,8 @@
       if (e.target.closest('[data-aoo-rpdir]')) { pickDir(); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
-      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else if (k === 'replay') sub = 'replay'; else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
+      const tr_ = e.target.closest('[data-aoo-toreplay]'); if (tr_) { rpOpen = { mid: tr_.dataset.aooToreplay, t: null }; selM = ''; sub = 'replay'; LS.set('aoo_sub', sub); loadState(false); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else if (k === 'replay') { sub = 'replay'; loadState(false); } else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
         LS.set('aoo_sub', sub); render(); return; }
       const pd = e.target.closest('[data-aoo-pend]'); if (pd) { const [i, c] = pd.dataset.aooPend.split('|'); const P = mPend[+i]; if (!P) return; if (c === 'x') { mPend.splice(+i, 1); render(); return; }
         (async () => { const id = await saveMatch(P.M, c); if (id) { mPend = mPend.filter((q) => q !== P); mUp = { ok: P.M.al.map((a) => a.tag).join(' vs ') + ' ' + WX5().saved + ' · ' + (c === 'kark' ? WX5().inK : WX5().inO) }; wCat = c; LS.set('aoo_cat', c); if (!mPend.length) { sub = 'matches'; selM = id; LS.set('aoo_sub', sub); } mList = null; loadMatches(); } else render(); })(); return; }
@@ -397,6 +401,11 @@
       if (kTab && kTab.parentNode === slot) slot.insertBefore(tab, kTab.nextSibling); else slot.appendChild(tab);
     }
     if (tab) tab.onclick = () => { R.view = 'aoo'; R.applyView && R.applyView(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    if (rpOpen) {   // geteilter Replay-Link: Kingdom aus der ID, Replay-Bereich öffnen
+      const kd = String(rpOpen.id).split('_')[0]; if (/^\d+$/.test(kd)) LS.set('aoo_kd', kd);
+      sub = 'replay'; LS.set('aoo_sub', 'replay');
+      setTimeout(() => { R.view = 'aoo'; R.applyView && R.applyView(); try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* egal */ } }, 600);
+    }
 
     R.VIEW_EL.aoo = 'aooView';
     if (!R.MAIN_VIEWS.includes('aoo')) R.MAIN_VIEWS.push('aoo');
