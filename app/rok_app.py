@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.8.9"
+APP_VERSION = "1.9.0"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -3390,6 +3390,8 @@ TXT["de"].update({"sc_k_vipitems": "VIP-Punkte in Items", "sc_k_gemitems": "Edel
 TXT["en"].update({"sc_k_vipitems": "VIP points in items", "sc_k_gemitems": "Gems in items"})
 TXT["de"].update({"sc_k_gemshand": "Edelsteine (auf der Hand)", "sc_k_gemstot": "Edelsteine gesamt", "sc_k_ap50": "AP 50 (Anzahl)", "sc_k_ap100": "AP 100 (Anzahl)", "sc_k_ap500": "AP 500 (Anzahl)", "sc_k_ap1000": "AP 1.000 (Anzahl)", "sc_min_hint": "in Minuten (Klick zum Ändern)", "sc_k_vipcur": "Aktuelle VIP-Punkte", "sc_k_vipafter": "Nach dem Einlösen", "sc_res_city": "Stadt", "sc_res_bag": "Rucksack", "sc_res_tot": "Gesamt", "sc_r_food": "Nahrung", "sc_r_wood": "Holz", "sc_r_stone": "Stein", "sc_r_gold": "Gold", "sc_edit_info": "So rechnet auch die Website. Stimmt eine Zahl nicht: draufklicken, korrigieren, Enter.", "sc_send_info": "Landet auf der Website im Scanner (Verlauf, Dashboards, Rangliste) – wie ein Bild-Upload.", "sc_empty": "Noch nichts gescannt. Ansicht im Spiel öffnen und oben den passenden Knopf drücken. Mehrere Seiten gehen: runterscrollen und nochmal – die App fügt alles zusammen."})
 TXT["en"].update({"sc_k_gemshand": "Gems (on hand)", "sc_k_gemstot": "Gems total", "sc_k_ap50": "AP 50 (count)", "sc_k_ap100": "AP 100 (count)", "sc_k_ap500": "AP 500 (count)", "sc_k_ap1000": "AP 1,000 (count)", "sc_min_hint": "in minutes (click to change)", "sc_k_vipcur": "Current VIP points", "sc_k_vipafter": "After using items", "sc_res_city": "City", "sc_res_bag": "Backpack", "sc_res_tot": "Total", "sc_r_food": "Food", "sc_r_wood": "Wood", "sc_r_stone": "Stone", "sc_r_gold": "Gold", "sc_edit_info": "The website calculates the same way. If a number is wrong: click it, fix it, Enter.", "sc_send_info": "Goes into the website scanner (history, dashboards, ranking) – like an image upload.", "sc_empty": "Nothing scanned yet. Open the view in game and press the matching button above. Several pages work: scroll down and scan again – the app merges everything."})
+TXT["de"].update({"al_title": "Match-Overlay (Replay)", "al_info": "Ein Match mit 📺 wählen (oder einfach im Spiel anschauen – die App erkennt es). Dann zeigt ein eigenes Overlay Punkte, +Punkte/Min, Gebäude, Märsche, verlorene Märsche, Kills, Teleports, Hochrechnung und die letzten Ereignisse.", "al_loading": "Replay wird gelesen …", "al_fail": "Replay konnte nicht gelesen werden", "al_ph0": "Vorbereitung", "al_ph1": "Phase 1", "al_ph2": "Phase 2", "al_bld": "Gebäude", "al_march": "Märsche auf dem Feld", "al_lost": "Märsche verloren", "al_kills": "Kills (live)", "al_tp": "Teleports", "al_proj": "Hochrechnung", "al_m_end": "Endstand – Uhr in der App eingeben", "al_m_sync": "läuft mit", "al_m_ocr": "Uhr wird gelesen", "al_m_pause": "Pause", "al_pause": "Pause / weiter", "al_end": "Endstand", "al_close": "Overlay schließen", "al_clock": "Replay-Uhr jetzt (oben im Spiel, z. B. 48:25):", "al_clock_bad": "Bitte als mm:ss eingeben, z. B. 48:25", "al_sync": "Ab hier mitlaufen", "al_fin": "Endstand {a} · MVP {m}", "al_o_win": "Overlay anzeigen", "al_o_auto": "Angeschautes Match automatisch nehmen", "al_o_ocr": "Replay-Uhr automatisch lesen (Bildschirm)", "al_ocr_info": "Uhr lesen: Die App liest alle ~4 s die Uhr oben im Replay (oder unten „14:49 / 1:00:02“) und läuft damit genau mit – auch bei 2×/4× und Pause. Ohne: Uhrzeit einmal eintragen + Tempo wählen.", "al_e_fb": "{a} erobert zuerst {b}", "al_e_occ": "{a} besetzt {b}", "al_e_chg": "{a} übernimmt {b}", "al_e_ark1": "🏺 {n} {a} hat die Arche", "al_e_ark2": "🏺 {a} bringt die Arche ein", "al_e_boss": "Boss erscheint", "al_e_bossk": "{a} besiegt den Boss (Welle {w})", "al_e_tp": "teleportiert"})
+TXT["en"].update({"al_title": "Match overlay (replay)", "al_info": "Pick a match with 📺 (or just watch it in game – the app detects it). Its own overlay then shows points, +points/min, buildings, marches, lost marches, kills, teleports, projection and the latest events.", "al_loading": "Reading replay …", "al_fail": "Replay could not be read", "al_ph0": "Preparation", "al_ph1": "Phase 1", "al_ph2": "Phase 2", "al_bld": "Buildings", "al_march": "Marches on the field", "al_lost": "Marches lost", "al_kills": "Kills (live)", "al_tp": "Teleports", "al_proj": "Projection", "al_m_end": "Final – enter the clock in the app", "al_m_sync": "running", "al_m_ocr": "reading clock", "al_m_pause": "Paused", "al_pause": "Pause / resume", "al_end": "Final", "al_close": "Close overlay", "al_clock": "Replay clock now (top of the game, e.g. 48:25):", "al_clock_bad": "Please enter mm:ss, e.g. 48:25", "al_sync": "Run from here", "al_fin": "Final {a} · MVP {m}", "al_o_win": "Show overlay", "al_o_auto": "Take the watched match automatically", "al_o_ocr": "Read the replay clock automatically (screen)", "al_ocr_info": "Reading the clock: every ~4 s the app reads the clock at the top of the replay (or “14:49 / 1:00:02” at the bottom) and follows it exactly – also at 2×/4× and pause. Without: enter the time once + pick the speed.", "al_e_fb": "{a} first captures {b}", "al_e_occ": "{a} occupies {b}", "al_e_chg": "{a} takes over {b}", "al_e_ark1": "🏺 {n} {a} has the ark", "al_e_ark2": "🏺 {a} delivers the ark", "al_e_boss": "Boss appears", "al_e_bossk": "{a} defeats the boss (wave {w})", "al_e_tp": "teleports"})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -5381,6 +5383,85 @@ class NotesWin(Float):
         m.tk_popup(e.x_root, e.y_root)
 
 
+class AooLiveWin(Float):
+    """v1.9.0: Match-Overlay fuer ein AoO-Replay (Punkte, Gebaeude, Maersche, Kills, Teleports, Ticker)."""
+    COL = ("#60a5fa", "#f87171")
+
+    def draw(self, force=False):
+        if not self.win:
+            return
+        app = self.app
+        L = app.aool
+        if not L or not L.get("R"):
+            return
+        R, lang, T_ = L["R"], app.cfg["lang"], app.t
+        t = app.aool_t()
+        S = aoo_live_at(R, t)
+        key = (L["id"], t // 10, lang, app.aool_mode(), app.cfg["overlay"].get("aool_size", 10))
+        if key == self._drawn and not force:
+            return
+        self._drawn = key
+        fs = int(app.cfg["overlay"].get("aool_size", 10))
+        W, P, lh = px(16 * fs + 150), px(10), px(fs + 9)
+        al = R["al"]
+        evs = [e for e in S["ev"] if e[1] != "tp"][-5:]
+        H = P * 2 + px(fs + 10) + px(fs * 2 + 22) + px(8) + lh * 6 + px(6) + (lh * len(evs) + px(6) if evs else 0) + lh
+        self.frame(W, H, 14)
+        cv = self.cv
+        y = P
+        tag = lambda i: "[%s]" % (al[i]["tag"] if i < len(al) else "?")
+        cv.create_text(P, y, text="🏛 %s vs %s" % (tag(0), tag(1)), anchor="nw", fill=C["muted"], font=(FONT, fs - 1, "bold"))
+        rem = max(0, 3600 - (t - AOO_CLOCK_OFF) / 10.0)
+        clock = "%02d:%02d" % (int(rem) // 60, int(rem) % 60)
+        ph = {0: T_("al_ph0"), 1: T_("al_ph1"), 2: T_("al_ph2")}.get(S["phase"], "")
+        cv.create_text(W - P, y, text="%s  %s" % (ph, clock), anchor="ne", fill=C["gold"], font=(FONT, fs, "bold"))
+        y += px(fs + 10)
+        for i in (0, 1):
+            x, anc = (P, "nw") if i == 0 else (W - P, "ne")
+            cv.create_text(x, y, text=fmt_num_full(S["score"][i], lang), anchor=anc, fill=self.COL[i], font=(FONT, fs + 8, "bold"))
+            cv.create_text(x, y + px(fs + 19), text="+%d/min" % S["pm"][i], anchor=anc, fill=C["dim"], font=(FONT, fs - 2, "bold"))
+        tot = max(1, S["score"][0] + S["score"][1])
+        bx0, bx1, by = W * 0.36, W * 0.64, y + px(fs // 2 + 4)
+        rrect(cv, bx0, by, bx1, by + px(6), px(3), fill=self.COL[1], outline="")
+        rrect(cv, bx0, by, bx0 + (bx1 - bx0) * S["score"][0] / tot, by + px(6), px(3), fill=self.COL[0], outline="")
+        y += px(fs * 2 + 22) + px(8)
+        rem_min = max(0.0, rem / 60.0) if app.aool_mode() != "end" else 0
+        rows = [(T_("al_bld"), S["bld"][0], S["bld"][1], str), (T_("al_march"), S["alive"][0], S["alive"][1], str),
+                (T_("al_lost"), S["beaten"][0], S["beaten"][1], str), (T_("al_kills"), S["kills"][0], S["kills"][1], lambda v: fmt_num(v, lang)),
+                (T_("al_tp"), S["tp"][0], S["tp"][1], lambda v: "%d/21" % v),
+                (T_("al_proj"), S["score"][0] + S["pm"][0] * rem_min, S["score"][1] + S["pm"][1] * rem_min, lambda v: fmt_num(v, lang))]
+        for lab, a, b, f in rows:
+            cv.create_text(W / 2, y, text=lab, anchor="n", fill=C["muted"], font=(FONT, fs - 2))
+            cv.create_text(P, y, text=f(a), anchor="nw", fill=self.COL[0], font=(FONT, fs - 1, "bold"))
+            cv.create_text(W - P, y, text=f(b), anchor="ne", fill=self.COL[1], font=(FONT, fs - 1, "bold"))
+            y += lh
+        y += px(6)
+        if evs:
+            cv.create_line(P, y - px(3), W - P, y - px(3), fill="#2a2f3a")
+            ch = max(10, int((W - P * 2) / px(fs * 0.58)))
+            for e in reversed(evs):
+                r_ = max(0, 3600 - (e[0] - AOO_CLOCK_OFF) / 10.0)
+                txt, col = app.aool_evtext(e, R)
+                cv.create_text(P, y, text=("%02d:%02d " % (int(r_) // 60, int(r_) % 60) + txt)[:ch], anchor="nw", fill=col, font=(FONT, fs - 2))
+                y += lh
+            y += px(6)
+        md = app.aool_mode()
+        foot = {"end": "🏁 " + T_("al_m_end"), "sync": "⏱ %s× · %s" % (L.get("speed", 1), T_("al_m_sync")),
+                "ocr": "👁 %s× · %s" % (L.get("speed", 1), T_("al_m_ocr")), "pause": "⏸ " + T_("al_m_pause")}.get(md, "")
+        cv.create_text(W / 2, H - P, text=foot, anchor="s", fill=C["dim"], font=(FONT, fs - 3))
+
+    def menu(self, e):
+        T, app = self.app.t, self.app
+        m = tk.Menu(self.win, tearoff=0, bg=C["card"], fg=C["text"], activebackground=C["gold_dim"], activeforeground=C["gold"])
+        m.add_command(label="🏛 " + T("tab_aoo"), command=lambda: (app.show_main(), app.go("aoo")))
+        for sp in (1, 2, 4, 8):
+            m.add_command(label="⏩ %d×" % sp, command=lambda sp=sp: app.aool_speed(sp))
+        m.add_command(label="⏯ " + T("al_pause"), command=app.aool_toggle_pause)
+        m.add_command(label="🏁 " + T("al_end"), command=app.aool_end)
+        m.add_command(label="✕ " + T("al_close"), command=app.aool_close)
+        m.tk_popup(e.x_root, e.y_root)
+
+
 class TimerWin(Float):
     """Eigenes Timer-Overlay: laufende Timer als Zahl, Balken oder beides. Ziehen = verschieben, Rechtsklick = Timer starten/stoppen.
     only = None: alle Timer in einem Fenster · only = Timer-Nr.: nur dieser Timer (jeder Timer einzeln verschiebbar)."""
@@ -6141,6 +6222,406 @@ def aoo_read_part(path):
     return {"a": t0, "b": t1, "sc": sc}
 
 
+# ---------- v1.9.0: AoO-Match-Overlay – Replay entschluesseln (Python-Version von aoo/aoo-live.js build, nur was das Overlay braucht) ----------
+AOO_BLD = {26: ("Outpost of Iset", 30), 27: ("Outpost of Seth", 30), 28: ("Obelisk", 20), 109: ("Obelisk", 20),
+           22: ("Shrine of War", 80), 49: ("Shrine of War", 80), 23: ("Shrine of Life", 80), 50: ("Shrine of Life", 80),
+           24: ("Sky Altar", 150), 25: ("Desert Altar", 150), 48: ("Arche", 0), 128: ("Altar of Anubis", 0)}
+AOO_CLOCK_OFF = 15                                 # Zehntelsekunden: Spiel-Uhr zeigt ~1,5 s spaeter als der erste Zeitstempel
+AOO_SKILL = {86: ("Energisch", "Energetic"), 55: ("Staub aufwirbeln", "Raise Dust"), 49: ("Wüstensturm", "Desert Storm"),
+             109: ("Nomarch", "Nomarch"), 53: ("Verborgener Wachposten", "Hidden Sentry")}
+
+
+def _lv_pb(b):
+    """Protobuf ohne Schema -> [(feld, typ, wert)] oder None."""
+    out, i, n = [], 0, len(b)
+    try:
+        while i < n:
+            k = s = 0
+            while True:
+                c = b[i]; i += 1; k |= (c & 0x7F) << s; s += 7
+                if not c & 0x80:
+                    break
+            f, wt = k >> 3, k & 7
+            if f == 0:
+                return None
+            if wt == 0:
+                v = s = 0
+                while True:
+                    c = b[i]; i += 1; v |= (c & 0x7F) << s; s += 7
+                    if not c & 0x80:
+                        break
+                out.append((f, 0, v))
+            elif wt == 2:
+                l = s = 0
+                while True:
+                    c = b[i]; i += 1; l |= (c & 0x7F) << s; s += 7
+                    if not c & 0x80:
+                        break
+                if i + l > n:
+                    return None
+                out.append((f, 2, b[i:i + l])); i += l
+            elif wt == 5:
+                if i + 4 > n:
+                    return None
+                out.append((f, 5, struct.unpack("<f", b[i:i + 4])[0])); i += 4
+            elif wt == 1:
+                if i + 8 > n:
+                    return None
+                out.append((f, 1, struct.unpack("<d", b[i:i + 8])[0])); i += 8
+            else:
+                return None
+    except IndexError:
+        return None
+    return out
+
+
+def _lv_one(E, f):
+    if E:
+        for e in E:
+            if e[0] == f:
+                return e[2]
+    return None
+
+
+def _lv_all(E, f):
+    return [e[2] for e in E if e[0] == f] if E else []
+
+
+def _lv_sub(E, f):
+    v = _lv_one(E, f)
+    return _lv_pb(v) if isinstance(v, (bytes, bytearray)) else None
+
+
+def _lv_str(v):
+    return v.decode("utf-8", "replace") if isinstance(v, (bytes, bytearray)) else ("" if v is None else str(v))
+
+
+def _lv_xy(E):
+    x, y = _lv_one(E, 1), _lv_one(E, 2)
+    return (x, y) if isinstance(x, (int, float)) and isinstance(y, (int, float)) else None
+
+
+def _lv_frames(d):
+    i, n = 0, len(d)
+    while i + 10 <= n:
+        ln, h = (d[i] << 8) | d[i + 1], 2
+        if ln == 0xFFFF:
+            ln, h = struct.unpack(">I", d[i + 2:i + 6])[0], 6
+        end = i + h + ln
+        if end > n:
+            return
+        yield struct.unpack(">Q", d[i + h:i + h + 8])[0], d[i + h + 8:end]
+        i = end
+
+
+def aoo_live_build(paths):
+    """Replay eines Matches (alle *_d-Dateien) -> kompakte Daten fuers Match-Overlay. Zeiten in Zehntelsekunden ab Dateistart."""
+    def part(p):
+        m = re.search(r"_(\d+)_d$", os.path.basename(p))
+        return int(m.group(1)) if m else 9999
+    paths = sorted([p for p in paths if re.search(r"_\d+_d$", p)], key=part)
+    t0, tlast, mstart, mend = None, 0, 0, 0
+    AL, alorder, PL = {}, [], {}
+    M, B, bo, CT, tp = {}, {}, [], {}, []
+    SF, SC, sc, KL, kl, scs = {}, {}, [], {}, [], []
+    ev, fin = [], None
+
+    def ensure_al(aid, tag="", name="", kd=0):
+        if not aid:
+            return
+        a = AL.get(aid)
+        if a is None:
+            AL[aid] = a = {"id": aid, "tag": "", "name": "", "kd": 0}; alorder.append(aid)
+        if tag:
+            a["tag"] = tag
+        if name:
+            a["name"] = name
+        if kd:
+            a["kd"] = kd
+
+    def ensure_pl(pid, name="", al=0):
+        if not pid:
+            return
+        p = PL.setdefault(pid, {"name": "", "al": 0})
+        if name:
+            p["name"] = name
+        if al:
+            p["al"] = al
+
+    for p_ in paths:
+        try:
+            raw_f = open(p_, "rb").read()
+            d = zlib.decompress(raw_f) if raw_f[:1] == b"\x78" else raw_f
+        except Exception:
+            continue
+        for ts, body in _lv_frames(d):
+            if t0 is None:
+                t0 = ts
+            if ts > tlast:
+                tlast = ts
+            top = _lv_pb(body)
+            if not top:
+                continue
+            mid, raw = _lv_one(top, 1), _lv_one(top, 2)
+            if not isinstance(raw, (bytes, bytearray)):
+                continue
+            if mid not in (1023, 1022, 1026, 1024, 1036, 7013, 7014, 3115, 3134, 8016, 7022, 7533, 3119):
+                continue
+            E = _lv_pb(raw)
+            if not E:
+                continue
+            T = max(0, int(round((ts - t0) / 100.0)))
+            if mid == 1023:                                   # Marsch erscheint
+                for v in _lv_all(E, 1):
+                    e = _lv_pb(v); h = _lv_sub(e, 1)
+                    if not h:
+                        continue
+                    oid = _lv_one(h, 1)
+                    if not oid:
+                        continue
+                    m = M.setdefault(oid, {"pid": 0, "al": 0, "s": None, "e": None, "d": 0})
+                    al, pid = _lv_one(h, 6), _lv_one(e, 2)
+                    if al:
+                        m["al"] = al
+                    if pid:
+                        m["pid"] = pid; ensure_pl(pid, _lv_str(_lv_one(e, 3)), al)
+                    if m["s"] is None:
+                        m["s"] = T
+            elif mid == 1022:                                 # Marsch weg (8 = besiegt)
+                m = M.get(_lv_one(E, 1))
+                if m is not None:
+                    m["e"] = T; m["d"] = 1 if _lv_one(E, 8) else 0
+            elif mid == 1026:                                 # Gebaeude + Besitzer
+                for v in _lv_all(E, 1):
+                    e = _lv_pb(v); h = _lv_sub(e, 1)
+                    if not h:
+                        continue
+                    oid, p, own = _lv_one(h, 1), _lv_xy(_lv_sub(h, 3)), _lv_one(h, 6) or 0
+                    b = B.get(oid)
+                    if b is None:
+                        if not p:
+                            continue
+                        b = B[oid] = {"cfg": _lv_one(e, 2) or 0, "x": p[0], "y": p[1], "own": -2, "i": len(B)}
+                    if own != b["own"]:
+                        if own:
+                            ensure_al(own)
+                        b["own"] = own; bo.append((T, b["i"], own))
+            elif mid in (1024, 1036):                         # Staedte -> Teleports
+                for v in _lv_all(E, 1):
+                    e = _lv_pb(v); h = _lv_sub(e, 1)
+                    if not h or _lv_one(h, 2) != 3:
+                        continue
+                    pid, p = _lv_one(e, 2), _lv_xy(_lv_sub(h, 3))
+                    if not pid or not p:
+                        continue
+                    al = _lv_one(h, 6); ensure_pl(pid, _lv_str(_lv_one(e, 3)), al)
+                    if al:
+                        ensure_al(al)
+                    c = CT.get(pid)
+                    if c is None:
+                        CT[pid] = p
+                    elif math.hypot(c[0] - p[0], c[1] - p[1]) > 3:
+                        tp.append((T, pid)); ev.append((T, "tp", pid)); CT[pid] = p
+            elif mid == 7013:                                 # Spielerliste
+                for v in _lv_all(E, 1):
+                    e = _lv_pb(v)
+                    if e:
+                        al = _lv_one(e, 3); ensure_pl(_lv_one(e, 1), _lv_str(_lv_one(e, 2)), al)
+                        if al:
+                            ensure_al(al)
+            elif mid == 7014:                                 # Punkte (nur geaenderte Felder kommen)
+                al = _lv_one(E, 1)
+                if not al:
+                    continue
+                F = SF.setdefault(al, [0, 0, 0]); ch = False
+                for i_, f_ in enumerate((5, 6, 7)):
+                    v = _lv_one(E, f_)
+                    if isinstance(v, int) and v != F[i_]:
+                        F[i_] = v; ch = True
+                kv = _lv_one(E, 8)
+                if isinstance(kv, int) and KL.get(al) != kv:
+                    KL[al] = kv; kl.append((T, al, kv))
+                if ch:
+                    scs.append((T, al, F[0], F[1], F[2]))
+                    s_ = sum(F)
+                    if SC.get(al) != s_:
+                        SC[al] = s_; ensure_al(al); sc.append((T, al, s_))
+            elif mid in (3115, 3134):                         # Match-Info
+                if mstart:
+                    continue
+                x = _lv_sub(E, 2) or E
+                i5 = _lv_sub(x, 5) or _lv_sub(E, 5) or x
+                for a in _lv_all(i5, 1):
+                    q = _lv_pb(a) if isinstance(a, (bytes, bytearray)) else None
+                    if q and _lv_one(q, 2):
+                        ensure_al(_lv_one(q, 2), _lv_str(_lv_one(q, 3)), _lv_str(_lv_one(q, 4)), _lv_one(q, 7) or 0)
+                mstart = _lv_one(i5, 5) or 0; mend = _lv_one(i5, 6) or 0
+            elif mid == 8016:                                 # Spiel-Meldungen
+                key = _lv_str(_lv_one(E, 1)); par = [_lv_str(x) for x in _lv_all(E, 4)]
+                P = {par[i]: par[i + 1] for i in range(0, len(par) - 1, 2)}
+                try:
+                    al = int(P.get("as_id") or 0)
+                except ValueError:
+                    al = 0
+                mm = re.match(r"^stronghold\.(firstblood|occupy|changealliance)$", key)
+                if mm:
+                    try:
+                        x_, y_ = float(P.get("pos_x") or 0), float(P.get("pos_y") or 0)
+                    except ValueError:
+                        x_ = y_ = 0
+                    bi, bd = -1, 1e9
+                    for b in B.values():
+                        dd = math.hypot(b["x"] - x_, b["y"] - y_)
+                        if dd < bd:
+                            bd, bi = dd, b["i"]
+                    ev.append((T, {"firstblood": "fb", "occupy": "occ"}.get(mm.group(1), "chg"), al, bi))
+                elif key == "alliance_battle.pick_rune":
+                    ev.append((T, "ark1", al, P.get("player_name") or ""))
+                elif key == "alliance_battle.rune_complete_ok":
+                    ev.append((T, "ark2", al, P.get("player_name") or ""))
+                elif key == "asbattleboss.notify":
+                    ev.append((T, "boss", 0))
+                elif "battle1_start" in key:
+                    ev.append((T, "ph", 1))
+                elif "battle2_start" in key:
+                    ev.append((T, "ph", 2))
+            elif mid == 7022:                                 # Map-Skills + Boss besiegt
+                al, s2, s3 = _lv_one(E, 1), _lv_sub(E, 2), _lv_sub(E, 3)
+                if s2:
+                    ev.append((T, "sk", al, _lv_one(s2, 1) or 0, _lv_one(s2, 3) or 0))
+                if s3:
+                    ev.append((T, "bossk", al, _lv_one(s3, 2) or 0, _lv_one(s3, 5) or 0))
+            elif mid == 7533:                                 # Verborgener Wachposten
+                ev.append((T, "sk", _lv_one(E, 8) or 0, _lv_one(E, 1) or 0, _lv_one(E, 5) or 0))
+            elif mid == 3119:                                 # Endstand
+                fin = {"al": [], "pl": [], "mvp": 0}
+                for v in _lv_all(E, 2):
+                    q = _lv_pb(v)
+                    if not q:
+                        continue
+                    if _lv_one(q, 3):
+                        fin["mvp"] = _lv_one(q, 3)
+                    for av in _lv_all(q, 1) + _lv_all(q, 2):
+                        a = _lv_pb(av) if isinstance(av, (bytes, bytearray)) else None
+                        if not a:
+                            continue
+                        g = lambda f: _lv_one(a, f) or 0
+                        fin["al"].append({"id": g(1), "tp": g(3), "ark": g(5), "occ": g(6), "prov": g(7), "tot": g(9), "kills": g(11), "sev": g(12), "heal": g(13)})
+                        for pv in _lv_all(a, 8):
+                            p = _lv_pb(pv)
+                            if p:
+                                fin["pl"].append({"pid": _lv_one(p, 9) or 0, "al": g(1), "pts": _lv_one(p, 10) or 0, "kills": _lv_one(p, 11) or 0})
+    if t0 is None:
+        return None
+    al = [AL[i] for i in alorder if AL[i]["tag"]][:2]
+    ai = lambda aid: next((k for k, a in enumerate(al) if a["id"] == aid), -1)
+    pl = {pid: (p["name"] or str(pid), ai(p["al"])) for pid, p in PL.items() if 0 < pid < 10 ** 13 and ai(p["al"]) >= 0}
+    dur = max(0, int(round((tlast - t0) / 100.0)))
+    marches = []
+    for m in M.values():
+        if m["pid"] not in pl:
+            continue
+        a_ = ai(m["al"]) if ai(m["al"]) >= 0 else pl[m["pid"]][1]
+        marches.append((m["s"] or 0, dur if m["e"] is None else m["e"], m["d"], a_))
+    cur, sco = [0, 0], []
+    for t, aid, s_ in sc:
+        i = ai(aid)
+        if i >= 0:
+            cur[i] = s_; sco.append((t, cur[0], cur[1]))
+    ck, klo = [0, 0], []
+    for t, aid, v in kl:
+        i = ai(aid)
+        if i >= 0:
+            ck[i] = v; klo.append((t, ck[0], ck[1]))
+    bd = [(b["cfg"], b["x"], b["y"]) for b in sorted(B.values(), key=lambda b: b["i"])]
+    boo = [(t, i, ai(o) if o else -1) for t, i, o in bo]
+    tpo = [(t, pl[pid][1]) for t, pid in tp if pid in pl]
+    evo = []
+    for e in ev:
+        k = e[1]
+        if k == "tp":
+            if e[2] in pl:
+                evo.append((e[0], "tp", pl[e[2]][1], pl[e[2]][0]))
+        elif k in ("fb", "occ", "chg"):
+            evo.append((e[0], k, ai(e[2]), e[3]))
+        elif k in ("ark1", "ark2"):
+            evo.append((e[0], k, ai(e[2]), e[3]))
+        elif k == "sk":
+            evo.append((e[0], "sk", ai(e[2]), e[3], pl.get(e[4], ("", -1))[0]))
+        elif k == "bossk":
+            evo.append((e[0], "bossk", ai(e[2]), e[3], pl.get(e[4], ("", -1))[0]))
+        else:
+            evo.append(e)
+    evo.sort(key=lambda x: x[0])
+    if fin:
+        fin["al"] = [dict(a, i=ai(a["id"])) for a in fin["al"] if ai(a["id"]) >= 0]
+        fin["mvp_name"] = pl.get(fin.get("mvp"), ("", -1))[0]
+        fin["pl"] = [p for p in fin["pl"] if p["pid"] in pl]
+    scs_o = [(t, ai(aid), a, b, c) for t, aid, a, b, c in scs if ai(aid) >= 0]
+    return {"v": 1, "t0": t0, "start": mstart or t0, "end": mend or (t0 + 3600000), "dur": dur, "al": al,
+            "bd": bd, "bo": boo, "m": marches, "sc": sco, "scs": scs_o, "kl": klo, "tp": tpo, "ev": evo, "fin": fin, "np": len(pl)}
+
+
+def _lv_last(arr, t):
+    """Index des letzten Eintrags mit Zeit <= t (Liste nach Zeit sortiert)."""
+    lo, hi, r = 0, len(arr) - 1, -1
+    while lo <= hi:
+        md = (lo + hi) >> 1
+        if arr[md][0] <= t:
+            r, lo = md, md + 1
+        else:
+            hi = md - 1
+    return r
+
+
+def aoo_live_at(R, t):
+    """Stand des Matches zur Zeit t (Zehntelsekunden ab Dateistart)."""
+    out = {"t": t}
+    k = _lv_last(R["sc"], t)
+    out["score"] = list(R["sc"][k][1:]) if k >= 0 else [0, 0]
+    k = _lv_last(R["kl"], t)
+    out["kills"] = list(R["kl"][k][1:]) if k >= 0 else [0, 0]
+    own = {}
+    for tt, i, o in R["bo"]:
+        if tt > t:
+            break
+        own[i] = o
+    nb, pm = [0, 0], [0, 0]
+    for i, o in own.items():
+        if o in (0, 1):
+            cfg = R["bd"][i][0]
+            if cfg not in (48, 128):
+                nb[o] += 1
+            pm[o] += AOO_BLD.get(cfg, ("", 0))[1]
+    out["bld"], out["pm"] = nb, pm
+    alive, dead = [0, 0], [0, 0]
+    for s, e, d, a in R["m"]:
+        if a not in (0, 1) or s > t:
+            continue
+        if e > t:
+            alive[a] += 1
+        elif d:
+            dead[a] += 1
+    out["alive"], out["beaten"] = alive, dead            # beaten[a] = verlorene Maersche von Team a
+    tpn = [0, 0]
+    for tt, a in R["tp"]:
+        if tt > t:
+            break
+        if a in (0, 1):
+            tpn[a] += 1
+    out["tp"] = tpn
+    ph = 0
+    for e in R["ev"]:
+        if e[0] > t:
+            break
+        if e[1] == "ph":
+            ph = e[2]
+    out["phase"] = ph
+    k = _lv_last(R["ev"], t)
+    out["ev"] = [e for e in R["ev"][max(0, k - 30):k + 1] if e[1] not in ("ph",)][-5:] if k >= 0 else []
+    return out
+
+
 class AooRec:
     """Findet AoO-Replays in <Spiel>\\save\\abrecords, liest sie nebenbei und merkt sich das Ergebnis (aoo_cache.json)."""
 
@@ -6186,12 +6667,17 @@ class AooRec:
             except OSError:
                 continue
             for sd in subs:
-                parts = {}
+                parts, smt = {}, 0
                 try:
                     for f in os.scandir(sd.path):
                         m = AOO_FILE_RE.match(f.name)
                         if m and f.is_file():
                             parts[int(m.group(2))] = (f.path, f.stat())
+                        elif f.name.endswith("_s"):           # v1.9.0: Schnappschuesse schreibt das Spiel auch beim erneuten Anschauen
+                            try:
+                                smt = max(smt, f.stat().st_mtime)
+                            except OSError:
+                                pass
                 except OSError:
                     continue
                 if not parts:
@@ -6235,6 +6721,7 @@ class AooRec:
                 info["mins"] = len([n for n in have if n <= exp]) * AOO_PART_S / 60.0
                 info["done"] = not miss and 0 in parts
                 info["live"] = now - info["mt"] < 90
+                info["smt"] = max(smt, info["mt"]); info["watch"] = now - info["smt"] < 90
                 hist = self.__dict__.setdefault("_hist", {}).setdefault(sd.name, [])
                 np_ = len([n for n in have if n <= exp])
                 if not hist or hist[-1][1] != np_:
@@ -6945,6 +7432,9 @@ class App:
         self.gearicons = GearIcons(self)
         self.gearwin = GearWin(self, "gear")                 # v1.8.5: Gear-Overlay
         self.noteswin = NotesWin(self, "notesw")             # v1.8.5: Notizen-Fenster
+        self.aool = None                                     # v1.9.0: AoO-Match-Overlay
+        self.aoolwin = AooLiveWin(self, "aoolive")
+        threading.Thread(target=self.aool_ocr_loop, daemon=True).start()
         self.aoorec = AooRec(self)                           # v1.8.6: AoO-Replays (save\\abrecords)
         self.aoobridge = AooBridge(self)
         if self.cfg.get("aoo_on", True):                     # v1.8.9: Website kann Replays direkt holen („🖥 Aus der App holen“)
@@ -8530,7 +9020,7 @@ class App:
 
     def set_clickthrough(self, on):
         self.cfg["overlay"]["clickthrough"] = on; save_cfg(self.cfg)
-        for f in [self.overlay, self.feed, self.march, self.gearwin, self.noteswin] + self.tm_windows():
+        for f in [self.overlay, self.feed, self.march, self.gearwin, self.noteswin, self.aoolwin] + self.tm_windows():
             if f.win:
                 if f is self.overlay:
                     f._win_style()
@@ -12970,6 +13460,10 @@ class App:
 
     def aoo_ui_loop(self):
         self.root.after(1500, self.aoo_ui_loop)
+        try:
+            self.aool_auto()                                 # v1.9.0: angeschautes Match -> Match-Overlay
+        except Exception as ex:
+            log("aool_auto: %s" % ex)
         v = self.aoorec.ver
         if v != getattr(self, "_aoo_drawn", None):
             self._aoo_drawn = v
@@ -13001,6 +13495,240 @@ class App:
         if m.get("done"):
             return [(txt, "✅", C["good"])]
         return [(txt, "⚠ %d %s" % (len(m["miss"]), T("aoo_gaps")) if m["miss"] else T("aoo_loading"), "#fbbf24")]
+
+    # ---------- v1.9.0: AoO-Match-Overlay ----------
+    def aool_load(self, mid, quiet=False):
+        """Match entschluesseln (im Hintergrund) und im Match-Overlay zeigen."""
+        m = next((x for x in self.aoorec.matches if x["id"] == mid), None)
+        if not m:
+            return
+        if getattr(self, "_aool_busy", False):
+            return
+        self._aool_busy = True
+        if not quiet:
+            self.flash("🏛 " + self.t("al_loading"))
+
+        def work():
+            R = None
+            try:
+                ps = [os.path.join(m["dir"], f) for f in os.listdir(m["dir"])]
+                R = aoo_live_build(ps)
+            except Exception as ex:
+                log("aool build: %s" % ex)
+
+            def done():
+                self._aool_busy = False
+                if not R:
+                    self.flash("⚠ " + self.t("al_fail")); return
+                old = self.aool if self.aool and self.aool.get("id") == mid else None
+                self.aool = {"id": mid, "R": R, "mt": m.get("mt"), "speed": (old or {}).get("speed", 1),
+                             "sync": (old or {}).get("sync"), "paused": (old or {}).get("paused", False), "ocr": (old or {}).get("ocr")}
+                self.cfg["overlay"]["aool_last"] = mid; save_cfg(self.cfg)
+                self.aoolwin.show(self.ov_on() and self.cfg["overlay"].get("aool_win", True))
+                self.aoolwin.draw(True)
+                if self.page == "aoo":
+                    self._aoo_struct = None; self.render()
+            self.root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+
+    def aool_close(self):
+        self.aool = None
+        self.aoolwin.show(False)
+        if self.page == "aoo":
+            self._aoo_struct = None; self.render()
+
+    def aool_mode(self):
+        L = self.aool or {}
+        if not L.get("sync"):
+            return "end"
+        if L.get("paused"):
+            return "pause"
+        return "ocr" if L.get("ocr") and time.time() - L["ocr"] < 20 else "sync"
+
+    def aool_t(self):
+        """Aktuelle Replay-Zeit (Zehntelsekunden ab Dateistart)."""
+        L = self.aool
+        if not L or not L.get("R"):
+            return 0
+        dur = L["R"]["dur"]
+        s = L.get("sync")
+        if not s:
+            return dur
+        t = s[1] if L.get("paused") else s[1] + (time.time() - s[0]) * 10 * float(L.get("speed", 1))
+        return int(max(0, min(dur, t)))
+
+    def aool_sync(self, secs_left, src="hand"):
+        """Replay-Uhr im Spiel (zaehlt rueckwaerts, z. B. 48:25 = 2905 s) -> Overlay laeuft ab hier mit."""
+        L = self.aool
+        if not L:
+            return
+        t = int(round((3600 - secs_left) * 10)) + AOO_CLOCK_OFF
+        if src == "ocr":
+            prev = L.get("ocr_prev")
+            if prev and prev[1] == t and time.time() - prev[0] > 3:
+                L["paused"] = True                           # Uhr steht -> Pause im Spiel
+            elif prev and t > prev[1]:
+                L["paused"] = False
+                rate = (t - prev[1]) / 10.0 / max(0.5, time.time() - prev[0])
+                sp = min((1, 2, 4, 8), key=lambda x: abs(x - rate))
+                if abs(sp - rate) < max(0.35, sp * 0.3):
+                    L["speed"] = sp
+            L["ocr_prev"] = (time.time(), t); L["ocr"] = time.time()
+        else:
+            L["paused"] = False
+        L["sync"] = (time.time(), t)
+        self.aoolwin.draw(True)
+
+    def aool_speed(self, sp):
+        L = self.aool
+        if not L:
+            return
+        if L.get("sync"):
+            L["sync"] = (time.time(), self.aool_t())
+        L["speed"] = sp
+        self.aoolwin.draw(True)
+        if self.page == "aoo":
+            self._aoo_struct = None; self.render()
+
+    def aool_toggle_pause(self):
+        L = self.aool
+        if not L:
+            return
+        if not L.get("sync"):
+            L["sync"] = (time.time(), 0)
+        L["sync"] = (time.time(), self.aool_t())
+        L["paused"] = not L.get("paused")
+        self.aoolwin.draw(True)
+        if self.page == "aoo":
+            self._aoo_struct = None; self.render()
+
+    def aool_end(self):
+        if self.aool:
+            self.aool["sync"] = None; self.aool["paused"] = False
+            self.aoolwin.draw(True)
+            if self.page == "aoo":
+                self._aoo_struct = None; self.render()
+
+    def aool_evtext(self, e, R):
+        T, k = self.t, e[1]
+        al = R["al"]
+        tg = lambda i: "[%s]" % al[i]["tag"] if isinstance(i, int) and 0 <= i < len(al) else "?"
+        col = lambda i: AooLiveWin.COL[i] if i in (0, 1) else C["muted"]
+        bn = lambda bi: AOO_BLD.get(R["bd"][bi][0], ("?",))[0] if isinstance(bi, int) and 0 <= bi < len(R["bd"]) else "?"
+        if k in ("fb", "occ", "chg"):
+            return T("al_e_" + k, a=tg(e[2]), b=bn(e[3])), col(e[2])
+        if k == "ark1":
+            return T("al_e_ark1", n=(e[3] or "?")[:16], a=tg(e[2])), "#fde68a"
+        if k == "ark2":
+            return T("al_e_ark2", a=tg(e[2])), "#fde68a"
+        if k == "sk":
+            sk = AOO_SKILL.get(e[3], ("Skill %s" % e[3], "Skill %s" % e[3]))[0 if self.cfg["lang"] == "de" else 1]
+            return "✨ %s%s: %s" % (tg(e[2]), (" " + e[4][:14]) if e[4] else "", sk), col(e[2])
+        if k == "boss":
+            return "👹 " + T("al_e_boss"), "#c4b5fd"
+        if k == "bossk":
+            return "👹 " + T("al_e_bossk", a=tg(e[2]), w=e[3]), col(e[2])
+        if k == "tp":
+            return "🌀 %s %s" % (e[3][:16], T("al_e_tp")), col(e[2])
+        return str(k), C["muted"]
+
+    def aool_ocr_loop(self):
+        """Uhr oben im Replay per Texterkennung lesen (alle ~4 s), wenn eingeschaltet."""
+        while True:
+            time.sleep(4)
+            try:
+                L = self.aool
+                if not L or not self.cfg["overlay"].get("aool_ocr", False) or not self.aoolwin.win or getattr(self, "_scan_busy", False):
+                    continue
+                SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
+                im, _t = scan_capture()
+                if im is None:
+                    continue
+                W, H = im.size
+                top = im.crop((int(W * 0.38), int(W * 0 + H * 0.06), int(W * 0.62), int(H * 0.14)))
+                bot = im.crop((int(W * 0.25), int(H * 0.84), int(W * 0.75), int(H * 0.95)))
+                res = scan_ocr([top, bot])
+                secs = None
+                for line in res[0] or []:
+                    mm = re.search(r"(\d{1,2})\s*[:.]\s*(\d{2})(?!\d)", line)
+                    if mm and int(mm.group(1)) <= 60 and int(mm.group(2)) < 60:
+                        secs = int(mm.group(1)) * 60 + int(mm.group(2)); break
+                if secs is None:                                  # unten: „14:49 / 1:00:02“ = vergangene Zeit
+                    for line in res[1] or []:
+                        mm = re.search(r"(\d{1,2})\s*:\s*(\d{2})\s*/\s*1\s*:\s*00", line)
+                        if mm:
+                            secs = 3600 - (int(mm.group(1)) * 60 + int(mm.group(2))); break
+                if secs is not None:
+                    self.root.after(0, lambda s=secs: self.aool_sync(s, "ocr"))
+            except Exception as ex:
+                log("aool ocr: %s" % ex)
+
+    def aool_auto(self):
+        """Gerade angeschautes Match automatisch ins Match-Overlay (beim ersten Anschauen oder wenn das Spiel Dateien schreibt)."""
+        if not self.cfg["overlay"].get("aool_auto", True):
+            return
+        w = [m for m in self.aoorec.matches if m.get("live") or m.get("watch")]
+        if not w:
+            return
+        m = max(w, key=lambda x: x.get("smt") or x.get("mt") or 0)
+        L = self.aool
+        if L and L.get("id") == m["id"]:
+            if m.get("live") and (m.get("mt") or 0) > (L.get("mt") or 0) + 25 and not getattr(self, "_aool_busy", False):
+                self.aool_load(m["id"], quiet=True)          # Replay laedt noch -> alle ~30 s neu einlesen
+            return
+        self.aool_load(m["id"], quiet=True)
+
+    def aool_card(self, body):
+        """Steuerung des Match-Overlays oben auf der AoO-Replay-Seite."""
+        T, ov = self.t, self.cfg["overlay"]
+        L = self.aool
+        o, c = card(body, "📺 " + T("al_title")); o.pack(fill="x", pady=(0, px(10)))
+        if not L:
+            tk.Label(c, text=T("al_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
+        else:
+            R = L["R"]
+            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x")
+            tk.Label(r, text="🏛 " + "  vs  ".join("[%s] %s" % (a["tag"], a["name"][:20]) for a in R["al"]), bg=C["card"], fg=C["text"],
+                     font=(FONT, 11, "bold")).pack(side="left")
+            Btn(r, "✕", self.aool_close, "ghost", small=True).pack(side="right")
+            S = aoo_live_at(R, self.aool_t())
+            rem = max(0, 3600 - (self.aool_t() - AOO_CLOCK_OFF) / 10.0)
+            md = self.aool_mode()
+            tk.Label(c, text="%s  ·  %02d:%02d  ·  %s : %s" % ({"end": "🏁 " + T("al_m_end"), "sync": "⏱ " + T("al_m_sync"), "ocr": "👁 " + T("al_m_ocr"),
+                                                              "pause": "⏸ " + T("al_m_pause")}[md], int(rem) // 60, int(rem) % 60,
+                                                             fmt_num_full(S["score"][0], self.cfg["lang"]), fmt_num_full(S["score"][1], self.cfg["lang"])),
+                     bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(4), 0))
+            r2 = Flow(c, C["card"], gap=6, vgap=4); r2.pack(fill="x", pady=(px(8), 0))
+            r2.add(tk.Label(r2, text=T("al_clock"), bg=C["card"], fg=C["muted"], font=(FONT, 9)))
+            vv = tk.StringVar(value="")
+            e = entry(r2, vv, 7, center=True); r2.add(e)
+
+            def go(_e=None):
+                mm = re.match(r"^\s*(\d{1,2})\s*[:.,]\s*(\d{1,2})\s*$", vv.get())
+                if not mm:
+                    self.flash("⚠ " + T("al_clock_bad")); return
+                self.aool_sync(int(mm.group(1)) * 60 + int(mm.group(2)))
+                self._aoo_struct = None; self.render()
+            e.bind("<Return>", go)
+            r2.add(Btn(r2, "⏱ " + T("al_sync"), go, "gold", small=True))
+            for sp in (1, 2, 4, 8):
+                r2.add(Chip(r2, "%d×" % sp, L.get("speed", 1) == sp, lambda sp=sp: self.aool_speed(sp)))
+            r2.add(Btn(r2, "⏸" if not L.get("paused") else "▶", self.aool_toggle_pause, "ghost", small=True))
+            r2.add(Btn(r2, "🏁 " + T("al_end"), self.aool_end, "ghost", small=True))
+            if R.get("fin"):
+                fa = sorted(R["fin"]["al"], key=lambda a: a["i"])
+                tk.Label(c, text=T("al_fin", a=" : ".join(fmt_num_full(a["tot"], self.cfg["lang"]) for a in fa), m=R["fin"].get("mvp_name") or "–"),
+                         bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
+        r3 = Flow(c, C["card"], gap=10, vgap=4); r3.pack(fill="x", pady=(px(8), 0))
+        for k, lab, d in (("aool_win", "al_o_win", True), ("aool_auto", "al_o_auto", True), ("aool_ocr", "al_o_ocr", False)):
+            v = tk.BooleanVar(value=ov.get(k, d))
+
+            def tg(k=k, v=v):
+                self.set_opt(k, v.get())
+                if k == "aool_win":
+                    self.aoolwin.show(bool(self.aool) and self.ov_on() and v.get())
+            r3.add(Toggle(r3, T(lab), v, tg))
+        tk.Label(c, text=T("al_ocr_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(4), 0))
 
     def pagetop_aoo(self, bar):
         """v1.8.8: feste Leiste oben (scrollt nicht mit)."""
@@ -13086,6 +13814,7 @@ class App:
         have = R.have or {}
         opn = self.__dict__.setdefault("_aoo_open", set())
         self._aoo_livew = None
+        self.aool_card(body)
         if getattr(self, "_aoo_opts", False):
             o, c = card(body, "⚙ " + T("aoo_opts")); o.pack(fill="x", pady=(0, px(10)))
             for k, lab in (("aoo_live_ov", "aoo_opt_live"), ("aoo_note", "aoo_opt_note"), ("aoo_on", "aoo_opt_on")):
@@ -13132,6 +13861,7 @@ class App:
             tk.Label(row, text=d.strftime("%d.%m. %H:%M"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=12, anchor="w").pack(side="left")
             if self.cfg.get("token"):
                 Btn(row, ("⬆ " + T("aoo_up")) if not hv else "↻", lambda m=m: self.aoo_open([m["id"]]), "gold" if not hv else "ghost", small=True).pack(side="right")
+            Btn(row, "📺", lambda m=m: self.aool_load(m["id"]), "gold" if (self.aool or {}).get("id") == m["id"] else "ghost", small=True).pack(side="right", padx=(0, px(4)))
             tk.Label(row, text=("✅" if hv else "🆕"), bg=C["card"], fg=C["good"] if hv else "#93c5fd", font=(FONT, 10)).pack(side="right", padx=(px(6), px(6)))
             stc = C["good"] if m.get("done") else "#fbbf24"
             tk.Label(row, text=("✔" if m.get("done") else "%d/%d′" % (int(m["mins"]), m["exp"] * AOO_PART_S // 60)), bg=C["card"], fg=stc, font=(FONT, 9, "bold")).pack(side="right", padx=(px(6), 0))
@@ -13629,6 +14359,7 @@ class App:
         self.feed.show(on and ov.get("feed", True) and (not cp or "feed" in cpk)); self.march.show(on and ov.get("march", False) and (not cp or "march" in cpk))
         self.gearwin.show(on and ov.get("gear_win", False) and self.mod_on("gear") and (not cp or "gear" in cpk))
         self.noteswin.show(on and ov.get("notes_win", True) and any(self.note_show(n) == "win" for n in self.notes()) and (not cp or "notesw" in cpk))
+        self.aoolwin.show(on and ov.get("aool_win", True) and bool(self.aool) and not cp)
         tm_on = on and ov.get("tm_win", True) and (not cp or "tm" in cpk)
         split = ov.get("tm_split", False)                    # jeder Timer im eigenen Fenster (einzeln verschiebbar)
         self.tmwin.show(tm_on and not split and bool(self.timers_run()))
@@ -14068,10 +14799,11 @@ class App:
                 self.update_modules(ids, since, sig_changed)          # neu, wenn Berichte fertig werden – sonst alle 30 s
             self.overlay.update(self._vals)
             self.feed.draw(); self.march.draw()
+            self.aoolwin.draw()
             if self._ticks % 3 == 0:
                 self.gearwin.draw(); self.noteswin.draw()
             if self._ticks % 2 == 0:
-                self.feed.keep_top(); self.march.keep_top(); self.gearwin.keep_top(); self.noteswin.keep_top()
+                self.feed.keep_top(); self.march.keep_top(); self.gearwin.keep_top(); self.noteswin.keep_top(); self.aoolwin.keep_top()
                 for w_ in self.tm_windows():
                     w_.keep_top()
             if self._ticks % 5 == 0:
