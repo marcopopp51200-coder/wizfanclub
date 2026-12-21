@@ -23,6 +23,7 @@
   const gearSlug = (n) => { const en = (EQN && EQN[n]) || n; return String(en || '').toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
   const gearDia = (n) => `<div class="aoo-dia" title="${esc(n)}"><img src="/icons/gear/${esc(gearSlug(n))}.webp" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','_purple.webp')}else{this.replaceWith(document.createTextNode('•'))}"></div>`;
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
+  const LIVE_JS = '/aoo/aoo-live.js?v=3';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -73,6 +74,8 @@
         try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk, null, { box: st && st.box }) || undefined; if (M.x) delete M.rt;
           if (M.x) (M.cmd || []).forEach((c) => { const pi = M.x.pl.findIndex((p) => p[0] === c[0]); c[5] = []; c[7] = (c[7] || []).filter((pq) => { const rr = M.x.roles[pi + '|' + String(pq[0]).split(' + ')[0]]; return rr === 'r' || rr === 'g'; }); }); } } catch (e) { console.warn('AoO-Analyse', e); }
         mPend.push({ M, id });
+        // 🎬 Replay (Karte/Märsche/Ticker) mitspeichern – nur Admin / Ark-Leader; Fehler bremsen den Import nicht
+        if (isLead) { try { await loadScript(LIVE_JS); if (window.AooLive) await window.AooLive.importFiles(G[id], { db: sb, kd: KD, say: (t) => { mUp = { st: pre + t }; render(); } }); } catch (e) { bad.push('🎬 Replay: ' + ((e && e.message) || e)); } }
         ok.push(M.al.map((a) => a.tag).join(' vs ') + (M.miss && M.miss.length ? ` ⚠️ ${WX4().miss}: ${M.miss.map((r) => `${r[2]}–${r[3]}`).join(', ')}` : '')); lastId = KD + '_' + M.id; have.add(id);
       } catch (e) { bad.push(`${id}: ${(e && e.message) || e}`); }
     }
@@ -173,11 +176,11 @@
     if (mTab === 'note' && !isLead) mTab = 'over';
     const arkB = `<div><button type="button" data-aoo-wark aria-pressed="${wArk}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.arkBtn}</button></div>${wArk ? secArk(M, W) : ''}`;
     let body = '';
-    try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mMarchHtml(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
+    try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mReplayLink(M) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
     const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
         <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${M.stat && isLead ? ` · <button type="button" data-aoo-sdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${isLead && (canDel || M.stat) ? ` · ${WX5().move} <button type="button" data-aoo-mcat="${catOf(M) === 'kark' ? 'other' : 'kark'}" class="text-gold-300 hover:underline">${catOf(M) === 'kark' ? WX5().toO : WX5().toK}</button>` : ''}</div></div>
-      ${head}${M.miss && M.miss.length ? `<div class="rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">⚠️ <b>${WX4().miss}: ${M.miss.map((r) => `${esc(r[2])}–${esc(r[3])} (${Math.round((r[1] - r[0]) / 60 * 10) / 10} ${WX().min})`).join(', ')}</b><div class="text-amber-100/80">${WX4().missD}</div></div>` : ''}<div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${isLead ? tb('note', '📝 ' + W.tNote) : ''}${tb('my', '⭐ ' + W.tMy)}${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🧭 ' + W.tMarch)}${tb('map', '🗺️ ' + X.tMap)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('ana', '🧠 ' + W.tAna)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + W.tCard)}${accInfo().admin ? tb('cmd', '🧠 ' + X.tCmd) : ''}${tb('rep', '📜 ' + X.tRep)}</div><div ${mTab !== 'my' && mTab !== 'note' ? `data-aoo-body="m:${mTab}"` : ''} class="space-y-4">${body}</div>
+      ${head}${M.miss && M.miss.length ? `<div class="rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">⚠️ <b>${WX4().miss}: ${M.miss.map((r) => `${esc(r[2])}–${esc(r[3])} (${Math.round((r[1] - r[0]) / 60 * 10) / 10} ${WX().min})`).join(', ')}</b><div class="text-amber-100/80">${WX4().missD}</div></div>` : ''}<div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${isLead ? tb('note', '📝 ' + W.tNote) : ''}${tb('my', '⭐ ' + W.tMy)}${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🎬 ' + W.tMarch)}${tb('map', '🗺️ ' + X.tMap)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('ana', '🧠 ' + W.tAna)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + W.tCard)}${accInfo().admin ? tb('cmd', '🧠 ' + X.tCmd) : ''}${tb('rep', '📜 ' + X.tRep)}</div><div ${mTab !== 'my' && mTab !== 'note' ? `data-aoo-body="m:${mTab}"` : ''} class="space-y-4">${body}</div>
       <p class="text-[10px] text-slate-500">${X.note}</p>`;
   }
   function mChart(M, X) {
@@ -1279,6 +1282,13 @@
     return h;
   }
   const hitLine = (l, R) => { const P = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1] && inMap(g2i([q[1], q[2]]))); if (P.length < 2) return ''; return `<polyline data-aoo-wlife="${l.i}" points="${P.map((q) => { const p = g2i([q[1], q[2]]); return p[0].toFixed(0) + ',' + p[1].toFixed(0); }).join(' ')}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="22" style="cursor:pointer"/>`; };
+  // 🎬 Die alten Marsch-Linien sind durch das Replay ersetzt (Auswertungen wie Watched/Mitte/Lanes rechnen weiter wie bisher)
+  function mReplayLink(M) {
+    const de = lang() === 'de', ok = canReplay(), mid = M.folder || '';
+    return `<div class="panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-display text-lg text-gold-300">🎬 ${de ? 'Märsche jetzt im Replay' : 'Marches now in the replay'}</div>
+      <div class="text-[11px] text-slate-400">${de ? 'Die alten Marsch-Linien sind durch das Replay ersetzt: eigene Karte, ruckelfreie Märsche, Live-Ticker, Teleports, Ressourcen und Statistik.' : 'The old march lines were replaced by the replay: own map, smooth marches, live ticker, teleports, resources and stats.'}</div></div>
+      ${ok && mid ? `<button type="button" data-aoo-toreplay="${esc(mid)}" class="px-3 py-2 rounded-lg bg-gold-500 text-ink-950 text-sm font-semibold">🎬 ${de ? 'Im Replay öffnen' : 'Open in replay'}</button>` : `<span class="text-xs text-slate-400">${!ok ? (de ? '🔒 Dafür fehlt dir das Häkchen „AoO-Replay“.' : '🔒 You need the “AoO Replay” tick.') : (de ? 'Für dieses Match gibt es keinen Replay-Ordner (nur Excel-Import).' : 'No replay folder for this match (Excel import only).')}</span>`}</div>`;
+  }
   function mMarchHtml(M, W) {
     const x = M.x; if (!x) return noX(W); const R3 = WX3(), R4 = WX4();
     const L = lives(M), end = x.end;
