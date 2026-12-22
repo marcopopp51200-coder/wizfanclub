@@ -52,7 +52,8 @@
   // 🎬 Replay: Teil aoo/aoo-live.js wird erst hier geladen; sein Bereich bleibt beim Neuzeichnen erhalten
   // Link „?aoo_rp=<id>&t=<Sek.>“ oder Sprung aus der Match-Ansicht → Replay direkt öffnen
   var rpOpen = (() => { try { const q = new URLSearchParams(location.search); const id = q.get('aoo_rp'); if (!id) return null; const t = q.get('t'); return { id, t: t != null ? +t : null }; } catch (e) { return null; } })();
-  function canReplay() { const a = accInfo(); return !!(a.admin || (window.RokAccess && window.RokAccess.arkRp && window.RokAccess.arkRp())); }
+  function canReplay() { const a = accInfo(); return !!(a.admin || isLead || (window.RokAccess && window.RokAccess.arkRp && window.RokAccess.arkRp())); }   // Ark-Leader dürfen Replays auch ohne Häkchen (sie laden sie hoch)
+  function goReplay(mid, pl) { rpOpen = { mid, t: null, pl: pl || '' }; selM = ''; sub = 'replay'; LS.set('aoo_sub', sub); loadState(false); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function liveMount() {
     const ph = rootEl && rootEl.querySelector('[data-aoo-live]'); if (!ph) return;
     const plan = st ? { players: (st.players || []).map((p) => ({ name: p.name, team: p.team, mid: !!p.mid })), lanes: st.lanes || {}, mid: st.mid || [], etp: st.etp || null } : null;
@@ -131,14 +132,15 @@
       const mr = e.target.closest('[data-aoo-mroute]'); if (mr) { mRoute = mr.dataset.aooMroute; mTab = 'map'; mT = [0, 60]; render(); return; }
       const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { if (!confirm(WX3().delSt)) return; delStatic(sdel.dataset.aooSdel); return; }
       const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).then(() => { selM = ''; mList = null; loadMatches(); }); return; }
-      const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
+      const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wAfk = false; wExtra = ''; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
       if (e.target.closest('[data-aoo-appx]')) { mApp = false; mAppList = null; if (!(mUp && mUp.st)) mUp = null; render(); return; }
       if (e.target.closest('[data-aoo-appget]')) { appList(); return; }
       const ao = e.target.closest('[data-aoo-appone]'); if (ao) { appGet(ao.dataset.aooAppone); return; }
       if (e.target.closest('[data-aoo-rpdir]')) { pickDir(); return; }
       const gs = e.target.closest('[data-aoo-gosub]'); if (gs) { sub = gs.dataset.aooGosub; LS.set('aoo_sub', sub); render(); return; }
       const mt = e.target.closest('[data-aoo-mtab]'); if (mt) { if (mTab === 'note' && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); mTab = mt.dataset.aooMtab; if (mTab !== 'march') stopPb(); render(); return; }
-      const tr_ = e.target.closest('[data-aoo-toreplay]'); if (tr_) { rpOpen = { mid: tr_.dataset.aooToreplay, t: null }; selM = ''; sub = 'replay'; LS.set('aoo_sub', sub); loadState(false); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const tr_ = e.target.closest('[data-aoo-toreplay]'); if (tr_) { goReplay(tr_.dataset.aooToreplay); return; }
+      const wx_ = e.target.closest('[data-aoo-wextra]'); if (wx_) { setExtra(wx_.dataset.aooWextra); if (wStart) { const M = mList && mList.find((m) => m.id === selM); pbT = M && M.x ? (M.x.s0 != null ? M.x.s0 : 0) : null; } render(); return; }
       const ar = e.target.closest('[data-aoo-area]'); if (ar) { const k = ar.dataset.aooArea; selM = ''; if (k === 'kark' || k === 'other') { wCat = k; LS.set('aoo_cat', k); sub = 'matches'; } else if (k === 'admin') sub = 'admin'; else if (k === 'replay') { sub = 'replay'; loadState(false); } else { const L_ = k === 'plan' ? PLAN_SUBS : STAT_SUBS; sub = LS.get('aoo_' + k + 'sub', L_[0]); if (!L_.includes(sub)) sub = L_[0]; if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); }
         LS.set('aoo_sub', sub); render(); return; }
       const pd = e.target.closest('[data-aoo-pend]'); if (pd) { const [i, c] = pd.dataset.aooPend.split('|'); const P = mPend[+i]; if (!P) return; if (c === 'x') { mPend.splice(+i, 1); render(); return; }
@@ -187,7 +189,7 @@
       if (e.target.closest('[data-aoo-wpbonly]')) { wPbOnly = !wPbOnly; render(); return; } if (false) { const M = curM(); const g = rootEl.querySelector('[data-aoo-pbl]'); if (M && g && pbT != null) g.innerHTML = pbLayer(M, pbT); const b = e.target.closest('[data-aoo-wpbonly]'); b.setAttribute('aria-pressed', String(wPbOnly)); return; }
       const wca = e.target.closest('[data-aoo-wcardall]'); if (wca) { wCardAll = wca.dataset.aooWcardall === '1'; render(); return; }
       const wcg = e.target.closest('[data-aoo-wcardgo]'); if (wcg) { wCard = wcg.dataset.aooWcardgo; wCardAll = false; mTab = 'pl'; stopPb(); render(); return; }
-      const wcl = e.target.closest('[data-aoo-wcardlines]'); if (wcl) { wPl = wcl.dataset.aooWcardlines; wPairs = null; wLife = -1; wAll = false; wStart = false; mTab = 'march'; render(); return; }
+      const wcl = e.target.closest('[data-aoo-wcardlines]'); if (wcl) { const M = curM(), who = wcl.dataset.aooWcardlines; if (canReplay() && M && M.folder) { goReplay(M.folder, who); return; } wPl = who; wPairs = null; wLife = -1; wAll = false; wStart = false; mTab = 'march'; render(); return; }
       if (e.target.closest('[data-aoo-wnsave]')) { saveNote(selM); return; }
       if (e.target.closest('[data-aoo-wncopy]')) { const M = curM(); if (!M) return; const txt = noteText(M); const b = e.target.closest('[data-aoo-wncopy]'); const ok = () => { b.textContent = WX().copied; setTimeout(() => { b.textContent = WX().copy; }, 1500); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => {}); else { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (er) { /* egal */ } ta.remove(); } return; }

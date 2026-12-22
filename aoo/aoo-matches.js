@@ -18,12 +18,15 @@
       st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m, { stat: true })); });
       mList = L;
     }).catch(() => { mErr = true; mList = []; }).finally(() => { mLoading = false; if (sub === 'matches') render(); });
-    if (!EQN) fetch('/equipment.json').then((r) => r.json()).then((d) => { EQN = {}; (d.equipment || []).forEach((e) => { EQN[e.name_de] = e.name_en; EQN[e.name_en] = e.name_en; }); if (sub === 'matches') render(); }).catch(() => { EQN = {}; });
+    if (!EQN) fetch('/equipment.json').then((r) => r.json()).then((d) => { EQN = {}; (d.equipment || []).forEach((e) => { EQN[e.name_de] = e.name_en; EQN[e.name_en] = e.name_en; EQS[e.name_de] = EQS[e.name_en] = e.slot_id; }); if (sub === 'matches') render(); }).catch(() => { EQN = {}; });
   }
   const gearSlug = (n) => { const en = (EQN && EQN[n]) || n; return String(en || '').toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
-  const gearDia = (n) => `<div class="aoo-dia" title="${esc(n)}"><img src="/icons/gear/${esc(gearSlug(n))}.webp" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','_purple.webp')}else{this.replaceWith(document.createTextNode('•'))}"></div>`;
+  const gearDia = (n) => `<div class="aoo-dia" title="${esc(n)}"><img src="/icons/gear/${esc(gearSlug(n))}.webp" alt="" loading="lazy" data-n="${esc(n)}" onerror="aooGearErr(this)"></div>`;
+  // Fehlt ein Bild: erst andere Farben versuchen (_purple/_blue/_green), sonst ein Zeichen für den Ausrüstungs-Platz
+  let EQS = {}; const SLOTI = { 1: '⚔️', 2: '🪖', 3: '🦺', 4: '🧤', 5: '👖', 6: '👢', 7: '💍' };
+  window.aooGearErr = (im) => { const T_ = ['_purple', '_blue', '_green'], k = +(im.dataset.f || 0); if (k < T_.length) { im.dataset.f = k + 1; im.src = im.src.replace(/(_purple|_blue|_green)?\.webp.*$/, T_[k] + '.webp'); return; } const b = document.createElement('span'); b.textContent = SLOTI[EQS[im.dataset.n]] || '•'; b.style.fontSize = '16px'; im.replaceWith(b); };
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
-  const LIVE_JS = '/aoo/aoo-live.js?v=3';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
+  const LIVE_JS = '/aoo/aoo-live.js?v=4';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -176,7 +179,7 @@
     if (mTab === 'note' && !isLead) mTab = 'over';
     const arkB = `<div><button type="button" data-aoo-wark aria-pressed="${wArk}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.arkBtn}</button></div>${wArk ? secArk(M, W) : ''}`;
     let body = '';
-    try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mReplayLink(M) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
+    try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mReplayLink(M) + mExtra(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
     const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
         <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${M.stat && isLead ? ` · <button type="button" data-aoo-sdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${isLead && (canDel || M.stat) ? ` · ${WX5().move} <button type="button" data-aoo-mcat="${catOf(M) === 'kark' ? 'other' : 'kark'}" class="text-gold-300 hover:underline">${catOf(M) === 'kark' ? WX5().toO : WX5().toK}</button>` : ''}</div></div>
@@ -336,7 +339,7 @@
     idleT: 'Leerlauf & verlorene Zeit', idleD: 'Steh-Phasen ≥30 s ohne Laufen und ohne Angriff. „gewartet“ = eigene Märsche standen daneben, „allein“ = stand allein.', idleW: 'gewartet', idleA: 'allein', idleTop: 'Längste Steh-Phasen', idleZ: 'Wo am meisten allein gestanden wurde',
     lateT: 'Zu spät gekommen', lateD: 'Kämpfe mit ≥8 Spielern. Zu spät = mehr als 30 s nach dem Großteil des eigenen Teams.', lateRank: 'Am häufigsten zu spät', lateF: 'Kämpfe',
     // Spieler-Karte
-    cardPick: 'Spielername eingeben …', cardThis: 'Dieses Match', cardAll: 'Alle Matches', cardNone: 'Spieler wählen, dann kommt hier alles zu ihm.', toLines: '🧭 Linien zeigen', gearRG: 'Gear (Rally / Garnison)', midRows: 'Mitte', reports: 'Kampfberichte', lateN: 'zu spät', idleN: 'Leerlauf',
+    cardPick: 'Spielername eingeben …', cardThis: 'Dieses Match', cardAll: 'Alle Matches', cardNone: 'Spieler wählen, dann kommt hier alles zu ihm.', toLines: '🎬 Im Replay ansehen', gearRG: 'Gear (Rally / Garnison)', midRows: 'Mitte', reports: 'Kampfberichte', lateN: 'zu spät', idleN: 'Leerlauf',
     // Notiz
     noteT: 'Notiz zum Match', notePl: 'Notiz zu Spieler', notePick: 'Spieler eingeben …', save: '💾 Zwischenspeichern', copy: '📋 Kopieren', copied: 'Kopiert ✓', saved: (t) => `gespeichert ${t}`, unsaved: '⚠️ nicht gespeichert', saving: 'speichere …', noteTable: 'Tabelle „aoo_notes“ fehlt – SQL ausführen.', noteOnly: 'Nur für die Leitung sichtbar.',
     // My Overview
@@ -368,7 +371,7 @@
     omT: 'Outnumbered moments', omD: 'Where a team faced at least twice as many enemies (≥2 own, ≥5 enemies).', rotT: 'Rotation', rotD: 'Bigger moves (≥3 marches of a team within 1 min from A to B)', midIO: 'Rotated in / out of the middle',
     idleT: 'Idle & lost time', idleD: 'Standing phases ≥30 s without walking or attacking. "waited" = own marches stood next to it, "alone" = stood alone.', idleW: 'waited', idleA: 'alone', idleTop: 'Longest standing phases', idleZ: 'Where most time was spent standing alone',
     lateT: 'Arrived late', lateD: 'Fights with ≥8 players. Late = more than 30 s after most of the own team.', lateRank: 'Most often late', lateF: 'Fights',
-    cardPick: 'Enter player name …', cardThis: 'This match', cardAll: 'All matches', cardNone: 'Choose a player and everything about them shows up here.', toLines: '🧭 Show lines', gearRG: 'Gear (rally / garrison)', midRows: 'Mid', reports: 'Battle reports', lateN: 'late', idleN: 'idle',
+    cardPick: 'Enter player name …', cardThis: 'This match', cardAll: 'All matches', cardNone: 'Choose a player and everything about them shows up here.', toLines: '🎬 Watch in the replay', gearRG: 'Gear (rally / garrison)', midRows: 'Mid', reports: 'Battle reports', lateN: 'late', idleN: 'idle',
     noteT: 'Match notes', notePl: 'Player note', notePick: 'Enter player …', save: '💾 Save now', copy: '📋 Copy', copied: 'Copied ✓', saved: (t) => `saved ${t}`, unsaved: '⚠️ not saved', saving: 'saving …', noteTable: 'Table "aoo_notes" missing – run the SQL.', noteOnly: 'Only visible to leadership.',
     myEdit: '✏️ Edit', myDone: '✓ Done', mySave: '💾 Save', myDef: '⭐ Set as default for everyone', myAdd: '➕ Add block …', myEmpty: 'Still empty – tap "Edit" and choose blocks.', half: '½', full: '▭', mySaved: 'saved ✓',
     cmdT: '⚙️ Commander list (AoE & role)', cmdD: 'Applies to all matches. AoE = how many targets the AoE skill hits. Role = fallback when it is not detected from the reports. Only leadership can change it.', cmdQ: 'Search commander …', unk: '❓',
@@ -556,7 +559,7 @@
   function savePref() {
     LS.set('aoo_pref3', JSON.stringify(PREF)); clearTimeout(prefTimer);
     prefTimer = setTimeout(async () => { const sb = db(), me = window.RokAuth && window.RokAuth.myId ? window.RokAuth.myId() : null; if (!sb || !me) return;
-      try { const r = await sb.from('aoo_prefs').select('data').eq('user_id', me).maybeSingle(); const d = Object.assign({}, (r.data && r.data.data) || {}, { pref: PREF }); await sb.from('aoo_prefs').upsert({ user_id: me, data: d }); } catch (e) { /* egal */ } }, 1500);
+      try { const r = await sb.from('aoo_prefs').select('data').eq('user_id', me).maybeSingle(); if (r.error) return; const d = Object.assign({}, (r.data && r.data.data) || {}, { pref: PREF }); await sb.from('aoo_prefs').upsert({ user_id: me, data: d }); } catch (e) { /* egal */ } }, 1500);
   }
   let prefLoaded = false;
   async function loadPref() { if (prefLoaded) return; prefLoaded = true; const sb = db(), me = window.RokAuth && window.RokAuth.myId ? window.RokAuth.myId() : null; if (!sb || !me) return;
@@ -1289,6 +1292,13 @@
       <div class="text-[11px] text-slate-400">${de ? 'Die alten Marsch-Linien sind durch das Replay ersetzt: eigene Karte, ruckelfreie Märsche, Live-Ticker, Teleports, Ressourcen und Statistik.' : 'The old march lines were replaced by the replay: own map, smooth marches, live ticker, teleports, resources and stats.'}</div></div>
       ${ok && mid ? `<button type="button" data-aoo-toreplay="${esc(mid)}" class="px-3 py-2 rounded-lg bg-gold-500 text-ink-950 text-sm font-semibold">🎬 ${de ? 'Im Replay öffnen' : 'Open in replay'}</button>` : `<span class="text-xs text-slate-400">${!ok ? (de ? '🔒 Dafür fehlt dir das Häkchen „AoO-Replay“.' : '🔒 You need the “AoO Replay” tick.') : (de ? 'Für dieses Match gibt es keinen Replay-Ordner (nur Excel-Import).' : 'No replay folder for this match (Excel import only).')}</span>`}</div>`;
   }
+  // 🚀 Start-Auswertung (Bälle, Start-Aufstellung) und 💤 AFK-Liste – gibt es im Replay so nicht, darum hier weiter verfügbar
+  let wExtra = '';
+  function setExtra(k) { wExtra = wExtra === k ? '' : k; stopPb(); pbT = null; wBallEdit = false; wInfo = null; wLife = -1; wPl = ''; wPairs = null; wStart = wExtra === 'start'; wAll = wExtra === 'afk'; wAfk = wExtra === 'afk'; wT = null; if (wAfk) wAfkS = DEF().afkS || 20; }
+  function mExtra(M, W) {
+    if (!M.x) return ''; const de = lang() === 'de', b = (k, l) => `<button type="button" data-aoo-wextra="${k}" aria-pressed="${wExtra === k}" class="seg-btn rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold">${l}</button>`;
+    return `<div class="flex flex-wrap gap-1.5">${b('start', de ? '🚀 Start & Bälle auswerten' : '🚀 Start & ball analysis')}${b('afk', de ? '💤 AFK-Liste' : '💤 AFK list')}</div>${wExtra ? mMarchHtml(M, W) : ''}`;
+  }
   function mMarchHtml(M, W) {
     const x = M.x; if (!x) return noX(W); const R3 = WX3(), R4 = WX4();
     const L = lives(M), end = x.end;
@@ -1328,7 +1338,7 @@
     const spdSel = `<select data-aoo-wpbspd class="rounded-md bg-ink-950 border border-ink-700 px-1.5 py-1 text-xs">${[0.1, 0.5, 1, 2, 5].map((v) => `<option value="${v}" ${wPbSpd === v ? 'selected' : ''}>×${String(v).replace('.', ',')}</option>`).join('')}</select>`;
     const tg = (attr, on, l) => `<button type="button" ${attr} aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold">${l}</button>`;
     const ctl = `<div class="flex flex-wrap items-center gap-2">
-        ${tg('data-aoo-wstart', wStart, W.startBtn)}${tg('data-aoo-wall', wAll, W.allRoutes)}${teamChips(M, W)}
+        ${wExtra ? '' : tg('data-aoo-wstart', wStart, W.startBtn) + tg('data-aoo-wall', wAll, W.allRoutes)}${teamChips(M, W)}
         ${wAll ? '' : plSelect('data-aoo-wpl', M, wPl, W.pick, 'data-aoo-wplclr')}</div>
       <div class="flex flex-wrap items-center gap-1.5">${tg('data-aoo-wnames', wNames, R3.names)}${tg('data-aoo-wtp', wTp, R3.tps)}${wTp || wStart ? tg('data-aoo-wtpw', wTpW, lang() === 'de' ? '〰️ TP-Wege' : '〰️ TP paths') : ''}${tg('data-aoo-warkl', wArkL, '🏺 ' + R4.carry)}${wArkL ? arkSelChips(M) : ''}${tg('data-aoo-wafk', wAfk, R4.afk)}
         ${wAfk ? `<label class="text-[11px] text-slate-300">${R4.afkS} <input type="number" min="5" max="600" step="5" value="${wAfkS}" data-aoo-wafks class="w-16 rounded-md bg-ink-950 border border-ink-700 px-1.5 py-0.5 text-xs tabular-nums"></label>${tg('data-aoo-wafkg', wAfkG, R4.afkG)}` : ''}
@@ -1496,7 +1506,8 @@
     LS.set('aoo_my', JSON.stringify(myLay)); const W = WX();
     if (asDef && isLead && st) { st.ovDef = myLay; changed(); }
     const sb = db(), me = window.RokAuth && window.RokAuth.myId ? window.RokAuth.myId() : null;
-    if (sb && me) { try { const r = await sb.from('aoo_prefs').upsert({ user_id: me, data: { my: myLay } }); myMsg = r.error ? '⚠️ ' + r.error.message : W.mySaved; } catch (e) { myMsg = '⚠️ ' + e.message; } } else myMsg = W.mySaved;
+    if (sb && me) { try { const r0 = await sb.from('aoo_prefs').select('data').eq('user_id', me).maybeSingle(); if (r0.error) throw r0.error;   // vorhandene Einstellungen (Anordnung der Felder) behalten
+      const r = await sb.from('aoo_prefs').upsert({ user_id: me, data: Object.assign({}, (r0.data && r0.data.data) || {}, { my: myLay }) }); myMsg = r.error ? '⚠️ ' + r.error.message : W.mySaved; } catch (e) { myMsg = '⚠️ ' + e.message; } } else myMsg = W.mySaved;
     render();
   }
   function mMyHtml(M, W) {
