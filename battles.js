@@ -82,14 +82,30 @@ window.RokMods.battles = (R) => {
   var kbBarbD = null, kbBarbV = 0;
   // 🔥 Feste Heatmap-Punkte (rok_heat_points): Barbaren & Co. mit Ort – bleiben, auch wenn Einzelzeilen zusammengefasst werden
   var kbHeat = null, kbHeatV = 0;
-  async function kbLoadHeat(db) {
-    const ids = [...kbMyIds()].map(String).filter(Boolean); if (!ids.length) { kbHeat = []; return; }
-    const all = [];
-    for (let from = 0; from < 300000; from += 1000) { const { data, error } = await db.from('rok_heat_points').select('mail_id,opp,player_id,t,server_id,map_role,x,y,cx,cy,kind,lv,grp,pvp').in('player_id', ids).neq('kind', 0).order('t', { ascending: false }).range(from, from + 999); if (error) throw error; all.push(...(data || [])); if (!data || data.length < 1000) break; }
-    kbHeat = all; kbHeatV++;
+  // Supabase liefert höchstens 1.000 Zeilen je Abfrage, auch wenn limit(5000) dasteht → seitenweise laden. mk() baut die Abfrage mit EINDEUTIGER Sortierung.
+  async function kbPages(mk, max = 20000, par = 4) {
+    const r0 = await mk().range(0, 999); if (r0.error) throw r0.error; let out = r0.data || []; if (out.length < 1000) return out;
+    for (let p = 1; p * 1000 < max; p += par) { const rs = await Promise.all(Array.from({ length: par }, (_, i) => mk().range((p + i) * 1000, (p + i) * 1000 + 999))); let end = false;
+      for (const r of rs) { if (r.error) throw r.error; const d = r.data || []; out = out.concat(d); if (d.length < 1000) end = true; } if (end) break; }
+    return out;
   }
-  // App (src='app') und Uploader (src='up') können denselben Tag liefern → gibt es für Spieler + Tag eine 'up'-Zeile, zählt nur 'up'
-  function kbBarbUpSet(loot) { const S = new Set(); (kbBarbD || []).forEach(d => { if (d.src === 'up' && (d.march === '*') === loot) S.add(d.player_id + '|' + d.day); }); return S; }
+  function kbUniq(L, kf) { const s = new Set(); return L.filter(r => { const k = kf(r); if (s.has(k)) return false; s.add(k); return true; }); }
+  var kbHeatBy = new Map();   // Account → gesicherte Punkte (Barbaren & Co.)
+  function kbHeatIds() { const st = kbSt(); if (st.page !== 'heat' || hmSpect()) return []; const a = hmAcc(hmCfg(st)); return a ? [String(a)] : []; }
+  async function kbLoadHeat(db, id) {
+    const cols = 'mail_id,opp,player_id,t,server_id,map_role,x,y,cx,cy,kind,lv,grp,pvp', kf = (r) => r.mail_id + '|' + r.opp;
+    const q = () => db.from('rok_heat_points').select(cols).eq('player_id', id).neq('kind', 0), so = (b) => b.order('t', { ascending: false }).order('mail_id').order('opp');
+    const c = await kbIdbGet('heat:' + id); let rows = null;
+    if (c && c.v === KB_IDB_V && Array.isArray(c.rows) && c.rows.length) {   // schon im Browser: nur die letzten Tage holen und die Anzahl davor vergleichen
+      const since = new Date(Date.parse(c.rows[0].t) - 4 * 864e5).toISOString(), old = c.rows.filter(r => Date.parse(r.t) < Date.parse(since));
+      const [n, neu] = await Promise.all([db.from('rok_heat_points').select('mail_id', { count: 'exact', head: true }).eq('player_id', id).neq('kind', 0).lt('t', since), kbPages(() => so(q().gte('t', since)), 100000)]);
+      if (!n.error && n.count === old.length) rows = neu.concat(old);
+    }
+    if (!rows) rows = kbUniq(await kbPages(() => so(q()), 300000, 6), kf);
+    kbHeatBy.set(id, rows); kbIdbPut('heat:' + id, { v: KB_IDB_V, rows, t: Date.now() });
+  }
+  // App (src='app'), Uploader (src='up') und alte Umrechnung (src='sql') können denselben Tag liefern → gibt es für Spieler + Tag eine andere Zeile, zählt die App-Zeile nicht
+  function kbBarbUpSet(loot) { const S = new Set(); (kbBarbD || []).forEach(d => { if ((d.src === 'up' || d.src === 'sql') && (d.march === '*') === loot && (loot ? !!d.loot : +d.n > 0)) S.add(d.player_id + '|' + d.day); }); return S; }
   function kbBarbSyn(ids) {
     if (!kbBarbD || !kbBarbD.length) return []; const want = ids ? new Set(ids.map(String)) : null, out = [], UP = kbBarbUpSet(false);
     kbBarbD.forEach(d => { if (d.march === '*' || !(+d.n > 0) || (want && !want.has(String(d.player_id))) || (d.src === 'app' && UP.has(d.player_id + '|' + d.day))) return; let first = true;
@@ -113,19 +129,101 @@ window.RokMods.battles = (R) => {
     kbRows = kbWithBarb(ids.length === 1 ? kbCache.get(ids[0]) : ids.flatMap(i => kbCache.get(i)).sort((a, b) => (b.battle_start || '').localeCompare(a.battle_start || '')), ids);
     kbCurKey = key; return true;
   }
-  function kbProgUI() { if (R.view !== 'battles') return; const p = $('kbProg'), b = $('kbLoadBar'); if (p) p.textContent = fmt(kbProg) + (kbTotal ? ' / ' + fmt(kbTotal) : '');
-    if (b) b.style.width = (kbTotal ? Math.min(100, kbProg / kbTotal * 100) : 8) + '%'; }
-  function kbLoaderHtml() {   // ⚔️ zwei Schwerter, die aneinander klingen
-    if (!document.getElementById('kbLoadCss')) { const c = document.createElement('style'); c.id = 'kbLoadCss';
-      c.textContent = `.kbsw{position:relative;width:120px;height:80px;margin:0 auto}.kbsw span{position:absolute;top:14px;font-size:44px;line-height:1;transform-origin:50% 90%}
-        .kbsw .l{left:18px;animation:kbswL .9s ease-in-out infinite}.kbsw .r{right:18px;animation:kbswR .9s ease-in-out infinite}
-        .kbsw .s{left:50%;top:2px;font-size:22px;margin-left:-11px;opacity:0;animation:kbswS .9s ease-in-out infinite}
-        @keyframes kbswL{0%,100%{transform:rotate(-55deg)}45%,55%{transform:rotate(12deg)}}@keyframes kbswR{0%,100%{transform:scaleX(-1) rotate(-55deg)}45%,55%{transform:scaleX(-1) rotate(12deg)}}
-        @keyframes kbswS{0%,40%,70%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.3)}}`; document.head.appendChild(c); }
-    return `<div class="py-10 text-center"><div class="kbsw"><span class="l">🗡️</span><span class="r">🗡️</span><span class="s">✨</span></div>
-      <div class="font-display text-gold-300 tracking-widest mt-2">Loading …</div>
-      <div class="text-xs text-slate-400 mt-1"><span>Lade Kampfberichte</span> <span id="kbProg" class="tabular-nums">${fmt(kbProg)}${kbTotal ? ' / ' + fmt(kbTotal) : ''}</span></div>
-      <div class="max-w-xs mx-auto mt-3 h-2 rounded-full bg-ink-800 overflow-hidden"><div id="kbLoadBar" class="h-2 rounded-full bg-gradient-to-r from-gold-500 to-red-400 transition-all" style="width:${kbTotal ? Math.min(100, kbProg / kbTotal * 100) : 8}%"></div></div></div>`;
+  function kbProgUI() {}   // Balken, Reiter und Zahl holt sich kbLoaderTick selbst (weich statt ruckartig)
+  // ===== ⏳ Ladebild: eigener Marsch zur Burg (selbst gezeichnet) – Reiter und Balken laufen mit dem echten Fortschritt mit =====
+  var kbLd = { t0: 0, p: 0, n: 0, raf: 0, seen: 0 };
+  function kbLoaderCss() { if (document.getElementById('kbLoadCss')) return; const c = document.createElement('style'); c.id = 'kbLoadCss';
+    c.textContent = `.kbldr{max-width:430px;margin:0 auto;padding:18px 0 22px;text-align:center}
+      .kbldr .sc{position:relative;border-radius:16px;overflow:hidden;border:2px solid #b8862f;box-shadow:0 0 0 3px #1b1409,0 0 0 4px #6b4d1c,0 14px 34px rgba(0,0,0,.55)}
+      .kbldr svg{display:block;width:100%;height:auto}
+      .kbldr .lane{animation:kbLane .9s linear infinite}.kbldr .bob{animation:kbBob .46s ease-in-out infinite}.kbldr .bob2{animation:kbBob .46s ease-in-out -.23s infinite}
+      .kbldr .la{animation:kbLegA .46s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}.kbldr .lb{animation:kbLegB .46s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+      .kbldr .fl{animation:kbFlag 1.1s ease-in-out infinite;transform-box:fill-box;transform-origin:0 50%}
+      .kbldr .dust{animation:kbDust .8s ease-out infinite;transform-box:fill-box;transform-origin:50% 100%}.kbldr .d2{animation-delay:-.27s}.kbldr .d3{animation-delay:-.54s}
+      .kbldr .fire{animation:kbFire .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}.kbldr .cl1{animation:kbCloud 26s linear infinite}.kbldr .cl2{animation:kbCloud 38s linear -15s infinite}
+      .kbldr .bar{position:relative;height:18px;margin:16px 6px 0;border-radius:10px;background:linear-gradient(#0d0a06,#231a0d);border:1px solid #8a6424;box-shadow:inset 0 2px 5px #000,0 0 0 2px #17110a}
+      .kbldr .bar i{position:absolute;inset:2px auto 2px 2px;width:0;max-width:calc(100% - 4px);border-radius:8px;background:linear-gradient(#ffe39a,#f2a93b 45%,#c96a16);box-shadow:0 0 12px rgba(245,158,11,.55);overflow:hidden}
+      .kbldr .bar i:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);animation:kbShine 1.5s linear infinite}
+      .kbldr .bar b{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;line-height:1;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+      .kbldr .bar:before,.kbldr .bar:after{content:"";position:absolute;top:50%;width:13px;height:13px;border:2px solid #f0c25a;background:#7c1d1d;transform:translateY(-50%) rotate(45deg);z-index:1}.kbldr .bar:before{left:-7px}.kbldr .bar:after{right:-7px}
+      @keyframes kbLane{to{stroke-dashoffset:-16}}@keyframes kbBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.8px)}}
+      @keyframes kbLegA{0%,100%{transform:rotate(24deg)}50%{transform:rotate(-24deg)}}@keyframes kbLegB{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}
+      @keyframes kbFlag{0%,100%{transform:skewY(-5deg) scaleX(1)}50%{transform:skewY(7deg) scaleX(.9)}}@keyframes kbDust{0%{transform:translate(0,0) scale(.3);opacity:.75}100%{transform:translate(-13px,-5px) scale(1.5);opacity:0}}
+      @keyframes kbFire{from{transform:scale(.8,.75)}to{transform:scale(1.1,1.25)}}@keyframes kbCloud{from{transform:translateX(-90px)}to{transform:translateX(420px)}}@keyframes kbShine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+      @keyframes kbBarX{from{clip-path:inset(-2px 100% -2px 0)}to{clip-path:inset(-2px -2px -2px 0)}}@keyframes kbBarY{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(-2px 0 0 0)}}
+      @media (prefers-reduced-motion:reduce){.kbldr *,.kbldr .bar i:after{animation:none!important}}`; document.head.appendChild(c); }
+  function kbLoaderHtml(what) {
+    kbLoaderCss(); const now = Date.now(); if (now - kbLd.seen > 1500) { kbLd.t0 = now; kbLd.p = 0; kbLd.n = 0; } kbLd.seen = now;   // wird das Ladebild neu gezeichnet, läuft der Marsch an derselben Stelle weiter
+    if (!kbLd.raf) kbLd.raf = requestAnimationFrame(kbLoaderTick);
+    const rider = (x, y, s, cape, flag, cls) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="${cls}">
+        <g stroke="#3b2413" stroke-width="2.6" stroke-linecap="round"><path class="la" d="M7 20l-1.5 10"/><path class="lb" d="M10 20l1.5 10"/><path class="lb" d="M24 20l-1.5 10"/><path class="la" d="M27 19l2 10"/></g>
+        <path d="M3 13c-4 1-5 5-4 9" stroke="#2a180b" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M3 15c2-4 8-4 13-3 5 0 9-1 12-6l4-6 2.500 1.500 5 6-2 3.500-5-1.500c-1 6-3 11-8 12H9c-4 0-7-3-6-6.500z" fill="#6b4023" stroke="#2a180b" stroke-width=".9"/>
+        <path d="M29 4l-3 6M31 2l-3.500 7" stroke="#2a180b" stroke-width="1.700"/><path d="M10 11h11l1 7H9z" fill="${cape}" stroke="#f0c25a" stroke-width=".9"/>
+        <path d="M12-5c-5 4-8 10-9 17l8-2z" fill="${cape}" stroke="#1b1409" stroke-width=".6"/>
+        <path d="M12-5h8l2 15h-9z" fill="#9aa7b8" stroke="#2c3440" stroke-width=".9"/><path d="M12.500 1h8.500" stroke="#f0c25a" stroke-width="1.400"/>
+        <circle cx="16" cy="-9" r="4.300" fill="#c9d2de" stroke="#2c3440" stroke-width=".9"/><path d="M16-9h4.500v2H16z" fill="#1d232c"/><path d="M15-13.200c-3-4-6-3-7-1 3 0 4 1 5 3z" fill="#d23a2e"/>
+        ${flag ? `<path d="M21 6L25-30" stroke="#caa15a" stroke-width="1.600"/><g class="fl"><path d="M25-30c6-3 10 3 17 0l-1.500 12c-6 3-11-3-17 0z" fill="#2563c9" stroke="#f0c25a" stroke-width="1"/><path d="M31-27l1.600 3 3.300.3-2.400 2.200.8 3.200-3.300-1.500-2.900 1.700.5-3.300-2.500-2.200 3.300-.5z" fill="#ffd766"/></g>`
+          : '<path d="M20 5L30-22" stroke="#caa15a" stroke-width="1.500"/><path d="M30-22l3-7 1 7.500z" fill="#e5e9ef" stroke="#2c3440" stroke-width=".6"/>'}</g>
+        <g fill="#d8c39a"><circle class="dust" cx="-2" cy="29" r="3"/><circle class="dust d2" cx="3" cy="30" r="2.500"/><circle class="dust d3" cx="-5" cy="30" r="2.200"/></g></g>`;
+    return `<div class="kbldr" role="status"><div class="sc"><svg viewBox="0 0 360 170" aria-hidden="true">
+        <defs><linearGradient id="kbSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2b52"/><stop offset=".55" stop-color="#a4553a"/><stop offset="1" stop-color="#f3b45c"/></linearGradient>
+          <linearGradient id="kbGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c7a35"/><stop offset="1" stop-color="#26391a"/></linearGradient>
+          <linearGradient id="kbSt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9ad98"/><stop offset="1" stop-color="#6f6455"/></linearGradient></defs>
+        <rect width="360" height="170" fill="url(#kbSky)"/><circle cx="196" cy="88" r="24" fill="#ffe2a0" opacity=".9"/><circle cx="196" cy="88" r="42" fill="#ffd27a" opacity=".22"/>
+        <g fill="#f7d9b0" opacity=".45"><path class="cl1" d="M0 34q8-10 20-5 8-9 20-1 14-2 14 8H0z"/><path class="cl2" d="M0 58q7-8 16-4 7-7 16-1 11-1 11 6H0z"/></g>
+        <path d="M0 112l34-34 20 18 30-40 32 40 24-22 34 34 30-26 34 28 28-42 34 38 24-20 36 30v36H0z" fill="#4a3350"/><path d="M84 56l9 12-6 3-5-4-8 5zM296 60l9 11-7 2-5-4-6 4z" fill="#e9d6d2" opacity=".75"/>
+        <path d="M0 122q46-22 96-7t102-4 90 0 72-4v63H0z" fill="#3e5227"/><path d="M0 132q60-12 130-4t140-3 90-1v46H0z" fill="url(#kbGr)"/>
+        <g fill="#22361a"><path d="M60 128l6-15 6 15zM70 130l5-12 5 12zM226 127l6-15 6 15zM150 129l5-11 5 11z"/></g>
+        <g stroke="#2a221a" stroke-width="1"><path d="M10 100h28v36H10z" fill="url(#kbSt)"/><path d="M7 92h7v5h5v-5h7v5h5v-5h9v11H7z" fill="#8b7d69"/><path d="M19 136v-13a5 5 0 0 1 10 0v13z" fill="#2b1b0e"/><path d="M15 107h4v7h-4zM29 107h4v7h-4z" fill="#ffcf6b"/></g>
+        <path d="M24 92V70" stroke="#caa15a" stroke-width="1.600"/><path class="fl" d="M24 70c5-2 9 2 14 0v10c-5 2-9-2-14 0z" fill="#2563c9"/>
+        <g stroke="#2a221a" stroke-width="1"><path d="M288 92h58v44h-58z" fill="url(#kbSt)"/><path d="M285 84h9v5h6v-5h9v5h6v-5h9v5h6v-5h9v5h5v-5h6v10h-65z" fill="#8b7d69"/>
+          <path d="M280 74h16v62h-16zM338 74h16v62h-16z" fill="url(#kbSt)"/><path d="M277 75l11-19 11 19zM335 75l11-19 11 19z" fill="#8f2b22"/><path d="M307 66h20v26h-20z" fill="url(#kbSt)"/><path d="M303 67l14-24 14 24z" fill="#a8352a"/>
+          <path d="M308 136v-19a9 9 0 0 1 18 0v19z" fill="#2b1b0e"/><path d="M285 88h5v9h-5zM343 88h5v9h-5zM314 74h6v10h-6z" fill="#ffcf6b"/></g><path d="M313 112v24M317 109v27M321 112v24M308 121h18M308 128h18" stroke="#6b4a22" stroke-width="1"/>
+        <path d="M317 43V26" stroke="#caa15a" stroke-width="1.600"/><path class="fl" d="M317 26c6-2 10 2 16 0v11c-6 2-10-2-16 0z" fill="#c22f2a"/>
+        <g fill="#ff9d2e"><path class="fire" d="M301 116q-4-5 0-11 4 6 0 11z"/><path class="fire" d="M333 116q-4-5 0-11 4 6 0 11z"/></g>
+        <path d="M22 150H306" stroke="#10233f" stroke-width="7" stroke-linecap="round" opacity=".55"/><path class="lane" d="M22 150H306" stroke="#5fb2ff" stroke-width="3.500" stroke-dasharray="9 7" stroke-linecap="round"/>
+        <g id="kbMarch" transform="translate(${(kbLd.p * 186).toFixed(1)} 0)">${rider(-4, 120, .98, '#7a2f8f', 0, 'bob2')}${rider(26, 120, .98, '#1f6f54', 0, 'bob')}${rider(57, 112, 1.24, '#b3261e', 1, 'bob')}</g>
+      </svg></div>
+      <div class="bar"><i id="kbLoadBar" style="width:${(kbLd.p * 100).toFixed(1)}%"></i><b id="kbLoadPct" class="tabular-nums" translate="no">${Math.round(kbLd.p * 100)} %</b></div>
+      <div class="font-display text-gold-300 tracking-widest mt-3">Truppen marschieren …</div>
+      <div class="text-xs text-slate-400 mt-1"><span>${what || 'Lade Kampfberichte'}</span> <span id="kbProg" class="tabular-nums" translate="no"></span></div></div>`;
+  }
+  function kbLoaderTick() {   // Balken, Reiter und Zahl gleiten weich zum echten Stand
+    const b = $('kbLoadBar'); if (!b) { if (Date.now() - kbLd.seen < 400) { kbLd.raf = requestAnimationFrame(kbLoaderTick); return; } kbLd.raf = 0; return; }
+    kbLd.seen = Date.now(); const own = kbLoading && kbTotal > 0, z = own ? Math.min(1, kbProg / kbTotal) : .82 * (1 - Math.exp(-(Date.now() - kbLd.t0) / 2600));
+    if (z > kbLd.p) kbLd.p += (z - kbLd.p) * .09; if (own && kbProg > kbLd.n) kbLd.n += Math.max(1, (kbProg - kbLd.n) * .14);
+    b.style.width = (kbLd.p * 100).toFixed(1) + '%'; const t = $('kbLoadPct'), n = $('kbProg'), m = $('kbMarch'); if (t) t.textContent = Math.round(kbLd.p * 100) + ' %';
+    if (n) n.textContent = own ? fmt(Math.min(kbLd.n, kbProg)) + ' / ' + fmt(kbTotal) : ''; if (m) m.setAttribute('transform', `translate(${(kbLd.p * 186).toFixed(1)} 0)`);
+    kbLd.raf = requestAnimationFrame(kbLoaderTick);
+  }
+  // ===== ✨ Beim Öffnen einer Seite (oder Wechsel von Account/Zeitraum) zählen die Zahlen hoch und die Balken füllen sich – nach gut 1 Sekunde fertig, nicht bei jedem kleinen Klick =====
+  var kbFxS = { key: '', t0: 0, raf: 0, L: [] };
+  const KB_FX_N = 1100, KB_FX_B = 1400, KB_FX_OFF = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function kbFxNum(s) {   // „12,34 Mio.“, „1.234“, „+5 %“, „1,65 : 1“, „3 h 05 min“ → Schreiber für jeden Zwischenstand; Datum, Uhrzeit, IDs und Koordinaten bleiben stehen
+    const d = /^(\s*)(\d+) h (\d+) min(\s*)$/.exec(s); if (d) { const m = +d[2] * 60 + +d[3]; return (f) => { const x = Math.round(m * f); return d[1] + Math.floor(x / 60) + ' h ' + String(x % 60).padStart(2, '0') + ' min' + d[4]; }; }
+    const q = /^([^\d#]{0,4})(\d{1,3}(?:[.,]\d{3})+|\d{1,6})([.,]\d{1,2})?(\s?(?:Mrd\.|Mio\.|Tsd\.|[KMB]|%|: 1|h|min|×|x)?\s*)$/.exec(s); if (!q || /[A-Za-z]/.test(q[1])) return null;
+    const sep = (/[.,]/.exec(q[2]) || [''])[0], dp = q[3] ? q[3].length - 1 : 0, ds = q[3] ? q[3][0] : ',', v = +(q[2].replace(/[.,]/g, '') + (dp ? '.' + q[3].slice(1) : '')); if (!(v > 0)) return null;
+    return (f) => { const [a, b] = (v * f).toFixed(dp).split('.'); return q[1] + (sep ? a.replace(/\B(?=(\d{3})+$)/g, sep) : a) + (b ? ds + b : '') + q[4]; }; }
+  function kbFxTick() {
+    const F = kbFxS, el = performance.now() - F.t0, f = Math.min(1, el / KB_FX_N), e = 1 - Math.pow(1 - f, 3); F.raf = 0;
+    F.L.forEach(o => { if (o.n.isConnected) o.n.data = f >= 1 ? o.s : o.w(e); });
+    if (f < 1) { F.raf = requestAnimationFrame(kbFxTick); return; }
+    F.L.forEach(o => { if (o.tr) o.p.removeAttribute('translate'); }); F.L = [];
+  }
+  function kbFx(root) {
+    if (KB_FX_OFF || !root || root.querySelector('.kbldr')) return; const st = kbSt(), F = kbFxS, now = performance.now();
+    const key = [st.page || 'battles', st.anaTab, st.acc, st.days, st.from, st.to, st.type, st.heat?.mode].join('|'); if (F.key !== key) { F.key = key; F.t0 = now; } else if (now - F.t0 > KB_FX_B) return;
+    const past = now - F.t0; if (F.raf) { cancelAnimationFrame(F.raf); F.raf = 0; } F.L.forEach(o => { if (o.tr) o.p.removeAttribute('translate'); }); F.L = [];
+    kbLoaderCss(); let nb = 0;
+    root.querySelectorAll('div[style*="width:"],span[style*="width:"],i[style*="width:"],div[style*="height:"]').forEach(b => { if (nb > 250 || b.closest('#hmBox')) return; const m = /(?:^|;)\s*(width|height):\s*[\d.]+%/.exec(b.getAttribute('style') || ''); if (!m) return; nb++; b.style.animation = `${m[1] === 'width' ? 'kbBarX' : 'kbBarY'} ${KB_FX_B}ms cubic-bezier(.2,.7,.2,1) -${Math.round(past)}ms backwards`; });
+    requestAnimationFrame(() => {   // erst nach der Übersetzung (i18n), damit der fertige Text stimmt
+      if (F.key !== key || F.L.length) return; const H = window.innerHeight + 150, L = [];
+      for (const p of root.querySelectorAll('[class*="text-base"],[class*="text-lg"],[class*="text-xl"],[class*="text-2xl"],[class*="text-3xl"],[class*="text-4xl"]')) {
+        if (L.length >= 70) break; const n = p.childNodes.length === 1 && p.firstChild.nodeType === 3 ? p.firstChild : [...p.childNodes].find(x => x.nodeType === 3 && /\d/.test(x.data)); if (!n || !/\d/.test(n.data) || p.closest('button,select,#hmBox,[contenteditable]')) continue;
+        const w = kbFxNum(n.data); if (!w) continue; const r = p.getBoundingClientRect(); if (!r.width || r.top > H || r.bottom < -100) continue;
+        L.push({ p, n, s: n.data, w, tr: !p.hasAttribute('translate') }); }
+      if (!L.length) return; L.forEach(o => { if (o.tr) o.p.setAttribute('translate', 'no'); }); F.L = L; kbFxTick(); });
   }
   // 💾 Browser-Speicher (IndexedDB): einmal geladene Kämpfe bleiben im Browser – beim nächsten Öffnen kommen nur die neuen der letzten Tage nach
   var kbIdbP = null;
@@ -133,79 +231,88 @@ window.RokMods.battles = (R) => {
   async function kbIdbGet(id) { const d = await kbIdb(); if (!d) return null; return new Promise((ok) => { try { const q = d.transaction('acc').objectStore('acc').get(String(id)); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch { ok(null); } }); }
   async function kbIdbPut(id, v) { const d = await kbIdb(); if (!d) return; try { d.transaction('acc', 'readwrite').objectStore('acc').put(v, String(id)); } catch {} }
   async function kbIdbDel(id) { const d = await kbIdb(); if (!d) return; try { d.transaction('acc', 'readwrite').objectStore('acc').delete(String(id)); } catch {} }
-  const KB_IDB_V = 3, KB_IDB_DAYS = 15, KB_IDB_MAXAGE = 3 * 864e5;   // die letzten 15 Tage immer frisch holen (Nachlieferungen, Pilot-Freigaben) · alle 3 Tage einmal komplett
+  const KB_IDB_V = 4, KB_IDB_DAYS = 4, KB_IDB_MAXAGE = 14 * 864e5;   // die letzten 4 Tage immer frisch holen + alles, was seit dem letzten Öffnen hochgeladen wurde (auch ältere Berichte) · alle 14 Tage einmal komplett
 
   var kbBootAcc = false, kbBootWait = false;
+  const kbKey = (r) => r.mail_id + '|' + r.opponent_id, kbByNew = (a, b) => (b.battle_start || '').localeCompare(a.battle_start || '');
+  function kbColFix(m) {   // fehlt in Supabase eine neue Spalte (SQL noch nicht ausgeführt), wird sie weggelassen
+    if (kbGrCols && /self_gear|enemy_gear/i.test(m)) return !(kbGrCols = false);
+    if (kbPlCols && /pilot_/i.test(m)) return !(kbPlCols = false);
+    if (kbSkCols && /enemy_skills|enemy_hero_lv/i.test(m)) return !(kbSkCols = false);
+    if (kbFmCols && /formation/i.test(m)) return !(kbFmCols = false);
+    if (kbKdCols && /enemy_kingdom/i.test(m)) return !(kbKdCols = false);
+    if (kbParCols && /parent_id/i.test(m)) return !(kbParCols = false);
+    if (kbAccCols && /acclaim/i.test(m)) return !(kbAccCols = false);
+    if (kbPosCols && /pos_|city_|map_role|room_id/i.test(m)) return !(kbPosCols = false);
+    if (kbNpcCols && /npc_|group_size|column/i.test(m)) return !(kbNpcCols = false);
+    return false;
+  }
+  // Kämpfe eines Accounts im Zeitraum [from, to) laden. Erste Seite sofort, der Rest in 5 Zeit-Stücken gleichzeitig –
+  // ist ein Stück fertig, hilft es beim größten übrigen mit (Kämpfe liegen sehr ungleich verteilt).
+  async function kbFetchBattles(db, id, from, to, more) {
+    const q0 = (cols, opt) => { let q = db.from('rok_battles').select(cols || kbSel(), opt).eq('player_id', id); if (from) q = q.gte('battle_start', from); if (to) q = q.lt('battle_start', to); return more ? more(q) : q; };
+    const so = (q) => q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); let first;
+    for (let t = 0; t < 10; t++) { first = await so(q0(null, more ? undefined : { count: 'planned' })).range(0, 999); if (!first.error) break; if (!kbColFix(first.error.message || '')) throw first.error; }
+    if (first.error) throw first.error;
+    const out = first.data || []; kbTotal += Math.max(+first.count || 0, out.length); kbProg += out.length; kbProgUI(); if (out.length < 1000) return out;
+    const lo = await q0('battle_start').order('battle_start', { ascending: true }).limit(1); if (lo.error) throw lo.error;
+    const top = Date.parse(out[out.length - 1].battle_start), bot = Date.parse(lo.data?.[0]?.battle_start || out[out.length - 1].battle_start), N = top - bot > 6 * 36e5 ? 5 : 1, W = [];
+    for (let i = 0; i < N; i++) W.push({ lo: bot + (top - bot) * i / N, hi: bot + (top - bot) * (i + 1) / N, last: null, done: false });
+    const iso = (t) => new Date(t).toISOString();
+    const run = async (w) => { for (let g = 0; g < 500; g++) {
+        let q = q0(); q = w.last == null ? q.lte('battle_start', iso(w.hi + 1)) : w.strict ? q.lt('battle_start', w.last) : q.lte('battle_start', w.last); q = q.gte('battle_start', iso(w.lo - 1));
+        const r = await so(q).limit(1000); if (r.error) throw r.error; const d = r.data || []; for (const x of d) out.push(x); kbProg += d.length; if (kbTotal < kbProg) kbTotal = kbProg; kbProgUI();
+        if (d.length < 1000) break; const l = d[d.length - 1].battle_start; w.strict = l === w.last; w.last = l; w.hi = Date.parse(l); if (w.hi < w.lo) break; }
+      w.done = true; const v = W.filter(x => !x.done && x.last != null).sort((a, b) => (b.hi - b.lo) - (a.hi - a.lo))[0];   // beim größten Rest mithelfen
+      if (v && v.hi - v.lo > 36e5) { const mid = (v.hi + v.lo) / 2, n = { lo: v.lo, hi: mid, last: null, done: false }; v.lo = mid; W.push(n); await run(n); } };
+    await Promise.all(W.slice().map(run));
+    return kbUniq(out, kbKey).sort(kbByNew);
+  }
+  const kbNoSeen = (rows) => rows.map(r => { if (!r._hn) return r; const x = { ...r }; delete x._hn; return x; });
   async function loadBattles(force) {
     if (kbLoading) return;
-    const ids = kbScopeIds();
-    if (force) { if (ids) ids.forEach(i => { kbCache.delete(i); kbIdbDel(i); }); else kbAllRows = null; kbCurKey = null; }
+    const ids = kbScopeIds(); if (!ids) return;
+    if (force) { ids.forEach(i => { kbCache.delete(i); kbCacheFrom.delete(i); kbIdbDel(i); }); kbCurKey = null; }
     if (kbApply()) return;
-    const need = kbNeedFrom(); let miss = ids ? ids.filter(i => !kbCache.has(i) || !kbCovers(kbCacheFrom.get(i))) : null;
-    if (miss) miss.forEach(i => kbCache.delete(i)); else kbAllRows = null;
+    const need = kbNeedFrom(), miss = ids.filter(i => !kbCache.has(i) || !kbCovers(kbCacheFrom.get(i)));
     kbLoading = true; kbProg = 0; kbTotal = 0; kbErr = ''; if (R.view === 'battles') renderKampf();
-    // aus dem Browser-Speicher: was dort liegt und den Zeitraum abdeckt, nur noch ab (neuester Kampf − 15 Tage) nachladen
-    const fromIdb = new Map();
-    if (miss && miss.length && !force) { for (const i of miss) { const c = await kbIdbGet(i); if (c && c.v === KB_IDB_V && Array.isArray(c.rows) && Date.now() - (c.full || 0) < KB_IDB_MAXAGE && (c.from == null || (need && c.from <= need))) fromIdb.set(i, c); } }
-    if (fromIdb.size) { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
-        const top = Math.max(...[...fromIdb.values()].map(c => Date.parse(c.rows[0]?.battle_start || 0) || 0)), since = new Date(Math.max(0, top - KB_IDB_DAYS * 864e5)).toISOString();
-        let got = [], hi = null, strict = false; for (let g = 0; g < 400; g++) { let q = db.from('rok_battles').select(kbSel()).in('player_id', [...fromIdb.keys()]).gte('battle_start', since); if (hi) q = strict ? q.lt('battle_start', hi) : q.lte('battle_start', hi); q = await q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').limit(1000); if (q.error) throw q.error; const d = q.data || []; got = got.concat(d); kbProg = got.length; kbProgUI(); if (d.length < 1000) break; const last = d[d.length - 1].battle_start; strict = last === hi; hi = last; }
-        { const sn = new Set(); got = got.filter(r => { const k = r.mail_id + '|' + r.opponent_id; if (sn.has(k)) return false; sn.add(k); return true; }); }
-        for (const [i, c] of fromIdb) { const fresh = got.filter(r => String(r.player_id) === i), old = c.rows.filter(r => r.battle_start < since), rows = fresh.concat(old).filter(r => !kbPilotHidden(r));
-          kbCache.set(i, rows); kbCacheFrom.set(i, c.from ?? null); kbIdbPut(i, { ...c, rows: fresh.concat(old), t: Date.now() }); }
-        miss = miss.filter(i => !fromIdb.has(i));
-      } catch { fromIdb.clear(); } }
-    if (miss && !miss.length) { kbLoading = false; kbCurKey = null; kbFreshT = Date.now(); kbApply(); if (R.view === 'battles') renderKampf(); return; }
-    try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
-      const q0 = (cnt) => { let q = db.from('rok_battles').select(kbSel(), cnt ? { count: 'planned' } : undefined); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); return q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); };
-      let first = null;
-      for (let t = 0; t < 8; t++) {
-        first = await q0(true).range(0, 999); const m = first.error?.message || ''; if (!first.error) break;
-        if (kbGrCols && /self_gear|enemy_gear/i.test(m)) { kbGrCols = false; continue; }
-        if (kbPlCols && /pilot_/i.test(m)) { kbPlCols = false; continue; }   // SQL v29/v30 (Pilot) noch nicht ausgeführt
-        if (kbSkCols && /enemy_skills|enemy_hero_lv/i.test(m)) { kbSkCols = false; continue; }   // SQL v28 (Skill-Level) noch nicht ausgeführt
-        if (kbFmCols && /formation/i.test(m)) { kbFmCols = false; continue; }   // SQL v20 (Truppentyp) noch nicht ausgeführt
-        if (kbKdCols && /enemy_kingdom/i.test(m)) { kbKdCols = false; continue; }
-        if (kbParCols && /parent_id/i.test(m)) { kbParCols = false; continue; }   // SQL v17
-        if (kbAccCols && /acclaim/i.test(m)) { kbAccCols = false; continue; }   // SQL v11
-        if (kbPosCols && /pos_|city_|map_role|room_id/i.test(m)) { kbPosCols = false; continue; }   // SQL v9
-        if (kbNpcCols && /npc_|group_size|column/i.test(m)) { kbNpcCols = false; continue; }   // SQL v4
-        throw first.error;
-      }
-      if (first.error) throw first.error;
-      let all = first.data || []; kbTotal = +first.count || 0; kbProg = all.length; kbProgUI();
-      if (all.length >= 1000) {   // Rest per „Keyset“ statt Seitenzahl: jede Abfrage springt direkt an die Stelle (Index), statt 50.000 Zeilen zu überspringen → keine Timeouts mehr
-        const top = all[all.length - 1].battle_start; let lo = null;
-        { let q = db.from('rok_battles').select('battle_start'); if (miss) q = q.in('player_id', miss); if (need) q = q.gte('battle_start', need); const o = await q.order('battle_start', { ascending: true }).limit(1); if (o.error) throw o.error; lo = o.data?.[0]?.battle_start || top; }
-        const t0 = Date.parse(lo), t1 = Date.parse(top), K = t1 - t0 > 864e5 * 10 ? 4 : 1, cut = Array.from({ length: K + 1 }, (_, i) => new Date(t0 + (t1 - t0) * i / K).toISOString()); cut[K] = top; cut[0] = lo;
-        const part = async (i) => { let hi = cut[i + 1], strict = false, out = []; for (let g = 0; g < 400; g++) {
-            let q = db.from('rok_battles').select(kbSel()); if (miss) q = q.in('player_id', miss); q = strict ? q.lt('battle_start', hi) : q.lte('battle_start', hi); q = i === 0 ? q.gte('battle_start', cut[0]) : q.gt('battle_start', cut[i]);
-            const r = await q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id').limit(1000); if (r.error) throw r.error; const d = r.data || []; out = out.concat(d); kbProg += d.length; kbProgUI();
-            if (d.length < 1000) break; const last = d[d.length - 1].battle_start; strict = last === hi; hi = last; } return out; };
-        const parts = await Promise.all(Array.from({ length: K }, (_, i) => part(i))); parts.forEach(x => { all = all.concat(x); });
-        if (kbTotal < kbProg) kbTotal = kbProg;
-        const seen = new Set(); all = all.filter(r => { const k = r.mail_id + '|' + r.opponent_id; if (seen.has(k)) return false; seen.add(k); return true; });
-      }
-      all = all.filter(r => !kbPilotHidden(r));   // Pilot-Kämpfe ohne Freigabe sieht nur der Pilot selbst
-      if (miss) miss.forEach(i => kbCacheFrom.set(i, need)); else kbAllFrom = need;
-      if (miss) { miss.forEach(i => kbCache.set(i, [])); all.forEach(r => { const k = String(r.player_id); (kbCache.get(k) || kbCache.set(k, []).get(k)).push(r); });
-        miss.forEach(i => kbIdbPut(i, { v: KB_IDB_V, from: need || null, full: Date.now(), t: Date.now(), rows: kbCache.get(i) || [] })); } else kbAllRows = all;
-    } catch (e) { if (miss) miss.forEach(i => { if (!kbCache.has(i)) kbCache.set(i, []); }); else kbAllRows = kbAllRows || []; kbErr = /rok_battles|relation|schema cache/i.test(e?.message || '') ? 'missing' : (e?.message || String(e)); }
+    const one = async (db, i) => {   // ein Account: was schon da ist (Speicher oder Browser) bleibt, geholt wird nur, was fehlt
+      let b = kbCache.has(i) ? { rows: kbCache.get(i), from: kbCacheFrom.get(i) ?? null, full: null, mem: true } : null; const t = Date.now();
+      if (!b && !force) { const c = await kbIdbGet(i); if (c && c.v === KB_IDB_V && Array.isArray(c.rows) && t - (c.full || 0) < KB_IDB_MAXAGE) b = c; }
+      if (!b) { const rows = await kbFetchBattles(db, i, need, null); return { rows, from: need || null, full: t, t }; }
+      let rows = b.rows; const jobs = [];
+      if (!b.mem) { const top = Date.parse(rows[0]?.battle_start || 0) || 0, since = new Date(Math.max(0, top - KB_IDB_DAYS * 864e5)).toISOString(), lo = b.from && b.from > since ? b.from : since;
+        jobs.push(kbFetchBattles(db, i, lo, null).then(d => ({ d, cut: lo })));   // die letzten Tage frisch
+        if (!b.from || b.from < lo) jobs.push(kbFetchBattles(db, i, b.from || null, lo, q => q.gte('uploaded_at', new Date((b.t || b.full) - 36e5).toISOString())).then(d => ({ d }))); }   // ältere Berichte, die erst danach hochgeladen wurden
+      if (b.from != null && (need == null || need < b.from)) jobs.push(kbFetchBattles(db, i, need, b.from).then(d => ({ d })));   // „Alles“/früherer Zeitraum: nur der fehlende Teil davor
+      const from = b.from == null || need == null ? null : need < b.from ? need : b.from;
+      const res = await Promise.all(jobs), cut = res.find(x => x.cut)?.cut; if (cut) { const c0 = Date.parse(cut); rows = rows.filter(r => Date.parse(r.battle_start) < c0); }
+      if (res.length) rows = kbUniq(res.flatMap(x => x.d).concat(rows), kbKey).sort(kbByNew);
+      return { rows, from, full: b.full || kbFull.get(i) || t, t: b.mem ? kbLate.get(i) || t : t };
+    };
+    try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); const Q = miss.slice(); let err = null;
+      await Promise.all(Array.from({ length: Math.min(4, Q.length) }, async () => { while (Q.length) { const i = Q.shift();
+        try { const o = await one(db, i); kbCache.set(i, o.rows.filter(r => !kbPilotHidden(r))); kbCacheFrom.set(i, o.from); kbLate.set(i, o.t); kbFull.set(i, o.full);   // Pilot-Kämpfe ohne Freigabe sieht nur der Pilot selbst
+          kbIdbPut(i, { v: KB_IDB_V, from: o.from, full: o.full, t: o.t, rows: kbNoSeen(o.rows) }); }
+        catch (e) { err = e; if (!kbCache.has(i)) kbCache.set(i, []); kbCacheFrom.delete(i); } } }));   // Fehler: was da war, bleibt stehen
+      if (err) throw err;
+    } catch (e) { miss.forEach(i => { if (!kbCache.has(i)) { kbCache.set(i, []); kbCacheFrom.delete(i); } }); kbErr = /rok_battles|relation|schema cache/i.test(e?.message || '') ? 'missing' : (e?.message || String(e)); }
     kbLoading = false; kbCurKey = null; kbFreshT = Date.now(); kbApply(); if (R.view === 'battles') renderKampf();
   }
   // Live: nur Kämpfe nachladen, die neuer sind als der neueste geladene
-  var kbFreshT = 0, kbFreshing = false;
+  var kbFreshT = 0, kbFreshing = false, kbLate = new Map(), kbFull = new Map(), kbLateT = Date.now();
   async function kbLoadNew() {   // neue Kämpfe nachladen – pro ID ab ihrem neuesten Kampf (minus 3 h, weil der Uploader Berichte auch später nachliefert)
     if (kbLoading || !kbRows || kbFreshing) return 0; kbFreshing = true; kbFreshT = Date.now();
-    try { const db = RokAuth.db?.(); if (!db) return 0; const ids = kbScopeIds(), newest = new Map();
-      kbRows.forEach(r => { const k = String(r.player_id), t = r.battle_start || ''; if (t > (newest.get(k) || '')) newest.set(k, t); });
-      const base = ids ? ids.map(i => newest.get(String(i)) || '') : [...newest.values()], low = base.some(x => !x) ? '' : base.sort()[0] || '';
-      const since = low ? new Date(Date.parse(low) - 3 * 36e5).toISOString() : new Date(Date.now() - 2 * 864e5).toISOString();
-      let q = db.from('rok_battles').select(kbSel()).gte('battle_start', since); if (ids) q = q.in('player_id', ids.length ? ids : ['0']); q = await q.order('battle_start', { ascending: false }).limit(5000); if (q.error) return 0;
-      const have = new Set(kbRows.map(r => r.mail_id + '|' + r.opponent_id)), add = (q.data || []).filter(r => !have.has(r.mail_id + '|' + r.opponent_id));
-      if (add.length) { const touched = new Set(); add.filter(r => !kbPilotHidden(r)).forEach(r => { const c = kbCache.get(String(r.player_id)); if (c) { c.push(r); touched.add(c); } if (kbAllRows && kbAllRows !== c) { kbAllRows.push(r); touched.add(kbAllRows); } });
-        touched.forEach(c => c.sort((x, y) => (y.battle_start || '').localeCompare(x.battle_start || ''))); kbCurKey = null; kbApply(); }
-      return add.length; } catch { return 0; } finally { kbFreshing = false; }
+    try { const db = RokAuth.db?.(); if (!db) return 0; const ids = kbScopeIds() || [], late = Date.now() - kbLateT > 5 * 6e4; if (late) kbLateT = Date.now(); let n = 0;
+      const so = (q) => q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id');
+      await Promise.all(ids.map(async (i) => { const c = kbCache.get(String(i)); if (!c) return; const t = Date.now(), top = Date.parse(c[0]?.battle_start || 0) || Date.now() - 2 * 864e5, since = new Date(top - 3 * 36e5).toISOString(), from = kbCacheFrom.get(String(i));
+        const J = [kbPages(() => so(db.from('rok_battles').select(kbSel()).eq('player_id', i).gte('battle_start', since)), 60000)];
+        if (late) J.push(kbPages(() => { let q = db.from('rok_battles').select(kbSel()).eq('player_id', i).gte('uploaded_at', new Date((kbLate.get(String(i)) || t) - 36e5).toISOString()).lt('battle_start', since); if (from) q = q.gte('battle_start', from); return so(q); }, 60000));   // alle 5 min: ältere Berichte, die gerade erst hochgeladen wurden
+        const got = (await Promise.all(J)).flat(); if (late) kbLate.set(String(i), t);
+        const have = new Set(c.map(kbKey)), add = kbUniq(got, kbKey).filter(r => !have.has(kbKey(r)) && !kbPilotHidden(r)); if (!add.length) return;
+        kbCache.set(String(i), c.concat(add).sort(kbByNew)); n += add.length; }));
+      if (n) { kbCurKey = null; kbApply(); }
+      return n; } catch { return 0; } finally { kbFreshing = false; }
   }
   function kbSt() { const s = (S.kampf = S.kampf || { acc: '', type: 'pvp', days: 30, from: '', to: '' }); if (s.type !== 'pvp' && s.type !== 'pve') s.type = 'pvp'; return s; }
   // PvE-Arten: NpcBType aus dem Bericht → Kategorie (1 = Barbar sicher, Rest einstellbar unter „PvE-Gegnerarten“)
@@ -289,7 +396,9 @@ window.RokMods.battles = (R) => {
     const sel = P.find(k => st.days === 'custom' && st.from === k.from && st.to === k.to);   // gerade gewähltes KvK bleibt sichtbar
     return [...new Set([cur, sel].filter(Boolean))]; }
   function kbKvkOf(code) { const c = String(code || '').toUpperCase(); return c ? kbKvkPlan().find(k => k.c === c) || null : null; }   // Ark of Osiris: eigener Schlachtfeld-Server (z. B. 3443), Königreich/KvK = 5-stellig (16144 …)
-  function kbIsPvp(r) { return !!r.is_pvp && kbN(r.kill_points) > 0; }   // PvP = nur Kämpfe gegen Spieler, die Kill Points gebracht haben
+  // PvP = Kämpfe gegen Spieler, bei denen etwas passiert ist: eigene KP ODER Gegner-KP ODER eigene schwer Verwundete/Tote.
+  // (Bis 12/2026 nur mit eigenen KP – Kämpfe mit reinen Verlusten fehlten dann, und jeder Trade war zu gut.)
+  function kbIsPvp(r) { return !!r.is_pvp && (kbN(r.kill_points) > 0 || kbN(r.enemy_kill_points) > 0 || kbN(r.self_severe) > 0 || kbN(r.self_dead) > 0); }
 
   // ===== Truppentyp (geschätzt): erst nach Rüstungs-Formation, sonst nach Hauptkommandant =====
   const KB_FORM = { 17: 'inf', 20: 'inf', 2: 'arch', 19: 'arch', 9: 'cav', 13: 'cav', 21: 'cav', 3: 'siege' };   // Pincer = Inf, Wedge = Bogen, Delta = Kav, V = Belagerung
@@ -309,7 +418,7 @@ window.RokMods.battles = (R) => {
   // Kommandanten-Namen vereinheitlichen: der Spiel-Client schreibt sie in seiner Sprache (DE „Iwan IV.“ / EN „Ivan IV“) → immer der englische Name
   var KB_HERO_CANON = {"Aethelflaed": "Æthelflæd", "Æthelflaed": "Æthelflæd", "Aethelflæd": "Æthelflæd", "Ethelfleda": "Æthelflæd", "Ethelflaed": "Æthelflæd", "Choi Young": "Choe Yeong", "Choe Young": "Choe Yeong", "Achilleus": "Achilles", "Iwan IV.": "Ivan IV", "Iwan III.": "Ivan IV", "Friedrich I.": "Frederick I", "Yi Seong-gye": "Yi Seong-Gye", "Richard I.": "Richard I", "Zenturio": "Centurion", "Kleopatra VII.": "Cleopatra VII", "Osman I.": "Osman I", "Mehmed II.": "Mehmed II", "Dschingis Khan": "Genghis Khan", "Karl der Große": "Charlemagne", "Alexander der Große": "Alexander the Great", "Leonidas": "Leonidas I", "Artemisia I.": "Artemisia I", "Wilhelm I.": "William I", "Mathilde von Flandern": "Matilda of Flanders", "Lü Bu": "Lu Bu", "Kyros der Große": "Cyrus the Great", "Nebukadnezar II.": "Nebuchadnezzar II", "Moctezuma I.": "Moctezuma I", "Gilgamesch": "Gilgamesh", "Alexander Newski": "Alexander Nevsky", "Thutmosis III.": "Thutmose III", "Heinrich V.": "Henry V", "Herakleios": "Heraclius", "Perikles": "Pericles", "Justinian I.": "Justinian I", "Assurbanipal": "Ashurbanipal", "Lapu-Lapu": "Lapulapu", "Eleonore von Aquitanien": "Eleanor of Aquitaine", "Philipp II.": "Philip II", "Stephan I.": "Stephen III", "Johann Hunyadi": "John Hunyadi", "Artus Pendragon": "Arthur Pendragon", "Shapur I.": "Shapur I", "Hektor": "Hector", "Kasimir III.": "Casimir III", "David IV.": "David IV", "Gang Gam-chan": "Gang Gamchan", "Elisabeth I.": "Elizabeth I", "Karl Martell": "Charles Martel", "Konstantin der Große": "Constantine the Great", "Jeanne d’Arc": "Joan of Arc", "Pakal der Große": "Pakal the Great", "Kʼinich Janaabʼ Pakal": "Pakal the Great", "Ramses II.": "Ramesses II", "Sargon der Große": "Sargon the Great", "Süleyman I.": "Suleiman I", "Edward von Woodstock": "Edward of Woodstock", "Harald Hardrada": "Harald Sigurdsson", "Björn Eisenseite": "Björn Ironside", "Afonso I.": "Afonso I", "Pippin der Jüngere": "Pepin the Short", "Maria I.": "Mary I", "Margarete I.": "Margaret I", "Queen Tamar of Georgia": "Tamar", "Katharina": "Catherine I", "Selim I.": "Selim I", "Yi To": "Yi Do", "YiTo": "Yi Do"};
   function kbHeroN(n) { if (!n) return n; const t = String(n).trim(); return KB_HERO_CANON[t] || KB_HERO_CANON[t.replace(/\.$/, '')] || t; }
-  function kbHeroNorm(rows, keys) { if (!rows) return; keys = keys || ['self_hero1', 'self_hero2', 'enemy_hero1', 'enemy_hero2']; for (const r of rows) { if (!r || r._hn) continue; r._hn = 1; kbNpcFix(r); for (const k of keys) if (r[k]) r[k] = kbHeroN(r[k]); } }
+  function kbHeroNorm(rows, keys) { if (!rows || rows._hnN === rows.length) return; rows._hnN = rows.length; keys = keys || ['self_hero1', 'self_hero2', 'enemy_hero1', 'enemy_hero2']; for (const r of rows) { if (!r || r._hn) continue; r._hn = 1; kbNpcFix(r); for (const k of keys) if (r[k]) r[k] = kbHeroN(r[k]); } }
   function kbMarchOf(r) { return [r.self_hero1, r.self_hero2].filter(Boolean).join(' / ') || '–'; }
   function kbEnemyOf(r) { return r.enemy_name ? (r.enemy_alliance ? `[${r.enemy_alliance}] ` : '') + r.enemy_name : null; }
   function kbN(v) { return +v || 0; }
@@ -319,7 +428,12 @@ window.RokMods.battles = (R) => {
       o.sTroops += kbN(r.self_troops_start); o.eDead += kbN(r.enemy_dead); o.eSev += kbN(r.enemy_severe); o.eWound += kbN(r.enemy_wounded); o.ePow += kbN(r.enemy_power_lost); });
     return o;
   }
+  var kbFiltM = { ref: null, m: new Map() };   // gleiche Filter → gleiche Liste (jede Seite fragt sie mehrmals ab)
   function kbFiltered(skipMarch) {
+    const s = kbSt(), sig = JSON.stringify([!!skipMarch, s.acc, s.days, s.from, s.to, s.type, s.cat, s.march, s.enemy, s.pvpMode, [...kbMyIds()].join(), (kbRows || []).length, Math.floor(Date.now() / 6e4)]); if (kbFiltM.ref !== kbRows || kbFiltM.m.size > 12) kbFiltM = { ref: kbRows, m: new Map() };
+    let v = kbFiltM.m.get(sig); if (!v) kbFiltM.m.set(sig, v = kbFiltered0(skipMarch)); return v.slice();
+  }
+  function kbFiltered0(skipMarch) {
     const st = kbSt(), rows = (kbRows || []).filter(r => kbMine(r.player_id));
     let from = null, to = null;
     if (st.days === 'custom') { from = st.from ? new Date(st.from + 'T00:00:00').getTime() : null; to = st.to ? new Date(st.to + 'T23:59:59').getTime() : null; }
@@ -337,27 +451,42 @@ window.RokMods.battles = (R) => {
   function kbHeroes(a, b) { return [a, b].filter(Boolean).map(esc).join(' / ') || '–'; }
   // Beute (rok_loot) + Gruppenkämpfe (rok_rallies) + optionale Item-Namen (rok_item_names)
   var kxLoot = null, kxRally = null, kxNames = {}, kxLoading = false;
-  async function kxLoadAll(db, table, cols, order) {
-    const all = [];
-    for (let from = 0; from < 200000; from += 1000) {
-      const { data, error } = await db.from(table).select(cols).order(order, { ascending: false }).range(from, from + 999);
-      if (error) throw error; all.push(...(data || [])); if (!data || data.length < 1000) break;
+  var kxLootBy = new Map(), kxBase = false;   // Account → Beute (nur der gerade gewählte Account wird geladen)
+  function kxIds() { const st = kbSt(), a = String(st.acc || kbProfileId() || ''); return a ? [a] : []; }
+  function kxNeed() { return !kxLoading && (!kxBase || kxIds().some(i => !kxLootBy.has(i)) || kbHeatIds().some(i => !kbHeatBy.has(i))); }
+  function kxLoadAll(db, table, cols, ...order) { return kbPages(() => order.reduce((q, o, i) => q.order(o, { ascending: i > 0 }), db.from(table).select(cols)), 200000); }
+  async function kxLoadLoot(db, id) {   // Beute eines Accounts – beim nächsten Öffnen kommt nur dazu, was seitdem hochgeladen wurde
+    const base = 'account,mail_id,idx,player_id,got_at,source,event_name,item_type,item_id,amount', kf = (r) => r.account + '|' + r.mail_id + '|' + r.idx;
+    const so = (b) => b.order('got_at', { ascending: false }).order('account').order('mail_id').order('idx'), c = await kbIdbGet('loot:' + id); let raw = null;
+    if (c && c.v === KB_IDB_V && Array.isArray(c.rows) && Date.now() - (c.full || 0) < KB_IDB_MAXAGE) {
+      const neu = await kbPages(() => so(db.from('rok_loot').select(base + ',npc_btype,npc_level').eq('player_id', id).gte('uploaded_at', new Date(c.t - 36e5).toISOString())), 200000), nk = new Set(neu.map(kf));
+      raw = neu.concat(c.rows.filter(r => !nk.has(kf(r)))); kbIdbPut('loot:' + id, { ...c, rows: raw, t: Date.now() });
     }
-    return all;
+    if (!raw) { const t = Date.now(), all = (cols) => kbPages(() => so(db.from('rok_loot').select(cols).eq('player_id', id)), 200000, 6);
+      try { raw = await all(base + ',npc_btype,npc_level'); } catch { raw = await all(base); } raw = kbUniq(raw, kf); kbIdbPut('loot:' + id, { v: KB_IDB_V, rows: raw, t, full: t }); }
+    // dieselbe Mail kann unter zwei Account-Namen gespeichert sein (Uploader „Main“ + App „Mıʀøx“) → nur einmal zählen, gelöscht wird nichts
+    kxLootBy.set(id, kbUniq(raw, r => r.mail_id + '|' + r.idx));
   }
   async function loadKampfExtra(force) {
-    if (kxLoading || (kxLoot && !force)) return; kxLoading = true;
+    if (kxLoading || (!force && !kxNeed())) return; kxLoading = true;
+    if (force) { kxLootBy.clear(); kbHeatBy.clear(); kxBase = false; }
+    if (kxIds().some(i => !kxLootBy.has(i))) kxLoot = null;   // anderer Account → erst „Lädt …“ statt falscher Nullen
+    const RC = 'account,mail_id,player_id,battle_start,leader_name,leader_alliance,members,my_hero1,my_hero2,group_kill_points,group_severe,group_dead,enemy_kill_points,opponents,enemy_names,enemy_alliances,is_pvp', jobs = [];
     try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
-      const LC = 'account,mail_id,idx,player_id,got_at,source,event_name,item_type,item_id,amount';
-      try { kxLoot = await kxLoadAll(db, 'rok_loot', LC + ',npc_btype,npc_level', 'got_at'); } catch { try { kxLoot = await kxLoadAll(db, 'rok_loot', LC, 'got_at'); } catch { kxLoot = []; } }
-      for (const c of ['account,mail_id,player_id,battle_start,leader_name,leader_alliance,members,my_hero1,my_hero2,group_kill_points,group_severe,group_dead,enemy_kill_points,opponents,enemy_names,enemy_alliances,is_pvp,npc_btype,npc_level,pos_x,pos_y,map_role', 'account,mail_id,player_id,battle_start,leader_name,leader_alliance,members,my_hero1,my_hero2,group_kill_points,group_severe,group_dead,enemy_kill_points,opponents,enemy_names,enemy_alliances,is_pvp,npc_btype,npc_level', 'account,mail_id,player_id,battle_start,leader_name,leader_alliance,members,my_hero1,my_hero2,group_kill_points,group_severe,group_dead,enemy_kill_points,opponents,enemy_names,enemy_alliances,is_pvp']) { try { kxRally = await kxLoadAll(db, 'rok_rallies', c, 'battle_start'); break; } catch { kxRally = []; } }   // neueste Spalten zuerst (SQL v9: Ort)
-      try { await kbLoadHeat(db); } catch { kbHeat = kbHeat || []; }
-      try { kbBarbD = await kxLoadAll(db, 'rok_barb_daily', 'player_id,day,march,src,account,hero1,hero2,n,chains,wounded,severe,dead,loot', 'day'); } catch { kbBarbD = kbBarbD || []; }
-      kbHeroNorm(kbBarbD, ['hero1', 'hero2']); kxLoot = (kxLoot || []).filter(r => !r._syn).concat(kbBarbLoot()); kbBarbV++; kbCurKey = null; pvMemo.k = '';
-      try { const { data } = await db.from('rok_item_names').select('item_type,item_id,name'); kxNames = {}; (data || []).forEach(r => { kxNames[r.item_type + '_' + r.item_id] = r.name; }); } catch { kxNames = {}; }
-    } catch { kxLoot = kxLoot || []; kxRally = kxRally || []; }
-    { const seen = new Set(); kxRally = (kxRally || []).filter(r => { const k = r.player_id + '|' + r.battle_start + '|' + (r.group_kill_points ?? '') + '|' + (r.enemy_kill_points ?? ''); if (seen.has(k)) return false; seen.add(k); return true; }); }   // gleicher Gruppenkampf in mehreren Mails nur einmal zählen
-    kbHeroNorm(kxRally, ['my_hero1', 'my_hero2']);
+      if (force) for (const i of kxIds()) { await kbIdbDel('loot:' + i); await kbIdbDel('heat:' + i); }
+      kxIds().filter(i => !kxLootBy.has(i)).forEach(i => jobs.push(kxLoadLoot(db, i).catch(e => { console.warn('Beute', e?.message || e); kxLootBy.set(i, []); })));
+      kbHeatIds().filter(i => !kbHeatBy.has(i)).forEach(i => jobs.push(kbLoadHeat(db, i).catch(e => { console.warn('Heatmap-Punkte', e?.message || e); kbHeatBy.set(i, []); })));
+      if (!kxBase) {
+        jobs.push((async () => { for (const c of [RC + ',npc_btype,npc_level,pos_x,pos_y,map_role', RC + ',npc_btype,npc_level', RC]) { try { kxRally = await kxLoadAll(db, 'rok_rallies', c, 'battle_start', 'account', 'mail_id'); break; } catch { kxRally = []; } }   // neueste Spalten zuerst (SQL v9: Ort)
+          kxRally = kbUniq(kxRally || [], r => r.player_id + '|' + r.battle_start + '|' + (r.group_kill_points ?? '') + '|' + (r.enemy_kill_points ?? ''));   // gleicher Gruppenkampf in mehreren Mails nur einmal zählen
+          kbHeroNorm(kxRally, ['my_hero1', 'my_hero2']); })());
+        jobs.push((async () => { try { kbBarbD = await kxLoadAll(db, 'rok_barb_daily', 'player_id,day,march,src,account,hero1,hero2,n,chains,wounded,severe,dead,loot', 'day', 'player_id', 'march', 'src'); } catch { kbBarbD = kbBarbD || []; } kbHeroNorm(kbBarbD, ['hero1', 'hero2']); kbBarbV++; kbCurKey = null; })());
+        jobs.push((async () => { try { const { data } = await db.from('rok_item_names').select('item_type,item_id,name'); kxNames = {}; (data || []).forEach(r => { kxNames[r.item_type + '_' + r.item_id] = r.name; }); } catch { kxNames = {}; } })());
+      }
+      await Promise.all(jobs); kxBase = true;
+    } catch (e) { console.warn('Zusatzdaten', e?.message || e); kxBase = true; kxIds().forEach(i => { if (!kxLootBy.has(i)) kxLootBy.set(i, []); }); kbHeatIds().forEach(i => { if (!kbHeatBy.has(i)) kbHeatBy.set(i, []); }); kxRally = kxRally || []; }
+    kxLoot = [...kxLootBy.values()].flat().concat(kbBarbLoot()); pvMemo.k = '';
+    { const H = [...kbHeatBy.values()].flat(); if (!kbHeat || H.length !== kbHeat.length || force) { kbHeat = H; kbHeatV++; } }
     kxLoading = false; if (R.view === 'battles') renderKampf();
   }
   // Bekannte Gegenstände (aus den Kampfberichten abgeglichen: Menge pro Drop + Häufigkeit) – Reihenfolge der Gruppen = Anzeige
@@ -389,7 +518,7 @@ window.RokMods.battles = (R) => {
     return !(+st.days > 0) || t >= Date.now() - st.days * 86400000;
   }
   function kxSections(mode) {
-    if (!kxLoot && !kxLoading) loadKampfExtra();
+    if (kxNeed()) loadKampfExtra();
     if (!kxLoot) return '';
     const st = kbSt(), th = 'py-2 px-2 font-medium', td = 'py-1 px-2 text-right tabular-nums';
     const accOk = r => kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc);
@@ -461,7 +590,8 @@ window.RokMods.battles = (R) => {
   function kbDur(sec) { if (!(sec > 0)) return '–'; if (sec < 60) return dec(sec, sec < 10 ? 1 : 0) + ' s'; const m = Math.floor(sec / 60), s = Math.round(sec % 60); return m < 60 ? `${m} min ${s} s` : `${Math.floor(m / 60)} h ${m % 60} min`; }
   function kbRange(rows) {   // Tage im Filter (für "/ Tag" und die Diagramm-Achse)
     const st = kbSt(), today = new Date(); today.setHours(0, 0, 0, 0);
-    const ts = rows.map(r => Date.parse(r.battle_start || 0)).filter(Boolean);
+    let lo = Infinity; if (!(+st.days > 0)) for (const r of rows) { const t = Date.parse(r.battle_start || 0); if (t && t < lo) lo = t; }   // kein Math.min(...liste): bricht bei sehr vielen Kämpfen ab
+    const ts = lo < Infinity ? [lo] : [];
     let from, to = today;
     if (st.days === 'custom') { from = st.from ? new Date(st.from + 'T00:00:00') : (ts.length ? new Date(Math.min(...ts)) : today); if (st.to) to = new Date(st.to + 'T00:00:00'); }
     else if (+st.days > 0) from = new Date(today.getTime() - (st.days - 1) * 86400000);
@@ -507,7 +637,8 @@ window.RokMods.battles = (R) => {
         return `${ids.length ? '<button type="button" data-kbseetog class="rounded-xl border border-gold-500/60 bg-ink-950/60 px-3 py-1.5 text-sm text-slate-300">👁️ <span>Andere</span> ▴</button>' : '<span class="basis-full text-center text-[11px] text-slate-500">Account anklicken – geladen wird erst dann.</span>'}${see.sort((a, b) => String(kbIdName(a, names) || a).localeCompare(String(kbIdName(b, names) || b), 'de')).map(id => { const n = kbIdName(id, names);
           return `<button type="button" data-kbseeacc="${esc(id)}" class="rounded-xl border border-dashed border-ink-600 bg-ink-950/40 px-3 py-1.5 text-sm text-slate-400 hover:border-gold-500/60 hover:text-slate-200" translate="no">👁️ ${n ? esc(n) : '<span class="text-slate-500">?</span>'} <span class="text-[10px] text-slate-600 tabular-nums">${esc(id)}</span></button>`; }).join('')}`; })()}</div>`;
   }
-  function renderKampf() {
+  function renderKampf() { renderKampf0(); try { kbFx($('battlesView')); } catch (e) { console.warn('Animation', e?.message || e); } }
+  function renderKampf0() {
     kbMyIdsC = null; const el = $('battlesView'); if (!el) return; const st0 = kbSt(); kbHeroNorm(kbRows); kbBuffStart(); kbKvkFillLoad();
     const idWarn = kbProfileId() ? '' : `<div class="max-w-3xl mx-auto mb-3 rounded-2xl border-2 border-red-500/70 bg-red-500/10 p-4 text-center"><div class="text-lg font-bold text-red-200">🆔 <span>Bitte trag deine Governor-ID ein</span></div><div class="text-sm text-slate-300 mt-1">Ohne ID kann die Seite deine Kämpfe, Erfolge und Pilot-Daten nicht zuordnen. Du findest sie im Spiel im Profil („Governor (ID: …)“).</div><button type="button" data-kbgoprof class="mt-3 rounded-xl bg-red-500 hover:bg-red-400 text-white font-bold px-5 py-2">👤 <span>Zum Profil – ID eintragen</span></button></div>`;
     const wip = idWarn + `<div class="flex flex-wrap items-center justify-center gap-2">
@@ -532,25 +663,24 @@ window.RokMods.battles = (R) => {
     if (!kbRows) kbRows = [];
     const note = kbErr && kbErr !== 'missing' ? `<div class="mb-3 text-[11px] text-red-400">Laden hat nicht geklappt: ${esc(kbErr)}</div>`
       : !kbRows.length ? '<div class="mb-3 text-[11px] text-slate-500">Noch keine Kampfberichte – sie kommen automatisch, sobald der Kampf-Uploader auf dem PC läuft.</div>' : '';
-    const accs = [...new Map(kbRows.filter(r => r.player_id != null && kbMine(r.player_id)).map(r => [String(r.player_id), `${r.self_name || 'Spieler'}${r.account ? ` (${r.account})` : ''}`])).entries()];
+    const accM = new Map(), accSkip = new Set(); for (const r of kbRows) { if (r.player_id == null) continue; const k = String(r.player_id); if (accM.has(k) || accSkip.has(k)) continue; if (kbMine(k)) accM.set(k, `${r.self_name || 'Spieler'}${r.account ? ` (${r.account})` : ''}`); else accSkip.add(k); }
+    const accs = [...accM.entries()];
     const accsRes = [...new Map([...accs, ...(rsRows || []).filter(r => r.pid != null).map(r => [String(r.pid), rsNameOf(r.pid, r.acc)])]).entries()];   // + Farmen (nur Ressourcen)
     if (st.acc && kbMyIds().size && !kbMyIds().has(String(st.acc)) && rsRows && !rsRows.some(r => String(r.pid) === String(st.acc))) st.acc = '';
     st.type = (st.page || 'battles') === 'loot' ? 'pve' : 'pvp';   // Battles = PvP · Loot = kompletter PvE-Bereich
     const pvp = st.type === 'pvp';
     if (!pvp) cards = { ...cards, kp: false };   // PvE bringt keine Kill Points
-    const allMarches = [...new Set(kbFiltered(true).map(kbMarchOf))].sort();
-    if (st.march && !allMarches.includes(st.march)) st.march = '';
-    const rows = kbFiltered(), A = kbAgg(rows), R0 = kbRange(rows);
+    const lean = ['heat', 'pilot', 'hist', 'feed', 'maps', 'kvkpve'].includes(st.page || 'battles');   // diese Seiten rechnen selbst – die große Filterliste sparen
+    const allMarches = lean ? [] : [...new Set(kbFiltered(true).map(kbMarchOf))].sort();
+    if (!lean && st.march && !allMarches.includes(st.march)) st.march = '';
+    const rows = lean ? [] : kbFiltered(), A = kbAgg(rows), R0 = kbRange(rows);
     // Große Auswahl PvP / PvE
-    if (!kxLoot && !kxLoading) loadKampfExtra();
+    if (kxNeed()) loadKampfExtra();
     const rallyPvp = kxRallyRows(true), rallyPve = kxRallyRows(false).filter(r => kbCatOf(r.npc_btype, r.group_size) !== 'skip');
-    const nPvp = new Set(kbRows.filter(r => kbIsPvp(r) && kbMine(r.player_id)).map(r => r.mail_id).concat(rallyPvp.map(r => r.mail_id))).size, nPve = new Set(kbRows.filter(r => !r.is_pvp && kbCatOf(r.npc_btype, r.group_size) !== 'skip').map(r => r.mail_id)).size;
     const bigBtn = (k, icon, l, sub, n) => `<button type="button" data-kbtype="${k}" aria-pressed="${st.type === k}" class="seg-btn rounded-xl px-5 py-4 text-left transition">
         <div class="flex items-center gap-3"><span class="text-3xl leading-none">${icon}</span><span><span class="block font-display text-xl tracking-wide">${l}</span><span class="block text-[11px] opacity-80">${sub}</span></span><span class="ml-auto text-sm tabular-nums opacity-80">${fmt(n)}</span></div></button>`;
-    const typeSel = `<div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-ink-950 border border-ink-700 mb-3">
-        ${bigBtn('pvp', '⚔️', 'PvP', 'Kämpfe gegen Spieler mit Kill Points', nPvp)}${bigBtn('pve', '🪓', 'PvE', 'Barbaren, Forts, Baulurs, Kahar und Belohnungen', nPve)}</div>`;
     // PvE: Kategorie-Auswahl
-    const pveAll = kbRows.filter(r => !r.is_pvp && kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc) && kxInRange(r.battle_start)).concat(rallyPve);
+    const pveAll = pvp || lean ? [] : kbRows.filter(r => !r.is_pvp && kbMine(r.player_id) && (!st.acc || String(r.player_id) === st.acc) && kxInRange(r.battle_start)).concat(rallyPve);
     const catN = (c) => kbTargets(pveAll, c);
     const catSel = pvp ? '' : `<div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 mb-3">${segBtn('data-kbcat', '', 'Alle', !st.cat, 'px-3 py-1.5')}${KB_CATS.map(([k, l]) => segBtn('data-kbcat', k, `${l} <span class="opacity-60 tabular-nums">${fmt(catN(k))}</span>`, st.cat === k, 'px-3 py-1.5')).join('')}</div>`;
     const marchSel = `<select data-kbmarch class="${inp} min-w-[11rem]"><option value="">Alle Märsche</option>${allMarches.map(m => `<option value="${esc(m)}" ${st.march === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
@@ -575,7 +705,7 @@ window.RokMods.battles = (R) => {
           ${st.from && st.to && !(st.kvks || []).some(k => k.from === st.from && k.to === st.to) ? `<input type="text" data-kbkvkname placeholder="z. B. KvK 3" maxlength="24" class="${inp} w-28"><button type="button" data-kbkvksave class="px-2 py-1 rounded-lg border border-gold-500/50 text-xs text-gold-200 hover:bg-gold-500/10">🏁 Als KvK speichern</button>` : ''}` : ''}
         <button type="button" id="kbReload" class="ml-auto px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">${kbLoading ? 'Lädt …' : '↻ Neu laden'}</button>
       </div>`;
-    const nAoo = pvp ? new Set((kbRows || []).filter(r => kbIsPvp(r) && kbMine(r.player_id) && kbIsAoo(r)).map(r => r.mail_id)).size : 0;
+    const nAoo = pvp && !lean ? new Set((kbRows || []).filter(r => kbIsPvp(r) && kbMine(r.player_id) && kbIsAoo(r)).map(r => r.mail_id)).size : 0;
     const modeSel = pvp ? `<div class="flex items-center gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${[['', '🌍 Alle'], ['field', '🗺️ Königreich / KvK'], ['aoo', '🏛️ Ark of Osiris']].map(([k, l]) => `<button type="button" data-kbpvpmode="${k}" aria-pressed="${(st.pvpMode || '') === k}" class="seg-btn rounded-lg px-2.5 py-1 text-xs font-semibold transition">${l}${k === 'aoo' ? ` <span class="text-slate-500">${fmt(nAoo)}</span>` : ''}</button>`).join('')}</div>` : '';
     const filters = catSel + timeRow(modeSel + marchSel + enemyChip);
     // Unterseiten: Battles · Loot · Ressourcen
@@ -628,7 +758,7 @@ window.RokMods.battles = (R) => {
     }
     if (page === 'ach') loadRes();   // Ressourcen-Abzeichen brauchen die Sammel-Mails
     if (page === 'ana' || page === 'ach') {
-      if (!kxLoot && !kxLoading) loadKampfExtra();
+      if (kxNeed()) loadKampfExtra();
       const at = st.anaTab || 'nem'; let extra = {};
       if (page === 'ana' && ['march', 'day', 'nem'].includes(at)) { try { const X = kbTblBuild(at === 'nem' ? 'enemy' : at, rows);
         extra = at === 'march' ? { march: X.analysis.replace('class="panel rounded-2xl p-5"', 'class="rounded-2xl border border-ink-700 bg-ink-950/40 p-4"') + `<div class="mt-4"><h4 class="font-semibold text-slate-100 mb-1 text-base">🛡️ <span>Alle Märsche</span></h4><div class="text-[11px] text-slate-500 mb-2">${X.hint}</div>${X.T.html}</div>` }
@@ -647,8 +777,12 @@ window.RokMods.battles = (R) => {
     }
     if (page === 'heat') {
       const accSel = accs.length > 1 ? `<select data-kbacc class="${inp}"><option value="">Alle Accounts</option>${accs.map(([k, l]) => `<option value="${esc(k)}" ${st.acc === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
-      el.innerHTML = wip + subTabs + hmHtml(st, `<button type="button" id="kbReload" class="ml-auto px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">${kbLoading ? 'Lädt …' : '↻ Neu laden'}</button>`);
-      kbBind(el); hmBind(el, st); { const box = $('hmBox'); if (box && !hmLast) box.style.opacity = '.55'; requestAnimationFrame(() => setTimeout(() => { hmDraw(st); if (box) box.style.opacity = ''; }, 0)); } return;
+      const keep = $('hmBox'), sideY = $('hmSideBody')?.scrollTop || 0, sideT = st._hmSide;
+      const html = wip + subTabs + hmHtml(st, `<button type="button" id="kbReload" class="ml-auto px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">${kbLoading ? 'Lädt …' : '↻ Neu laden'}</button>`), S = hmPageS;
+      el.innerHTML = html;
+      { const nb = $('hmBox'); if (keep && nb && keep !== nb && keep.dataset.kk === nb.dataset.kk) { keep.querySelector('#hmOver')?.replaceWith(nb.querySelector('#hmOver')); keep.className = nb.className; nb.replaceWith(keep); } }   // die Karte selbst bleibt stehen – kein Flackern, kein Neuladen
+      { const sb = $('hmSideBody'); st._hmSide = hmCfg(st).side || 'val'; if (sb && sideT === st._hmSide) sb.scrollTop = sideY; }
+      kbBind(el); hmBind(el, st); requestAnimationFrame(() => hmDraw(st, S)); return;
     }
     const last = kbRows[0]?.battle_start ? new Date(kbRows[0].battle_start) : null;
     const nJoin = new Set((pvp ? rallyPvp : rallyPve).map(r => r.mail_id)).size;
@@ -774,7 +908,7 @@ window.RokMods.battles = (R) => {
     const more = lim && T.n > lim && tab !== 'march' ? `<button type="button" id="kbMore" class="mt-3 px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">Mehr anzeigen (${fmt(T.n - lim)} weitere)</button>` : '';
       return { analysis, tabs, T, hint, more };
     }
-    const fieldBox = pvp ? (() => { try { const hc = hmCfg(st); return `<section class="panel rounded-2xl px-4 pb-4 pt-3 mt-4">${hmQuickHtml(st, hc).replace('xl:grid-cols-1', 'xl:grid-cols-6').replace('xl:sticky xl:top-2', '')}</section>${kbGearHtml(st)}`; } catch (e) { return ''; } })() : '';
+    const fieldBox = pvp ? (() => { try { const hc = hmCfg(st); return `<section class="panel rounded-2xl px-4 pb-4 pt-3 mt-4">${hmQuickHtml(st, hc).replace('grid grid-cols-3 gap-1.5', 'grid grid-cols-3 lg:grid-cols-6 gap-1.5')}</section>${kbGearHtml(st)}`; } catch (e) { return ''; } })() : '';
     let tbHtml = '';
     if (pvp) {   // 📜 Kampfberichte in eigenen Bereichen: Rally/Garnison (Flagge) · Pass 7 · Stadt · Feld
       const RC = kbRepCatFn(st), CAT = [['all', '📜', 'Alle'], ['flag', '🚩', 'Rally & Garnison (Flagge)'], ['p7', '🏯', 'Pass 7'], ['city', '🏰', 'Stadt (Angriff / Rally)'], ['field', '⚔️', 'Feld']];
@@ -1098,7 +1232,7 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-kbadmpick]').forEach(b => b.onclick = () => { const id = b.dataset.kbadmpick; kbAdmIds.add(id); st.admOpen = false; st.acc = id; re(); });
     if (st.page !== 'heat') { const h = hmCfg(st);
       el.querySelectorAll('[data-hmfw]').forEach(b => b.onclick = (e) => { e.preventDefault(); h.fw = +b.dataset.hmfw; re(); });
-      el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbField.t = 0; kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true, h.fw); });
+      el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true); });
       el.querySelectorAll('[data-hmfield]').forEach(d => d.ontoggle = () => { if (h.fieldOpen !== d.open) { h.fieldOpen = d.open; savePassive(); if (d.open) renderKampf(); } }); }
     $('kbReload')?.addEventListener('click', () => { loadBattles(true); loadKampfExtra(true); if (st.page === 'res') loadRes(true); renderKampf(); });
     el.querySelector('[data-kbacc]')?.addEventListener('change', (ev) => { st.acc = ev.target.value; re(); });
@@ -1193,7 +1327,8 @@ window.RokMods.battles = (R) => {
   function kbMapCampsLoad(force) { if (kbMapCamps && !force) return; kbMapCamps = kbMapCamps || new Map(); (async () => { try { const r = await RokAuth.db().from('rok_map_camps').select('map,data'); if (r.error) throw r.error; kbMapCamps = new Map((r.data || []).map(x => [x.map, x.data])); kbMapCampsErr = ''; if (R.view === 'battles') renderKampf(); } catch (e) { kbMapCampsErr = e?.message || String(e); } })(); }
   function kbCampDefs(mk) { kbMapCampsLoad(); const d = kbMapCamps && kbMapCamps.get(mk); return d && Array.isArray(d.camps) && d.camps.length ? d : null; }
   async function kbCampDefsSave(mk, d) { (kbMapCamps = kbMapCamps || new Map()).set(mk, d); const r = await RokAuth.db().from('rok_map_camps').upsert({ map: mk, data: d, updated_by: RokAuth.userId?.(), updated_at: new Date().toISOString() }, { onConflict: 'map' }); if (r.error) { kbMapCampsErr = r.error.message; return false; } kbMapCampsErr = ''; return true; }
-  function anaCampsFor(mk) { const d = kbCampDefs(mk); if (!d) return ANA_CAMPS_DEF.slice(0, 4);   // 4-Camp-Karten: kein Grau const rgb = (hx) => { const x = parseInt(String(hx).slice(1), 16); return [(x >> 16) & 255, (x >> 8) & 255, x & 255].join(','); };
+  function anaCampsFor(mk) { const d = kbCampDefs(mk); if (!d) return ANA_CAMPS_DEF.slice(0, 4);   // 4-Camp-Karten: kein Grau
+    const rgb = (hx) => { const x = parseInt(String(hx).slice(1), 16); return [(x >> 16) & 255, (x >> 8) & 255, x & 255].join(','); };
     const byName = (n) => /wind/i.test(n) ? '#c084fc' : /earth|erde/i.test(n) ? '#a16207' : /fire|feuer/i.test(n) ? '#f87171' : /water|wasser/i.test(n) ? '#60a5fa' : null;   // feste Farben je Camp-Name: Wind lila, Earth braun
     return d.camps.map(c => { const fc = byName(c.n || ''), k = KB_CCOL.find(x => x[1] === (fc || c.c)) || KB_CCOL[0]; return { i: k[0], n: c.n || '?', c: k[1], rgb: rgb(k[1]) }; }).concat(d.camps.length >= 4 ? [] : [ANA_CAMPS_DEF[ANA_CAMPS_DEF.length - 1]]); }
   function kbCampBind(el, h, m, re) {   // 🏕️ Camp-Editor (Heatmap + Admin-Seite „Karten & Camps“)
@@ -1280,13 +1415,13 @@ window.RokMods.battles = (R) => {
   function hmQuickHtml(st, h) {
     if (hmSpect()) return '';
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); const acc = hmAcc(h), names = new Map(Object.entries(st.idAuto || {}));
-    const P = (from) => hmPoints(st, 'pvp', [from, null], false).filter(p => p.mine && p.k === 'pvp');
+    const Pd = hmPoints(st, 'pvp', [Math.min(d0.getTime(), Math.floor(Date.now() / 6e4) * 6e4 - 36e5), null], false).filter(p => p.mine && p.k === 'pvp'), P = (from) => Pd.filter(p => p.t >= from);
     const a = hmSum(P(d0.getTime())), b = hmSum(P(Date.now() - 36e5));
     const tile = (i, l, v, v1, c) => `<div class="rounded-lg bg-ink-900/80 border border-ink-700 px-2 py-1.5"><div class="text-[10px] text-slate-400 whitespace-nowrap">${i} <span>${l}</span></div><div class="text-base font-bold tabular-nums leading-tight ${c || 'text-slate-100'}">${v}</div><div class="text-[10px] text-slate-500 tabular-nums">1 h: ${v1}</div></div>`;
     const kc = (t) => t == null ? 'text-slate-300' : t >= 1 ? 'text-emerald-300' : 'text-red-300';
-    return `<div class="lg:col-span-2 xl:col-span-1 rounded-xl border border-gold-500/40 bg-ink-950/70 p-2 xl:sticky xl:top-2">
+    return `<div class="mt-2 rounded-xl border border-gold-500/40 bg-ink-950/70 p-2">
       <div class="flex items-center justify-between mb-1.5"><div class="text-xs font-bold text-gold-200">⚡ <span>Heute</span></div><div class="text-[10px] text-slate-500 truncate max-w-[6rem]" translate="no">${esc(kbIdName(acc, names) || acc || '')}</div></div>
-      <div class="grid grid-cols-3 sm:grid-cols-6 xl:grid-cols-1 gap-1.5">
+      <div class="grid grid-cols-3 gap-1.5">
         ${tile('🏆', 'KP', short(a.kp), short(b.kp), 'text-gold-200')}
         ${tile('🎖️', 'Acclaim', a.acc ? short(a.acc) : '–', b.acc ? short(b.acc) : '–', 'text-sky-200')}
         ${tile('⚖️', 'Trade', hmTradeTxt(a.trade), hmTradeTxt(b.trade), kc(a.trade))}
@@ -1374,9 +1509,9 @@ window.RokMods.battles = (R) => {
   function kbKvkMapSave(c, map) { if (!c || !map || !RokAuth.userId?.()) return; c = String(c).toUpperCase(); kbKvkMapsLoad(); if (!kbKvkCanEdit(c)) return; const by = kbKvkBy.get(c) || RokAuth.userId(); kbKvkMaps.set(c, map); kbKvkBy.set(c, by); RokAuth.db().from('rok_kvk_maps').upsert({ c_code: c, map, set_by: by, updated_at: new Date().toISOString() }, { onConflict: 'c_code' }).then(() => {}, () => {}); }
   // Panels aus der Heatmap, die jetzt woanders stehen: Gegner-Märsche + Buff-Rechner + Trade-Verlauf (Analyse → Aktive Zeiten), Battlereport (Battles)
   var hmPanelsMemo = { sig: '', v: null };
-  function hmPanelsGet(st) { const sig = (kbRows || []).length + '|' + (kbRows?.[0]?.battle_start || '') + '|' + st.acc + '|' + st.days + st.from + st.to + '|' + JSON.stringify(st.heat || {}) + '|' + JSON.stringify(st.buffRes || {}).length + '|' + Math.floor(Date.now() / 6e4);   // gleiche Eingaben → Panels nicht neu rechnen
+  function hmPanelsGet(st) { const sig = (st.page || '') + '|' + (kbField.t || 0) + '|' + (kbRows || []).length + '|' + (kbRows?.[0]?.battle_start || '') + '|' + st.acc + '|' + st.days + st.from + st.to + '|' + JSON.stringify(st.heat || {}) + '|' + JSON.stringify(st.buffRes || {}).length + '|' + Math.floor(Date.now() / 6e4);   // gleiche Eingaben → Panels nicht neu rechnen
     if (hmPanelsMemo.sig === sig && hmPanelsMemo.v) return hmPanelsMemo.v;
-    try { const pg = st.page; hmPanels = null; hmHtml(st); st.page = pg; } catch (e) { console.warn(e); } const v = hmPanels || { field: '', tc: '', br: '' }; hmPanelsMemo = { sig, v }; return v; }
+    let v = null; try { v = hmPanelsBuild(st); } catch (e) { console.warn(e); } v = v || { field: '', tc: '', br: '' }; hmPanelsMemo = { sig, v }; return v; }
   function hmPanelBind(el, st) { const h = hmCfg(st), re = () => { savePassive(); renderKampf(); };
     el.querySelectorAll('[data-hmtcb]').forEach(b => b.onclick = () => { h.tcB = +b.dataset.hmtcb; re(); });
     const bDur = () => Math.min(24, Math.max(0.5, +(el.querySelector('[data-hmbuffd]')?.value) || 4));
@@ -1392,7 +1527,7 @@ window.RokMods.battles = (R) => {
     el.querySelector('[data-hmtc]')?.addEventListener('toggle', (ev) => { h.tcOpen = ev.target.open; savePassive(); });
     el.querySelector('[data-hmbr]')?.addEventListener('toggle', (ev) => { h.brOpen = ev.target.open; savePassive(); });
     el.querySelectorAll('[data-hmfw]').forEach(b => b.onclick = (e) => { e.preventDefault(); h.fw = +b.dataset.hmfw; re(); });
-    el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbField.t = 0; kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true, h.fw); });
+    el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true); });
     el.querySelectorAll('[data-hmfield]').forEach(d => d.ontoggle = () => { if (h.fieldOpen !== d.open) { h.fieldOpen = d.open; savePassive(); if (d.open) renderKampf(); } });
     try { hmTCc?.destroy(); } catch {} hmTCc = null;
     const tcv = el.querySelector('#hmTradeChart'); if (tcv && window.Chart && hmTC) {
@@ -1608,7 +1743,7 @@ window.RokMods.battles = (R) => {
   function kbCrystal(r) { return +r.item_type === 1 && +r.item_id === 9 ? +r.amount || 0 : 0; }
   function kbPveTile(i, l, v, sub, c) { return `<div class="rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-2.5"><div class="text-[11px] text-slate-400">${i} <span>${l}</span></div><div class="text-xl font-bold tabular-nums" style="color:${c || '#e2e8f0'}">${v}</div>${sub ? `<div class="text-[10px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`; }
   function kbKvkPveHtml(st) {
-    if (!kxLoot && !kxLoading) loadKampfExtra();
+    if (kxNeed()) loadKampfExtra();
     const acc = String(st.acc || kbProfileId() || ''), k = kbKvkPlanShown()[0], now = Date.now();
     const a = k ? Date.parse(k.from + 'T00:00:00') : now - 30 * 864e5, b = k ? Math.min(now, Date.parse(k.to + 'T23:59:59')) : now, days = Math.max(1, Math.ceil((b - a) / 864e5));
     const inR = (ts) => { const t = Date.parse(ts || ''); return t >= a && t <= b; };
@@ -2085,7 +2220,7 @@ window.RokMods.battles = (R) => {
   }
   // ================= 📈 PvE-Übersicht: Barbaren, Forts, Baulurs … + Dashboard „wie viel du machst“ =================
   function kbPveoHtml(st, timeRowHtml) {
-    if (!kxLoot && !kxLoading) loadKampfExtra(); if (!rsRows && !rsLoading) loadRes();
+    if (kxNeed()) loadKampfExtra(); if (!rsRows && !rsLoading) loadRes();
     const acc = String(st.acc || kbProfileId() || '');
     const rows = (kbRows || []).filter(r => !r.is_pvp && String(r.player_id) === acc && kxInRange(r.battle_start)).concat(kxRallyRows(false).filter(r => String(r.player_id) === acc));
     const loot = (kxLoot || []).filter(r => String(r.player_id) === acc && kxInRange(r.got_at) && kxLootCat(r) !== 'skip');
@@ -2153,7 +2288,7 @@ window.RokMods.battles = (R) => {
         <input data-kblinkid inputmode="numeric" placeholder="+ ID" maxlength="12" class="bg-ink-950 border border-ink-600 rounded-xl px-2.5 py-1.5 text-xs w-24 text-slate-100 focus:outline-none focus:border-gold-500"></div></section>`; }
   function kbPilotHtml(st) {
     const psum = (rows) => { const o = anaSum(rows); o.n = rows.reduce((a, r) => a + (r._n || 1), 0); return o; };   // Sitzungs-Summen zählen mit Gewicht
-    kbPilotLoad(); if (kbPilot.loading && !kbPilot.mine) return `<section class="panel rounded-2xl p-8 mt-4 text-center">${kbLoaderHtml ? kbLoaderHtml('Pilot-Daten') : 'Lädt …'}</section>`;
+    kbPilotLoad(); if (kbPilot.loading && !kbPilot.mine) return `<section class="panel rounded-2xl p-8 mt-4 text-center">${kbLoaderHtml('Lade Pilot-Daten')}</section>`;
     const miss = /pilot_gov|pilot_name|column/i.test(kbPilot.err || '');
     const sess = (rows) => { const S = [], last = new Map(); rows.map(r => [Date.parse(r.battle_start), r]).sort((a, b) => a[0] - b[0]).forEach(([t, r]) => { const k = String(r.player_id) + '|' + (r.pilot_gov || ''), c = last.get(k); if (c && t - c.b <= 45 * 6e4) { c.b = Math.max(c.b, r._b || t); c.rows.push(r); } else { const n = { k, a: t, b: r._b || t, rows: [r], r }; S.push(n); last.set(k, n); } }); return S.sort((a, b) => b.a - a.a); };
     const grp = (rows, keyF, nameF) => { const M = new Map(); rows.forEach(r => { const k = keyF(r), o = M.get(k) || { k, name: nameF(r), rows: [] }; o.rows.push(r); M.set(k, o); }); return [...M.values()].map(o => ({ ...o, w: psum(o.rows.filter(r => r.is_pvp)), pve: o.rows.filter(r => !r.is_pvp).reduce((a, r) => a + (r._n || 1), 0), acc: o.rows.reduce((a, r) => a + (+r.acclaim || 0), 0), first: o.rows.reduce((m, r) => Math.min(m, Date.parse(r.battle_start)), Infinity), last: o.rows.reduce((m, r) => Math.max(m, r._b || Date.parse(r.battle_start)), 0), ses: sess(o.rows).length })).sort((a, b) => b.last - a.last); };
@@ -2161,7 +2296,7 @@ window.RokMods.battles = (R) => {
     const tbl = (L, who) => L.length ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-[11px]"><th class="${th} text-left">${who}</th><th class="${th} text-right">PvP</th><th class="${th} text-right">KP</th><th class="${th} text-right">KP-Trade</th><th class="${th} text-right">Verdienst</th><th class="${th} text-right">PvE</th><th class="${th} text-right">Sitzungen</th><th class="${th} text-right">Zeitraum</th></tr></thead><tbody>
       ${L.map(o => `<tr class="border-t border-ink-800/60"><td class="py-2 pr-3"><b class="text-slate-100" translate="no">${esc(o.name)}</b> <span class="text-[10px] text-slate-500">${esc(o.k)}</span></td><td class="${td} text-right">${fmt(o.w.n)}</td><td class="${td} text-right text-gold-200 font-semibold">${short(o.w.kp)}</td><td class="${td} text-right ${o.w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmKptTxt(o.w.kpt)}</td><td class="${td} text-right text-sky-200">${o.acc ? short(o.acc) : '–'}</td><td class="${td} text-right">${fmt(o.pve)}</td><td class="${td} text-right">${fmt(o.ses)}</td><td class="${td} text-right text-[11px] text-slate-400">${hmWhen(o.first)} – ${hmWhen(o.last)}</td></tr>`).join('')}</tbody></table></div>` : '';
     const zoneOf = (rows) => { try { const h = hmCfg(st), m = hmMap(h), Z = new Map(); rows.forEach(r => { if (!r.is_pvp) return; (r._pos ? r._pos.map(p => ({ ...r, pos_x: p[0], pos_y: p[1] })) : [r]).forEach(r => { if (r.pos_x == null || !hmIn(r.pos_x, r.pos_y, r.map_role)) return; const [u, v] = hmXY(+r.pos_x, +r.pos_y, h, m), z = hmZoneAt(u, v, m, false, Date.parse(r.battle_start)); if (z < 0) return; const n = hmZName(h, m, z); Z.set(n, (Z.get(n) || 0) + 1); }); }); return [...Z.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3); } catch { return []; } };
-    const kvkOf = (r) => { const g = +r.server_id; return r.map_role === 'dungeon' ? '🏛️ Osiris' : g >= 10000 ? '🏁 C' + g : g ? '🏠 #' + g : ''; };
+    const kvkOf = (r) => { const g = +r.server_id; return r.map_role === 'dungeon' ? '🏛️ Osiris' : g >= 10000 ? '🏁 ' + kbCOf(g) : g ? '🏠 #' + (g < 1000 ? g + 1000 : g) : ''; };
     const sesList = (rows, lab) => { const S0 = sess(rows), S = []; S0.slice().sort((a, b) => a.a - b.a).forEach(x => { const l = S[S.length - 1]; if (l && l.k === x.k && new Date(l.a).toDateString() === new Date(x.a).toDateString()) { l.b = Math.max(l.b, x.b); l.rows = l.rows.concat(x.rows); } else S.push({ ...x, rows: x.rows.slice() }); }); S.reverse(); S.splice(20); /* pro Tag und Account zusammengefasst */ return S.length ? `<h3 class="text-sm font-semibold text-slate-200 mt-4 mb-1">🕒 <span>Sitzungen</span> <span class="text-[11px] text-slate-500 font-normal">– <span>antippen = Heatmap genau dieser Sitzung</span></span></h3><div class="space-y-1">${S.map(x => { const w = psum(x.rows.filter(r => r.is_pvp)), zs = zoneOf(x.rows), d0 = new Date(x.a), hh = (t) => new Date(t).toTimeString().slice(0, 5), acc = x.rows.reduce((a, r) => a + (+r.acclaim || 0), 0), pve = x.rows.filter(r => !r.is_pvp).reduce((a, r) => a + (r._n || 1), 0);
       return `<button type="button" data-kbpses="${esc(x.r.player_id)}|${new Date(x.a).toISOString().slice(0, 10)}|${hh(x.a)}|${hh(x.b + 6e4)}" class="w-full text-left flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-ink-950/60 border border-ink-800 hover:border-fuchsia-400/60 px-2.5 py-1.5 text-xs"><span class="text-slate-300 tabular-nums font-semibold">📅 ${d0.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${hh(x.a)}–${hh(x.b)}</span><b translate="no">${esc(lab(x.r))}</b><span class="text-sky-300" translate="no">${kvkOf(x.r)}</span>${zs.slice(0, 2).map(([n]) => `<span class="rounded bg-ink-800 px-1.5 text-slate-300" translate="no">📍 ${esc(n)}</span>`).join('')}<span class="ml-auto flex gap-3"><span>⚔️ ${fmt(w.n)}${pve ? ` <span class="text-slate-500">+${pve} PvE</span>` : ''}</span><span class="text-gold-200">🏆 ${short(w.kp)}</span><span class="text-sky-200">🎖️ ${short(acc)}</span><span class="${w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">🔁 ${hmKptTxt(w.kpt)}</span></span></button>`; }).join('')}</div>` : ''; };
     const A = grp(kbPilot.mine || [], r => String(r.player_id), r => r.self_name || String(r.player_id)), B = grp(kbPilot.forMe || [], r => String(r.pilot_gov), r => r.pilot_name || String(r.pilot_gov));
@@ -2174,9 +2309,16 @@ window.RokMods.battles = (R) => {
       return `<div class="rounded-2xl border border-fuchsia-500/40 p-3 mb-4"><div class="font-semibold text-fuchsia-100 mb-2" translate="no">${sel[0] === 'a' ? '🕹️ <span>Du für</span>' : '🤝 <span>Für dich:</span>'} ${esc(P.name)}</div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         ${it('🏆', 'KP', short(w.kp), 'text-gold-200')}${it('🎖️', 'Verdienst', short(P.acc), 'text-sky-200')}${it('💀', 'Deads', short(dd), 'text-red-300')}${it('🔁', 'Trade', hmKptTxt(w.kpt), w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300')}</div></div>`; })() : '';
     // 12/2026: nur noch die Kurzfassung – pro Freund KP, Acclaim, Trade (bisher insgesamt)
+    // welches KvK: jede Karte hat eine eigene Nummer im Bericht → pro KvK eine Zeile (Ark of Osiris und Heimat-Königreich getrennt)
+    const kvkSplit = (o) => { const M = new Map(); o.rows.forEach(r => { const g = +r.server_id, k = r.map_role === 'dungeon' ? 'ark' : g >= 10000 ? 'k' + g : 'home', x = M.get(k) || { k, g, rows: [], a: Infinity, b: 0 }, t = Date.parse(r.battle_start); x.rows.push(r); x.a = Math.min(x.a, t); x.b = Math.max(x.b, r._b || t); M.set(k, x); });
+      return [...M.values()].map(x => ({ ...x, w: psum(x.rows.filter(r => r.is_pvp)), acc: x.rows.reduce((s, r) => s + (+r.acclaim || 0), 0) })).filter(x => x.k[0] === 'k' || x.w.kp || x.w.ekp).sort((x, y) => (y.k[0] === 'k') - (x.k[0] === 'k') || y.b - x.b); };
+    const kvkLine = (x, pid) => { const mp = x.k[0] === 'k' ? kbKvkMapName(pid, x.g, x.b) : '', dd = (t) => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }), kpt = x.w.kpt;
+      return `<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border ${x.k[0] === 'k' ? 'border-gold-500/40 bg-gold-500/5' : 'border-ink-700 bg-ink-950/50'} px-2 py-1.5"><span class="text-xs font-bold ${x.k[0] === 'k' ? 'text-gold-200' : 'text-slate-300'}" title="${x.g >= 10000 ? 'Karten-Nummer ' + x.g : ''}">${x.k === 'ark' ? '🏛️ Ark of Osiris' : x.k === 'home' ? '🏠 <span>Königreich</span>' : `🏁 KvK <span translate="no">${kbCOf(x.g)}</span>`}</span>${mp ? `<span class="text-[10px] text-slate-400" translate="no">${esc(mp)}</span>` : ''}<span class="ml-auto text-[10px] text-slate-500 tabular-nums">${dd(x.a)}${dd(x.a) === dd(x.b) ? '' : ' – ' + dd(x.b)}</span>
+        <span class="basis-full flex flex-wrap gap-x-3 text-[11px] tabular-nums"><span class="text-gold-200">🏆 ${short(x.w.kp)}</span><span class="text-sky-200">🎖️ ${x.acc ? short(x.acc) : '–'}</span><span class="${kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">🔁 ${hmKptTxt(kpt)}</span></span></div>`; };
     const card = (o, ic) => `<div class="rounded-xl border border-fuchsia-500/30 bg-ink-950/60 p-3"><div class="flex items-baseline gap-2"><b class="text-slate-100 truncate" translate="no">${ic} ${esc(o.name)}</b><span class="text-[10px] text-slate-500 tabular-nums">${esc(o.k)}</span></div>
       <div class="grid grid-cols-3 gap-2 mt-2"><div><div class="text-[10px] text-slate-400">🏆 KP</div><div class="text-lg font-bold tabular-nums text-gold-200">${short(o.w.kp)}</div></div><div><div class="text-[10px] text-slate-400">🎖️ <span>Verdienst</span></div><div class="text-lg font-bold tabular-nums text-sky-200">${o.acc ? short(o.acc) : '–'}</div></div><div><div class="text-[10px] text-slate-400">🔁 Trade</div><div class="text-lg font-bold tabular-nums ${o.w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmKptTxt(o.w.kpt)}</div></div></div>
-      <div class="text-[10px] text-slate-500 mt-1 tabular-nums">${new Date(o.first).toLocaleDateString('de-DE')} – ${new Date(o.last).toLocaleDateString('de-DE')} · ${fmt(o.ses)} <span>Sitzungen</span></div></div>`;
+      <div class="text-[10px] text-slate-500 mt-1 tabular-nums">${new Date(o.first).toLocaleDateString('de-DE')} – ${new Date(o.last).toLocaleDateString('de-DE')} · ${fmt(o.ses)} <span>Sitzungen</span></div>
+      <div class="mt-2 grid gap-1.5">${kvkSplit(o).map(x => kvkLine(x, ic === '🤝' ? o.rows[0]?.player_id : o.k)).join('')}</div></div>`;
     const totA = psum((kbPilot.mine || []).filter(r => r.is_pvp)), accA = A.reduce((a, o) => a + o.acc, 0);
     return `<section class="panel rounded-2xl p-5 mt-4"><div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">🕹️ <span>Pilot</span></h2><button type="button" data-kbpilotre class="ml-auto px-2.5 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">↻ <span>Neu laden</span></button></div>
       <p class="text-xs text-slate-400 mb-3">Was du bisher für deine Freunde gesteuert hast – und wer für dich. Jeder Account, den du an deinem PC spielst und der nicht dein Main oder Zweitaccount ist, zählt automatisch.</p>
@@ -2304,9 +2446,9 @@ window.RokMods.battles = (R) => {
   var kbGearCols = true, kbSelfGear = true, kbGearIdx = [];
   var kbGear = { key: '', rows: null, loading: false, err: '' };
   function kbGearLoad(ids) { if (!ids.length) { kbGear.rows = []; return; } const key = ids.slice().sort().join(',') + '|' + (kbNeedFrom() || 'all'); if (!kbGearCols || kbGear.loading || kbGear.key === key) return; kbGear.loading = true; kbGear.key = key;
-    (async () => { try { const db = RokAuth.db?.(); let q = db.from('rok_battles').select('player_id,self_name,self_hero1,battle_start,enemy_player_id,enemy_name,enemy_alliance,enemy_kingdom,enemy_hero1,enemy_hero2,enemy_gear,kill_points,group_size,pos_x,pos_y' + (kbSelfGear ? ',self_gear' : '')).not('enemy_gear', 'is', null);
-        if (ids.length) q = q.in('player_id', ids); const nf = kbNeedFrom(); if (nf) q = q.gte('battle_start', nf);
-        const r = await q.order('battle_start', { ascending: false }).limit(2000); if (r.error) throw r.error; kbGear.rows = r.data || []; kbGear.err = ''; }
+    (async () => { try { const db = RokAuth.db?.(), nf = kbNeedFrom(), q0 = () => { let q = db.from('rok_battles').select('player_id,self_name,self_hero1,battle_start,enemy_player_id,enemy_name,enemy_alliance,enemy_kingdom,enemy_hero1,enemy_hero2,enemy_gear,kill_points,group_size,pos_x,pos_y' + (kbSelfGear ? ',self_gear' : '')).not('enemy_gear', 'is', null);
+        if (ids.length) q = q.in('player_id', ids); if (nf) q = q.gte('battle_start', nf); return q; };
+        kbGear.rows = await kbPages(() => q0().order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'), 20000); kbGear.err = ''; }
       catch (e) { kbGear.rows = []; kbGear.err = e?.message || String(e); if (/self_gear/.test(kbGear.err)) { kbSelfGear = false; kbGear.key = ''; kbGear.loading = false; return kbGearLoad(ids); } if (/enemy_gear/.test(kbGear.err)) kbGearCols = false; }
       kbGear.loading = false; if (R.view === 'battles' && (kbSt().page || 'battles') === 'battles') renderKampf(); })(); }
   function kbGearCard(g, r) {
@@ -2410,16 +2552,17 @@ window.RokMods.battles = (R) => {
   }
   // ===== 🚩 Gebiet & Flaggen: aus den Allianz-Mails (Territory Report, Crusader Flag Planning/Under Attack) =====
   var kbFlags = { key: '', ev: null, loading: false, err: '' };
+  const KB_FLT = ['Territory Report', 'Crusader Flag Under Attack', 'Crusader Flag Planning', 'Gebietsbericht', 'Kreuzritter-Flagge wurde Angegriffen', 'Kreuzritter-Flagge planen'];
   function kbFlagsLoad(pid, since) {
     const key = pid + '|' + since; if (kbFlags.loading || (kbFlags.key === key && kbFlags.ev && Date.now() - kbFlags.t < 120e3)) return; kbFlags.loading = true;
     (async () => { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
-        const q = await db.from('rok_mails').select('mail_id,player_id,sent_at,mail_type,content').eq('player_id', pid).in('mail_type', ['AllianceBuilding', 'Alliance']).gte('sent_at', since).order('sent_at', { ascending: true }).limit(8000);
-        if (q.error) throw q.error;
+        // nur die Gebiets-Mails holen (dt. + engl.) – die vielen Marker-Mails haben sonst die Abfrage gefüllt und neue Flaggen fehlten
+        const L = await kbPages(() => db.from('rok_mails').select('mail_id,player_id,sent_at,mail_type,content').eq('player_id', pid).in('mail_type', ['AllianceBuilding', 'Alliance']).in('content->>title', KB_FLT).gte('sent_at', since).order('sent_at', { ascending: true }).order('mail_id'), 20000);
         const ev = [], seen = new Set();
-        (q.data || []).forEach(r => { const c = r.content || {}, k = c.kvs || {}, ti = String(c.title || ''), su = String(c.subTitle || ''), pos = k.pos; if (!pos || pos.X == null) return;
-          if (!/Territory Report|Crusader Flag Under Attack|Crusader Flag Planning/.test(ti)) return;
-          const kind = /Under Attack/.test(ti) ? 'attack' : /Completed/.test(su) ? 'built' : /Destroyed/.test(su) ? 'lost' : /Demolished/.test(su) ? 'demol' : /Started Construction/.test(su) ? 'start' : /Planned$/.test(su) ? 'plan' : /Canceled/.test(su) ? 'cancel' : /Can't Be Built/.test(su) ? 'fail' : null; if (!kind) return;
-          const bt = /Fortress/.test(su) ? 'fort' : /Mother Lode/.test(su) ? 'lode' : 'flag', t = Date.parse(r.sent_at), x = +pos.X, y = +pos.Y, id = kind + '|' + Math.round(x / 6) + '|' + Math.round(y / 6) + '|' + Math.round(t / 6e4); if (seen.has(id)) return; seen.add(id);
+        L.forEach(r => { const c = r.content || {}, k = c.kvs || {}, ti = String(c.title || ''), su = String(c.subTitle || ''), pos = k.pos; if (!pos || pos.X == null) return;
+          if (!KB_FLT.includes(ti)) return;
+          const kind = /Under Attack|Angegriffen/.test(ti) ? 'attack' : /Failed To Complete/.test(su) ? 'fail' : /Completed|abgeschlossen/.test(su) ? 'built' : /Destroyed|zerstört/.test(su) ? 'lost' : /Demolished|abgerissen/.test(su) ? 'demol' : /Started Construction|hat begonnen/.test(su) ? 'start' : /Planned$|Flagge geplant/.test(su) ? 'plan' : /Canceled|abgebrochen/.test(su) ? 'cancel' : /Can't Be Built/.test(su) ? 'fail' : null; if (!kind) return;
+          const bt = /Fortress|festung/i.test(su) ? 'fort' : /Mother Lode|Hauptader|Granary|Kornspeicher/.test(su) ? 'lode' : 'flag', t = Date.parse(r.sent_at), x = +pos.X, y = +pos.Y, id = kind + '|' + Math.round(x / 6) + '|' + Math.round(y / 6) + '|' + Math.round(t / 6e4); if (seen.has(id)) return; seen.add(id);
           const cost = (+k.cost_Fund || 0) + (+k.cost_food || 0) + (+k.cost_wood || 0) + (+k.cost_stone || 0) + (+k.cost_coin || 0);
           ev.push({ kind, bt, t, x, y, who: k.creator_name || k.oper_name || '', atk: k.atker_num ? Array.from({ length: +k.atker_num }, (_, i) => (k['atker_abbr_' + i] ? '[' + k['atker_abbr_' + i] + '] ' : '') + (k['atker_name_' + i] || '')).filter(Boolean) : [], cost, fund: +k.cost_Fund || 0 }); });
         kbFlags = { key, ev, t: Date.now(), loading: false, err: '' }; }
@@ -2467,53 +2610,34 @@ window.RokMods.battles = (R) => {
       <div class="max-h-72 overflow-y-auto"><table class="w-full text-xs"><tbody>${ev.slice().reverse().slice(0, 200).map(e => { const k = KN[e.kind]; return `<tr class="border-t border-ink-800/60"><td class="py-1 pr-2 whitespace-nowrap text-slate-400">${hmWhen(e.t)}</td><td class="pr-2 whitespace-nowrap ${k[2]}">${k[0]} <span>${k[1]}</span></td><td class="pr-2 text-slate-300"><span>${BN[e.bt]}</span></td><td class="pr-2 tabular-nums text-slate-400">X ${Math.round(e.x / 6)} · Y ${Math.round(e.y / 6)}</td><td class="text-slate-300 truncate max-w-[14rem]" translate="no">${esc(e.atk.length ? e.atk.join(', ') : e.who)}</td></tr>`; }).join('')}</tbody></table></div>`;
     return `<details data-hmflags ${h.flOpen ? 'open' : ''} class="mt-3 rounded-xl border border-sky-500/50 bg-sky-500/5"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-sky-200">🚩 <span>Gebiet &amp; Flaggen</span> ${kbFlags.ev && FM.L.length ? `<span class="rounded-full bg-sky-500/25 border border-sky-400/60 px-2 text-xs tabular-nums">${act.length}</span>` : ''} <span class="text-[11px] text-slate-500 font-normal">– aus den Allianz-Mails: gebaut, zerstört, angegriffen</span></summary><div class="px-3 pb-3">${body}</div></details>`;
   }
-  // ===== 🔥 Gegner-Märsche auf dem Feld: aus den Kampfberichten der letzten Minuten (du + alle aus deinem KvK, die den Uploader nutzen) =====
-  var kbField = { key: '', rows: null, t: 0, loading: false, err: '' };
-  var KB_FW = [[15, '15 min'], [60, '1 h'], [180, '3 h'], [1440, '24 h'], [10080, '1 Woche'], [20160, '2 Wochen'], [40320, '4 Wochen']];
-  function kbFieldLoad(ids, force, win) {
-    if (!ids || !ids.length) return;   // ohne Account nichts laden
-    win = +win || 60; const key = ids.slice().sort().join(','), need = Math.max(65, win + 5); if (kbField.loading || (!force && kbField.key === key && (kbField.win || 0) >= need && Date.now() - kbField.t < (win > 180 ? 5 * 6e4 : 55e3))) return;
-    kbField.loading = true;
-    (async () => { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); const since = new Date(Date.now() - need * 6e4).toISOString();
-        const q0 = () => { let q = db.from('rok_battles').select('player_id,self_name,mail_id,opponent_id,enemy_player_id,enemy_name,enemy_alliance,enemy_kingdom,enemy_hero1,enemy_hero2,enemy_formation,battle_start,pos_x,pos_y,kill_points,enemy_severe,enemy_dead,is_pvp').gte('battle_start', since).eq('is_pvp', true).gt('enemy_player_id', 0);
-          if (ids.length) q = q.in('player_id', ids); return q.order('battle_start', { ascending: false }).order('mail_id').order('opponent_id'); };
-        let all = []; for (let p = 0; p < 40; p += 4) { const R4 = await Promise.all([0, 1, 2, 3].map(i => q0().range((p + i) * 1000, (p + i) * 1000 + 999))); let end = false; for (const r of R4) { if (r.error) throw r.error; all = all.concat(r.data || []); if ((r.data || []).length < 1000) end = true; } if (end) break; }
-        kbField = { key, win: need, rows: all, t: Date.now(), loading: false, err: '' }; }
-      catch (e) { kbField = { key, win: 0, rows: kbField.rows || [], t: Date.now(), loading: false, err: e?.message || String(e) }; }
-      if (R.view === 'battles' && kbSt().page === 'heat') renderKampf(); })();
+  // ===== 🔥 Gegner-Märsche auf dem Feld: wie viele zu welcher Uhrzeit, die letzten 7 Tage (du + alle aus deinem KvK, die den Uploader nutzen) =====
+  // Gezählt wird in der Datenbank (Funktion rok_field_hours) – es kommen nur 168 Stundenwerte statt zehntausender Kämpfe.
+  var kbField = { key: '', H: null, t: 0, loading: false, err: '' };
+  function kbFieldLoad(ids, force) {
+    if (!ids || !ids.length) return; const key = ids.slice().sort().join(','); if (kbField.loading || (!force && kbField.key === key && Date.now() - kbField.t < 5 * 6e4)) return;
+    kbField.loading = true; const d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - 6); const since = d0.getTime();
+    (async () => { let H = new Map(), err = '', own = false; try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); const r = await db.rpc('rok_field_hours', { p_ids: ids, p_since: new Date(since).toISOString() }); if (r.error) throw r.error;
+        if (!Array.isArray(r.data)) throw new Error('rok_field_hours'); r.data.forEach(x => H.set(Date.parse(x.h), { m: +x.m || 0, p: +x.p || 0, n: +x.n || 0 })); }
+      catch (e) { own = true; if (!/rok_field_hours|function|schema cache/i.test(e?.message || '')) err = e?.message || String(e);   // SQL fehlt noch → wenigstens aus den schon geladenen eigenen Kämpfen zählen
+        const T = new Map(); (kbRows || []).forEach(r => { if (!r.is_pvp || !(+r.enemy_player_id > 0) || !ids.includes(String(r.player_id))) return; const t = Date.parse(r.battle_start); if (!(t >= since)) return; const k = Math.floor(t / 36e5) * 36e5, o = T.get(k) || { M: new Set(), P: new Set(), n: 0 }; o.M.add(r.enemy_player_id + '|' + r.enemy_hero1 + '|' + r.enemy_hero2); o.P.add(r.enemy_player_id); o.n++; T.set(k, o); });
+        T.forEach((o, k) => H.set(k, { m: o.M.size, p: o.P.size, n: o.n })); }
+      kbField = { key, H, own, t: Date.now(), loading: false, err }; hmPanelsMemo.sig = ''; if (R.view === 'battles' && kbSt().page === 'ana') renderKampf(); })();
   }
   function hmFieldHtml(st, h, m) {
-    const win = KB_FW.some(x => x[0] === +h.fw) ? +h.fw : 60, winL = KB_FW.find(x => x[0] === win)[1], acc = hmAcc(h), code = hmKvkCode(h), ids = new Set();   // nur IDs mit derselben C-Nummer wie der gewählte Account
+    const acc = hmAcc(h), code = hmKvkCode(h), ids = new Set();   // nur IDs mit derselben C-Nummer wie der gewählte Account
     if (acc) ids.add(String(acc));
     let kvkN = 0; if (code) { const i = hmWInfo[code]; if (!i) hmLoadWInfo(code); else if (!i.loading && i.ids) { i.ids.forEach(x => ids.add(String(x))); kvkN = i.ids.size; } }
-    if (h.fieldOpen !== false && ids.size) kbFieldLoad([...ids], false, win);
-    const since = Date.now() - win * 6e4, rows = (kbField.rows || []).filter(r => r.is_pvp && +r.enemy_player_id > 0 && Date.parse(r.battle_start) >= since && ids.has(String(r.player_id)));
-    const M = new Map(), P = new Set(), rep = new Set();
-    rows.forEach(r => { const k = r.enemy_player_id + '|' + (r.enemy_hero1 || '') + '|' + (r.enemy_hero2 || ''), t = Date.parse(r.battle_start);
-      const o = M.get(k) || { pid: r.enemy_player_id, name: r.enemy_name, ally: r.enemy_alliance, kd: kbKdNum(r.enemy_kingdom), pair: anaEnemyPair(r), tt: kbTT(r, 'enemy'), t: 0, n: 0, by: new Set(), x: null, y: null };
-      o.n++; o.by.add(String(r.player_id)); if (t > o.t) { o.t = t; o.x = r.pos_x; o.y = r.pos_y; } M.set(k, o); P.add(String(r.enemy_player_id)); rep.add(String(r.player_id)); });
-    // Hauptmärsche: pro Spieler höchstens 7, nach Häufigkeit · ein Paar, das nur 1× gesehen wurde, zählt nicht als eigener Marsch, wenn der Spieler andere Paare öfter zeigt (z. B. einmal CC/Huo in einer Rally)
-    const byP = new Map(); [...M.values()].forEach(o => { (byP.get(o.pid) || byP.set(o.pid, []).get(o.pid)).push(o); }); let minor = 0;
-    byP.forEach(arr => { arr.sort((a, b) => b.n - a.n); const mx = arr[0].n; arr.forEach((o, i) => { if ((mx >= 2 && o.n < 2) || i >= 7) { o.minor = true; minor++; } }); });
-    const L = [...M.values()].filter(o => !o.minor).sort((a, b) => b.t - a.t), zoneOf = (o) => { if (o.x == null || o.y == null) return ''; const [u, v] = hmXY(o.x, o.y, h, m); const z = hmZoneAt(u, v, m, false, o.t); return z >= 0 ? hmBaseName(hmZName(h, m, z)) : ''; };
-    const cnt = (f) => { const c = new Map(); L.forEach(o => { const k = f(o); if (k) c.set(k, (c.get(k) || 0) + 1); }); return [...c.entries()].sort((a, b) => b[1] - a[1]); };
-    const perP = cnt(o => o.pid), multi = perP.filter(x => x[1] >= 2).length, pM = new Map(perP), avgM = P.size ? L.length / P.size : 0;
-    const chip = (t, n) => `<span class="inline-flex items-center gap-1 rounded-lg border border-ink-600 bg-ink-900 px-2 py-0.5 text-xs text-slate-200">${t} <b class="tabular-nums">${n}</b></span>`;
-    const ago = (t) => { const mi = Math.max(0, Math.round((Date.now() - t) / 6e4)); return mi < 1 ? '<span>gerade</span>' : mi < 120 ? `<span>vor</span> ${mi} min` : mi < 2880 ? `<span>vor</span> ${Math.round(mi / 60)} h` : hmWhen(t); };
-    const tierOf = anaTierOf();
-    const body = !kbField.rows ? '<div class="text-xs text-slate-500 py-2">Lädt …</div>' : kbField.err ? `<div class="text-xs text-red-300 py-2">${esc(kbField.err)}</div>` : !L.length ? `<div class="text-xs text-slate-500 py-2"><span>Im Zeitfenster</span> ${winL} <span>keine Kämpfe gegen Spieler.</span></div>` : `
-      <div class="flex flex-wrap items-end gap-4 mb-2"><div><div class="text-4xl font-bold text-red-300 tabular-nums leading-none">${fmt(L.length)}</div><div class="text-[11px] text-slate-400">Gegner-Märsche</div></div>
-        <div><div class="text-2xl font-bold text-slate-100 tabular-nums leading-none">${fmt(P.size)}</div><div class="text-[11px] text-slate-400">Spieler${multi ? ` · ${multi} <span>mit 2+ Märschen</span>` : ''}</div></div>
-        <div><div class="text-2xl font-bold text-sky-200 tabular-nums leading-none">${dec(avgM, 1)}</div><div class="text-[11px] text-slate-400"><span>Ø Märsche pro Spieler</span></div></div>
-        <div class="text-[11px] text-slate-500 pb-0.5">👀 <span>gesehen von</span> <b class="text-slate-300">${fmt(rep.size)}</b> <span>eigenen Leuten</span>${minor ? ` · ${fmt(minor)} <span>seltene Paare nicht mitgezählt</span>` : ''}${code ? ` · KvK <span translate="no">${esc(code)}</span>: ${fmt(kvkN)} IDs` : ' · <span class="text-amber-300">C-Nummer setzen, damit alle aus deinem KvK mitzählen</span>'}</div></div>
-      <div class="flex flex-wrap gap-1.5 mb-2">${cnt(o => o.tt).map(([t, n]) => chip(KB_TT[t][0] + ' <span>' + KB_TT[t][1] + '</span>', n)).join('')}${cnt(o => o.kd ? '#' + o.kd : '').slice(0, 6).map(([k, n]) => chip('👑 ' + k, n)).join('')}${cnt(zoneOf).slice(0, 6).map(([k, n]) => chip('📍 ' + esc(k), n)).join('')}</div>
-      <div class="max-h-80 overflow-y-auto pr-1"><table class="w-full text-xs"><thead><tr class="text-slate-500"><th class="text-left py-1">Spieler</th><th class="text-left"><span>Kommandanten</span></th><th class="text-left"><span>Ort</span></th><th class="text-right"><span>Kämpfe</span></th><th class="text-right"><span>zuletzt</span></th></tr></thead><tbody>
-      ${L.slice(0, 200).map(o => `<tr class="border-t border-ink-800/60"><td class="py-1 pr-2"><div class="text-slate-100 truncate max-w-[11rem]" translate="no">${o.ally ? `<span class="text-slate-500">[${esc(o.ally)}]</span> ` : ''}${esc(o.name || o.pid)}${(pM.get(o.pid) || 0) > 1 ? ` <span class="text-[10px] text-sky-300" title="Märsche dieses Spielers im Zeitfenster">×${pM.get(o.pid)}</span>` : ''}</div><div class="text-[10px] text-slate-500">${o.kd ? '#' + o.kd : ''} ${anaTierChip(tierOf({ enemy_player_id: o.pid }))}</div></td>
-        <td class="pr-2"><div class="flex items-center gap-1"><span class="flex gap-0.5">${hmHeroes(o.pair)}</span>${kbTTChip(o.tt)}</div></td><td class="pr-2 text-slate-300 whitespace-nowrap">${esc(zoneOf(o))}</td><td class="pr-2 text-right tabular-nums">${fmt(o.n)}${o.by.size > 1 ? ` <span class="text-[10px] text-sky-300" title="von mehreren eigenen Leuten gesehen">👀${o.by.size}</span>` : ''}</td><td class="text-right whitespace-nowrap text-slate-400">${ago(o.t)}</td></tr>`).join('')}</tbody></table></div>`;
-    return `<details data-hmfield ${h.fieldOpen !== false ? 'open' : ''} class="mt-3 rounded-xl border border-red-500/50 bg-red-500/5"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-red-200 flex items-center gap-2">🔥 <span>Gegner-Märsche auf dem Feld</span>${L.length ? ` <span class="rounded-full bg-red-500/25 border border-red-400/60 px-2 text-xs tabular-nums">${L.length}</span>` : ''}
-        <span class="ml-auto flex gap-0.5 p-0.5 rounded-lg bg-ink-950 border border-ink-700" onclick="event.stopPropagation()">${KB_FW.map(([v, l]) => `<button type="button" data-hmfw="${v}" aria-pressed="${win === v}" class="seg-btn rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap">${l}</button>`).join('')}</span>
-        <button type="button" data-hmfrel onclick="event.stopPropagation()" class="text-xs text-slate-400 hover:text-gold-300" title="Neu laden">↻</button></summary>
-      <div class="px-3 pb-3"><div class="text-[10px] text-slate-500 mb-2">Gezählt aus den Kampfberichten: Hauptmärsche je Gegner (höchstens 7) nach Häufigkeit – ein Kommandanten-Paar, das nur einmal auftaucht, zählt nicht extra, wenn der Spieler andere Paare öfter zeigt. Je mehr Leute aus deinem KvK den Uploader nutzen, desto genauer. Mit „🔴 Live“ aktualisiert es sich jede Minute.</div>${body}</div></details>`;
+    if (ids.size) kbFieldLoad([...ids]);
+    const H = kbField.H, now = new Date(), nowH = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours()).getTime(), cur = H?.get(nowH), days = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i); days.push({ d, c: Array.from({ length: 24 }, (_, j) => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), j).getTime(); return { t, o: H?.get(t) || null }; }) }); }
+    const all = days.flatMap(x => x.c).filter(x => x.o), mx = Math.max(1, ...all.map(x => x.o.m)), top = all.slice().sort((a, b) => b.o.m - a.o.m)[0], wd = (d) => d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    const kach = (l, v, s, c) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-2"><div class="text-[11px] text-slate-400">${l}</div><div class="text-2xl font-bold tabular-nums leading-tight ${c}">${v}</div><div class="text-[10px] text-slate-500">${s}</div></div>`;
+    const cell = (x) => { const n = x.o?.m || 0, a = n ? .18 + .72 * Math.sqrt(n / mx) : 0, fut = x.t > nowH; return `<td class="p-0.5"><div class="h-7 min-w-[1.6rem] rounded grid place-items-center text-[11px] font-semibold tabular-nums ${fut ? 'opacity-25' : ''} ${x.t === nowH ? 'ring-1 ring-gold-400' : ''} ${n ? 'text-white' : 'text-slate-700'}" style="background:${n ? `rgba(220,38,38,${a.toFixed(2)})` : 'rgba(33,43,64,.35)'}" title="${esc(wd(new Date(x.t)))} ${String(new Date(x.t).getHours()).padStart(2, '0')}–${String((new Date(x.t).getHours() + 1) % 24).padStart(2, '0')} Uhr${n ? `: ${n} Märsche · ${x.o.p} Spieler · ${x.o.n} Kämpfe` : ''}">${n || '·'}</div></td>`; };
+    const body = !H ? '<div class="text-xs text-slate-500 py-2">Lädt …</div>' : kbField.err ? `<div class="text-xs text-red-300 py-2">${esc(kbField.err)}</div>` : !all.length ? '<div class="text-xs text-slate-500 py-2">In den letzten 7 Tagen keine Kämpfe gegen Spieler.</div>' : `
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">${kach('⏱️ <span>Diese Stunde</span>', fmt(cur?.m || 0), `${fmt(cur?.p || 0)} <span>Spieler</span>`, 'text-red-300')}${kach('📈 <span>Meiste in einer Stunde</span>', fmt(top.o.m), `${wd(new Date(top.t))} · ${new Date(top.t).getHours()} <span>Uhr</span>`, 'text-gold-200')}${kach('👀 <span>Gezählt von</span>', fmt(kbField.own ? 1 : ids.size), code ? `KvK <span translate="no">${esc(code)}</span>` : '<span>nur dein Account</span>', 'text-sky-200')}</div>
+      <div class="overflow-x-auto"><table class="w-full border-collapse table-fixed min-w-[44rem]"><thead><tr><th class="w-20 text-left text-[10px] text-slate-500 font-normal pr-2"><span>Uhrzeit</span></th>${Array.from({ length: 24 }, (_, j) => `<th class="text-[10px] text-slate-500 font-normal tabular-nums">${j}</th>`).join('')}</tr></thead><tbody>${days.map((x, i) => `<tr><td class="pr-2 text-[11px] whitespace-nowrap ${i ? 'text-slate-400' : 'text-gold-200 font-semibold'}">${i ? wd(x.d) : '<span>Heute</span>'}</td>${x.c.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="mt-3 rounded-xl border border-red-500/50 bg-red-500/5"><div class="px-3 py-2 text-sm font-semibold text-red-200 flex items-center gap-2">🔥 <span>Gegner-Märsche auf dem Feld</span><button type="button" data-hmfrel class="ml-auto text-xs text-slate-400 hover:text-gold-300" title="Neu laden">↻</button></div>
+      <div class="px-3 pb-3"><div class="text-[10px] text-slate-500 mb-2">Wie viele verschiedene Gegner-Märsche (Spieler + Kommandanten-Paar) pro Stunde gesehen wurden – die letzten 7 Tage, deine Uhrzeit.</div>${body}</div></div>`;
   }
   // Main oder Farm? KP pro schwer verletzter/toter Einheit: T4 = 10, T5 = 20 (gemessen über alle Kämpfe gegen den Spieler)
   var KB_TIER = { main: ['🐋', 'Main', 'wahrscheinlich Main-Account'], mix: ['❔', 'Unklar', 'nicht eindeutig'], farm: ['🐟', 'Farm', 'wahrscheinlich Farm / Filler'] };
@@ -2548,8 +2672,7 @@ window.RokMods.battles = (R) => {
   function kbPlayLoad(ids) {
     const key = (ids || []).slice().sort().join(','); if (kbPlay.key === key && (kbPlay.rows || kbPlay.loading)) return;
     kbPlay = { key, rows: null, loading: true, err: '' };
-    (async () => { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); let q = db.from('rok_play').select('player_id,start_at,end_at,minutes,marches'); if (ids && ids.length) q = q.in('player_id', ids);
-        const r = await q.order('start_at', { ascending: false }).limit(5000); if (r.error) throw r.error; kbPlay.rows = r.data || []; }
+    (async () => { try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); kbPlay.rows = await kbPages(() => { let q = db.from('rok_play').select('player_id,start_at,end_at,minutes,marches'); if (ids && ids.length) q = q.in('player_id', ids); return q.order('start_at', { ascending: false }).order('player_id'); }, 20000); }
       catch (e) { kbPlay.rows = []; kbPlay.err = /rok_play|relation|schema cache/i.test(e?.message || '') ? 'missing' : (e?.message || String(e)); }
       kbPlay.loading = false; if (R.view === 'battles') renderKampf(); })();
   }
@@ -2704,9 +2827,9 @@ window.RokMods.battles = (R) => {
       // Rekorde
       let best10 = 0, bi = 0, fast = null; for (let i = 0, j = 0, sum = 0; i < R.length; i++) { sum += +R[i].kill_points || 0; while (T[i] - T[j] > 10 * 6e4) { sum -= +R[j].kill_points || 0; j++; } if (sum > best10) { best10 = sum; bi = T[i]; } }
       for (let i = 0, j = 0, sum = 0; i < R.length; i++) { sum += +R[i].kill_points || 0; while (sum - (+R[j].kill_points || 0) >= 1e7 && j < i) { sum -= +R[j].kill_points || 0; j++; } if (sum >= 1e7) { const d = T[i] - T[j]; if (fast == null || d < fast.d) fast = { d, t: T[j] }; } }
-      const S = new Map(); R.forEach(r => { const k = String(r.parent_id || r.mail_id); S.set(k, (S.get(k) || 0) + (+r.kill_points || 0)); }), bigS = Math.max(0, ...S.values());
+      const S = new Map(); R.forEach(r => { const k = String(r.parent_id || r.mail_id); S.set(k, (S.get(k) || 0) + (+r.kill_points || 0)); }); const bigS = [...S.values()].reduce((a, b) => Math.max(a, b), 0);
       let run = 0, bestRun = 0; R.forEach(r => { if (+r.self_dead > 0) run = 0; else { run++; bestRun = Math.max(bestRun, run); } });
-      const days = new Map(); R.forEach((r, i) => { const d = new Date(T[i]).toLocaleDateString('de-DE'); days.set(d, (days.get(d) || 0) + (+r.kill_points || 0)); }), bestDay = [...days.entries()].sort((a, b) => b[1] - a[1])[0];
+      const days = new Map(); R.forEach((r, i) => { const d = new Date(T[i]).toLocaleDateString('de-DE'); days.set(d, (days.get(d) || 0) + (+r.kill_points || 0)); }); const bestDay = [...days.entries()].sort((a, b) => b[1] - a[1])[0];
       const accD = new Map(); rows.forEach(r => { const d = new Date(Date.parse(r.battle_start)).toLocaleDateString('de-DE'); accD.set(d, (accD.get(d) || 0) + (+r.acclaim || 0)); }); const bestAcc = [...accD.entries()].sort((a, b) => b[1] - a[1])[0], totAcc = rows.reduce((a, r) => a + (+r.acclaim || 0), 0), bigAcc = rows.reduce((a, r) => Math.max(a, +r.acclaim || 0), 0);   // 🎖️ Verdienst (inkl. Pilot/Rally)
       const tot = anaSum(R);
       // 5.2–5.4 neue Rekorde: größter Rally-Bericht · längste aktive Kampfzeit · Bericht mit den meisten Spielern
@@ -2751,8 +2874,8 @@ window.RokMods.battles = (R) => {
         ${(() => { let b60 = 0, b60t = 0; for (let i = 0, j = 0, sum = 0; i < R.length; i++) { sum += +R[i].kill_points || 0; while (T[i] - T[j] > 60 * 6e4) { sum -= +R[j].kill_points || 0; j++; } if (sum > b60) { b60 = sum; b60t = T[i]; } }
           const one = R.reduce((x, r) => (+r.kill_points || 0) > (+x?.kill_points || 0) ? r : x, null), DD = new Map(); R.forEach((r, i) => { const d = new Date(T[i]).toLocaleDateString('de-DE'), o = DD.get(d) || DD.set(d, { n: 0, k: 0, kp: 0, ek: 0 }).get(d); o.n++; o.k += (+r.enemy_dead || 0) + (+r.enemy_severe || 0); o.kp += +r.kill_points || 0; o.ek += +r.enemy_kill_points || 0; });
           const DL = [...DD.entries()], mk = (f) => DL.slice().sort((x, y) => f(y[1]) - f(x[1]))[0], dK = mk(o => o.k), dN = mk(o => o.n), dT = DL.filter(x => x[1].n >= 20).sort((x, y) => (y[1].ek ? y[1].kp / y[1].ek : 1e9) - (x[1].ek ? x[1].kp / x[1].ek : 1e9))[0];
-          const SV = new Map(); R.forEach((r, i) => { const k = String(r.parent_id || r.mail_id), o = SV.get(k) || SV.set(k, { v: 0, t: T[i] }).get(k); o.v += +r.enemy_severe || 0; }), bSV = [...SV.values()].sort((x, y) => y.v - x.v)[0];
-          const MK = new Map(); R.forEach(r => { const k = kbMarchOf(r); MK.set(k, (MK.get(k) || 0) + (+r.kill_points || 0)); }), bM = [...MK.entries()].sort((x, y) => y[1] - x[1])[0];
+          const SV = new Map(); R.forEach((r, i) => { const k = String(r.parent_id || r.mail_id), o = SV.get(k) || SV.set(k, { v: 0, t: T[i] }).get(k); o.v += +r.enemy_severe || 0; }); const bSV = [...SV.values()].sort((x, y) => y.v - x.v)[0];
+          const MK = new Map(); R.forEach(r => { const k = kbMarchOf(r); MK.set(k, (MK.get(k) || 0) + (+r.kill_points || 0)); }); const bM = [...MK.entries()].sort((x, y) => y[1] - x[1])[0];
           return `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">${rec('🕐', 'Meiste KP in 1 Stunde', short(b60), b60t ? hmWhen(b60t) : '')}${rec('🎯', 'Höchste KP in einem Kampf', one ? short(one.kill_points) : '–', one ? hmWhen(Date.parse(one.battle_start)) : '')}${rec('🩸', 'Meiste SV in einem Battle Streak', bSV ? short(bSV.v) : '–', bSV ? hmWhen(bSV.t) : '')}${rec('☠️', 'Meiste Kills an einem Tag', dK ? short(dK[1].k) : '–', dK ? dK[0] + ' · <span>Tote + SV</span>' : '')}
             ${rec('⚔️', 'Meiste Kämpfe an einem Tag', dN ? fmt(dN[1].n) : '–', dN ? dN[0] : '')}${rec('🔁', 'Bester KP-Trade an einem Tag', dT ? (dT[1].ek ? dec(dT[1].kp / dT[1].ek, 2) + ' : 1' : '∞') : '–', dT ? dT[0] + ' · <span>ab 20 Kämpfen</span>' : '<span>ab 20 Kämpfen</span>')}${rec('🛡️', 'Kämpfe ohne Tote am Stück', fmt(bestRun))}${rec('👑', 'Stärkster Marsch', bM ? short(bM[1]) + ' KP' : '–', bM ? `<span translate="no">${esc(bM[0])}</span>` : '')}</div>`; })()}
 `;
@@ -2798,7 +2921,7 @@ window.RokMods.battles = (R) => {
   var HM_T = [['kvk', '🏁 KvK-Zeitraum'], ['d1', '24 h'], ['d3', '3 Tage'], ['d7', '7 Tage'], ['custom', 'Zeitraum']];
   var HM_TRAIL = [[3600e3, '1 h'], [6 * 3600e3, '6 h'], [86400e3, '24 h'], [0, 'alles bis dahin']];
   var HM_COL = ['#22d3ee', '#f472b6', '#facc15', '#a3e635', '#fb923c', '#c084fc', '#2dd4bf', '#f87171', '#60a5fa', '#e879f9'];
-  var hmPanels = null, hmTC = null, hmTCc = null, hmSubOpen = new Set(), hmMates = null, hmMatesLoading = false, hmPlay = null, hmView = { s: 1, x: 0, y: 0 }, hmCalMode = false, hmShare = null, hmShareCol = true, hmLiveT = null, hmMaskC = null, hmLast = null;
+  var hmTC = null, hmTCc = null, hmSubOpen = new Set(), hmMates = null, hmMatesLoading = false, hmPlay = null, hmView = { s: 1, x: 0, y: 0 }, hmCalMode = false, hmShare = null, hmShareCol = true, hmLiveT = null, hmMaskC = null, hmLast = null;
   function hmCfg(st) { hmQc = null; const h = (st.heat = st.heat || {});
     if (h.v !== 4) { h.rot = 0; h.mir = false; h.zn2 = {}; h.iso = null; h.pop = null; h.v = 4; }   // neue Zonen (Zone 4/5/6, Pass 7, Altar, Kingsland)
     if (!['pvp', 'barb', 'fort', 'all', 'rally'].includes(h.src) || hmSpect()) h.src = 'pvp';   // Barbaren/Forts bleiben privat
@@ -2811,7 +2934,14 @@ window.RokMods.battles = (R) => {
   // ---------- Account + KvK (C-Nummer) – jede ID hat ihr eigenes KvK ----------
   function hmAcc(h) { if (hmSpect()) return ''; const st = kbSt(), ids = [...kbMyIds()], p = kbProfileId(); return String(st.acc || p || ids[0] || ''); }   // Account kommt aus der Leiste oben
   function hmAccRows(gid) { return (kbRows || []).filter(r => String(r.player_id) === gid && r.map_role === 'gsmp'); }
-  function hmGsAuto(gid) { let b = null; hmAccRows(gid).forEach(r => { if (+r.server_id >= 10000 && (!b || (r.battle_start || '') > b.t)) b = { id: +r.server_id, t: r.battle_start || '' }; }); return b ? b.id : null; }   // interne Karten-Nummer aus dem Bericht (GsId) – nicht die C-Nummer
+  var hmGsM = { ref: null, n: 0, m: new Map() };
+  function hmGsAuto(gid) { const n = (kbRows || []).length; if (hmGsM.ref !== kbRows || hmGsM.n !== n) hmGsM = { ref: kbRows, n, m: new Map() }; if (hmGsM.m.has(gid)) return hmGsM.m.get(gid); const v = hmGsAuto0(gid); hmGsM.m.set(gid, v); return v; }
+  function hmGsAuto0(gid) { let b = null; hmAccRows(gid).forEach(r => { if (+r.server_id >= 10000 && (!b || (r.battle_start || '') > b.t)) b = { id: +r.server_id, t: r.battle_start || '' }; }); return b ? b.id : null; }   // interne Karten-Nummer aus dem Bericht (GsId) – nicht die C-Nummer
+  // C-Nummer = interne Karten-Nummer aus dem Bericht − 2804 (passt zu allen selbst eingetragenen: 16144 → C13340, 16152 → C13348, 16191 → C13387)
+  function kbCOf(g) { g = +g; return g >= 10000 ? 'C' + (g - 2804) : ''; }
+  function kbKvkMapName(pid, g, t) {   // Karte dieses KvK: eigene Auswahl für den Account (wenn der Zeitraum passt), sonst Karte der C-Nummer
+    const a = (kbSt().accKvk || {})[String(pid)] || {}, s = a.start ? Date.parse(a.start) : null, k = a.map && s && t >= s - 3 * 864e5 && t <= s + 60 * 864e5 ? a.map : kbKvkMap(kbCOf(g));
+    return HM_MAPS.find(x => x.k === k)?.n || ''; }
   function hmAk(h) { if (hmSpect()) return (h.wAk = h.wAk || {}); const st = kbSt(), g = hmAcc(h); if (!st.accKvk) st.accKvk = { ...(h.ak || {}) }; st.accKvk[g] = st.accKvk[g] || {}; return st.accKvk[g]; }   // pro ID: C-Nummer, Start, Karte (auf jedem Gerät gleich)
   function hmKvkCode(h) { return hmAk(h).kvk || ''; }
   // C-Nummer, Start, Pass 7 / Kingsland bleiben pro Account fest: fehlt etwas lokal, kommt es aus rok_kvk_ids (z. B. auf anderem Gerät oder in der App eingetragen)
@@ -2851,14 +2981,15 @@ window.RokMods.battles = (R) => {
     return { p7: pt(a.p7) ?? pt(ph.p7) ?? s7, kl: pt(a.kl) ?? pt(ph.kl) ?? s8, z5: pt(ph.z5), alt: pt(ph.alt), alt2: pt(ph.alt2) };
   }
   function hmIdxOf(m, re) { m._ix = m._ix || {}; if (m._ix[re] == null) m._ix[re] = m.zones.n.findIndex(n => new RegExp(re).test(n || '')); return m._ix[re]; }
+  function hmZF(m) { return m._zf || (m._zf = m.zones.n.map(n => /^Altar/.test(n || '') ? 1 : /^Zone 6|^Pass/.test(n || '') ? 2 : 0)); }   // Zonen-Art vorberechnet (läuft für jeden Kampf)
   function hmZoneAt(u, v, m, noPass, t) { const z = m.zones, x = Math.floor(u * z.w), y = Math.floor(v * z.w); if (x < 0 || y < 0 || x >= z.w || y >= z.w) return -1; const k = z.d.charCodeAt(y * z.w + x) - 97;
     if (!noPass) {   // Kämpfe: Altar nur innen (+ 1 Rasterfeld Rand) · alle Pass-7-Bereiche = ein „Pass 7“ · ab Kingsland-Start alles Kingsland
       const p7 = hmIdxOf(m, '^Pass'), kl = hmIdxOf(m, '^Kingsland');
       if (t != null && hmPT.kl && t >= hmPT.kl && kl >= 0) return kl;
-      if (/^Altar/.test(z.n[k] || '')) return k;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= z.w || yy >= z.w) continue; const j = z.d.charCodeAt(yy * z.w + xx) - 97; if (/^Altar/.test(z.n[j] || '')) return j; }
+      const ZF = hmZF(m); if (ZF[k] === 1) return k;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= z.w || yy >= z.w) continue; const j = z.d.charCodeAt(yy * z.w + xx) - 97; if (ZF[j] === 1) return j; }
       if (t != null && hmPT.p7 && t >= hmPT.p7 && p7 >= 0) return p7;   // ab Pass-7-Start: alles Pass 7
-      if (/^Zone 6|^Pass/.test(z.n[k] || '') && p7 >= 0) return p7;   // in Zone 6 wird nicht gekämpft → Pass 7
+      if (ZF[k] === 2 && p7 >= 0) return p7;   // in Zone 6 wird nicht gekämpft → Pass 7
       return k; }
     if (!/^Pass/.test(z.n[k] || '')) return k;
     for (let r = 1; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= z.w || yy >= z.w) continue;
@@ -2883,21 +3014,24 @@ window.RokMods.battles = (R) => {
   function hmTradeTxt(t) { return t == null ? '–' : t === Infinity ? '∞' : Math.round(t * 100) + ' %'; }
   function hmWhen(t) { return t == null ? '' : new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   function hmRange(h, fights) { const f = h.fight && (fights || []).find(x => x.id === h.fight); if (f) return [f.a - 10 * 6e4, f.b + 10 * 6e4];
-    const now = Date.now(), s = hmStart(h), ks = s ? Date.parse(s + 'T00:00:00Z') : null;
+    const now = Math.floor(Date.now() / 6e4) * 6e4, s = hmStart(h), ks = s ? Date.parse(s + 'T00:00:00Z') : null;
     if (h.t === 'd1' || h.t === 'd3' || h.t === 'd7') return [now - (+h.t.slice(1)) * 864e5, null];
     if (h.t === 'day' && h.day) { const a = Date.parse(h.day + 'T00:00:00Z'); return [a, a + 864e5 - 1]; }
     if (h.t === 'custom') return [h.from ? new Date(h.from).getTime() : ks, h.to ? new Date(h.to).getTime() : null];
     return [ks, hmEnd(h)];
   }
   var hmPtsMemo = { ref: null, rx: null, m: new Map() };
-  function hmPoints(st, src, range, withMates) {   // Punkte des gewählten KvK – gleiche Eingaben → gleiche Liste (Wiedergabe/Zoom rechnet nicht jedes Bild alles neu)
-    const h0 = hmCfg(st), key = JSON.stringify([kbHeatV, src, range, !!withMates, withMates && hmMates ? hmMates.map(f => f.gid) : 0, h0.hf, h0.ht, h0.map, h0.ux, h0.uy, hmAcc(h0), h0.watch, h0.wkvk, hmSpect(), hmPhaseTimes(h0)]);
-    if (hmPtsMemo.ref !== kbRows || hmPtsMemo.rx !== kxRally || hmPtsMemo.n !== (kbRows || []).length + (kxRally || []).length) hmPtsMemo = { ref: kbRows, rx: kxRally, n: (kbRows || []).length + (kxRally || []).length, m: new Map() };
-    const c = hmPtsMemo.m.get(key); if (c) { hmPT = hmPhaseTimes(h0); return c; }
-    const v = hmPoints0(st, src, range, withMates); if (hmPtsMemo.m.size > 12) hmPtsMemo.m.clear(); hmPtsMemo.m.set(key, v); return v;
+  function hmIdx(L, t, incl) { let a = 0, b = L.length; while (a < b) { const c = (a + b) >> 1; if (incl ? L[c].t <= t : L[c].t < t) a = c + 1; else b = c; } return a; }   // erste Stelle mit Zeit ≥ t (incl: > t) in einer nach Zeit sortierten Liste
+  function hmPoints(st, src, range, withMates) {   // Punkte des gewählten KvK: einmal komplett rechnen, jeder Zeitraum ist danach nur noch ein Ausschnitt davon
+    const h0 = hmCfg(st), key = JSON.stringify([kbHeatV, src, !!withMates, withMates && hmMates ? hmMates.map(f => f.gid) : 0, h0.hf, h0.ht, h0.map, h0.ux, h0.uy, hmAcc(h0), h0.watch, h0.wkvk, hmSpect(), hmPhaseTimes(h0)]), n = (kbRows || []).length + (kxRally || []).length;
+    if (hmPtsMemo.ref !== kbRows || hmPtsMemo.rx !== kxRally || hmPtsMemo.n !== n) hmPtsMemo = { ref: kbRows, rx: kxRally, n, m: new Map() };
+    let c = hmPtsMemo.m.get(key); if (!c) { if (hmPtsMemo.m.size > 8) hmPtsMemo.m.clear(); c = { all: hmPoints0(st, src, withMates), cut: new Map() }; hmPtsMemo.m.set(key, c); } else hmPT = hmPhaseTimes(h0);
+    const [from, to] = range; if (from == null && to == null) return c.all;
+    const rk = from + '|' + to; let v = c.cut.get(rk); if (!v) { if (c.cut.size > 20) c.cut.clear(); v = c.all.slice(from == null ? 0 : hmIdx(c.all, from), to == null ? c.all.length : hmIdx(c.all, to, true)); c.cut.set(rk, v); }
+    return v;
   }
-  function hmPoints0(st, src, range, withMates) {
-    const h = hmCfg(st), m = hmMap(h), sid = hmSid(h), acc = hmAcc(h), [from, to] = range, mates = withMates && hmMates ? new Map(hmMates.map((f, i) => [f.gid, i])) : new Map();
+  function hmPoints0(st, src, withMates) {
+    const h = hmCfg(st), m = hmMap(h), sid = hmSid(h), acc = hmAcc(h), mates = withMates && hmMates ? new Map(hmMates.map((f, i) => [f.gid, i])) : new Map();
     const tm = (x) => { const q = /^(\d{1,2}):(\d{2})$/.exec(x || ''); return q ? +q[1] * 60 + +q[2] : null; }, hf = tm(h.hf) ?? (h.ht ? 0 : null), ht = tm(h.ht) ?? 1439; hmPT = hmPhaseTimes(h);
     const sp = hmSpect(), ws = sp ? hmWatchSet(h) : null, out = [], own = (pid) => acc ? String(pid) === acc : sp ? ((!ws || ws.has(String(pid))) && (!h.watch || String(pid) === h.watch)) : kbMine(pid);
     const add = (r, joined) => { const kd = hmKind(r); if (!kd) return; const city = !joined && kd === 'pvp' && +r.group_size > 1 && r.city_x != null && r.pos_x != null && Math.hypot(+r.pos_x - +r.city_x, +r.pos_y - +r.city_y) <= 30;   // City-Rally nur bei Gruppenkampf (Garnison) – normale Kämpfe neben der Stadt zählen normal
@@ -2906,12 +3040,12 @@ window.RokMods.battles = (R) => {
       if (!joined && sid && r.server_id != null && +r.server_id !== sid) return;
       const mine = own(r.player_id), fi = mates.get(String(r.player_id)); if (!mine && fi == null) return; if (!mine && kd !== 'pvp') return;   // Barbaren anderer bleiben privat
       if (!hmIn(r.pos_x, r.pos_y, r.map_role)) return;
-      const t = r.battle_start ? Date.parse(r.battle_start) : NaN; if (from != null && !(t >= from)) return; if (to != null && !(t <= to)) return;
+      const t = r.battle_start ? Date.parse(r.battle_start) : NaN; if (!(t > 0)) return;
       if (hf != null) { const d = new Date(t), mm = d.getHours() * 60 + d.getMinutes(); if (hf <= ht ? (mm < hf || mm > ht) : (mm < hf && mm > ht)) return; }   // Uhrzeit-Fenster (z. B. 15–18 Uhr)
       const [u, v] = hmXY(+r.pos_x, +r.pos_y, h, m); out.push({ r, k: kd, u, v, t, mine, fi: mine ? -1 : fi, z: hmZoneAt(u, v, m, kd !== 'pvp', t), joined, grp, city }); };   // Pass 7 nur für Kämpfe
     const have = new Set(); (kbRows || []).forEach(r => { if (r._syn) return; have.add(r.mail_id + '|' + r.opponent_id); add(r, false); });
     (kbHeat || []).forEach(p => { if (have.has(p.mail_id + '|' + p.opp)) return; add({ mail_id: p.mail_id, opponent_id: p.opp, player_id: p.player_id, battle_start: p.t, server_id: p.server_id, map_role: p.map_role, pos_x: p.x, pos_y: p.y, city_x: p.cx, city_y: p.cy, npc_btype: p.kind, npc_level: p.lv, group_size: p.grp, is_pvp: !!p.pvp, kill_points: 0, enemy_troops_start: 1, enemy_dead: 1, _heat: true }, false); });   // gesicherte Punkte, die nicht mehr als Einzelzeile da sind
-    (kxRally || []).forEach(r => { if (r.pos_x != null) add({ ...r, kill_points: r.group_kill_points, is_pvp: r.is_pvp && (+r.group_kill_points || 0) > 0 }, true); });
+    (kxRally || []).forEach(r => { if (r.pos_x != null) add({ ...r, kill_points: r.group_kill_points }, true); });
     return out.sort((a, b) => a.t - b.t);
   }
   // Kalender (KvK-Rechner): Pass-/Altar-Zeiten – Ersatz, wenn der Ort nichts Eindeutiges sagt
@@ -2937,9 +3071,11 @@ window.RokMods.battles = (R) => {
     const p = ev.filter(e => e.kind === 'pass' && e.ts <= b + 30 * 6e4 && a - e.ts <= 72 * 36e5).sort((x, y) => y.ts - x.ts)[0];
     return p ? (({ 4: 'Zone 4', 7: 'Pass 7', 8: 'Kingsland' })[p.n] || 'Pass ' + p.n) : 'Kampf';
   }
+  var hmFM = { pts: null, sig: '', v: null };
   function hmFights(st) {   // Schlachten: deine PvP-Kämpfe im KvK, Pause > 45 min = neue Schlacht
-    const h = hmCfg(st), m = hmMap(h), s = hmStart(h), pts = hmPoints(st, 'pvp', [s ? Date.parse(s + 'T00:00:00Z') : null, null], false).filter(p => p.mine), out = []; let cur = null;
-    pts.forEach(p => { if (!cur || p.t - cur.b > 45 * 6e4 || Math.floor(p.t / 864e5) !== Math.floor(cur.a / 864e5)) { cur = { a: p.t, b: p.t, kp: 0, n: 0, zk: new Map(), u0: 1, v0: 1, u1: 0, v1: 0, pts: [] }; out.push(cur); }
+    const h = hmCfg(st), m = hmMap(h), s = hmStart(h), pts = hmPoints(st, 'pvp', [s ? Date.parse(s + 'T00:00:00Z') : null, null], false), sig = [m.k, Math.floor(Date.now() / 6e4), JSON.stringify([h.fn, h.zn2[m.k]])].join('|'), out = []; let cur = null;
+    if (hmFM.pts === pts && hmFM.sig === sig) return hmFM.v;
+    pts.forEach(p => { if (!p.mine) return; if (!cur || p.t - cur.b > 45 * 6e4 || Math.floor(p.t / 864e5) !== Math.floor(cur.a / 864e5)) { cur = { a: p.t, b: p.t, kp: 0, n: 0, zk: new Map(), u0: 1, v0: 1, u1: 0, v1: 0, pts: [] }; out.push(cur); }
       const kp = hmKP(p.r); cur.b = p.t; cur.kp += kp; cur.n++; cur.pts.push(p); cur.zk.set(p.z, (cur.zk.get(p.z) || 0) + kp);
       cur.u0 = Math.min(cur.u0, p.u); cur.v0 = Math.min(cur.v0, p.v); cur.u1 = Math.max(cur.u1, p.u); cur.v1 = Math.max(cur.v1, p.v); });
     const big = Math.max(0, ...out.map(f => f.kp));
@@ -2949,7 +3085,7 @@ window.RokMods.battles = (R) => {
     });
     const cnt = {}, idx = {}; L.forEach(f => cnt[f.auto] = (cnt[f.auto] || 0) + 1);
     L.forEach(f => { f.base = f.auto; if (cnt[f.auto] > 1) { idx[f.auto] = (idx[f.auto] || 0) + 1; f.auto += ' ' + idx[f.auto]; } f.name = h.fn[f.id] || f.auto; });   // Altar 1, Altar 2 …
-    return L.reverse();
+    hmFM = { pts, sig, v: L.reverse() }; return hmFM.v;
   }
   // ---------- Freunde, Königreich, Sichtbarkeit ----------
   async function hmLoadMates() {
@@ -2992,24 +3128,31 @@ window.RokMods.battles = (R) => {
     return `<table class="w-full ${small ? 'text-[11px]' : 'text-xs'}"><tbody>${list.map(([k, w]) => `<tr class="border-t border-ink-800/60"><td class="py-1 pr-1"><div class="flex items-center gap-1.5 min-w-0">${k.startsWith('Rally') ? '<span class="w-7 h-7 rounded-lg grid place-items-center bg-sky-500/15 border border-sky-500/40">🛡️</span>' : `<span class="flex gap-0.5 shrink-0">${hmHeroes(k)}</span>`}${small ? '' : `<span class="truncate text-slate-300" translate="no" title="${esc(k)}">${esc(k)}</span>`}</div></td>
       ${src === 'pvp' ? `<td class="py-1 text-right tabular-nums text-gold-200 whitespace-nowrap">🏆 ${short(w.kp)}</td><td class="py-1 pl-2 text-right tabular-nums text-sky-200 whitespace-nowrap">🎖️ ${w.acc ? short(w.acc) : '–'}</td><td class="py-1 pl-2 text-right tabular-nums whitespace-nowrap ${w.trade >= 1 ? 'text-emerald-300' : 'text-red-300'}">⚖️ ${hmTradeTxt(w.trade)}</td>` : `<td class="py-1 text-right tabular-nums">${src === 'barb' ? '🪓' : '🏰'} ${fmt(w.n)}</td>`}</tr>`).join('')}</tbody></table>`;
   }
-  function hmState(st) {
+  var hmSM = null;   // Grundlage für den eingestellten Filter (Punkte, Zonen-Werte) – Klicks, Zoom und Zeitleiste rechnen nur noch das Nötigste
+  function hmState(st, lite) {   // lite = Zeitleiste läuft: Zonen-Werte nur alle paar Bilder neu
     const h = hmCfg(st), m = hmMap(h), fights = h.src === 'pvp' || h.src === 'all' ? hmFights(st) : [];
     if (h.fight && !fights.some(f => f.id === h.fight)) h.fight = null;
-    const range = hmRange(h, fights), allA = hmPoints(st, h.src, range, h.fr), mk = (p) => p.joined ? 'Rally (Teilnehmer)' : kbMarchOf(p.r);
-    const marches = [...new Set(allA.filter(p => p.mine).map(mk))].sort(); if (h.march && !marches.includes(h.march)) h.march = '';
-    const allM = h.march ? allA.filter(p => !p.mine || mk(p) === h.march) : allA, zbOf = (z) => z >= 0 ? hmBaseName(hmZName(h, m, z)) : '';
-    if (h.zb && !allM.some(p => p.mine && zbOf(p.z) === h.zb)) h.zb = '';   // Zonen-Filter ohne Kämpfe im Zeitraum (z. B. „Pass 7“ nach Kingsland-Start) → aufheben, sonst bleibt die Karte leer
-    const all0 = h.zb ? allM.filter(p => zbOf(p.z) === h.zb) : allM;
-    if (h.iso != null && !all0.some(p => p.z === h.iso)) h.iso = null;   // „Nur diese Zone“ ohne Kämpfe (andere Karte / anderer Account / anderer Zeitraum) → aufheben
-    const cutS = hmCutSet(h, m), all = (h.iso != null ? all0.filter(p => p.z === h.iso) : all0).filter(p => !cutS || hmInCut(p, m, cutS));   // ✂️ Ausschnitt: nur Kämpfe darin
-    const t0 = all.length ? all[0].t : Date.now(), t1 = all.length ? all[all.length - 1].t : Date.now(), cur = h.tl == null ? null : Math.min(t1, Math.max(t0, h.tl));
-    const upto = cur == null ? all : all.filter(p => p.t <= cur), dots = cur == null || !h.trail ? upto : upto.filter(p => p.t >= cur - h.trail);
-    const merge = (L) => { const M = new Map(), other = []; L.forEach(p => { if (p.k !== 'pvp') { other.push(p); return; } const k = (p.mine ? 'm' : 'f' + p.fi) + '|' + p.r.mail_id, o = M.get(k);   // ein Bericht = ein Punkt
-      if (o) { o.kp += hmKP(p.r); o.n++; } else M.set(k, { ...p, kp: hmKP(p.r), n: 1 }); }); return [...M.values(), ...other]; };
-    const live = [], lastP = new Map(); allA.forEach(p => { if (p.k !== 'pvp' || (!p.mine && p.fi < 0)) return; const k = String(p.r.player_id), o = lastP.get(k); if (!o || p.t > o.t) lastP.set(k, p); });
-    lastP.forEach((p, k) => { if (Date.now() - p.t < 15 * 6e4) live.push({ k, p, name: p.mine ? hmPName(k, p.r.self_name) : (hmMates?.[p.fi]?.name || hmPName(k, p.r.self_name)) }); });   // live = Kampf in den letzten 15 min
-    const zb = new Map(); allM.forEach(p => { if (!p.mine || p.z < 0) return; const b = zbOf(p.z), o = zb.get(b) || { b, kp: 0, n: 0 }; o.kp += hmKP(p.r); o.n++; zb.set(b, o); });
-    return { h, m, fights, marches, live, zbList: [...zb.values()].sort((a, b) => b.kp - a.kp || b.n - a.n), allA, all0, all, upto, dots, dotsM: merge(dots), t0, t1, cur, zs: hmZoneStats(h.src === 'all' ? upto.filter(p => p.k === 'pvp') : upto), zsAll: hmZoneStats(h.src === 'all' ? all0.filter(p => p.k === 'pvp') : all0) };
+    const range = hmRange(h, fights), allA = hmPoints(st, h.src, range, h.fr), kk = () => [m.k, h.src, h.march, h.zb, h.iso, h.cut, JSON.stringify(h.zn2[m.k] || 0)].join('|');
+    let B = hmSM && hmSM.allA === allA && hmSM.kk === kk() ? hmSM : null;
+    if (!B) {
+      const mk = (p) => p.joined ? 'Rally (Teilnehmer)' : kbMarchOf(p.r), marches = [...new Set(allA.filter(p => p.mine).map(mk))].sort(); if (h.march && !marches.includes(h.march)) h.march = '';
+      const allM = h.march ? allA.filter(p => !p.mine || mk(p) === h.march) : allA, zbOf = (z) => z >= 0 ? hmBaseName(hmZName(h, m, z)) : '';
+      if (h.zb && !allM.some(p => p.mine && zbOf(p.z) === h.zb)) h.zb = '';   // Zonen-Filter ohne Kämpfe im Zeitraum (z. B. „Pass 7“ nach Kingsland-Start) → aufheben, sonst bleibt die Karte leer
+      const all0 = h.zb ? allM.filter(p => zbOf(p.z) === h.zb) : allM;
+      if (h.iso != null && !all0.some(p => p.z === h.iso)) h.iso = null;   // „Nur diese Zone“ ohne Kämpfe (andere Karte / anderer Account / anderer Zeitraum) → aufheben
+      const cutS = hmCutSet(h, m), a1 = h.iso != null ? all0.filter(p => p.z === h.iso) : all0, all = cutS ? a1.filter(p => hmInCut(p, m, cutS)) : a1;   // ✂️ Ausschnitt: nur Kämpfe darin
+      const M = new Map(), L = []; all.forEach(p => { if (p.k !== 'pvp') { L.push(p); return; } const k = (p.mine ? 'm' : 'f' + p.fi) + '|' + p.r.mail_id, o = M.get(k);   // ein Bericht = ein Punkt
+        if (o) { o.kp += hmKP(p.r); o.n++; } else { const q = { ...p, kp: hmKP(p.r), n: 1 }; M.set(k, q); L.push(q); } });
+      const lastP = new Map(); allA.forEach(p => { if (p.k !== 'pvp' || (!p.mine && p.fi < 0)) return; const k = String(p.r.player_id), o = lastP.get(k); if (!o || p.t > o.t) lastP.set(k, p); });
+      const zb = new Map(), zc = []; allM.forEach(p => { if (!p.mine || p.z < 0) return; const b = zc[p.z] || (zc[p.z] = zbOf(p.z)), o = zb.get(b) || { b, kp: 0, n: 0 }; o.kp += hmKP(p.r); o.n++; zb.set(b, o); });
+      const zsF = (X) => hmZoneStats(h.src === 'all' ? X.filter(p => p.k === 'pvp') : X), zs = zsF(all);
+      B = hmSM = { allA, kk: kk(), marches, all0, all, merged: L, lastP, zs, zsAll: all0 === all ? zs : zsF(all0), zsF, zbList: [...zb.values()].sort((a, b) => b.kp - a.kp || b.n - a.n), t0: all.length ? all[0].t : Date.now(), t1: all.length ? all[all.length - 1].t : Date.now() };
+    }
+    const { all, all0, t0, t1 } = B, cur = h.tl == null ? null : Math.min(t1, Math.max(t0, h.tl)), win = (L) => cur == null ? L : L.slice(h.trail ? hmIdx(L, cur - h.trail) : 0, hmIdx(L, cur, true));
+    const upto = cur == null ? all : all.slice(0, hmIdx(all, cur, true)), live = [];
+    B.lastP.forEach((p, k) => { if (Date.now() - p.t < 15 * 6e4) live.push({ k, p, name: p.mine ? hmPName(k, p.r.self_name) : (hmMates?.[p.fi]?.name || hmPName(k, p.r.self_name)) }); });   // live = Kampf in den letzten 15 min
+    let zs = B.zs; if (cur != null) { if (lite && B.zsC && performance.now() - B.zsT < 450) zs = B.zsC; else { zs = B.zsC = B.zsF(upto); B.zsT = performance.now(); } }
+    return { B, h, m, fights, marches: B.marches, live, zbList: B.zbList, allA, all0, all, upto, dots: win(all), dotsM: win(B.merged), t0, t1, cur, zs, zsAll: B.zsAll };
   }
   function hmPName(pid, nm) { return kbIdName(pid) || nm || String(pid); }
   function hmZoneStats(pts) {
@@ -3047,7 +3190,7 @@ window.RokMods.battles = (R) => {
     const when = zo ? `<span>erste KP</span> ${hmWhen(o.first)}` : f ? `${hmWhen(f.a)} – ${new Date(S.cur != null ? Math.min(S.cur, f.b) : f.b).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : '';
     const tiles = pvp ? `${big('🏆 Kill Points', short(o.kp), 'text-gold-200')}${big('🏟️ LK Kills', short(o.lk), 'text-amber-200')}${big('🪦 LK Deads', short(o.lkD), 'text-red-200')}${big('💉 LK Heal', short(o.lkH), 'text-emerald-200')}${big('💀 Deads', short(o.dead), 'text-red-300')}${big('⚖️ Trade', hmTradeTxt(o.trade), o.trade >= 1 ? 'text-emerald-300' : 'text-red-300')}${big('🔁 KP-Trade', hmKptTxt(o.kpt), o.kpt >= 1 ? 'text-emerald-300' : 'text-red-300')}${o.rn ? big('🛡️ Rally/Garnison KP-Trade', hmKptTxt(o.rkpt), o.rkpt >= 1 ? 'text-emerald-300' : 'text-red-300') : ''}${big('🗡️ Gegner-KP', short(o.ekp), 'text-red-200')}${big('🎖️ Verdienst', o.acc ? short(o.acc) : '–', 'text-sky-200')}${big('💚 Heilung', short(o.heal), 'text-emerald-200')}`
       : big(h.src === 'barb' ? '🪓 Barbaren' : '👹 Kahar', fmt(o.n), 'text-gold-200');
-    return `<aside class="rounded-xl border ${f?.live ? 'border-red-500/60' : 'border-ink-700'} bg-ink-950/70 p-3 lg:sticky lg:top-2 self-start">
+    return `<div>
       <div class="flex items-center justify-between gap-2 mb-2"><h3 class="font-display text-base text-gold-300">${f?.live ? '<span class="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse mr-1"></span><span>Kampf läuft</span>' : '📊 <span>Werte</span>'}</h3>
         <label class="flex items-center gap-1 text-[11px] text-slate-400" title="Lädt jede Minute neue Kampfberichte nach"><input type="checkbox" data-hmlive ${h.live ? 'checked' : ''} class="accent-red-500"> <span>🔴 Live</span></label></div>
       ${sel}
@@ -3059,7 +3202,7 @@ window.RokMods.battles = (R) => {
       <div class="mt-2 text-[10px] uppercase tracking-wider text-slate-500">Märsche</div>${hmMarchTable(hmMarches(pts, pvp ? 'pvp' : h.src), pvp ? 'pvp' : h.src, true)}${ally}`}
       ${spect ? '' : `<div class="mt-2 pt-2 border-t border-ink-700 flex items-center justify-between gap-2 text-[11px]"><span class="text-slate-400">Sichtbarkeit</span>
         <button type="button" data-hmshare class="px-2 py-1 rounded-lg border ${hmShare ? 'border-emerald-500/60 text-emerald-300' : 'border-ink-600 text-slate-300'}">${hmShare == null ? '…' : hmShare ? '👁️ <span>Für Freunde &amp; Königreich sichtbar</span>' : '🔒 <span>Privat</span>'}</button></div>`}
-    </aside>`;
+    </div>`;
   }
   function hmIdBar(st, h) {   // Account wählen (Profil-ID + verknüpfte IDs) – jede ID hat ihr eigenes KvK
     if (hmSpect()) return hmWatchBar(h);
@@ -3072,6 +3215,7 @@ window.RokMods.battles = (R) => {
       <span class="w-px h-6 bg-ink-700 mx-1"></span>
       <span class="text-xs text-slate-400">🏁 KvK</span>
       <input data-hmkvkcode value="${esc(ak.kvk || '')}" placeholder="C•••••" maxlength="6" spellcheck="false" class="bg-ink-950 border border-gold-500/50 rounded-xl px-3 py-1 text-sm font-bold tracking-widest text-gold-200 w-28 uppercase focus:outline-none focus:border-gold-400" translate="no">
+      ${(() => { const c = kbCOf(hmGsAuto(acc)); return c && c !== ak.kvk ? `<button type="button" data-hmkvkauto="${c}" title="Aus den Kampfberichten gelesen – anklicken zum Übernehmen" class="px-2 py-1 rounded-lg border border-amber-400/60 text-amber-200 text-[11px] hover:bg-amber-500/10"><span>laut Berichten</span> <b translate="no">${c}</b></button>` : ''; })()}
       <span class="text-xs text-slate-400">📅</span>
       <input type="date" data-hmkvkstart value="${esc(start)}" class="bg-ink-950 border border-ink-600 rounded-xl px-2.5 py-1 text-xs text-slate-100 focus:outline-none focus:border-gold-500">
       ${(() => { const pt = hmPhaseTimes(h), loc = (t) => { if (!t) return ''; const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); }, inp = 'bg-ink-950 border border-ink-600 rounded-xl px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-gold-500';
@@ -3094,50 +3238,11 @@ window.RokMods.battles = (R) => {
     return `<div class="flex flex-wrap items-center gap-1.5 mb-2 text-xs"><span class="text-[11px] text-amber-300 font-semibold">⚠️ <span>Aktive Filter</span>:</span>${L.map(([k, l]) => `<button type="button" data-hmclr="${k}" class="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-500/10 text-amber-100 px-2 py-0.5 hover:bg-amber-500/25">${l} <span class="text-amber-300">✕</span></button>`).join('')}
       ${L.length > 1 ? '<button type="button" data-hmclr="all" class="rounded-lg border border-ink-600 px-2 py-0.5 text-slate-300 hover:border-gold-500/60">↺ <span>Alles zurücksetzen</span></button>' : ''}</div>`;
   }
-  function hmHtml(st, reload) {
-    const S = hmState(st), { h, m, fights, marches, all, t0, t1, cur, zs, zsAll } = S;
-    if (h.fr && !hmMates && !hmMatesLoading) hmLoadMates();
-    const seg = (attr, k, l, on) => `<button type="button" ${attr}="${k}" aria-pressed="${on}" class="seg-btn rounded-lg px-2 py-1 text-xs font-semibold transition">${l}</button>`;
-    const sel = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-gold-500', pvp = h.src === 'pvp' || h.src === 'all' || h.src === 'rally', start = hmStart(h);
-    const fightSel = pvp ? `<select data-hmfight class="${sel} max-w-[22rem]"><option value="">🎞️ Komplette Timeline</option>${fights.map(f => `<option value="${f.id}" ${h.fight === f.id ? 'selected' : ''}>⚔️ ${esc(f.name)} · ${hmWhen(f.a)}–${new Date(f.b).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · ${short(f.kp)} KP</option>`).join('')}</select>
-      ${h.fight ? '<button type="button" data-hmfren title="Schlacht umbenennen" class="px-2 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60">✏️</button>' : ''}` : '';
-    const zOpt = zsAll.slice().sort((a, b) => hmZName(h, m, a.z).localeCompare(hmZName(h, m, b.z), 'de', { numeric: true }));
-    const zoneSel = (big) => `<select data-hmzsel class="${sel} ${big ? 'text-sm py-1.5' : ''}"><option value="">🗺️ Alle Zonen</option>${S.zbList.length > 1 ? `<optgroup label="Bereiche">${S.zbList.map(x => `<option value="b:${esc(x.b)}" ${h.iso == null && h.zb === x.b ? 'selected' : ''}>📍 ${esc(x.b)} (alle) – ${pvp ? '🏆 ' + short(x.kp) : fmt(x.n)}</option>`).join('')}</optgroup><optgroup label="Einzelne Zonen">` : ''}${zOpt.map(o => `<option value="${o.z}" ${h.iso === o.z ? 'selected' : ''}>${esc(hmZName(h, m, o.z))} – ${pvp ? '🏆 ' + short(o.kp) : (h.src === 'barb' ? '🪓 ' : '👹 ') + fmt(o.n)}</option>`).join('')}${S.zbList.length > 1 ? '</optgroup>' : ''}</select>`;
-    const marchSel = `<select data-hmmarch class="${sel} text-sm py-1.5"><option value="">⚔️ Alle Märsche</option>${marches.map(x => `<option value="${esc(x)}" ${h.march === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
-    const matesBar = h.fr ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">${hmMatesLoading ? '<span class="text-slate-500">…</span>' : !hmMates?.length ? '<span class="text-slate-500">Niemand sichtbar</span>'
-      : hmMates.map((f, i) => `<span class="inline-flex items-center gap-1 rounded-md border border-ink-600 px-1.5 py-0.5"><span class="w-2 h-2 rounded-full" style="background:${HM_COL[i % HM_COL.length]}"></span><span translate="no">${esc(f.name)}</span><span class="text-slate-500">${f.kind === 'k' ? '👑' : '🤝'}</span></span>`).join('')}</div>` : '';
-    // Märsche groß: zwei Kommandanten-Bilder, Name, Werte
-    const mine = S.upto.filter(p => p.mine && (h.src !== 'all' || p.k === 'pvp')), ml = hmMarches(mine, pvp ? 'pvp' : h.src);
-    const icon = (n) => hmHeroImg(n, 'w-12 h-12 rounded-xl');
-    const st6 = (l, v, c) => `<div><div class="text-[10px] text-slate-500">${l}</div><div class="font-semibold tabular-nums ${c || 'text-slate-100'}">${v}</div></div>`;
-    const marchCards = ml.map(([k, w, tt]) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 p-3 flex items-center gap-3">
-        <div class="flex gap-1 shrink-0">${k.startsWith('Rally') ? '<span class="w-12 h-12 rounded-xl grid place-items-center bg-sky-500/15 border border-sky-500/40 text-xl">🛡️</span>' : String(k).split(' / ').slice(0, 2).map(icon).join('')}</div>
-        <div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 min-w-0"><div class="text-sm font-semibold text-slate-100 truncate" translate="no" title="${esc(k)}">${esc(k)}</div>${kbTTChip(tt)}</div>
-          <div class="grid grid-cols-3 gap-x-3 gap-y-1 mt-1 text-sm">${pvp ? st6('🏆 KP', short(w.kp), 'text-gold-200') + st6('⚖️ Trade', hmTradeTxt(w.trade), w.trade >= 1 ? 'text-emerald-300' : 'text-red-300') + st6('🔁 KP-Trade', hmKptTxt(w.kpt), w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300') : st6(h.src === 'barb' ? '🪓 Barbaren' : '👹 Kahar', fmt(w.n), 'text-gold-200')}</div></div></div>`).join('');
-    const zoneChips = `<button type="button" data-hmzf="" aria-pressed="${h.iso == null}" class="seg-btn rounded-lg px-2.5 py-1 text-xs font-semibold">🗺️ Alle</button>` + zOpt.map(o => `<button type="button" data-hmzf="${o.z}" aria-pressed="${h.iso === o.z}" class="seg-btn rounded-lg px-2.5 py-1 text-xs font-semibold"><span translate="no">${esc(hmZName(h, m, o.z))}</span> <span class="text-gold-300 tabular-nums">${pvp ? short(o.kp) : fmt(o.n)}</span></button>`).join('');
-    // Alle Kämpfe: ein Bericht = eine Zeile (weitere Gegner aufklappbar) · Barbaren: Ketten desselben Marsches zusammengefasst
-    const mkOf = (p) => p.joined ? 'Rally (Teilnehmer)' : kbMarchOf(p.r), marchCell = (mk, joined) => `<div class="flex items-center gap-1.5 min-w-0">${joined ? '🛡️' : `<span class="flex gap-0.5 shrink-0">${hmHeroes(mk)}</span>`}<span class="truncate max-w-[10rem]" translate="no">${esc(mk)}</span></div>`;
-    const tog = (key, n) => `<button type="button" data-hmsub="${esc(key)}" class="ml-1 px-1.5 rounded-md border border-ink-600 text-[10px] text-slate-300 hover:border-gold-500/60">${hmSubOpen.has(key) ? '▴' : '▾'} ${n}</button>`;
-    const subCls = (key) => `data-subof="${esc(key)}" class="${hmSubOpen.has(key) ? '' : 'hidden '}bg-ink-900/40 border-t border-ink-800/40 text-slate-300"`;
-    let groups = [];
-    if (pvp) { const B = new Map(); mine.forEach(p => { const k = String(p.r.mail_id || p.t); (B.get(k) || B.set(k, []).get(k)).push(p); });
-      groups = [...B.entries()].map(([k, pts]) => ({ k, pts: pts.sort((a, b) => hmKP(b.r) - hmKP(a.r)), t: Math.min(...pts.map(p => p.t)) })); }
-    else { let cur = null; mine.slice().sort((a, b) => a.t - b.t).forEach(p => { const mk = mkOf(p);   // Kette: gleicher Marsch, max. 5 min Abstand
-        if (cur && cur.mk === mk && p.t - cur.last <= 5 * 6e4) { cur.pts.push(p); cur.last = p.t; } else { cur = { k: 'c' + p.t + mk, mk, pts: [p], t: p.t, last: p.t }; groups.push(cur); } }); }
-    groups.sort((a, b) => b.t - a.t); const bl = groups, blShow = bl.slice(0, 300);
-    const enemy = (r) => (r.enemy_alliance ? `[${r.enemy_alliance}] ` : '') + (r.enemy_name || '');
-    const pvpCells = (w, r, joined) => `<td class="pr-2 text-right tabular-nums text-gold-200">${short(w.kp)}</td><td class="pr-2 text-right tabular-nums text-sky-200">${w.acc ? short(w.acc) : '–'}</td><td class="pr-2 text-right tabular-nums ${w.trade >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmTradeTxt(w.trade)}</td><td class="pr-2 text-right tabular-nums whitespace-nowrap ${w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmKptTxt(w.kpt)}</td><td class="pr-2 text-right tabular-nums text-red-300">${short(w.dead)}</td>
-      <td class="text-right">${joined || !r ? '' : `<button type="button" data-kbdetail="${esc(r.mail_id)}|${esc(r.opponent_id)}" class="px-2 py-0.5 rounded-lg border border-gold-500/40 text-gold-200 hover:bg-gold-500/10">🔍</button>`}</td>`;
-    const blRows = blShow.map(g => { const p0 = g.pts[0], r = p0.r, mk = mkOf(p0), w = hmSum(g.pts), n = g.pts.length;
-      if (pvp) { const main = `<tr ${p0.joined ? '' : 'data-kbrow'} class="border-t border-ink-800/70 hover:bg-ink-900/60 ${p0.joined ? '' : 'cursor-pointer'}"><td class="py-1.5 pr-2 tabular-nums text-slate-400 whitespace-nowrap">${hmWhen(g.t)}</td><td class="pr-2 whitespace-nowrap" translate="no">${esc(hmZName(h, m, p0.z))}</td><td class="pr-2">${marchCell(mk, p0.joined)}</td>
-          <td class="pr-2 text-red-200 whitespace-nowrap"><span class="inline-block truncate max-w-[12rem] align-middle" translate="no">${esc(enemy(r))}</span>${n > 1 ? tog(g.k, '+' + (n - 1)) : ''}</td>${pvpCells(w, r, p0.joined)}</tr>`;
-        return main + (n > 1 ? g.pts.map(p => `<tr ${subCls(g.k)}><td class="py-1 pr-2 pl-3 text-slate-500">↳</td><td></td><td></td><td class="pr-2 text-red-200 truncate max-w-[12rem]" translate="no">${esc(enemy(p.r))}</td>${pvpCells(hmSum([p]), p.r, p.joined)}</tr>`).join('') : ''); }
-      const lv = [...new Set(g.pts.map(p => +p.r.npc_level).filter(Boolean))].sort((a, b) => a - b), lvTxt = lv.length ? 'Lv ' + (lv.length > 1 ? lv[0] + '–' + lv[lv.length - 1] : lv[0]) : '';
-      const main = `<tr ${n > 1 ? `data-hmsubrow="${esc(g.k)}"` : ''} class="border-t border-ink-800/70 hover:bg-ink-900/60 ${n > 1 ? 'cursor-pointer' : ''}"><td class="py-1.5 pr-2 tabular-nums text-slate-400 whitespace-nowrap">${hmWhen(g.t)}</td><td class="pr-2 whitespace-nowrap" translate="no">${esc(hmZName(h, m, p0.z))}</td><td class="pr-2">${marchCell(mk, p0.joined)}</td>
-        <td class="pr-2 text-right whitespace-nowrap">${n > 1 ? `<span class="rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-200 px-1.5 py-0.5 text-[11px] font-semibold">⛓️ Chain ×${n}</span>${tog(g.k, '')}` : ''}</td><td class="pr-2 text-right tabular-nums whitespace-nowrap">${lvTxt}</td></tr>`;
-      return main + (n > 1 ? g.pts.map(p => `<tr ${subCls(g.k)}><td class="py-1 pr-2 pl-3 tabular-nums text-slate-500">↳ ${new Date(p.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td class="pr-2" translate="no">${esc(hmZName(h, m, p.z))}</td><td></td><td></td><td class="pr-2 text-right tabular-nums">${p.r.npc_level ? 'Lv ' + esc(p.r.npc_level) : ''}</td></tr>`).join('') : ''); }).join('');
-    const th = (l, r) => `<th class="py-1 pr-2 font-medium ${r ? 'text-right' : 'text-left'}">${l}</th>`;
-    const blHead = `<tr class="text-[11px] text-slate-500">${th('Zeit')}${th('Zone')}${th('Marsch')}${pvp ? th('Gegner') + th('🏆 KP', 1) + th('🎖️ Acclaim', 1) + th('⚖️ Trade', 1) + th('🔁 KP-Trade', 1) + th('💀 Deads', 1) + th('') : th('Kette', 1) + th('Stufe', 1)}</tr>`;
+  // Rally/Garnison-Bericht, Buff-Rechner und Trade-Verlauf für Battles und Analyse – ohne die ganze Heatmap-Seite mitzubauen
+  function hmPanelsBuild(st) {
+    const h = hmCfg(st), src0 = h.src; if (src0 !== 'pvp' && src0 !== 'all') h.src = 'pvp';   // auch wenn auf der Heatmap gerade Barbaren gewählt sind
+    try {
+    const S = hmState(st), { m, fights } = S, mine = S.upto.filter(p => p.mine && (h.src !== 'all' || p.k === 'pvp'));
     // 📜 Battlereport: Rally, Garnison und City-Rally einzeln – zählen nicht in die normalen Werte
     let brHtml = '', brCat = {}, brN = {};
     if (h.src === 'pvp' || h.src === 'all') {
@@ -3161,7 +3266,7 @@ window.RokMods.battles = (R) => {
     let tcHtml = '';
     if (h.src === 'pvp' || h.src === 'all') {
       const bk = [30, 60, 240, 1440].includes(+h.tcB) ? +h.tcB : 60, BM = bk * 6e4, sc = h.tcR || 'top', ks0 = hmStart(h), kvA = ks0 ? Date.parse(ks0 + 'T00:00:00Z') : null, d0 = new Date(); d0.setHours(0, 0, 0, 0);
-      const base0 = sc === 'top' ? mine : hmPoints(st, 'pvp', sc === 'kvk' ? [kvA, hmEnd(h)] : sc === 'today' ? [d0.getTime(), null] : [Date.now() - 864e5, null], false).filter(p => p.mine);
+      const base0 = sc === 'top' ? mine : hmPoints(st, 'pvp', sc === 'kvk' ? [kvA, hmEnd(h)] : sc === 'today' ? [d0.getTime(), null] : [Math.floor(Date.now() / 6e4) * 6e4 - 864e5, null], false).filter(p => p.mine);
       const P0 = base0.filter(p => p.k === 'pvp' && !p.grp), zbOf = (z) => z >= 0 ? hmBaseName(hmZName(h, m, z)) : '';
       const zopts = [...new Set(P0.map(p => zbOf(p.z)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
       if (h.tcZ && !zopts.includes(h.tcZ)) h.tcZ = '';
@@ -3212,55 +3317,105 @@ window.RokMods.battles = (R) => {
         </div>
         ${rowsT.length ? '<div class="h-60"><canvas id="hmTradeChart"></canvas></div>' : '<div class="text-xs text-slate-500">Keine Kämpfe in dieser Auswahl.</div>'}</div></details>`;
     }
-    // 💪 Flex: ganze Battle Streaks (Hauptbericht) ab 2 Mio. KP – nur Märsche, KP und Trade
-    let flexHtml = '';
-    if (false) {   // 💪 Flex steht jetzt als Tabelle unter Battles
-      const F = new Map(), fmin = Math.max(2e6, +h.flexMin || 2e6); mine.filter(p => p.k === 'pvp' && !p.grp).forEach(p => { const k = String(p.r.parent_id || p.r.mail_id); (F.get(k) || F.set(k, []).get(k)).push(p); });
-      const L = [...F.values()].map(pts => { const zk = {}; pts.forEach(p => { zk[p.z] = (zk[p.z] || 0) + hmKP(p.r); }); const z = +Object.entries(zk).sort((a, b) => b[1] - a[1])[0][0];
-        return { pts, w: hmSum(pts), t: Math.min(...pts.map(p => p.t)), z, mk: [...new Set(pts.map(p => kbMarchOf(p.r)))] }; }).filter(x => x.w.kp >= fmin).sort((a, b) => b.t - a.t);
-      const rowsF = L.slice(0, 200).map(x => `<tr class="border-t border-ink-800/70"><td class="py-2 pr-3 tabular-nums text-slate-400 whitespace-nowrap">${hmWhen(x.t)}</td><td class="pr-3 whitespace-nowrap" translate="no">${esc(hmZName(h, m, x.z))}</td>
-        <td class="pr-3"><div class="flex flex-wrap gap-2">${x.mk.slice(0, 4).map(k => `<span class="flex gap-0.5" title="${esc(k)}">${hmHeroes(k)}</span>`).join('')}</div></td>
-        <td class="pr-3 text-right tabular-nums text-gold-200 font-bold text-sm">🏆 ${short(x.w.kp)}</td><td class="text-right tabular-nums font-semibold ${x.w.trade >= 1 ? 'text-emerald-300' : 'text-red-300'}">⚖️ ${hmTradeTxt(x.w.trade)}</td></tr>`).join('');
-      flexHtml = `<details data-hmflex ${h.flexOpen !== false ? 'open' : ''} class="mt-3 rounded-xl border border-gold-500/40 bg-ink-950/60"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-gold-200">💪 Flex <span class="text-gold-300 tabular-nums">(${fmt(L.length)})</span>
-          <select data-hmflexmin onclick="event.stopPropagation()" class="ml-2 bg-ink-950 border border-ink-600 rounded-lg px-1.5 py-0.5 text-xs text-slate-100">${[2e6, 5e6, 10e6, 25e6].map(v => `<option value="${v}" ${fmin === v ? 'selected' : ''}>≥ ${short(v)} KP</option>`).join('')}</select></summary>
-        <div class="overflow-x-auto px-3 pb-3"><table class="w-full text-xs"><tbody>${rowsF || '<tr><td class="py-2 text-slate-500">Noch kein Battle Streak über dieser Grenze.</td></tr>'}</tbody></table></div></details>`;
-    }
-    return `<style>#battlesView:fullscreen{overflow-y:auto;padding:12px;background:#07090f}#battlesView:fullscreen #hmBox{width:min(100%,calc(100vh - 170px));margin:0 auto}#hmFrame:fullscreen{display:grid;place-items:center;background:#07090f;padding:0!important}#hmFrame:fullscreen #hmBox{width:min(100vw,100vh);height:min(100vw,100vh);border:0;border-radius:0}</style>
-      <section class="panel rounded-2xl p-4 sm:p-5 mt-4"><div class="flex items-center gap-2 mb-3"><h2 class="font-display text-lg text-gold-300">🔥 <span>Heatmap</span></h2><span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300">TEST</span><span class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 ml-2"><button type="button" data-hmmode="my" aria-pressed="${!hmSpect()}" ${kbMyIds().size ? '' : 'disabled'} class="seg-btn rounded-lg px-3 py-1 text-xs font-semibold disabled:opacity-40">🏠 My KvK</button><button type="button" data-hmmode="watch" aria-pressed="${hmSpect()}" class="seg-btn rounded-lg px-3 py-1 text-xs font-semibold">👁️ Watch</button></span><button type="button" data-hmlink class="ml-2 px-3 py-1 rounded-xl border border-gold-500/50 text-gold-200 hover:bg-gold-500/10 text-xs font-semibold">🔗 <span>Link teilen</span></button><span class="ml-auto">${reload}</span></div>
+    return { field: hmSpect() || st.page !== 'ana' ? '' : hmFieldHtml(st, h, m), tc: tcHtml, br: brHtml, brCat, brN };
+    } finally { h.src = src0; }
+  }
+  const HM_SIDE = [['val', '📊', 'Werte'], ['zone', '📍', 'Zonen'], ['march', '⚔️', 'Märsche'], ['show', '⚙️', 'Anzeige']];
+  function hmListHtml(S, st) {   // 📋 Liste aller Kämpfe – wird erst gebaut, wenn der Reiter offen ist
+    const { h, m } = S, pvp = h.src === 'rally', mine = S.upto.filter(p => p.mine);
+    // Alle Kämpfe: ein Bericht = eine Zeile (weitere Gegner aufklappbar) · Barbaren: Ketten desselben Marsches zusammengefasst
+    const mkOf = (p) => p.joined ? 'Rally (Teilnehmer)' : kbMarchOf(p.r), marchCell = (mk, joined) => `<div class="flex items-center gap-1.5 min-w-0">${joined ? '🛡️' : `<span class="flex gap-0.5 shrink-0">${hmHeroes(mk)}</span>`}<span class="truncate max-w-[10rem]" translate="no">${esc(mk)}</span></div>`;
+    const tog = (key, n) => `<button type="button" data-hmsub="${esc(key)}" class="ml-1 px-1.5 rounded-md border border-ink-600 text-[10px] text-slate-300 hover:border-gold-500/60">${hmSubOpen.has(key) ? '▴' : '▾'} ${n}</button>`;
+    const subCls = (key) => `data-subof="${esc(key)}" class="${hmSubOpen.has(key) ? '' : 'hidden '}bg-ink-900/40 border-t border-ink-800/40 text-slate-300"`;
+    let groups = [];
+    if (pvp) { const B = new Map(); mine.forEach(p => { const k = String(p.r.mail_id || p.t); (B.get(k) || B.set(k, []).get(k)).push(p); });
+      groups = [...B.entries()].map(([k, pts]) => ({ k, pts: pts.sort((a, b) => hmKP(b.r) - hmKP(a.r)), t: Math.min(...pts.map(p => p.t)) })); }
+    else { let cur = null; mine.slice().sort((a, b) => a.t - b.t).forEach(p => { const mk = mkOf(p);   // Kette: gleicher Marsch, max. 5 min Abstand
+        if (cur && cur.mk === mk && p.t - cur.last <= 5 * 6e4) { cur.pts.push(p); cur.last = p.t; } else { cur = { k: 'c' + p.t + mk, mk, pts: [p], t: p.t, last: p.t }; groups.push(cur); } }); }
+    groups.sort((a, b) => b.t - a.t); const bl = groups, blShow = bl.slice(0, 300);
+    const enemy = (r) => (r.enemy_alliance ? `[${r.enemy_alliance}] ` : '') + (r.enemy_name || '');
+    const pvpCells = (w, r, joined) => `<td class="pr-2 text-right tabular-nums text-gold-200">${short(w.kp)}</td><td class="pr-2 text-right tabular-nums text-sky-200">${w.acc ? short(w.acc) : '–'}</td><td class="pr-2 text-right tabular-nums ${w.trade >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmTradeTxt(w.trade)}</td><td class="pr-2 text-right tabular-nums whitespace-nowrap ${w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmKptTxt(w.kpt)}</td><td class="pr-2 text-right tabular-nums text-red-300">${short(w.dead)}</td>
+      <td class="text-right">${joined || !r ? '' : `<button type="button" data-kbdetail="${esc(r.mail_id)}|${esc(r.opponent_id)}" class="px-2 py-0.5 rounded-lg border border-gold-500/40 text-gold-200 hover:bg-gold-500/10">🔍</button>`}</td>`;
+    const blRows = blShow.map(g => { const p0 = g.pts[0], r = p0.r, mk = mkOf(p0), w = hmSum(g.pts), n = g.pts.length;
+      if (pvp) { const main = `<tr ${p0.joined ? '' : 'data-kbrow'} class="border-t border-ink-800/70 hover:bg-ink-900/60 ${p0.joined ? '' : 'cursor-pointer'}"><td class="py-1.5 pr-2 tabular-nums text-slate-400 whitespace-nowrap">${hmWhen(g.t)}</td><td class="pr-2 whitespace-nowrap" translate="no">${esc(hmZName(h, m, p0.z))}</td><td class="pr-2">${marchCell(mk, p0.joined)}</td>
+          <td class="pr-2 text-red-200 whitespace-nowrap"><span class="inline-block truncate max-w-[12rem] align-middle" translate="no">${esc(enemy(r))}</span>${n > 1 ? tog(g.k, '+' + (n - 1)) : ''}</td>${pvpCells(w, r, p0.joined)}</tr>`;
+        return main + (n > 1 ? g.pts.map(p => `<tr ${subCls(g.k)}><td class="py-1 pr-2 pl-3 text-slate-500">↳</td><td></td><td></td><td class="pr-2 text-red-200 truncate max-w-[12rem]" translate="no">${esc(enemy(p.r))}</td>${pvpCells(hmSum([p]), p.r, p.joined)}</tr>`).join('') : ''); }
+      const lv = [...new Set(g.pts.map(p => +p.r.npc_level).filter(Boolean))].sort((a, b) => a - b), lvTxt = lv.length ? 'Lv ' + (lv.length > 1 ? lv[0] + '–' + lv[lv.length - 1] : lv[0]) : '';
+      const main = `<tr ${n > 1 ? `data-hmsubrow="${esc(g.k)}"` : ''} class="border-t border-ink-800/70 hover:bg-ink-900/60 ${n > 1 ? 'cursor-pointer' : ''}"><td class="py-1.5 pr-2 tabular-nums text-slate-400 whitespace-nowrap">${hmWhen(g.t)}</td><td class="pr-2 whitespace-nowrap" translate="no">${esc(hmZName(h, m, p0.z))}</td><td class="pr-2">${marchCell(mk, p0.joined)}</td>
+        <td class="pr-2 text-right whitespace-nowrap">${n > 1 ? `<span class="rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-200 px-1.5 py-0.5 text-[11px] font-semibold">⛓️ Chain ×${n}</span>${tog(g.k, '')}` : ''}</td><td class="pr-2 text-right tabular-nums whitespace-nowrap">${lvTxt}</td></tr>`;
+      return main + (n > 1 ? g.pts.map(p => `<tr ${subCls(g.k)}><td class="py-1 pr-2 pl-3 tabular-nums text-slate-500">↳ ${new Date(p.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td class="pr-2" translate="no">${esc(hmZName(h, m, p.z))}</td><td></td><td></td><td class="pr-2 text-right tabular-nums">${p.r.npc_level ? 'Lv ' + esc(p.r.npc_level) : ''}</td></tr>`).join('') : ''); }).join('');
+    const th = (l, r) => `<th class="py-1 pr-2 font-medium ${r ? 'text-right' : 'text-left'}">${l}</th>`;
+    const blHead = `<tr class="text-[11px] text-slate-500">${th('Zeit')}${th('Zone')}${th('Marsch')}${pvp ? th('Gegner') + th('🏆 KP', 1) + th('🎖️ Acclaim', 1) + th('⚖️ Trade', 1) + th('🔁 KP-Trade', 1) + th('💀 Deads', 1) + th('') : th('Kette', 1) + th('Stufe', 1)}</tr>`;
+    return `<div class="overflow-x-auto"><table class="w-full text-xs"><thead>${blHead}</thead><tbody>${blRows}</tbody></table>${bl.length > blShow.length ? `<div class="text-[11px] text-slate-500 mt-1">${fmt(blShow.length)} / ${fmt(bl.length)}</div>` : ''}</div>`;
+  }
+  function hmUnfold(html) { return !html ? '' : html.replace(/^\s*<details[^>]*class="mt-3 ([^"]*)"[^>]*>/, '<div class="$1">').replace(/<summary[^>]*class="cursor-pointer select-none ([^"]*)"[^>]*>/, '<div class="$1">').replace('</summary>', '</div>').replace(/<\/details>\s*$/, '</div>'); }   // aufklappbarer Kasten → fester Kasten im Reiter
+  function hmBattlesLine(h, fights) {   // dieselbe Rechnung wie unter Battles und Pilot: alle Kämpfe gegen Spieler, auch Rally und Garnison
+    if (hmSpect() || h.src === 'barb' || h.src === 'fort') return ''; const acc = hmAcc(h), [a, b] = hmRange(h, fights), sig = [acc, a, b, (kbRows || []).length].join('|');
+    if (hmBL.ref !== kbRows || hmBL.sig !== sig) { const L = (kbRows || []).filter(r => { if (String(r.player_id) !== acc || !kbIsPvp(r) || kbIsAoo(r)) return false; const t = Date.parse(r.battle_start); return (a == null || t >= a) && (b == null || t <= b); }); hmBL = { ref: kbRows, sig, w: anaSum(L) }; }
+    const w = hmBL.w; return w.n ? `<div class="mt-2 rounded-xl border border-ink-700 bg-ink-900/60 px-2.5 py-2 text-[11px]"><div class="text-slate-400 mb-0.5">🧮 <span>Zeitraum gesamt mit Rally und Garnison</span> <span class="text-slate-500">– <span>gleiche Zahl wie unter Battles</span></span></div><div class="flex flex-wrap gap-x-3 tabular-nums"><b class="text-gold-200">🏆 ${short(w.kp)}</b><b class="${w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">🔁 ${hmKptTxt(w.kpt)}</b><b class="${w.trade >= 1 ? 'text-emerald-300' : 'text-red-300'}">⚖️ ${hmTradeTxt(w.trade)}</b><span class="text-slate-400">${fmt(w.n)} <span>Kämpfe</span></span></div></div>` : ''; }
+  var hmBL = { ref: null, sig: '', w: null };
+  function hmSideHtml(S, st) {   // rechtes Feld: nur der offene Reiter wird gebaut
+    const { h, m, zs } = S, tab = HM_SIDE.some(x => x[0] === h.side) ? h.side : 'val', pvp = h.src === 'pvp' || h.src === 'all' || h.src === 'rally', ic = h.src === 'barb' ? '🪓' : h.src === 'fort' ? '👹' : '🏆';
+    const kc = (t) => t >= 1 ? 'text-emerald-300' : 'text-red-300', row = (l, t, x) => `<label class="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-ink-900/70 cursor-pointer">${x}<span><span class="block text-xs text-slate-200">${l}</span><span class="block text-[10px] text-slate-500">${t}</span></span></label>`, cb = (a, on, c) => `<input type="checkbox" ${a} ${on ? 'checked' : ''} class="mt-0.5 ${c}">`;
+    let body = '';
+    if (tab === 'val') body = hmLivePanel(S) + hmBattlesLine(h, S.fights) + hmQuickHtml(st, h);
+    else if (tab === 'zone') { const mx = Math.max(1, ...zs.map(z => pvp ? z.kp : z.n));
+      body = `${S.zbList.length > 1 || h.zb ? `<div class="flex flex-wrap gap-1 mb-2">${[{ b: '', kp: S.zbList.reduce((a, x) => a + x.kp, 0), n: S.zbList.reduce((a, x) => a + x.n, 0) }, ...S.zbList].map(x => `<button type="button" data-hmzb="${esc(x.b)}" aria-pressed="${(h.zb || '') === x.b}" class="seg-btn rounded-lg border border-ink-700 px-2 py-1 text-left leading-tight"><span class="block text-xs font-bold" translate="no">${x.b ? esc(x.b) : '🗺️ <span>Alle</span>'}</span><span class="block text-[11px] tabular-nums opacity-80">${ic} ${pvp ? short(x.kp) : fmt(x.n)}</span></button>`).join('')}</div>` : ''}
+        ${zs.map(z => `<div class="rounded-xl border ${h.pop === z.z ? 'border-gold-400 bg-gold-500/10' : 'border-ink-700 bg-ink-900/60 hover:border-gold-500/60'} mb-1.5"><button type="button" data-hmzone="${z.z}" title="Auf der Karte zeigen" class="w-full text-left px-2.5 pt-2 pb-1.5"><span class="flex items-baseline gap-2"><b class="text-sm text-slate-100 truncate" translate="no">📍 ${esc(hmZName(h, m, z.z))}</b><b class="ml-auto text-sm tabular-nums text-gold-200">${ic} ${pvp ? short(z.kp) : fmt(z.n)}</b></span>
+          <span class="block h-1.5 mt-1 rounded-full bg-ink-800 overflow-hidden"><span class="block h-1.5 rounded-full bg-gradient-to-r from-gold-500 to-red-400" style="width:${((pvp ? z.kp : z.n) / mx * 100).toFixed(1)}%"></span></span>
+          ${pvp ? `<span class="flex gap-3 mt-1 text-[11px] tabular-nums"><span class="${kc(z.trade)}">⚖️ ${hmTradeTxt(z.trade)}</span><span class="${kc(z.kpt)}">🔁 ${hmKptTxt(z.kpt)}</span><span class="ml-auto text-slate-500">${fmt(z.n)} <span>Kämpfe</span></span></span>` : ''}</button>
+          ${h.pop === z.z ? `<div class="flex gap-1 px-2.5 pb-2"><button type="button" data-hmiso2="${z.z}" class="px-2 py-0.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-[11px]">${h.iso === z.z ? '✕ <span>Alle Zonen</span>' : '🔍 <span>Nur diese Zone</span>'}</button><button type="button" data-hmzren2="${z.z}" class="px-2 py-0.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-[11px]">✏️ <span>Umbenennen</span></button></div>` : ''}</div>`).join('') || '<div class="text-xs text-slate-500 p-2">Keine Kämpfe im Filter.</div>'}`; }
+    else if (tab === 'march') { const mine = S.upto.filter(p => p.mine && (h.src !== 'all' || p.k === 'pvp')), c3 = (l, v, c) => `<span><span class="block text-[10px] text-slate-500">${l}</span><b class="text-xs tabular-nums ${c}">${v}</b></span>`;
+      body = hmMarches(mine, pvp ? 'pvp' : h.src).map(([k, w, tt]) => `<button type="button" data-hmmarchgo="${esc(k)}" title="Nur diesen Marsch auf der Karte zeigen" class="w-full text-left rounded-xl border ${h.march === k ? 'border-gold-400 bg-gold-500/10' : 'border-ink-700 bg-ink-900/60 hover:border-gold-500/60'} p-2 mb-1.5 flex items-center gap-2.5"><span class="flex gap-0.5 shrink-0">${k.startsWith('Rally') ? '<span class="w-10 h-10 rounded-xl grid place-items-center bg-sky-500/15 border border-sky-500/40 text-lg">🛡️</span>' : String(k).split(' / ').slice(0, 2).map(n => hmHeroImg(n, 'w-10 h-10 rounded-xl')).join('')}</span>
+          <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5"><b class="text-xs text-slate-100 truncate" translate="no">${esc(k)}</b><span class="ml-auto shrink-0">${kbTTChip(tt)}</span></span><span class="grid grid-cols-3 gap-2 mt-1">${pvp ? c3('🏆 KP', short(w.kp), 'text-gold-200') + c3('⚖️ Trade', hmTradeTxt(w.trade), kc(w.trade)) + c3('🔁 KP-Trade', hmKptTxt(w.kpt), kc(w.kpt)) : c3(ic, fmt(w.n), 'text-gold-200')}</span></span></button>`).join('') || '<div class="text-xs text-slate-500 p-2">Keine Kämpfe im Filter.</div>'; }
+    else { const inp = 'bg-ink-950 border border-ink-600 rounded-lg px-1.5 py-1 text-xs text-slate-100';
+      body = `<div class="-mx-1">${row('📍 <span>Zonen-Marker</span>', '<span>Kästchen mit KP und Trade auf der Karte</span>', cb('data-hmzm', h.zm, 'accent-amber-400'))}${row('🚩 <span>Garnisonen</span>', '<span>Blau = deine, Rot = angegriffene</span>', cb('data-hmgfl', h.gflags !== false, 'accent-sky-400'))}${row('🚩 <span>Flaggen</span>', '<span>eigenes Gebiet aus den Allianz-Mails</span>', cb('data-hmflagsx', h.flags, 'accent-sky-400'))}${row('🏙️ <span>Stadt-Weg</span>', '<span>alle Teleports deiner Stadt</span>', cb('data-hmcpath', h.cpath, 'accent-emerald-400'))}
+        ${h.cpath ? `<div class="ml-8 mb-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-400"><label class="flex items-center gap-1"><input type="checkbox" data-hmtpl ${h.tpLines !== false ? 'checked' : ''} class="accent-emerald-400"> <span>Linien</span></label><label class="flex items-center gap-1" title="Kleine Teleports (nur Stadt verschoben) zusammenfassen"><span>TP ab</span><select data-hmtpmin class="${inp}">${[2, 10, 25, 50, 100].map(v => `<option value="${v}" ${(+h.tpMin || 10) === v ? 'selected' : ''}>${v} Felder</option>`).join('')}</select></label>${(h.tpHide || []).length ? `<button type="button" data-hmtpreset class="hover:text-gold-300">↺ ${h.tpHide.length} <span>ausgeblendete TPs zeigen</span></button>` : ''}</div>` : ''}
+        ${row('👥 <span>Freunde &amp; Königreich</span>', '<span>alle, die ihre Heatmap freigegeben haben</span>', cb('data-hmfr', h.fr, 'accent-amber-400'))}${h.fr ? `<div class="ml-8 mb-1 flex flex-wrap gap-1 text-[11px]">${hmMatesLoading ? '<span class="text-slate-500">…</span>' : !hmMates?.length ? '<span class="text-slate-500">Niemand sichtbar</span>' : hmMates.map((f, i) => `<span class="inline-flex items-center gap-1 rounded-md border border-ink-600 px-1.5 py-0.5"><span class="w-2 h-2 rounded-full" style="background:${HM_COL[i % HM_COL.length]}"></span><span translate="no">${esc(f.name)}</span> ${f.kind === 'k' ? '👑' : '🤝'}</span>`).join('')}</div>` : ''}</div>
+        <label class="flex items-center gap-2 px-1 py-1.5 text-xs text-slate-300"><span class="w-16">🔥 <span>Glühen</span></span><input type="range" min="1" max="8" value="${h.rad}" data-hmrad class="accent-amber-400 flex-1"></label>
+        <div class="mt-2 pt-2 border-t border-ink-700"><div class="text-[11px] font-semibold text-slate-400 mb-1">🗺️ <span>Karte</span></div><div class="grid gap-1">${HM_MAPS.map(x => `<button type="button" data-hmmap="${x.k}" aria-pressed="${h.map === x.k}" class="seg-btn rounded-lg border border-ink-700 px-2 py-1.5 text-left text-xs font-semibold" translate="no">${esc(x.n)}</button>`).join('')}</div></div>
+        <div class="mt-2 pt-2 border-t border-ink-700">${hmDsHtml(h, m)}</div>
+        <div class="mt-2 pt-2 border-t border-ink-700 flex flex-wrap gap-1 text-xs"><button type="button" data-hmcal class="px-2 py-1 rounded-lg border ${hmCalMode ? 'border-emerald-400 text-emerald-300' : 'border-ink-600'} hover:border-gold-500/60" title="Auf die Stelle klicken, an der deine Stadt im Spiel wirklich steht">📍 <span>${hmCalMode ? 'Jetzt auf deine Stadt klicken …' : 'Stadt kalibrieren'}</span></button>${h.ux ? '<button type="button" data-hmcalx class="px-2 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60" title="Kalibrierung zurücksetzen">↺</button>' : ''}${kbIsAdm ? `<button type="button" data-hmcamped title="Camps der Karte festlegen (Admin)" class="px-2 py-1 rounded-lg ${h.campEd ? 'bg-fuchsia-500/25 border-fuchsia-400' : 'border-ink-600'} border hover:border-fuchsia-400">🏕️ <span>Camps</span></button>` : ''}</div>`; }
+    return `<aside class="rounded-xl border border-ink-700 bg-ink-950/70 lg:sticky lg:top-2 self-start overflow-hidden"><div class="grid grid-cols-4 gap-1 p-1 border-b border-ink-700 bg-ink-950" role="tablist">${HM_SIDE.map(([k, i, l]) => `<button type="button" data-hmside="${k}" role="tab" aria-pressed="${tab === k}" class="seg-btn rounded-lg px-1 py-1.5 text-[11px] font-semibold leading-tight"><span class="block text-base leading-none mb-0.5">${i}</span><span>${l}</span></button>`).join('')}</div>
+      <div id="hmSideBody" class="p-2.5 lg:overflow-y-auto lg:max-h-[calc(100vh-6rem)]">${body}</div></aside>`;
+  }
+  function hmHtml(st, reload) {   // Aufteilung: oben Filter · links Karte + Zeitleiste · rechts Reiter · unten Reiter für die großen Listen
+    const S = hmState(st), { h, m, fights, marches, all, t0, t1, cur, zsAll } = S; hmPageS = S;
+    if (h.fr && !hmMates && !hmMatesLoading) hmLoadMates();
+    const seg = (attr, k, l, on) => `<button type="button" ${attr}="${k}" aria-pressed="${on}" class="seg-btn rounded-lg px-2 py-1 text-xs font-semibold transition">${l}</button>`;
+    const sel = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-gold-500', pvp = h.src === 'pvp' || h.src === 'all' || h.src === 'rally', start = hmStart(h);
+    const fightSel = pvp ? `<select data-hmfight class="${sel} max-w-[22rem]"><option value="">🎞️ Komplette Timeline</option>${fights.map(f => `<option value="${f.id}" ${h.fight === f.id ? 'selected' : ''}>⚔️ ${esc(f.name)} · ${hmWhen(f.a)}–${new Date(f.b).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · ${short(f.kp)} KP</option>`).join('')}</select>
+      ${h.fight ? '<button type="button" data-hmfren title="Schlacht umbenennen" class="px-2 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60">✏️</button>' : ''}` : '';
+    const zOpt = zsAll.slice().sort((a, b) => hmZName(h, m, a.z).localeCompare(hmZName(h, m, b.z), 'de', { numeric: true }));
+    const zoneSel = (big) => `<select data-hmzsel class="${sel} ${big ? 'text-sm py-1.5' : ''}"><option value="">🗺️ Alle Zonen</option>${S.zbList.length > 1 ? `<optgroup label="Bereiche">${S.zbList.map(x => `<option value="b:${esc(x.b)}" ${h.iso == null && h.zb === x.b ? 'selected' : ''}>📍 ${esc(x.b)} (alle) – ${pvp ? '🏆 ' + short(x.kp) : fmt(x.n)}</option>`).join('')}</optgroup><optgroup label="Einzelne Zonen">` : ''}${zOpt.map(o => `<option value="${o.z}" ${h.iso === o.z ? 'selected' : ''}>${esc(hmZName(h, m, o.z))} – ${pvp ? '🏆 ' + short(o.kp) : (h.src === 'barb' ? '🪓 ' : '👹 ') + fmt(o.n)}</option>`).join('')}${S.zbList.length > 1 ? '</optgroup>' : ''}</select>`;
+    const marchSel = `<select data-hmmarch class="${sel} text-sm py-1.5"><option value="">⚔️ Alle Märsche</option>${marches.map(x => `<option value="${esc(x)}" ${h.march === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    const zb = 'w-8 h-8 sm:w-9 sm:h-9 grid place-items-center rounded-lg border bg-ink-950/85 hover:border-gold-500/60 text-base shadow-lg', over = `<div id="hmOver" class="absolute inset-0 z-40 pointer-events-none"><div class="absolute top-2 right-2 flex sm:flex-col gap-1 pointer-events-auto">${[['in', '＋', 'Hineinzoomen'], ['out', '－', 'Herauszoomen'], ['fit', '🎯', 'Auf Kämpfe zoomen'], ['reset', '⤢', 'Ganze Karte'], ['full', '⛶', 'Vollbild'], ['png', '📷', 'Als Bild speichern'], ['vid', '🎬', 'Replay als Video speichern']].map(([k, i, t]) => `<button type="button" data-hmz="${k}" title="${t}" class="${zb} border-ink-600">${i}</button>`).join('')}<button type="button" data-hmlock title="${h.lock ? 'Karte entsperren' : 'Karte sperren (kein Zoomen/Verschieben)'}" class="${zb} ${h.lock ? '!bg-gold-500/40 border-gold-400' : 'border-ink-600'}">${h.lock ? '🔒' : '🔓'}</button></div>
+          ${hmCutSet(h, m) ? `<div data-hmcutbar class="absolute top-12 sm:top-2 left-2 pointer-events-auto flex items-center gap-1 rounded-xl border border-gold-500/60 bg-ink-950/90 px-2 py-1 text-xs text-gold-100" translate="no">✂️ <b>${esc(hmCutName(h, m))}</b> · <span>${fmt(S.all.length)}</span> <span>Kämpfe</span><button type="button" data-hmcutx class="ml-1 px-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-slate-200">✕ <span>Ganze Karte</span></button></div>` : ''}</div>`;
+    const LOW = [...(hmSpect() ? [] : [['flags', '🚩', 'Gebiet &amp; Flaggen']]), ...(pvp ? [['cmp', '⚖️', 'Vergleich']] : []), ...(h.src === 'pvp' || h.src === 'all' ? [] : [['list', '📋', h.src === 'rally' ? 'Rally &amp; Garnison' : h.src === 'barb' ? 'Alle Barbaren' : 'Alle Kahar']])], low = LOW.some(x => x[0] === h.low) ? h.low : ''; h.flOpen = low === 'flags'; h.cmpOpen = low === 'cmp';
+    return `<style>#hmFrame{max-width:max(20rem,calc(100vh - 9rem));margin-left:auto;margin-right:auto}#battlesView:fullscreen{overflow-y:auto;padding:12px;background:#07090f}#battlesView:fullscreen #hmFrame{max-width:max(20rem,calc(100vh - 7rem))}#hmFrame:fullscreen{display:grid;place-items:center;background:#07090f;padding:0!important;max-width:none}#hmFrame:fullscreen #hmBox{width:min(100vw,100vh);height:min(100vw,100vh);border:0;border-radius:0}</style>
+      <section class="panel rounded-2xl p-4 sm:p-5 mt-4"><div class="flex flex-wrap items-center gap-2 mb-3"><h2 class="font-display text-lg text-gold-300">🔥 <span>Heatmap</span></h2><span class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 ml-2"><button type="button" data-hmmode="my" aria-pressed="${!hmSpect()}" ${kbMyIds().size ? '' : 'disabled'} class="seg-btn rounded-lg px-3 py-1 text-xs font-semibold disabled:opacity-40">🏠 My KvK</button><button type="button" data-hmmode="watch" aria-pressed="${hmSpect()}" class="seg-btn rounded-lg px-3 py-1 text-xs font-semibold">👁️ Watch</button></span><button type="button" data-hmlink class="ml-2 px-3 py-1 rounded-xl border border-gold-500/50 text-gold-200 hover:bg-gold-500/10 text-xs font-semibold">🔗 <span>Link teilen</span></button><span class="ml-auto">${reload || ''}</span></div>
       ${S.live.length ? `<div class="flex flex-wrap items-center gap-1.5 mb-3">${S.live.map(x => `<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-200"><span class="relative flex w-2.5 h-2.5"><span class="absolute inset-0 rounded-full bg-emerald-400 animate-ping"></span><span class="relative w-2.5 h-2.5 rounded-full bg-emerald-400"></span></span><b translate="no">${esc(x.name)}</b> <span>fightet</span></span>`).join('')}</div>` : ''}
       ${hmIdBar(st, h)}
-      <details data-hmwww ${h.wwwOpen !== false ? 'open' : ''} class="rounded-xl border border-ink-700 bg-ink-950/50 mb-2 text-xs"><summary class="cursor-pointer select-none px-3 py-2 text-[11px] font-semibold text-slate-300">📂 <span>Was</span> · 🗓️ <span>Wann</span> · 📍 <span>Wo</span> · 👁️ <span>Anzeige</span> <span class="text-slate-500 font-normal">– <span>antippen zum Auf- und Zuklappen</span></span></summary><div class="px-3 pb-1.5">
+      <details data-hmwww ${h.wwwOpen !== false ? 'open' : ''} class="rounded-xl border border-ink-700 bg-ink-950/50 mb-2 text-xs"><summary class="cursor-pointer select-none px-3 py-2 text-[11px] font-semibold text-slate-300">📂 <span>Was</span> · 🗓️ <span>Wann</span> · 📍 <span>Wo</span> <span class="text-slate-500 font-normal">– <span>antippen zum Auf- und Zuklappen</span></span></summary><div class="px-3 pb-1.5">
         <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-ink-800/70 first:border-0"><span class="w-20 shrink-0 text-[11px] font-semibold text-slate-400">📂 <span>Was</span></span><div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${HM_SRC.filter(x => !hmSpect() || x[0] === 'pvp').map(([k, l, c]) => seg('data-hmsrc', k, `<span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${c}"></span>${l}`, h.src === k)).join('')}</div></div>
         <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-ink-800/70 first:border-0"><span class="w-20 shrink-0 text-[11px] font-semibold text-slate-400">🗓️ <span>Wann</span></span><div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${HM_T.map(([k, l]) => seg('data-hmt', k, l, !h.fight && h.t === k)).join('')}</div>${pvp && fights.length ? fightSel : ""}<span class="flex items-center gap-1 p-1 rounded-xl bg-ink-950 border ${h.hf || h.ht ? 'border-gold-500/60' : 'border-ink-700'}" title="Nur Kämpfe in dieser Uhrzeit (jeden Tag)"><span class="px-1">🕒</span><input type="time" data-hmhf value="${esc(h.hf || '')}" class="bg-transparent text-xs text-slate-100 focus:outline-none w-[5.5rem]"><span class="text-slate-500">–</span><input type="time" data-hmht value="${esc(h.ht || '')}" class="bg-transparent text-xs text-slate-100 focus:outline-none w-[5.5rem]">${h.hf || h.ht ? '<button type="button" data-hmhx class="px-1.5 text-slate-400 hover:text-red-300">✕</button>' : ''}</span></div>
         ${!h.fight && h.t === 'custom' ? `<div class="flex flex-wrap items-center gap-2 mb-2 text-xs"><span class="text-slate-400">Von</span><input type="datetime-local" data-hmfrom value="${esc(h.from || (start ? start + 'T00:00' : ''))}" class="${sel}"><span class="text-slate-400">bis</span><input type="datetime-local" data-hmto value="${esc(h.to || '')}" class="${sel}"></div>` : ''}
         <div class="pl-20">${hmDays(h, S)}</div>
         <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-ink-800/70 first:border-0"><span class="w-20 shrink-0 text-[11px] font-semibold text-slate-400">📍 <span>Wo</span></span>${zoneSel(false)}${marches.length > 1 ? marchSel.replace("text-sm py-1.5", "") : ""}</div>
-        <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-ink-800/70 first:border-0"><span class="w-20 shrink-0 text-[11px] font-semibold text-slate-400">👁️ <span>Anzeige</span></span><label class="flex items-center gap-1 text-slate-400" title="Blau = deine Garnison in Flagge/Pass · Rot = gegnerische Garnison, die du angegriffen/geralliert hast"><input type="checkbox" data-hmgfl ${h.gflags !== false ? 'checked' : ''} class="accent-sky-400"> <span>🚩 Garnisonen</span></label><label class="flex items-center gap-1 text-slate-400" title="Alle Teleports deiner Stadt als Linie"><input type="checkbox" data-hmcpath ${h.cpath ? 'checked' : ''} class="accent-emerald-400"> <span>🏙️ Stadt-Weg</span></label>${h.cpath ? `<label class="flex items-center gap-1 text-slate-400"><input type="checkbox" data-hmtpl ${h.tpLines !== false ? 'checked' : ''} class="accent-emerald-400"> <span>Linien</span></label>
-          <label class="flex items-center gap-1 text-slate-400" title="Kleine Teleports (nur Stadt verschoben) zusammenfassen"><span>TP ab</span><select data-hmtpmin class="bg-ink-950 border border-ink-600 rounded px-1 py-0.5 text-[11px]">${[2, 10, 25, 50, 100].map(v => `<option value="${v}" ${(+h.tpMin || 10) === v ? 'selected' : ''}>${v} <span>Feldern</span></option>`).join('')}</select></label>${(h.tpHide || []).length ? `<button type="button" data-hmtpreset class="text-[11px] text-slate-400 hover:text-gold-300">↺ ${h.tpHide.length} <span>ausgeblendete TPs zeigen</span></button>` : ''}` : ''}
-        <label class="flex items-center gap-1 text-slate-400"><input type="checkbox" data-hmzm ${h.zm ? 'checked' : ''} class="accent-amber-400"> <span>Zonen-Marker</span></label>
-        <label class="flex items-center gap-1 text-slate-400" title="Eigene Flaggen + geschätztes Gebiet aus den Allianz-Mails"><input type="checkbox" data-hmflagsx ${h.flags ? 'checked' : ''} class="accent-sky-400"> <span>🚩 Flaggen</span></label>
-        <label class="flex items-center gap-1 text-slate-400"><input type="checkbox" data-hmfr ${h.fr ? 'checked' : ''} class="accent-amber-400"> <span>👥 Freunde &amp; Königreich</span></label><label class="flex items-center gap-1 text-slate-400"><span>Glühen</span> <input type="range" min="1" max="8" value="${h.rad}" data-hmrad class="accent-amber-400 w-20"></label><span class="ml-auto flex flex-wrap items-center gap-1"><span class="flex gap-1 p-0.5 rounded-lg bg-ink-950 border border-ink-700">${HM_MAPS.map(x => `<button type="button" data-hmmap="${x.k}" aria-pressed="${h.map === x.k}" class="seg-btn rounded-md px-2 py-0.5 text-[11px] font-semibold" translate="no">🗺️ ${esc(x.n)}</button>`).join('')}</span>
-          <button type="button" data-hmcal class="px-2 py-1 rounded-lg border ${hmCalMode ? 'border-emerald-400 text-emerald-300' : 'border-ink-600'} hover:border-gold-500/60" title="Auf die Stelle klicken, an der deine Stadt im Spiel wirklich steht">📍 <span>${hmCalMode ? 'Jetzt auf deine Stadt klicken …' : 'Stadt kalibrieren'}</span></button>
-          ${h.ux ? '<button type="button" data-hmcalx class="px-2 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60" title="Kalibrierung zurücksetzen">↺</button>' : ''}</span></div>
       </div></details>
       ${hmActiveFilters(h, S)}
-      ${matesBar}
-      <div class="grid lg:grid-cols-[minmax(0,1fr)_19rem] ${hmSpect() ? '' : 'xl:grid-cols-[9.5rem_minmax(0,1fr)_19rem]'} gap-3 items-start mt-2">${hmQuickHtml(st, h)}<div id="hmWrap" class="bg-ink-950 rounded-xl">
-        ${(() => { const ph = kbKvkPhOf(hmSpect() ? h.wkvk : hmAk(h).kvk); const t = ph ? kbTimelineHtml(ph) : ''; return t ? `<div class="mb-1.5">${t}</div>` : ''; })()}
-        ${hmDsHtml(h, m)}
-        <div class="flex flex-wrap justify-end gap-1 mb-1.5">
-            ${[['in', '＋', 'Hineinzoomen'], ['out', '－', 'Herauszoomen'], ['fit', '🎯', 'Auf Kämpfe zoomen'], ['reset', '⤢', 'Ganze Karte'], ['full', '⛶', 'Vollbild'], ['png', '📷', 'Als Bild speichern'], ['vid', '🎬', 'Replay als Video speichern']].map(([k, i, t]) => `<button type="button" data-hmz="${k}" title="${t}" class="w-8 h-8 rounded-lg bg-ink-900 border border-ink-600 hover:border-gold-500/60 text-base">${i}</button>`).join('')}${kbIsAdm ? `<button type="button" data-hmcamped title="Camps der Karte festlegen (Admin)" class="h-8 px-2 rounded-lg ${h.campEd ? 'bg-fuchsia-500/25 border-fuchsia-400' : 'bg-ink-900 border-ink-600'} border hover:border-fuchsia-400 text-xs">🏕️ <span>Camps</span></button>` : ''}<button type="button" data-hmlock title="${h.lock ? 'Karte entsperren' : 'Karte sperren (kein Zoomen/Verschieben)'}" class="w-8 h-8 rounded-lg ${h.lock ? 'bg-gold-500/25 border-gold-400' : 'bg-ink-900 border-ink-600'} border hover:border-gold-500/60 text-base">${h.lock ? '🔒' : '🔓'}</button>
-          </div>
+      ${(() => { const ph = kbKvkPhOf(hmSpect() ? h.wkvk : hmAk(h).kvk); const t = ph ? kbTimelineHtml(ph) : ''; return t ? `<div class="mb-1.5">${t}</div>` : ''; })()}
+      <div class="grid lg:grid-cols-[minmax(0,1fr)_22rem] gap-3 items-start mt-2"><div id="hmWrap" class="min-w-0">
         <div id="hmFrame" class="rounded-xl" style="padding:${hmStyleOf(h).frame ? 3 : 0}px;background:${hmStyleOf(h).frame || 'transparent'}">
-        <div id="hmBox" class="relative w-full aspect-square rounded-xl overflow-hidden border border-ink-700 bg-ink-950 ${hmCalMode ? 'cursor-crosshair' : 'cursor-grab'} touch-none select-none">
+        <div id="hmBox" data-kk="${m.k}" class="relative w-full aspect-square rounded-xl overflow-hidden border border-ink-700 bg-ink-950 ${hmCalMode ? 'cursor-crosshair' : 'cursor-grab'} touch-none select-none">
           <div id="hmStage" class="absolute inset-0 origin-top-left">
             <img src="${esc(hmStyleUrlNow(m, h))}" alt="" style="${hmImgPos(h, m)}" class="absolute select-none pointer-events-none" draggable="false" decoding="async" onerror="if(this.src.startsWith('blob:'))return;this.style.display='none';document.getElementById('hmNoImg')?.classList.remove('hidden')">
-            <canvas id="hmCanvas" width="1600" height="1600" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+            <canvas id="hmCanvas" width="1000" height="1000" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
           </div>
           <canvas id="hmDots" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
           <div id="hmMarks" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
           <div id="hmNoImg" class="hidden absolute inset-0 grid place-items-center text-sm text-slate-500 p-6 text-center">${esc(m.img)}</div>
-          ${hmCutSet(h, m) ? `<div data-hmcutbar class="absolute top-2 left-2 z-40 flex items-center gap-1 rounded-xl border border-gold-500/60 bg-ink-950/90 px-2 py-1 text-xs text-gold-100" translate="no">✂️ <b>${esc(hmCutName(h, m))}</b> · <span>${fmt(S.all.length)}</span> <span>Kämpfe</span><button type="button" data-hmcutx class="ml-1 px-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 text-slate-200">✕ <span>Ganze Karte</span></button></div>` : ''}
+          ${over}
           <div id="hmTip" class="hidden absolute z-50 pointer-events-none rounded-lg border border-ink-600 bg-ink-950/95 px-2 py-1 text-[11px] text-slate-200 whitespace-nowrap"></div>
         </div>
         </div>
@@ -3277,17 +3432,14 @@ window.RokMods.battles = (R) => {
           <input type="range" data-hmtl min="${t0}" max="${t1}" step="60000" value="${cur == null ? t1 : cur}" class="w-full accent-amber-400 mt-1" ${all.length < 2 ? 'disabled' : ''}>
           <div class="flex justify-between text-[10px] text-slate-500 tabular-nums"><span>${all.length ? hmWhen(t0) : ''}</span><span>${all.length ? hmWhen(t1) : ''}</span></div>` : ''}
         </div>
-      </div>${hmLivePanel(S)}</div>
+      </div>${hmSideHtml(S, st)}</div>
       ${!kbPosCols ? '<div class="mt-2 text-xs text-amber-300">SQL für die Heatmap fehlt noch in Supabase.</div>' : ''}
-      <div class="mt-5 flex flex-wrap items-center gap-2"><h3 class="font-display text-base text-gold-300 mr-2">📍 <span>Zonen</span></h3><span class="text-[11px] text-slate-500">Klick = nur diesen Bereich zeigen</span></div>
-      <div class="flex flex-wrap gap-1.5 mt-2">${[{ b: '', kp: S.zbList.reduce((a, x) => a + x.kp, 0), n: S.zbList.reduce((a, x) => a + x.n, 0) }, ...S.zbList].map(x => `<button type="button" data-hmzb="${esc(x.b)}" aria-pressed="${(h.zb || '') === x.b}" class="seg-btn rounded-xl px-3 py-2 text-left"><div class="text-sm font-bold" translate="no">${x.b ? esc(x.b) : '🗺️ <span>Alle</span>'}</div><div class="text-xs tabular-nums text-gold-300">${pvp ? '🏆 ' + short(x.kp) : (h.src === 'barb' ? '🪓 ' : '👹 ') + fmt(x.n)}</div></button>`).join('')}</div>
-      <div class="grid md:grid-cols-2 gap-2 mt-2">${marchCards || '<div class="text-sm text-slate-500 p-2">Keine Kämpfe im Filter.</div>'}</div>
-      ${(hmPanels = { field: hmSpect() ? '' : hmFieldHtml(st, h, m), tc: tcHtml, br: brHtml, brCat, brN }, '')}${hmFlagsHtml(st, h, S)}
-      ${pvp ? hmCompare(h, S) : ''}
-      ${kbCampEditHtml(h, m)}${flexHtml || (h.src === 'pvp' || h.src === 'all') ? flexHtml : `<details data-hmbl ${h.blOpen ? 'open' : ''} class="mt-3 rounded-xl border border-ink-700 bg-ink-950/60"><summary class="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-slate-200">${h.src === 'rally' ? '🛡️ <span>Rally &amp; Garnison</span>' : h.src === 'barb' ? '🪓 <span>Alle Barbaren</span>' : '👹 <span>Alle Kahar</span>'} <span class="text-gold-300 tabular-nums">(${fmt(bl.length)})</span></summary>
-        <div class="overflow-x-auto px-3 pb-3"><table class="w-full text-xs"><thead>${blHead}</thead><tbody>${blRows}</tbody></table>${bl.length > blShow.length ? `<div class="text-[11px] text-slate-500 mt-1">${fmt(blShow.length)} / ${fmt(bl.length)}</div>` : ''}</div></details>`}
+      ${kbCampEditHtml(h, m)}
+      ${LOW.length ? `<div class="mt-4 flex flex-wrap gap-1.5">${LOW.map(([k, i, l]) => `<button type="button" data-hmlow="${k}" aria-pressed="${low === k}" class="seg-btn rounded-xl border border-ink-700 bg-ink-950/60 px-3.5 py-2 text-sm font-semibold">${i} <span>${l}</span></button>`).join('')}</div>
+      ${low ? `<div class="mt-2">${low === 'flags' ? hmUnfold(hmFlagsHtml(st, h, S)) : low === 'cmp' ? hmUnfold(hmCompare(h, S)) || '<div class="text-xs text-slate-500 p-2">Keine Kämpfe im Filter.</div>' : `<div class="rounded-xl border border-ink-700 bg-ink-950/60 p-3">${hmListHtml(S, st)}</div>`}</div>` : ''}` : ''}
       </section>`;
   }
+  var hmPageS = null;
   // ---------- My KvK / Watch (Zuschauer) ----------
   var hmWInfo = {};
   function hmSpect() { const h = kbSt().heat || {}; return h.mode === 'watch' || kbMyIds().size === 0; }
@@ -3340,10 +3492,12 @@ window.RokMods.battles = (R) => {
         ${[...new Set([...zSeen.keys()].map(z => hmBaseName(mp.zones.n[z])))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).map(b => `<option value="b:${esc(b)}" ${cz === 'b:' + b ? 'selected' : ''}>📍 ${esc(b)} (alle)</option>`).join('')}
         ${[...zSeen.keys()].sort((a, b) => hmZName(h, mp, a).localeCompare(hmZName(h, mp, b), 'de', { numeric: true })).map(z => `<option value="z:${z}" ${cz === 'z:' + z ? 'selected' : ''}>· ${esc(hmZName(h, mp, z))}</option>`).join('')}</select></div><div class="flex flex-wrap gap-1 mb-2">${chips}</div><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-xs"><th></th>${sel.map(x => `<th class="px-2 py-1 text-right font-semibold ${x.k === me ? 'text-gold-300' : 'text-slate-200'}" translate="no">${esc(x.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div></details>`;
   }
+  var hmDM = { ref: null, sig: '' };
   function hmDays(h, S) {   // KvK-Tage (50 Tage ab Start): rot = Kämpfe, blau = Barbaren, beides = diagonal geteilt
     const kv = hmStart(h); if (!kv) return ''; const a = Date.parse(kv + 'T00:00:00Z'), N = 50, today = Math.floor((Date.now() - a) / 864e5), sp = hmSpect(), acc = hmAcc(h), ws = sp ? hmWatchSet(h) : null;
-    const kp = new Array(N).fill(0), bb = new Array(N).fill(0), zk = {}, mp = hmMap(h);
-    (kbRows || []).forEach(r => { const k = String(r.player_id); if (acc ? k !== acc : sp ? ((ws && !ws.has(k)) || (h.watch && k !== h.watch)) : !kbMine(k)) return;
+    const mp = hmMap(h), dsig = [kv, acc, sp, h.watch, h.wkvk, h.src === 'fort', mp.k, h.ux, h.uy, hmPT.p7, hmPT.kl, (kbRows || []).length].join('|'), hit = hmDM.ref === kbRows && hmDM.sig === dsig, kp = hit ? hmDM.kp : new Array(N).fill(0), bb = hit ? hmDM.bb : new Array(N).fill(0), zk = hit ? hmDM.zk : {};
+    if (!hit) hmDM = { ref: kbRows, sig: dsig, kp, bb, zk };
+    if (!hit) (kbRows || []).forEach(r => { const k = String(r.player_id); if (acc ? k !== acc : sp ? ((ws && !ws.has(k)) || (h.watch && k !== h.watch)) : !kbMine(k)) return;
       if (r.map_role !== 'gsmp' || !r.battle_start) return; const i = Math.floor((Date.parse(r.battle_start) - a) / 864e5); if (i < 0 || i >= N) return;
       if (r.is_pvp) { if (kbIsPvp(r) && !kbIsAoo(r)) { kp[i] += hmKP(r); if (hmIn(r.pos_x, r.pos_y, r.map_role)) { const [u, v] = hmXY(+r.pos_x, +r.pos_y, h, mp), z = hmZoneAt(u, v, mp, false, Date.parse(r.battle_start)), n = z >= 0 ? hmBaseName(mp.zones.n[z]) : ''; if (n) (zk[i] = zk[i] || {})[n] = (zk[i][n] || 0) + hmKP(r); } } }
       else if (!sp && (h.src === 'fort' ? kbCatOf(r.npc_btype, r.group_size) === 'kahar' : kbCatOf(r.npc_btype, r.group_size) === 'barb')) bb[i]++; });
@@ -3386,9 +3540,9 @@ window.RokMods.battles = (R) => {
   // Punkte + Städte: scharf, in Bildschirm-Auflösung (nicht mitvergrößert)
   var hmTpPts = [];
   function hmPaintDots(ctx, W, S, map) {   // map(u, v) → [x, y] in Pixeln
-    const { h, m, dotsM: dots } = S, col = HM_SRC.find(x => x[0] === h.src)[2], dpr = W / 1000 * 1.6;
+    const { h, m, dotsM: dots } = S, B = S.B || S, col = HM_SRC.find(x => x[0] === h.src)[2], dpr = W / 1000 * 1.6;
     if (h.cpath) {   // Stadt-Weg: jede neue Stadt-Position (Teleport) als Station
-      const pts = [], own = (S.allA || S.all || []).filter(p => p.mine && p.r.city_x != null && hmIn(p.r.city_x, p.r.city_y, p.r.map_role)).sort((a, b) => a.t - b.t);
+      const pts = [], own = B._cp || (B._cp = (S.allA || S.all || []).filter(p => p.mine && p.r.city_x != null && hmIn(p.r.city_x, p.r.city_y, p.r.map_role)).sort((a, b) => a.t - b.t));
       const tpMin = (+h.tpMin || 10) * 6, hid = new Set(h.tpHide || []);   // TP erst ab x Feldern · von Hand ausgeblendete Stationen
       own.forEach(p => { const l = pts[pts.length - 1], k = Math.round(+p.r.city_x / 6) + ':' + Math.round(+p.r.city_y / 6); if (hid.has(k)) return; if (!l || Math.hypot(+p.r.city_x - l.x, +p.r.city_y - l.y) > tpMin) pts.push({ x: +p.r.city_x, y: +p.r.city_y, t: p.t, k }); });
       hmTpPts = pts.map(q => { const [u, v] = hmXY(q.x, q.y, h, m); return { ...q, u, v }; });
@@ -3407,7 +3561,7 @@ window.RokMods.battles = (R) => {
         FM.L.filter(o => o.end === 'lost' && o.b <= t && o.b >= (S.t0 || 0)).forEach(o => { const [u, v] = hmXY(o.x, o.y, h, m), [x, y] = map(u, v), q = 4 * dpr; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q); ctx.stroke(); });
       ctx.restore(); }
     if (h.gflags !== false) {   // 🚩 Garnisonen: blau = deine (Flagge/Pass verteidigt), rot = gegnerische, die du angegriffen hast
-      let F = S._gf; if (!F) { F = S._gf = new Map(); (S.allA || S.all || []).forEach(p => { if (!p.mine) return; const r = p.r, sg = /"ct":(5|7)[,}]/.exec(r.self_gear || ''), eg = /"ct":(5|7)[,}]/.exec(r.enemy_gear || ''); if (!sg && !eg) return;
+      let F = B._gf; if (!F) { F = B._gf = new Map(); (S.allA || S.all || []).forEach(p => { if (!p.mine) return; const r = p.r, sg = /"ct":(5|7)[,}]/.exec(r.self_gear || ''), eg = /"ct":(5|7)[,}]/.exec(r.enemy_gear || ''); if (!sg && !eg) return;
         const k = Math.round(p.u * 400) + ',' + Math.round(p.v * 400) + (sg ? 'b' : 'r'); const o = F.get(k); if (o) o.n++; else F.set(k, { u: p.u, v: p.v, own: !!sg, pass: (sg || eg)[1] === '5', n: 1 }); }); }   // einmal pro Datenstand berechnen, nicht bei jedem Zoom/Pan
       ctx.save(); F.forEach(f => { const [x, y] = map(f.u, f.v), sz = (f.pass ? 8 : 6.5) * dpr, c = f.own ? '#3b82f6' : '#ef4444';
         ctx.strokeStyle = '#0b0f17'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - sz * 1.9); ctx.stroke(); ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - sz * 1.9); ctx.stroke();
@@ -3415,29 +3569,35 @@ window.RokMods.battles = (R) => {
     if (h.src === 'barb' || h.src === 'fort') { dot(hmCity(), '#22c55e', 6); if (h.fr && hmMates) hmMates.forEach((f, i) => dot(hmCity(f.gid), HM_COL[i % HM_COL.length], 4.5)); }
     (S.live || []).forEach(({ p }) => { if (p.r.city_x != null && hmIn(p.r.city_x, p.r.city_y, p.r.map_role)) dot(p.r, p.mine ? '#22c55e' : HM_COL[p.fi % HM_COL.length], p.mine ? 6 : 4.5); });   // Stadt zuerst zeichnen – Kämpfe direkt an der Stadt liegen darüber und bleiben sichtbar
     const selZ = h.pop, seen = new Set(), G = new Map(), kc = {};   // schnell: Punkte am selben Pixel nur einmal, gleiche Farbe in einem Rutsch zeichnen
-    const clu = h.src !== 'rally' && dots.length > 1500, cell = (dots.length > 6000 ? 9 : 6) * dpr, CL = clu ? new Map() : null;   // viele Punkte → nahe Kämpfe zu einem Punkt bündeln (Größe = Anzahl)
-    for (let i = dots.length - 1; i >= 0; i--) { const p = dots[i], [x, y] = map(p.u, p.v); if (x < -10 || y < -10 || x > W + 10 || y > W + 10) continue; const fresh = S.cur != null && S.cur - p.t < 5 * 6e4;
-      if (clu && !fresh) { const ck = Math.floor(x / cell) + ',' + Math.floor(y / cell) + (p.mine ? 'm' : 'o') + (selZ != null && p.k === 'pvp' && p.z !== selZ ? 'x' : ''), c = CL.get(ck); if (c) { c.n++; c.x += x; c.y += y; } else CL.set(ck, { n: 1, x, y, p }); continue; }
-      if (h.src === 'rally') { ctx.font = `${Math.round(13 * dpr)}px system-ui,"Segoe UI Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.city ? '🏯' : p.joined ? '🛡️' : '🚩', x, y); continue; }   // Rally/Garnison als Symbol
-      const other = selZ != null && p.k === 'pvp' && p.z !== selZ;   // Zone ausgewählt → andere Kampfpunkte orange
-      const fill = other ? '#f97316' : p.mine ? (kc[p.k] = kc[p.k] || HM_SRC.find(x => x[0] === p.k)?.[2] || col) : HM_COL[p.fi % HM_COL.length], key = Math.round(x * 2) + ',' + Math.round(y * 2) + fill;
-      if (!fresh) { if (seen.has(key)) continue; seen.add(key); }
-      const r = (p.mine ? 3.2 : 2.8) * dpr, gk = fill + '|' + (fresh ? 1 : 0) + '|' + r; let g = G.get(gk); if (!g) G.set(gk, g = { fill, fresh, path: new Path2D() });
-      g.path.moveTo(x + r, y); g.path.arc(x, y, r, 0, 7); }
-    if (CL) CL.forEach(c => { const p = c.p, x = c.x / c.n, y = c.y / c.n, other = selZ != null && p.k === 'pvp' && p.z !== selZ, fill = other ? '#f97316' : p.mine ? (kc[p.k] = kc[p.k] || HM_SRC.find(z => z[0] === p.k)?.[2] || col) : HM_COL[p.fi % HM_COL.length];
-      const r = Math.min(10, (p.mine ? 3 : 2.6) + Math.sqrt(c.n - 1) * .55) * dpr, gk = fill + '|0|' + r.toFixed(1); let g = G.get(gk); if (!g) G.set(gk, g = { fill, fresh: false, path: new Path2D() }); g.path.moveTo(x + r, y); g.path.arc(x, y, r, 0, 7); });
+    const clu = h.src !== 'rally' && dots.length > 1500, fr0 = S.cur != null ? S.cur - 5 * 6e4 : Infinity;   // viele Punkte → nahe Kämpfe zu einem Punkt bündeln (Größe = Anzahl)
+    const put = (x, y, r, fill, fresh) => { const gk = fill + '|' + (fresh ? 1 : 0) + '|' + r.toFixed(1); let g = G.get(gk); if (!g) G.set(gk, g = { fill, fresh, path: new Path2D() }); g.path.moveTo(x + r, y); g.path.arc(x, y, r, 0, 7); };
+    const fillOf = (p) => selZ != null && p.k === 'pvp' && p.z !== selZ ? '#f97316' : p.mine ? (kc[p.k] = kc[p.k] || HM_SRC.find(x => x[0] === p.k)?.[2] || col) : HM_COL[p.fi % HM_COL.length];   // Zone ausgewählt → andere Kampfpunkte orange
+    if (clu) {   // das Raster hängt an der Karte (nicht am Bildschirm): beim Verschieben ändert sich nichts, gerechnet wird nur beim Zoomen
+      const sc = map(1, 0)[0] - map(0, 0)[0], cu = (dots.length > 6000 ? 9 : 6) * dpr / sc, ck = Math.round(sc) + '|' + selZ; let C = B._clu; if (!C || C.k !== ck || C.d !== dots) {
+        const M = new Map(); for (const p of dots) { if (p.t > fr0) break; const oth = selZ != null && p.k === 'pvp' && p.z !== selZ, q = (Math.floor(p.u / cu) * 20011 + Math.floor(p.v / cu)) * 64 + (oth ? 1 : 0) + (p.mine ? 0 : 2 + 2 * (p.fi % 30)), c = M.get(q); if (c) { c.n++; c.u += p.u; c.v += p.v; } else M.set(q, { n: 1, u: p.u, v: p.v, p }); }
+        C = B._clu = { k: ck, d: dots, L: [...M.values()].map(c => ({ u: c.u / c.n, v: c.v / c.n, r: Math.min(10, (c.p.mine ? 3 : 2.6) + Math.sqrt(c.n - 1) * .55), f: fillOf(c.p) })) }; }
+      for (const c of C.L) { const [x, y] = map(c.u, c.v); if (x < -20 || y < -20 || x > W + 20 || y > W + 20) continue; put(x, y, c.r * dpr, c.f, false); }
+    }
+    if (h.src === 'rally') { ctx.font = `${Math.round(13 * dpr)}px system-ui,"Segoe UI Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
+    for (let i = dots.length - 1; i >= 0; i--) { const p = dots[i], fresh = p.t > fr0; if (clu && !fresh) break; const [x, y] = map(p.u, p.v); if (x < -10 || y < -10 || x > W + 10 || y > W + 10) continue;
+      if (h.src === 'rally') { ctx.fillText(p.city ? '🏯' : p.joined ? '🛡️' : '🚩', x, y); continue; }   // Rally/Garnison als Symbol
+      const fill = fillOf(p); if (!fresh) { const key = Math.round(x * 2) + ',' + Math.round(y * 2) + fill; if (seen.has(key)) continue; seen.add(key); }
+      put(x, y, (p.mine ? 3.2 : 2.8) * dpr, fill, fresh); }
     [...G.values()].sort((a, b) => a.fresh - b.fresh).forEach(g => { ctx.fillStyle = g.fill; ctx.fill(g.path); ctx.lineWidth = (g.fresh ? 2 : 1) * dpr; ctx.strokeStyle = g.fresh ? '#fde047' : 'rgba(0,0,0,.7)'; ctx.stroke(g.path); });
   }
-  function hmApplyView() {
-    const st = $('hmStage'), box = $('hmBox'); if (!st || !box) return; const W = box.clientWidth;
-    hmView.s = Math.min(hmView.cap || 10, Math.max(1, hmView.s)); const max = W * (hmView.s - 1); hmView.x = Math.min(0, Math.max(-max, hmView.x)); hmView.y = Math.min(0, Math.max(-max, hmView.y));
+  var hmAvR = 0;
+  function hmClampView(W) { hmView.s = Math.min(hmView.cap || 10, Math.max(1, hmView.s)); const max = W * (hmView.s - 1); hmView.x = Math.min(0, Math.max(-max, hmView.x)); hmView.y = Math.min(0, Math.max(-max, hmView.y)); }
+  function hmApplyView() { const box = $('hmBox'); if (!box) return; hmClampView(box.clientWidth); if (!hmAvR) hmAvR = requestAnimationFrame(() => { hmAvR = 0; hmApplyView0(); }); }   // Maus und Touch feuern viel öfter als der Bildschirm zeigt → nur einmal pro Bild malen
+  function hmApplyView0() {
+    const st = $('hmStage'), box = $('hmBox'); if (!st || !box) return; const W = box.clientWidth; if (!W) return; hmClampView(W);
+    const E = [...document.querySelectorAll('#hmMarks [data-hmmark]')]; E.forEach(e => { if (!e._w) { e._w = e.offsetWidth; e._h = e.offsetHeight; } });   // Größen einmal messen, danach nur noch verschieben
     st.style.transform = `translate(${hmView.x}px,${hmView.y}px) scale(${hmView.s})`;
     const map = (u, v) => [hmView.x + u * W * hmView.s, hmView.y + v * W * hmView.s];
-    document.querySelectorAll('#hmMarks [data-hmcity]').forEach(e => { const [x, y] = map(+e.dataset.u, +e.dataset.v); e.style.left = x + 'px'; e.style.top = y + 'px'; });
+    document.querySelectorAll('#hmMarks [data-hmcity]').forEach(e => { const [x, y] = map(+e.dataset.u, +e.dataset.v); e.style.transform = `translate(${x}px,${y}px)`; });
     const hC = hmLast?.S ? hmCutSet(hmLast.S.h, hmLast.S.m) : null;
-    document.querySelectorAll('#hmMarks [data-hmmark]').forEach(e => { const [x, y] = map(+e.dataset.u, +e.dataset.v); if (x < 0 || y < 0 || x > W || y > W || (hC && !hC.has(+e.dataset.hmzone))) { e.style.display = 'none'; return; } e.style.display = '';
-      const w = e.offsetWidth, hh = e.offsetHeight, left = x + 14 + w > W - 4 && x - 14 - w >= 0, L = left ? x - 14 - w : x + 14, T = Math.max(4, Math.min(W - hh - 4, y - hh / 2)), ar = e.querySelector('[data-ar]');   // Karte bleibt immer im Bild
-      e.style.left = L + 'px'; e.style.top = T + 'px'; if (ar) { ar.style.top = Math.max(4, Math.min(hh - 12, y - T - 4)) + 'px'; ar.style.left = left ? (w - 2) + 'px' : '-6px'; } });
+    E.forEach(e => { const [x, y] = map(+e.dataset.u, +e.dataset.v); if (x < 0 || y < 0 || x > W || y > W || (hC && !hC.has(+e.dataset.hmzone))) { e.style.visibility = 'hidden'; return; } e.style.visibility = '';
+      const w = e._w, hh = e._h, left = x + 14 + w > W - (W > 560 ? 52 : 4) && x - 14 - w >= 0, L = left ? x - 14 - w : Math.max(4, Math.min(W - w - 4, x + 14)), T = Math.max(4, Math.min(W - hh - 4, y - hh / 2)), ar = e.firstElementChild;   // Karte bleibt immer im Bild
+      e.style.transform = `translate(${L.toFixed(1)}px,${T.toFixed(1)}px)`; if (ar) { ar.style.top = Math.max(4, Math.min(hh - 12, y - T - 4)) + 'px'; ar.style.left = left ? (w - 2) + 'px' : '-6px'; } });
     const dc = $('hmDots'); if (dc && hmLast?.S) { const dpr = window.devicePixelRatio || 1, px = Math.round(W * dpr); if (dc.width !== px) { dc.width = dc.height = px; }
       const ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, W); try { hmPaintDots(ctx, W, hmLast.S, map); } catch (e) { console.error(e); const b = $('hmBox'); if (b && !b.querySelector('#hmErr')) { const x = document.createElement('div'); x.id = 'hmErr'; x.className = 'absolute bottom-2 left-2 z-50 max-w-[90%] rounded-lg bg-red-900/90 border border-red-400 px-2 py-1 text-[11px] text-red-100'; x.textContent = '⚠️ Punkte: ' + (e?.message || e); b.appendChild(x); } } }
   }
@@ -3555,32 +3715,33 @@ window.RokMods.battles = (R) => {
           <optgroup label="Einzeln">${zl.map(([i, n]) => `<option value="z:${i}" ${cut === 'z:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup></select>
         ${cut ? `<button type="button" data-hmcutfull class="px-2.5 py-1 rounded-lg border border-gold-500/60 text-gold-200 hover:bg-gold-500/10 font-semibold">⛶ <span>Ausschnitt im Vollbild</span></button><button type="button" data-hmcutx class="px-2 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60" title="Ausschnitt aufheben">✕</button>` : ''}
       </div>
-      ${h.dsOpen ? `<div class="rounded-xl border border-ink-700 bg-ink-950/70 p-2 mb-2"><div id="hmDsGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-1.5" role="radiogroup" aria-label="Design der Karte">${HM_STYLES.map(x => `<button type="button" data-hmds="${x.k}" role="radio" aria-checked="${x.k === s.k}" class="rounded-lg border ${x.k === s.k ? 'border-gold-400 ring-2 ring-gold-400/40' : 'border-ink-600 hover:border-gold-500/60'} bg-ink-900 p-1 text-[11px] text-slate-200"><img data-hmdsimg="${x.k}" alt="" class="w-full aspect-square rounded-md bg-ink-800 object-cover"><span class="block mt-0.5 truncate">${esc(x.n)}</span></button>`).join('')}</div>
+      ${h.dsOpen ? `<div class="rounded-xl border border-ink-700 bg-ink-950/70 p-2 mb-2"><div id="hmDsGrid" class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Design der Karte">${HM_STYLES.map(x => `<button type="button" data-hmds="${x.k}" role="radio" aria-checked="${x.k === s.k}" class="rounded-lg border ${x.k === s.k ? 'border-gold-400 ring-2 ring-gold-400/40' : 'border-ink-600 hover:border-gold-500/60'} bg-ink-900 p-1 text-[11px] text-slate-200"><img data-hmdsimg="${x.k}" alt="" class="w-full aspect-square rounded-md bg-ink-800 object-cover"><span class="block mt-0.5 truncate">${esc(x.n)}</span></button>`).join('')}</div>
         <label class="flex items-center gap-1 mt-2 text-[11px] text-slate-400"><input type="checkbox" data-hmdsnames ${h.dsNames !== false ? 'checked' : ''} class="accent-amber-400"> <span>Zonen-Namen auf der Karte</span></label></div>` : ''}`; }
   var hmCutMC = null;
   function hmCutMask(h, m) { const cut = hmCutSet(h, m); if (!cut) return null; const key = m.k + ':' + h.cut; if (hmCutMC && hmCutMC.key === key) return hmCutMC.c;
     const R = 600, L = hmLabels(m, R), c = document.createElement('canvas'); c.width = c.height = R; const g = c.getContext('2d'), im = g.createImageData(R, R);
     for (let i = 0; i < R * R; i++) if (cut.has(L[i])) { im.data[i * 4 + 3] = 255; } g.putImageData(im, 0, 0); hmCutMC = { key, c }; return c; }
-  function hmDraw(st, S) {   // Fehler beim Zeichnen sichtbar machen statt leerer Karte
-    try { hmDraw0(st, S); } catch (e) { console.error(e); const b = $('hmBox'); if (b) { let x = b.querySelector('#hmErr'); if (!x) { x = document.createElement('div'); x.id = 'hmErr'; x.className = 'absolute bottom-2 left-2 z-50 max-w-[90%] rounded-lg bg-red-900/90 border border-red-400 px-2 py-1 text-[11px] text-red-100'; b.appendChild(x); } x.textContent = '⚠️ Karte: ' + (e?.message || e) + ' · ' + String(e?.stack || '').split('\n')[1]?.trim(); } }
+  var hmDrR = 0;
+  function hmDrawSoon(st, lite) { if (!hmDrR) hmDrR = requestAnimationFrame(() => { hmDrR = 0; hmDraw(st, null, lite); }); }   // höchstens einmal pro Bild zeichnen
+  function hmDraw(st, S, lite) {   // Fehler beim Zeichnen sichtbar machen statt leerer Karte
+    try { hmDraw0(st, S, lite); } catch (e) { console.error(e); const b = $('hmBox'); if (b) { let x = b.querySelector('#hmErr'); if (!x) { x = document.createElement('div'); x.id = 'hmErr'; x.className = 'absolute bottom-2 left-2 z-50 max-w-[90%] rounded-lg bg-red-900/90 border border-red-400 px-2 py-1 text-[11px] text-red-100'; b.appendChild(x); } x.textContent = '⚠️ Karte: ' + (e?.message || e) + ' · ' + String(e?.stack || '').split('\n')[1]?.trim(); } }
   }
-  function hmDraw0(st, S) {
-    const cv = $('hmCanvas'); if (!cv) return; S = S || hmState(st); const { h, m, zs } = S, ctx = cv.getContext('2d'), W = cv.width;
+  function hmDraw0(st, S, lite) {
+    const cv = $('hmCanvas'); if (!cv) return; S = S || hmState(st, lite); const { h, m, zs } = S, ctx = cv.getContext('2d'), W = cv.width;
     const heat = hmHeat(S); hmLast = { S, heat };
-    ctx.clearRect(0, 0, W, W); const mk = hmMask(h, m); if (mk) { ctx.imageSmoothingEnabled = true; ctx.drawImage(mk, 0, 0, W, W); }
-    if (heat) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(heat, 0, 0, W, W); }
-    { const cm = hmCutMask(h, m); if (cm) { ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.imageSmoothingEnabled = true; ctx.drawImage(cm, 0, 0, W, W); ctx.restore(); } }
+    const mk = hmMask(h, m), cm = hmCutMask(h, m), was = cv._was; if (!was || was[0] !== heat || was[1] !== mk || was[2] !== cm) { cv._was = [heat, mk, cm];   // Glühen nur neu malen, wenn sich wirklich etwas geändert hat
+    ctx.clearRect(0, 0, W, W); if (mk) { ctx.imageSmoothingEnabled = true; ctx.drawImage(mk, 0, 0, W, W); }
+    if (heat) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'; ctx.drawImage(heat, 0, 0, W, W); }
+    if (cm) { ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.imageSmoothingEnabled = true; ctx.drawImage(cm, 0, 0, W, W); ctx.restore(); } }
     const box = $('hmMarks'); if (box) {
       const pulse = (S.live || []).filter(({ p }) => p.r.city_x != null && hmIn(p.r.city_x, p.r.city_y, p.r.map_role)).map(({ p }) => { const [u, v] = hmXY(+p.r.city_x, +p.r.city_y, h, m);
         return `<div data-hmcity data-u="${u}" data-v="${v}" class="absolute pointer-events-none z-0" style="left:0;top:0"><span class="absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-emerald-400/50 animate-ping"></span><span class="absolute -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-emerald-400/15 blur-md animate-pulse"></span></div>`; }).join('');
-      box.innerHTML = pulse + (!h.zm ? '' : zs.map(o => `<div data-hmmark data-hmzone="${o.z}" data-u="${o.mu}" data-v="${o.mv}" class="absolute pointer-events-auto cursor-pointer ${h.pop === o.z ? 'z-30' : 'z-10'}" style="left:0;top:0">
+      const mh = pulse + (!h.zm ? '' : zs.map(o => `<div data-hmmark data-hmzone="${o.z}" data-u="${o.mu}" data-v="${o.mv}" class="absolute pointer-events-auto cursor-pointer ${h.pop === o.z ? 'z-30' : 'z-10'}" style="left:0;top:0">
           <span data-ar class="absolute w-2 h-2 rotate-45 bg-amber-400"></span>${hmMarkCard(S, o)}</div>`).join(''));
-      box.querySelectorAll('[data-hmmark]').forEach(e => e.onclick = (ev) => { ev.stopPropagation(); if (ev.target.closest('[data-hmpop]')) return; hmPickZone(st, +e.dataset.hmzone, false); });
-      box.querySelectorAll('[data-hmpop]').forEach(e => { e.addEventListener('pointerdown', ev => ev.stopPropagation()); e.addEventListener('wheel', ev => ev.stopPropagation(), { passive: true }); });
-      box.querySelectorAll('[data-hmiso]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); hmIso(st, +b.dataset.hmiso); });
-      box.querySelectorAll('[data-hmzren]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); hmRename(st, +b.dataset.hmzren); });
+      if (box._mh !== mh) { box._mh = mh; box.innerHTML = mh;
+      box.querySelectorAll('[data-hmmark]').forEach(e => e.onclick = (ev) => { ev.stopPropagation(); hmCfg(st).side = 'val'; hmPickZone(st, +e.dataset.hmzone, false); }); }
     }
-    hmApplyView();
+    hmApplyView0();
   }
   async function hmRecord(st) {   // Timeline als Video (WebM): Karte, Glühen, Punkte, Uhrzeit – Ausschnitt wie gerade gezoomt
     const h = hmCfg(st), box = $('hmBox'), img = box?.querySelector('img'); if (!img?.complete || !window.MediaRecorder) { hmAsk('🎬 Replay', '', null, 'Dein Browser kann hier kein Video aufnehmen.'); return; }
@@ -3644,7 +3805,7 @@ window.RokMods.battles = (R) => {
     el.querySelector('[data-hmbuff]')?.addEventListener('toggle', (ev) => { h.buffOpen = ev.target.open; savePassive(); });
     el.querySelectorAll('[data-hmbuffx]').forEach(b => b.onclick = () => { h.buffs = (h.buffs || []).filter((_, i) => i !== +b.dataset.hmbuffx); re(); });
     el.querySelectorAll('[data-hmfw]').forEach(b => b.onclick = (e) => { e.preventDefault(); h.fw = +b.dataset.hmfw; re(); });
-    el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbField.t = 0; kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true, h.fw); });
+    el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true); });
     el.querySelectorAll('[data-hmflags]').forEach(d => d.ontoggle = () => { if (!!h.flOpen !== d.open) { h.flOpen = d.open; savePassive(); renderKampf(); } });
     el.querySelector('[data-hmflagsx]')?.addEventListener('change', (ev) => { h.flags = ev.target.checked; re(); });
     el.querySelector('[data-hmflr]')?.addEventListener('change', (ev) => { h.flR = +ev.target.value; re(); });
@@ -3675,6 +3836,7 @@ window.RokMods.battles = (R) => {
       h.cmp = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k].slice(-6); re(); });
     el.querySelector('[data-hmcmpz]')?.addEventListener('change', (ev) => { h.cmpZ = ev.target.value; re(); });
     el.querySelector('[data-hmcmp]')?.addEventListener('toggle', (ev) => { h.cmpOpen = ev.target.open; savePassive(); });
+    el.querySelector('[data-hmkvkauto]')?.addEventListener('click', (ev) => { const a = hmAk(h); a.kvk = ev.currentTarget.dataset.hmkvkauto; a.gs = hmGsAuto(hmAcc(h)) || undefined; h.fight = null; h.tl = null; re(); });
     hmSyncKvk(h);
     el.querySelector('[data-hmkvkcode]')?.addEventListener('change', (ev) => { const v = ev.target.value.trim().toUpperCase().replace(/\s/g, ''), a = hmAk(h);
       if (!v) { delete a.kvk; delete a.gs; re(); return; } if (!/^C\d{5}$/.test(v)) { hmAsk('KvK', '', null, 'Format: C + 5 Ziffern, z. B. C16144'); ev.target.value = hmKvkCode(h); return; } if (a.kvk !== v) a.gs = hmGsAuto(hmAcc(h)) || undefined; a.kvk = v; h.fight = null; h.tl = null; re(); });
@@ -3707,7 +3869,7 @@ window.RokMods.battles = (R) => {
     el.querySelector('[data-hmfren]')?.addEventListener('click', () => { const f = hmFights(st).find(x => x.id === h.fight); if (!f) return; hmAsk('Schlacht benennen', h.fn[f.id] || '', (v) => { if (v) h.fn[f.id] = v.slice(0, 40); else delete h.fn[f.id]; re(); }, '', f.auto); });
     // Timeline
     const tlIn = el.querySelector('[data-hmtl]'), lab = $('hmTlLabel');
-    tlIn?.addEventListener('input', () => { h.tl = +tlIn.value; if (lab) lab.textContent = hmWhen(h.tl); hmDraw(st); });
+    tlIn?.addEventListener('input', () => { h.tl = +tlIn.value; if (lab) lab.textContent = hmWhen(h.tl); hmDrawSoon(st, true); });
     tlIn?.addEventListener('change', () => re());
     el.querySelectorAll('[data-hmtrail]').forEach(b => b.onclick = () => { h.trail = +b.dataset.hmtrail; if (h.tl == null && tlIn) h.tl = +tlIn.max; re(); });
     el.querySelectorAll('[data-hmspeed]').forEach(b => b.onclick = () => { h.speed = +b.dataset.hmspeed; savePassive(); el.querySelectorAll('[data-hmspeed]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.hmspeed === h.speed))); });
@@ -3716,21 +3878,24 @@ window.RokMods.battles = (R) => {
       if (hmPlay) { clearInterval(hmPlay); hmPlay = null; re(); return; }
       if (!tlIn || tlIn.disabled) return; const a = +tlIn.min, b = +tlIn.max; if (h.tl == null || h.tl >= b) h.tl = a;
       hmPlay = setInterval(() => { const box = $('hmTlLabel'), inp = document.querySelector('[data-hmtl]'); if (!box || !inp) { clearInterval(hmPlay); hmPlay = null; return; }
-        h.tl = Math.min(b, h.tl + Math.max(6e4, (b - a) / 160) * h.speed); inp.value = h.tl; box.textContent = hmWhen(h.tl); hmDraw(st);
+        h.tl = Math.min(b, h.tl + Math.max(6e4, (b - a) / 160) * h.speed); inp.value = h.tl; box.textContent = hmWhen(h.tl); hmDrawSoon(st, true);
         if (h.tl >= b) { clearInterval(hmPlay); hmPlay = null; re(); } }, 50);
       re();
     });
     el.querySelector('[data-hmcal]')?.addEventListener('click', () => { hmCalMode = !hmCalMode; renderKampf(); });
     el.querySelector('[data-hmcalx]')?.addEventListener('click', () => { delete h.ux; delete h.uy; re(); });
     // Zoom / Verschieben
-    const box = $('hmBox'); if (!box) return;
+    const box = $('hmBox'); if (!box) return; const first = !box._bound; box._bound = true;   // die Karte bleibt beim Neuzeichnen stehen → ihre Maus-Handler nur einmal anhängen
+    el.querySelectorAll('[data-hmside]').forEach(b => b.onclick = () => { h.side = b.dataset.hmside; re(); });
+    el.querySelectorAll('[data-hmlow]').forEach(b => b.onclick = () => { h.low = h.low === b.dataset.hmlow ? '' : b.dataset.hmlow; re(); });
+    el.querySelectorAll('[data-hmmarchgo]').forEach(b => b.onclick = () => { const k = b.dataset.hmmarchgo; h.march = h.march === k ? '' : k; h.tl = null; re(); });
     el.querySelectorAll('[data-hmlock]').forEach(b => b.onclick = () => { h.lock = !h.lock; re(); });
     el.querySelectorAll('[data-hmcamped]').forEach(b => b.onclick = () => { h.campEd = !h.campEd; h.campDraft = null; kbMapCampsLoad(true); re(); });
     el.querySelectorAll('[data-hmcampx]').forEach(b => b.onclick = () => { h.campEd = false; h.campDraft = null; re(); });
     kbCampBind(el, h, m, re);
-    box.addEventListener('wheel', (ev) => { if (ev.target.closest('[data-hmpop]') || h.lock) return; ev.preventDefault(); const bb = box.getBoundingClientRect(), mx = ev.clientX - bb.left, my = ev.clientY - bb.top, s0 = hmView.s, s1 = Math.min(10, Math.max(1, s0 * (ev.deltaY < 0 ? 1.25 : .8)));
+    if (first) box.addEventListener('wheel', (ev) => { if (h.lock) return; ev.preventDefault(); const bb = box.getBoundingClientRect(), mx = ev.clientX - bb.left, my = ev.clientY - bb.top, s0 = hmView.s, s1 = Math.min(10, Math.max(1, s0 * (ev.deltaY < 0 ? 1.25 : .8)));
       hmView.x = mx - (mx - hmView.x) * s1 / s0; hmView.y = my - (my - hmView.y) * s1 / s0; hmView.s = s1; hmApplyView(); }, { passive: false });
-    let drag = null;
+    let drag = null; if (first) {
     box.addEventListener('pointerdown', (ev) => { if (ev.target.closest('button,[data-hmmark]') || h.lock) return; drag = { x: ev.clientX, y: ev.clientY, vx: hmView.x, vy: hmView.y, moved: false }; box.setPointerCapture(ev.pointerId); box.style.cursor = 'grabbing'; });
     box.addEventListener('pointermove', (ev) => { if (drag) { if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 4) drag.moved = true; hmView.x = drag.vx + ev.clientX - drag.x; hmView.y = drag.vy + ev.clientY - drag.y; hmApplyView(); } });
     box.addEventListener('pointerup', (ev) => { const d = drag; drag = null; box.style.cursor = '';
@@ -3742,10 +3907,11 @@ window.RokMods.battles = (R) => {
         if (q && q.d < .012 / hmView.s && confirm(`Teleport ${q.i + 1} (${q.p.k}) ausblenden?`)) { h.tpHide = [...new Set([...(h.tpHide || []), q.p.k])]; savePassive(); renderKampf(); } }
       else if (d && !d.moved && !hmCalMode && ev.target.closest('#hmBox') && !ev.target.closest('button,[data-hmmark],[data-hmcutbar]')) { const bb = box.getBoundingClientRect(), u = (ev.clientX - bb.left - hmView.x) / (bb.width * hmView.s), v = (ev.clientY - bb.top - hmView.y) / (bb.height * hmView.s), z = hmRawZ(m, u, v);   // Zone antippen → nur diese Zone
         const cs = hmCutSet(h, m); if (z < 0 || (cs && cs.has(z))) return; h.cut = 'z:' + z; cutGo(); } });
+    }
     el.querySelectorAll('[data-hmz]').forEach(b => b.onclick = async () => { const k = b.dataset.hmz, W = box.clientWidth; if (h.lock && ['in', 'out', 'fit', 'reset'].includes(k)) return;
       if (k === 'in' || k === 'out') { const s0 = hmView.s, s1 = Math.min(10, Math.max(1, s0 * (k === 'in' ? 1.5 : 1 / 1.5))); hmView.x = W / 2 - (W / 2 - hmView.x) * s1 / s0; hmView.y = W / 2 - (W / 2 - hmView.y) * s1 / s0; hmView.s = s1; hmApplyView(); }
       else if (k === 'reset') { hmView = { s: 1, x: 0, y: 0 }; hmApplyView(); }
-      else if (k === 'fit') { const p = hmState(st).dots.filter(q => q.mine); if (!p.length) return; hmZoomTo(Math.min(...p.map(q => q.u)), Math.min(...p.map(q => q.v)), Math.max(...p.map(q => q.u)), Math.max(...p.map(q => q.v))); }
+      else if (k === 'fit') { let a = 1, b = 1, c = 0, d = 0, n = 0; for (const q of hmState(st).dotsM) if (q.mine) { n++; a = Math.min(a, q.u); b = Math.min(b, q.v); c = Math.max(c, q.u); d = Math.max(d, q.v); } if (n) hmZoomTo(a, b, c, d); }
       else if (k === 'full') { const w = $('battlesView'); try { if (document.fullscreenElement) await document.exitFullscreen(); else { await w.requestFullscreen(); setTimeout(() => $('hmWrap')?.scrollIntoView({ block: 'start' }), 150); } } catch {} setTimeout(hmApplyView, 250); }
       else if (k === 'vid') { if (b.dataset.busy) return; b.dataset.busy = 1; b.textContent = '⏺'; try { await hmRecord(st); } catch (e) { console.warn(e); } delete b.dataset.busy; b.textContent = '🎬'; }
       else if (k === 'png') { try { const S = hmState(st), img = box.querySelector('img'), Wb = box.clientWidth, P = 2048, o = document.createElement('canvas'); o.width = o.height = P; const c = o.getContext('2d');
@@ -3761,15 +3927,17 @@ window.RokMods.battles = (R) => {
             c.fillStyle = '#fcd34d'; c.font = 'bold 26px system-ui,sans-serif'; c.fillText(title, x + 26, y - 14); c.fillStyle = '#e2e8f0'; c.font = '20px system-ui,sans-serif'; c.fillText(l2, x + 26, y + 12); c.fillStyle = '#94a3b8'; c.fillText(l3, x + 26, y + 34); });
           const a = document.createElement('a'); a.download = 'heatmap.png'; a.href = o.toDataURL('image/png'); a.click(); } catch (e) { console.warn(e); } }
     });
-    const tip = $('hmTip');
-    box.addEventListener('mousemove', (ev) => { if (drag || hmCalMode || ev.target.closest('[data-hmmark]')) { tip.classList.add('hidden'); return; } const bb = box.getBoundingClientRect(), u = (ev.clientX - bb.left - hmView.x) / (bb.width * hmView.s), v = (ev.clientY - bb.top - hmView.y) / (bb.height * hmView.s);
-      const near = (hmLast?.S || hmState(st)).dotsM.filter(p => Math.hypot(p.u - u, p.v - v) < .012 / Math.sqrt(hmView.s));
+    const tip = $('hmTip'); if (first) {
+    let mv = null; const tipGo = () => { const ev = mv; mv = null; if (!ev || !box.isConnected) return; if (drag || hmCalMode || ev.target.closest('[data-hmmark],button')) { tip.classList.add('hidden'); return; } const bb = box.getBoundingClientRect(), u = (ev.clientX - bb.left - hmView.x) / (bb.width * hmView.s), v = (ev.clientY - bb.top - hmView.y) / (bb.height * hmView.s);
+      const TS = hmLast?.S || hmState(st), L = TS.dotsM, B = TS.B, R = .012 / Math.sqrt(hmView.s), N = 80; if (B._tgL !== L) { const M = new Map(); for (const p of L) { const q = Math.floor(p.u * N) * 1000 + Math.floor(p.v * N); (M.get(q) || M.set(q, []).get(q)).push(p); } B._tg = M; B._tgL = L; }   // Punkte in Kacheln einsortiert → nur die Nachbarschaft der Maus prüfen
+      const near = [], cu = Math.floor(u * N), cv = Math.floor(v * N); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of B._tg.get((cu + a) * 1000 + cv + b) || []) if (Math.hypot(p.u - u, p.v - v) < R) near.push(p); near.sort((a, b) => a.t - b.t);
       if (!near.length) { tip.classList.add('hidden'); return; }
       const kp = near.reduce((s, p) => s + (p.kp ?? hmKP(p.r)), 0), en = [...new Set(near.map(p => p.r.enemy_name).filter(Boolean))].slice(0, 3), who = [...new Set(near.map(p => p.mine ? (kbIdName(p.r.player_id) || p.r.self_name || 'Du') + ' · ' + p.r.player_id : hmMates?.[p.fi]?.name).filter(Boolean))];
       tip.innerHTML = `${h.src !== 'barb' && h.src !== 'fort' ? `⚔️ ${near.length} · 🏆 ${short(kp)}` : (h.src === 'barb' ? '🪓 ' : '👹 ') + near.length}<br><span class="text-slate-400">X ${Math.round(hmTile(near[0].r.pos_x, 'x'))} · Y ${Math.round(hmTile(near[0].r.pos_y, 'y'))} · ${hmWhen(near[near.length - 1].t)}</span>${en.length ? `<br><span class="text-red-200" translate="no">${en.map(esc).join(', ')}</span>` : ''}${who.length ? `<br><span class="text-cyan-200" translate="no">${who.map(esc).join(', ')}</span>` : ''}`;
-      tip.style.left = Math.min(bb.width - 190, ev.clientX - bb.left + 12) + 'px'; tip.style.top = (ev.clientY - bb.top + 12) + 'px'; tip.classList.remove('hidden'); });
+      tip.style.left = Math.min(bb.width - 190, ev.clientX - bb.left + 12) + 'px'; tip.style.top = (ev.clientY - bb.top + 12) + 'px'; tip.classList.remove('hidden'); };
+    box.addEventListener('mousemove', (ev) => { const go = !mv; mv = ev; if (go) requestAnimationFrame(tipGo); });
     box.addEventListener('mouseleave', () => tip.classList.add('hidden'));
-    document.addEventListener('fullscreenchange', () => setTimeout(hmApplyView, 100), { once: true });
+    }
     if (!window._hmRs) { window._hmRs = true; window.addEventListener('resize', () => hmApplyView()); }
     // Design + Ausschnitt
     el.querySelectorAll('[data-hmdsopen]').forEach(b => b.onclick = () => { h.dsOpen = !h.dsOpen; savePassive(); re(); });
