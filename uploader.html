@@ -140,10 +140,9 @@ tailwind.config = { theme: { extend: {
   $('langBtn').onclick = () => { lang = lang === 'de' ? 'en' : 'de'; try { localStorage.setItem('lang', lang); } catch {} applyLang(); load(); };
 
   // Download: test-Branch baut "app-test", main baut "app-main" (siehe .github/workflows/build-app.yml)
-  const REPO = 'https://github.com/marcopopp51200-coder/rok-scanner';
-  const APP_TAG = /-git-/.test(location.hostname) ? 'app-test' : 'app-main';   // Vorschau (Branch) → Test-App, normale Website → main-App
-  $('dlBtn').href = `${REPO}/releases/download/${APP_TAG}/WizFanClubApp.exe`;
-  $('srcLink').href = `${REPO}/tree/${APP_TAG === 'app-main' ? 'main' : 'test'}/app`;
+  const APP_TAG = /-git-/.test(location.hostname) ? 'test' : 'main';   // Vorschau (Branch) → Test-App, normale Website → main-App
+  $('dlBtn').href = '/api/repo?app=' + APP_TAG;
+  $('srcLink').href = '/app/rok_app.py';
 
   $('origin').textContent = location.origin;
   $('copyOrigin').onclick = async () => { try { await navigator.clipboard.writeText(location.origin); $('copyOrigin').textContent = t('copied'); setTimeout(() => { $('copyOrigin').textContent = t('copy'); }, 1500); } catch {} };
