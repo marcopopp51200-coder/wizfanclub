@@ -284,6 +284,7 @@
       }
     });
     el.addEventListener('change', (e) => {
+      if (sub === 'gather' && gatherChange(e)) return;
       if (e.target.matches && e.target.matches('[data-aoo-kd]')) { switchKd(e.target.value); return; }
       if (e.target.matches && e.target.matches('[data-aoo-dlfile]') && accInfo().admin) { const f = e.target.files && e.target.files[0]; e.target.value = ''; dlUpload(f); return; }
       const x = e.target;
@@ -435,6 +436,7 @@
     }
 
     R.VIEW_EL.aoo = 'aooView';
+    try { NP.init(); } catch (e) { console.error('AoO Notizblock', e); }
     if (!R.MAIN_VIEWS.includes('aoo')) R.MAIN_VIEWS.push('aoo');
     document.addEventListener('rok:arkdl', () => { if (R.view === 'aoo') render(); });
     R.viewHooks.aoo = () => { if (!KD) pickKd(); checkLead(); loadState(false); loadAdminKds(); render(); };
