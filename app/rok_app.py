@@ -19,7 +19,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import tkinter.font as tkfont
 
-APP_VERSION = "1.9.1"
+APP_VERSION = "1.9.2"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -1061,6 +1061,10 @@ def gather_of(m):
     t = m.get("time") or m.get("sendTime") or 0
     t = int(t / 1e6) if t > 1e14 else (int(t / 1e3) if t > 1e11 else int(t or time.time()))
     out = {"id": str(m.get("id")), "t": t, "res": {tn: val}}
+    for k_, q_ in (("ta", "talentAdd"), ("cr", "ResCollectCrystal"), ("lv", "Level")):      # v1.9.2: fuer die Website („Gesammelt“)
+        v_ = c.get(q_)
+        if isinstance(v_, (int, float)) and v_ > 0:
+            out[k_] = int(v_)
     h = []                                                   # Kommandanten des Sammel-Marsches (falls die Mail sie nennt)
     for k_ in ("HeroId", "HId", "MainHeroId", "Hero", "HeroID"):
         v_ = c.get(k_)
@@ -1076,6 +1080,7 @@ def gather_of(m):
 
 
 GATHER_REF = {"d": {}, "boss": {}}
+RES_NO = {v: k for k, v in RES_TYPES.items()}
 
 # Trial-Bosse (Mail „BarCanyonKillBoss“, z. B. Ironhand Baulur, Miser Khaolak): Beute je Gegenstand
 BOSS_GEM_ITEMS = {26: 10}                         # Edelstein-Paket = 10 Edelsteine
@@ -1656,6 +1661,10 @@ class Scanner:
         self.bkey = {}            # Kampf-Schluessel -> Mail-ID
         self.lsig = {}            # Beute-Schluessel -> Mail (lokal)
         self.loot_sigs = {}       # hochgeladene Beute-Zeilen -> Mail-ID (Kopien nicht nochmal hochladen)
+        self.gath_up = set()      # v1.9.2: Sammel-Mails, die schon auf der Website sind (nur die letzten Tage)
+        self.gath_days = set()    # v1.9.2: aeltere Tagessummen, die schon gesendet sind: "pid|tag|typ"
+        self._gath_skip = {}      # pid -> bis wann nicht senden (der PC-Uploader laedt diesen Account schon hoch)
+        self._gath_wait = self._gath_dt = 0
         self.barb_pend = set()    # v1.9.1: (pid, tag) – Barbaren-Tagessummen, die noch nicht auf der Website sind
         self.status = ""
         self.last_new = None
@@ -1688,6 +1697,7 @@ class Scanner:
                     lim = time.strftime("%Y-%m-%d", time.localtime(time.time() - 21 * 86400))
                     self.barb_pend = {(p_, d_) for p_, ds_ in self.barb_loot.items() for d_ in ds_ if d_ >= lim}
                 self.lloot = d.get("lloot") or {}
+                self.gath_up = set(d.get("gath_up") or []); self.gath_days = set(d.get("gath_days") or [])
                 for g, nums in (d.get("arch_done") or {}).items():
                     for n in nums:
                         self.arch_done.add(g + "|Persistent.Mail." + n)
@@ -1844,6 +1854,7 @@ class Scanner:
                 d = self.gather_days.setdefault(dk, {"id": dk, "pid": g.get("pid"), "t": day, "res": {}})
                 for r, v in g["res"].items():
                     d["res"][r] = d["res"].get(r, 0) + v
+                    n_ = d.setdefault("n", {}); n_[r] = n_.get(r, 0) + 1
         return len(old)
 
     def clear_gather(self):
@@ -1884,6 +1895,7 @@ class Scanner:
                  "loot_sigs": dict(list(self.loot_sigs.items())[-15000:]), "barb_pend": [list(x) for x in sorted(self.barb_pend)],
                  "loot_done": ld, "loot_ver": self.loot_ver, "barb_loot": self.barb_loot, "loot_stat": self.loot_stat, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather,
                  "gather_days": self.gather_days, "bosses": self.bosses, "active": list(self.active), "deleted": sorted(self.deleted)[-500:], "owners": self.owners,
+                 "gath_up": sorted(self.gath_up), "gath_days": sorted(self.gath_days),
                  "uploaded": sorted(self.uploaded), "dup": sorted(self.dup)[-20000:]}
         try:
             txt = "{" + ",".join(json.dumps(k) + ":" + dump_parts(v) for k, v in d.items()) + "}"
@@ -2135,6 +2147,11 @@ class Scanner:
                             log("beute: alles neu einlesen (v%d)" % LOOT_VER)
                         l2 = self.loot_once()
                         left = left or l2
+                        try:
+                            self.gather_once()               # v1.9.2: Gesammeltes (Edelsteine, Nahrung, Holz, Stein, Gold)
+                        except Exception as e:               # haelt den Rest nicht auf
+                            self._gath_wait = time.time() + 600
+                            log("sammeln: %s" % e)
                     if err_h:
                         step = "heatmap"
                         raise err_h
@@ -2379,6 +2396,55 @@ class Scanner:
             log("beute: %d Zeilen, %d Barbaren-Tage aus %d Mails (noch %d)" % (len(rows), len(barb), len(batch), len(todo) - len(batch)))
         self.loot_left = len(todo) - len(batch)
         return self.loot_left
+
+    def gather_once(self):
+        """v1.9.2: Sammel-Berichte an die Website („Gesammelt“, Edelsteine). Letzte 7 Tage einzeln, aeltere Tage einmal als Summe.
+        Der Server erkennt jede Mail an ihrer Nummer – mehrfach senden zaehlt nichts doppelt."""
+        now = time.time()
+        ids = self.up_ids()
+        if not ids or now < self._gath_wait:
+            return 0
+        lim = int(now // 86400) * 86400 - 6 * 86400          # ab 0:00 UTC vor 6 Tagen (aeltere fasst die Datenbank schon zusammen)
+        ok = lambda p: p and str(p) in ids and self._gath_skip.get(str(p), 0) < now
+        with self.lock:
+            G = list(self.gather.values()); GD = list(self.gather_days.values())
+        rows = [{"mail_id": g["id"], "player_id": int(g["pid"]), "t": int(g["t"]), "type": RES_NO.get(k), "val": int(v), "talent": g.get("ta", 0),
+                 "crystal": g.get("cr", 0), "lvl": g.get("lv", 0)}
+                for g in G if g["t"] >= lim and g["id"] not in self.gath_up and ok(g.get("pid")) for k, v in g["res"].items()]
+        days = []
+        if now - self._gath_dt > 3600:                       # aeltere Tage: hoechstens einmal pro Stunde nachsehen
+            self._gath_dt = now
+            last, S = time.strftime("%Y-%m-%d", time.gmtime(now - 9 * 86400)), {}
+            for g in G + GD:
+                if not ok(g.get("pid")):
+                    continue
+                day = time.strftime("%Y-%m-%d", time.localtime(g["t"]))
+                if day > last:
+                    continue
+                for k, v in g["res"].items():
+                    e = S.setdefault((str(g["pid"]), day, RES_NO.get(k)), [0, 0])
+                    e[0] += v; e[1] += (g.get("n") or {}).get(k, 1)
+            days = [{"player_id": int(p), "day": d, "type": k, "total": int(e[0]), "cnt": e[1]} for (p, d, k), e in sorted(S.items(), key=lambda x: str(x[0]))
+                    if "%s|%s|%s" % (p, d, k) not in self.gath_days]
+        n = 0
+        for i in range(0, max(len(rows), len(days)), 400):
+            R, D = rows[i:i + 400], days[i:i + 400]
+            r = self.app.api("gather", {"rows": R, "days": D}) or {}
+            skip = {str(x) for x in r.get("skip") or []}
+            for p in skip:
+                self._gath_skip[p] = now + 3600
+            with self.lock:
+                self.gath_up.update(x["mail_id"] for x in R if str(x["player_id"]) not in skip)
+                self.gath_days.update("%s|%s|%s" % (x["player_id"], x["day"], x["type"]) for x in D if str(x["player_id"]) not in skip)
+            n += int(r.get("rows") or 0) + int(r.get("days") or 0)
+            time.sleep(0.5)
+        if rows or days:
+            with self.lock:
+                self.gath_up &= {g["id"] for g in G if g["t"] >= lim}
+            self.dirty = True
+            if n:
+                log("sammeln: %d Eintraege hochgeladen" % n)
+        return n
 
     @staticmethod
     def zip_fp(infos):
@@ -9835,8 +9901,8 @@ class App:
         except (ValueError, TypeError):
             return False
 
-    REPO_RAW = "https://raw.githubusercontent.com/marcopopp51200-coder/rok-scanner/%s/app/rok_app.py"
-    REPO_DL = "https://github.com/marcopopp51200-coder/rok-scanner/releases/download/app-%s/WizFanClubApp.exe"
+    REPO_RAW = "https://raw.githubusercontent.com/marcopopp51200-coder/wizfanclub/%s/app/rok_app.py"
+    REPO_DL = "/api/repo?app=%s"      # v1.9.2: Download ueber die eigene Website (das Repository darf privat sein)
 
     @staticmethod
     def ver_tuple(v):
@@ -9850,7 +9916,9 @@ class App:
             try:
                 import urllib.request
                 m = None
-                for u in (self.REPO_RAW % br, self.cfg.get("api_base", "").rstrip("/") + "/app/rok_app.py"):   # GitHub, sonst Website
+                site = (self.cfg.get("api_base") or DEFAULT_CFG["api_base"]).rstrip("/")
+                src = [site + "/app/rok_app.py", self.REPO_RAW % br]        # Website zuerst, GitHub nur als Reserve (Test-Version umgekehrt)
+                for u in (src if br == "main" else src[::-1]):
                     try:
                         rq = urllib.request.Request(u, headers={"Range": "bytes=0-4095", "User-Agent": "WizFanClubApp"})
                         m = re.search(r'APP_VERSION = "([^"]+)"', urllib.request.urlopen(rq, timeout=15).read(8192).decode("utf-8", "ignore"))
@@ -9860,7 +9928,7 @@ class App:
                         break
                 if m and self.ver_tuple(m.group(1)) > self.ver_tuple(APP_VERSION):
                     first = not getattr(self, "update_avail", None)
-                    self.update_avail = (m.group(1), self.REPO_DL % br)
+                    self.update_avail = (m.group(1), site + self.REPO_DL % br)
                     if first:
                         self.root.after(0, lambda: (self.flash("⬆ " + self.t("upd_new", v=self.update_avail[0])), self.page == "home" and self.render()))
             except Exception as e:
