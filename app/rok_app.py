@@ -1061,10 +1061,6 @@ def gather_of(m):
     t = m.get("time") or m.get("sendTime") or 0
     t = int(t / 1e6) if t > 1e14 else (int(t / 1e3) if t > 1e11 else int(t or time.time()))
     out = {"id": str(m.get("id")), "t": t, "res": {tn: val}}
-    for k_, q_ in (("ta", "talentAdd"), ("cr", "ResCollectCrystal"), ("lv", "Level")):      # v1.9.2: fuer die Website („Gesammelt“)
-        v_ = c.get(q_)
-        if isinstance(v_, (int, float)) and v_ > 0:
-            out[k_] = int(v_)
     h = []                                                   # Kommandanten des Sammel-Marsches (falls die Mail sie nennt)
     for k_ in ("HeroId", "HId", "MainHeroId", "Hero", "HeroID"):
         v_ = c.get(k_)
@@ -1080,7 +1076,6 @@ def gather_of(m):
 
 
 GATHER_REF = {"d": {}, "boss": {}}
-RES_NO = {v: k for k, v in RES_TYPES.items()}
 
 # Trial-Bosse (Mail „BarCanyonKillBoss“, z. B. Ironhand Baulur, Miser Khaolak): Beute je Gegenstand
 BOSS_GEM_ITEMS = {26: 10}                         # Edelstein-Paket = 10 Edelsteine
@@ -1584,6 +1579,138 @@ def parse_link(url):
         return None
 
 
+# ---------- v1.9.2: Update mit einem Klick ----------
+REPOS = ("marcopopp51200-coder/wizfanclub", "marcopopp51200-coder/rok-scanner")      # neuer Name zuerst, alter Name als Ersatz
+UPD_DIR = os.path.join(DATA, "update")
+
+
+def _ver(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v).split("-")[0])[:3])
+
+
+def _gh(url, head=None, timeout=20):
+    import urllib.request
+    return urllib.request.urlopen(urllib.request.Request(url, headers=dict({"User-Agent": "WizFanClubApp/" + APP_VERSION}, **(head or {}))), timeout=timeout)
+
+
+def upd_info(br):
+    """Welche Version steckt WIRKLICH in der fertigen .exe auf GitHub? (Der Code ist einige Minuten frueher da als die gebaute .exe.)
+    -> {ver, url, size, sha} oder Fehler."""
+    err = None
+    for repo in REPOS:
+        try:
+            with _gh("https://api.github.com/repos/%s/releases/tags/app-%s" % (repo, br), {"Accept": "application/vnd.github+json"}) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            a = next(x for x in d.get("assets") or [] if x.get("name") == "WizFanClubApp.exe")
+            sha = re.search(r"\b([0-9a-f]{40})\b", d.get("body") or "").group(1)       # „Automatisch gebaut aus Commit …“
+            with _gh("https://raw.githubusercontent.com/%s/%s/app/rok_app.py" % (repo, sha), {"Range": "bytes=0-4095"}) as r:
+                v = re.search(r'APP_VERSION = "([^"]+)"', r.read(8192).decode("utf-8", "ignore")).group(1)
+            dg = str(a.get("digest") or "")
+            if not dg.startswith("sha256:"):
+                raise ValueError("keine Pruefsumme")
+            return {"ver": v, "url": "https://github.com/%s/releases/download/app-%s/WizFanClubApp.exe" % (repo, br), "size": int(a["size"]), "sha": dg[7:].lower()}
+        except Exception as e:
+            err = e
+    raise RuntimeError("GitHub: %s" % err)
+
+
+def upd_download(info, dst, step=None):
+    """Neue .exe laden und pruefen (Groesse + Pruefsumme von GitHub). Erst danach bekommt sie ihren richtigen Namen."""
+    import hashlib
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp, h, n = dst + ".part", hashlib.sha256(), 0
+    with _gh(info["url"], timeout=60) as r, open(tmp, "wb") as f:
+        while True:
+            b = r.read(262144)
+            if not b:
+                break
+            f.write(b); h.update(b); n += len(b)
+            if step:
+                step(min(99, int(n * 100 / max(1, info["size"]))))
+    with open(tmp, "rb") as f:
+        mz = f.read(2)
+    if n != info["size"] or h.hexdigest() != info["sha"] or mz != b"MZ":
+        os.remove(tmp)
+        raise RuntimeError("Download unvollstaendig (%d von %d Bytes)" % (n, info["size"]))
+    os.replace(tmp, dst)
+    return dst
+
+
+def app_launch(exe, args):
+    """Andere Kopie der App starten – mit sauberer Umgebung, sonst benutzt sie die entpackten Dateien dieser Kopie weiter (PyInstaller)."""
+    import subprocess
+    env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI") and not k.startswith("_MEI")}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetDllDirectoryW(None)
+        except Exception:
+            pass
+    subprocess.Popen([exe] + list(args), env=env, cwd=os.path.dirname(exe), close_fds=True)
+
+
+def pid_wait(pid, sec=25):
+    """Warten, bis die alte Kopie wirklich beendet ist."""
+    end = time.time() + sec
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.OpenProcess.restype = ctypes.c_void_p
+            h = k.OpenProcess(0x00100000, False, int(pid))
+            if h:
+                k.WaitForSingleObject(ctypes.c_void_p(h), int(sec * 1000)); k.CloseHandle(ctypes.c_void_p(h))
+        except Exception as e:
+            log("update warten: %s" % e); time.sleep(3)
+        return
+    while time.time() < end:
+        try:
+            os.kill(int(pid), 0)
+        except OSError:
+            return
+        time.sleep(0.2)
+
+
+def upd_args(argv):
+    """--upd-wait=<pid> und --upd-to=<Pfad> aus der Befehlszeile."""
+    d = {}
+    for a in argv:
+        m = re.match(r"^--upd-(wait|to)=(.+)$", a, re.S)
+        if m:
+            d[m.group(1)] = m.group(2)
+    return d
+
+
+def upd_finish(argv, me=None, launch=app_launch, sec=30):
+    """Laeuft in der NEUEN .exe: wartet auf das Ende der alten, legt sich an deren Platz und startet dort neu. True = diese Kopie ist fertig.
+    Klappt das Ersetzen nicht (Ordner schreibgeschuetzt), laeuft die neue Version einfach von hier aus weiter."""
+    a = upd_args(argv)
+    if a.get("wait", "").isdigit():
+        pid_wait(a["wait"])
+    to = a.get("to")
+    if not to:
+        return False
+    me = me or sys.executable
+    import shutil
+    new, err, end = to + ".neu", None, time.time() + sec
+    while time.time() < end:
+        try:
+            shutil.copyfile(me, new)
+            os.replace(new, to)
+            log("update: v%s eingespielt -> %s" % (APP_VERSION, to))
+            launch(to, ["--upd-wait=%d" % os.getpid()])
+            return True
+        except OSError as e:
+            err = e; time.sleep(0.7)
+    log("update: %s konnte nicht ersetzt werden (%s) – laeuft jetzt aus %s" % (to, err, me))
+    try:
+        os.remove(new)
+    except OSError:
+        pass
+    return False
+
+
 def hand_over(arg):
     """Laeuft die App schon? Dann Link uebergeben und True zurueck (diese zweite Kopie beendet sich)."""
     try:
@@ -1661,10 +1788,6 @@ class Scanner:
         self.bkey = {}            # Kampf-Schluessel -> Mail-ID
         self.lsig = {}            # Beute-Schluessel -> Mail (lokal)
         self.loot_sigs = {}       # hochgeladene Beute-Zeilen -> Mail-ID (Kopien nicht nochmal hochladen)
-        self.gath_up = set()      # v1.9.2: Sammel-Mails, die schon auf der Website sind (nur die letzten Tage)
-        self.gath_days = set()    # v1.9.2: aeltere Tagessummen, die schon gesendet sind: "pid|tag|typ"
-        self._gath_skip = {}      # pid -> bis wann nicht senden (der PC-Uploader laedt diesen Account schon hoch)
-        self._gath_wait = self._gath_dt = 0
         self.barb_pend = set()    # v1.9.1: (pid, tag) – Barbaren-Tagessummen, die noch nicht auf der Website sind
         self.status = ""
         self.last_new = None
@@ -1697,7 +1820,6 @@ class Scanner:
                     lim = time.strftime("%Y-%m-%d", time.localtime(time.time() - 21 * 86400))
                     self.barb_pend = {(p_, d_) for p_, ds_ in self.barb_loot.items() for d_ in ds_ if d_ >= lim}
                 self.lloot = d.get("lloot") or {}
-                self.gath_up = set(d.get("gath_up") or []); self.gath_days = set(d.get("gath_days") or [])
                 for g, nums in (d.get("arch_done") or {}).items():
                     for n in nums:
                         self.arch_done.add(g + "|Persistent.Mail." + n)
@@ -1854,7 +1976,6 @@ class Scanner:
                 d = self.gather_days.setdefault(dk, {"id": dk, "pid": g.get("pid"), "t": day, "res": {}})
                 for r, v in g["res"].items():
                     d["res"][r] = d["res"].get(r, 0) + v
-                    n_ = d.setdefault("n", {}); n_[r] = n_.get(r, 0) + 1
         return len(old)
 
     def clear_gather(self):
@@ -1895,7 +2016,6 @@ class Scanner:
                  "loot_sigs": dict(list(self.loot_sigs.items())[-15000:]), "barb_pend": [list(x) for x in sorted(self.barb_pend)],
                  "loot_done": ld, "loot_ver": self.loot_ver, "barb_loot": self.barb_loot, "loot_stat": self.loot_stat, "battles": self.battles, "markers": self.markers, "events": self.events, "gather": self.gather,
                  "gather_days": self.gather_days, "bosses": self.bosses, "active": list(self.active), "deleted": sorted(self.deleted)[-500:], "owners": self.owners,
-                 "gath_up": sorted(self.gath_up), "gath_days": sorted(self.gath_days),
                  "uploaded": sorted(self.uploaded), "dup": sorted(self.dup)[-20000:]}
         try:
             txt = "{" + ",".join(json.dumps(k) + ":" + dump_parts(v) for k, v in d.items()) + "}"
@@ -2147,11 +2267,6 @@ class Scanner:
                             log("beute: alles neu einlesen (v%d)" % LOOT_VER)
                         l2 = self.loot_once()
                         left = left or l2
-                        try:
-                            self.gather_once()               # v1.9.2: Gesammeltes (Edelsteine, Nahrung, Holz, Stein, Gold)
-                        except Exception as e:               # haelt den Rest nicht auf
-                            self._gath_wait = time.time() + 600
-                            log("sammeln: %s" % e)
                     if err_h:
                         step = "heatmap"
                         raise err_h
@@ -2396,55 +2511,6 @@ class Scanner:
             log("beute: %d Zeilen, %d Barbaren-Tage aus %d Mails (noch %d)" % (len(rows), len(barb), len(batch), len(todo) - len(batch)))
         self.loot_left = len(todo) - len(batch)
         return self.loot_left
-
-    def gather_once(self):
-        """v1.9.2: Sammel-Berichte an die Website („Gesammelt“, Edelsteine). Letzte 7 Tage einzeln, aeltere Tage einmal als Summe.
-        Der Server erkennt jede Mail an ihrer Nummer – mehrfach senden zaehlt nichts doppelt."""
-        now = time.time()
-        ids = self.up_ids()
-        if not ids or now < self._gath_wait:
-            return 0
-        lim = int(now // 86400) * 86400 - 6 * 86400          # ab 0:00 UTC vor 6 Tagen (aeltere fasst die Datenbank schon zusammen)
-        ok = lambda p: p and str(p) in ids and self._gath_skip.get(str(p), 0) < now
-        with self.lock:
-            G = list(self.gather.values()); GD = list(self.gather_days.values())
-        rows = [{"mail_id": g["id"], "player_id": int(g["pid"]), "t": int(g["t"]), "type": RES_NO.get(k), "val": int(v), "talent": g.get("ta", 0),
-                 "crystal": g.get("cr", 0), "lvl": g.get("lv", 0)}
-                for g in G if g["t"] >= lim and g["id"] not in self.gath_up and ok(g.get("pid")) for k, v in g["res"].items()]
-        days = []
-        if now - self._gath_dt > 3600:                       # aeltere Tage: hoechstens einmal pro Stunde nachsehen
-            self._gath_dt = now
-            last, S = time.strftime("%Y-%m-%d", time.gmtime(now - 9 * 86400)), {}
-            for g in G + GD:
-                if not ok(g.get("pid")):
-                    continue
-                day = time.strftime("%Y-%m-%d", time.localtime(g["t"]))
-                if day > last:
-                    continue
-                for k, v in g["res"].items():
-                    e = S.setdefault((str(g["pid"]), day, RES_NO.get(k)), [0, 0])
-                    e[0] += v; e[1] += (g.get("n") or {}).get(k, 1)
-            days = [{"player_id": int(p), "day": d, "type": k, "total": int(e[0]), "cnt": e[1]} for (p, d, k), e in sorted(S.items(), key=lambda x: str(x[0]))
-                    if "%s|%s|%s" % (p, d, k) not in self.gath_days]
-        n = 0
-        for i in range(0, max(len(rows), len(days)), 400):
-            R, D = rows[i:i + 400], days[i:i + 400]
-            r = self.app.api("gather", {"rows": R, "days": D}) or {}
-            skip = {str(x) for x in r.get("skip") or []}
-            for p in skip:
-                self._gath_skip[p] = now + 3600
-            with self.lock:
-                self.gath_up.update(x["mail_id"] for x in R if str(x["player_id"]) not in skip)
-                self.gath_days.update("%s|%s|%s" % (x["player_id"], x["day"], x["type"]) for x in D if str(x["player_id"]) not in skip)
-            n += int(r.get("rows") or 0) + int(r.get("days") or 0)
-            time.sleep(0.5)
-        if rows or days:
-            with self.lock:
-                self.gath_up &= {g["id"] for g in G if g["t"] >= lim}
-            self.dirty = True
-            if n:
-                log("sammeln: %d Eintraege hochgeladen" % n)
-        return n
 
     @staticmethod
     def zip_fp(infos):
@@ -2734,16 +2800,28 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
 
 AP_COST = {"barb": 50, "step": 2, "min": 40, "kahar": 150, "fort_gain": 0, "fort_lv": {}}     # Barbar: 50 AP, je Folgeangriff desselben Marsches −2 bis 40 (wie Website)
 NPC_BARB, NPC_KAHAR, NPC_FORT = 1, 41, 2
-BAULUR_HEROES = range(598, 611)      # v1.8.4: diese "Barbaren" (NPC-Kommandant 598–610) gehoeren zu Baulur-Kaempfen -> keine echten Barbaren
+NPC_KARUAK = frozenset((66, 67, 71, 72, 73))      # v1.9.2: Karuaks (Fährtenleser, Raufbolde, Flammenspucker, Ramme, Pfeilturm) – 0 AP, keine Barbaren
 
 
 def _is_barb(f):
-    """Echter Barbar (keine Baulur-Wache): NPC-Art 1 und nicht von einem Baulur-Kommandanten gefuehrt."""
-    return f[14] == NPC_BARB and not (len(f) > 12 and isinstance(f[12], int) and f[12] in BAULUR_HEROES)
+    """Barbar = NPC-Art 1. v1.9.2: auch die Kommandanten 598–610 (Rudel-Streuner, Blitzjäger, Schwerbogenschützen …) sind laut Spieldateien
+    normale Karten-Barbaren zu Hause – sie waren seit v1.8.4 fälschlich als Baulur-Wachen ausgenommen."""
+    return f[14] == NPC_BARB
+
+
+def _barb_mix(fights):
+    """Womit wurden die Barbaren in diesem Bericht zusammen getroffen?
+    "fort" = Fort-Rally (Barbaren daneben starben durch Flächenschaden: zählen als Kill, aber kein eigener Angriff -> keine AP, keine Kette)
+    "karuak" = Karuaks im selben Bericht (zählt nicht für Ø Kette) · "" = normaler Barbaren-Angriff."""
+    ts = {f[14] for f in fights if len(f) > 14 and not f[0]}
+    return "fort" if NPC_FORT in ts else "karuak" if ts & NPC_KARUAK else ""
+
+
 # NpcBType im Bericht: 1 = Barbar, 2 = Barbarenfestung (NpcType 101–110 = Level 1–10), 41 = Kahar.
 # 28–37 = Trial-Gegner (0 AP), 9 = Event-NPC – werden (vorerst) nirgends gezaehlt.
 NPC_NAMES = {1: "Barbar", 2: "Fort", 41: "Kahar", 47: "Baulur"}
 NPC_ICON = {1: "🪓", 2: "🏯", 41: "👹"}
+NPC_NAMES.update({k: "Karuak" for k in NPC_KARUAK}); NPC_ICON.update({k: "👺" for k in NPC_KARUAK})      # im Feed stand dort bisher „Fort“
 
 
 def fmt_dec(v, lang, d=1):
@@ -2808,14 +2886,15 @@ def _pve_rows(battles):
     for t, b, bb in raw:
         rk = (b["pid"], b.get("mo") or tuple(b.get("h") or ()))
         barbs = [f for f in bb if _is_barb(f)]
+        mix = _barb_mix(b["fights"]) if barbs else ""
         cost, nxt = 0.0, AP_COST["barb"]
-        if barbs:
+        if barbs and mix != "fort":
             i = runs.get(rk, 0); runs[rk] = i + 1            # wievielter Angriff dieses Marsches (ohne Heimkehr)
             cost = max(AP_COST["min"], AP_COST["barb"] - AP_COST["step"] * i)
             nxt = max(AP_COST["min"], AP_COST["barb"] - AP_COST["step"] * (i + 1))
         kah = [f for f in bb if f[14] == NPC_KAHAR]
         rows.append((t, b["pid"], rk, tuple(b.get("h") or ()), len(barbs), sum(1 for f in barbs if _npc_dead(f)), cost, nxt,
-                     bool(kah), sum(1 for f in kah if _npc_dead(f)), [f[15] for f in bb if f[14] == NPC_FORT and f[18] == 0 and f[6] > 0]))
+                     bool(kah), sum(1 for f in kah if _npc_dead(f)), [f[15] for f in bb if f[14] == NPC_FORT and f[18] == 0 and f[6] > 0], mix))
     c.update(b=battles, k=k, rows=rows, ts=[r[0] for r in rows])
     return rows, c["ts"]
 
@@ -2823,15 +2902,19 @@ def _pve_rows(battles):
 def pve_ap(battles, ids, since_ts):
     """AP je Angriff (1 Bericht = 1 Angriff): Barbar 50 AP, Folgeangriffe desselben Marsches (gleiche Marsch-ID) je −2 bis 40.
     AP-Waste = AP fuer Barbaren, die NICHT gestorben sind (Anteil am Angriff). Liefert Summen + je Marsch."""
-    out = {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "kahar": 0, "forts": 0, "gain": 0.0, "per": {}, "outs": set()}
+    out = {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "kahar": 0, "forts": 0, "gain": 0.0, "per": {}, "outs": set(), "ch_n": 0, "ch_k": 0}
     rows, ts = _pve_rows(battles)
-    for t, pid, rk, k, nb, dead, cost, nxt, kah, kdead, fts in rows[bisect.bisect_left(ts, since_ts):]:
+    for t, pid, rk, k, nb, dead, cost, nxt, kah, kdead, fts, mix in rows[bisect.bisect_left(ts, since_ts):]:
         if ids is not None and pid not in ids:
             continue
         p = out["per"].get(k)
         if p is None:
             p = out["per"][k] = {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "forts": 0, "rk": None, "t0": 0, "run_ap": 0.0, "next": AP_COST["barb"]}
-        if nb:
+        if nb and mix == "fort":                               # Fort-Rally: Barbaren daneben mitgetroffen -> nur als Kill zaehlen
+            out["kills"] += dead; p["kills"] += dead
+        elif nb:
+            if not mix:
+                out["ch_n"] += 1; out["ch_k"] += dead          # Ø Kette nur aus reinen Barbaren-Angriffen
             if p["rk"] != rk:                                  # neuer Ausflug (Marsch kam heim / volle Truppen) -> AP-Zaehlung neu
                 p["rk"], p["t0"], p["run_ap"] = rk, t, 0.0
             p["run_ap"] += cost
@@ -2867,7 +2950,7 @@ def npc_counts(battles, ids, since_ts, lang):
                     mx = max(mx, f[15] or 0)
     ap = pve_ap(battles, ids, since_ts)
     F = lambda v: fmt_num(v, lang)
-    ch = (ap["kills"] / ap["atk"]) if ap["atk"] else 0              # Ø Kette = getoetete Barbaren je Angriff
+    ch = (ap["ch_k"] / ap["ch_n"]) if ap["ch_n"] else 0              # Ø Kette = getoetete Barbaren je Angriff (ohne Berichte mit Karuaks / Fort-Rallys)
     ap_all = pve_ap(battles, ids, 0)
     ex_r, ex_a = fort_extra(ids, since_ts), fort_extra(ids, 0)
     fg = float(AP_COST.get("fort_gain", 0) or 0)
@@ -3118,12 +3201,19 @@ def pve_stats(battles, ids, gap=0, day_ts=0):
     for t, b, bb in rows:
         n = sum(1 for f in bb if _npc_dead(f)) or len(bb)          # Kette = Barbaren in diesem Angriff
         lv = [f[15] for f in bb if f[15]]
-        chain_of[b["id"]] = chain_of[b.get("par") or b["id"]] = (n, max(lv) if lv else 0)
         k = tuple(b["h"])
         p = per.setdefault(k, {"chains": [], "today": 0, "last": 0, "lv": [], "chain": 0})
-        p["chains"].append((t, n)); p["last"], p["chain"], p["lv"] = t, n, lv
+        mix = _barb_mix(b["fights"])
         if t >= day_ts:
-            p["today"] += sum(1 for f in bb if _npc_dead(f)); today_chains.append(n)
+            p["today"] += sum(1 for f in bb if _npc_dead(f))      # getoetet zaehlt immer
+        if mix != "fort":                                         # Fort-Rally macht aus dem Marsch keinen Barbaren-Marsch
+            p["last"], p["lv"] = t, lv
+        if mix:                                                   # v1.9.2: Karuaks oder ein Fort im selben Bericht -> keine Kette
+            continue
+        chain_of[b["id"]] = chain_of[b.get("par") or b["id"]] = (n, max(lv) if lv else 0)
+        p["chains"].append((t, n)); p["chain"] = n
+        if t >= day_ts:
+            today_chains.append(n)
     res = {}
     for k, p in per.items():
         td = [n for t, n in p["chains"] if t >= day_ts]
@@ -3570,6 +3660,8 @@ TXT["de"].update({"al_title": "Match-Overlay (Replay)", "al_info": "Ein Match mi
 TXT["en"].update({"al_title": "Match overlay (replay)", "al_info": "Pick a match with 📺 (or just watch it in game – the app detects it). Its own overlay then shows points, +points/min, buildings, marches, lost marches, kills, teleports, projection and the latest events.", "al_loading": "Reading replay …", "al_fail": "Replay could not be read", "al_ph0": "Preparation", "al_ph1": "Phase 1", "al_ph2": "Phase 2", "al_bld": "Buildings", "al_march": "Marches on the field", "al_lost": "Marches lost", "al_kills": "Kills (live)", "al_tp": "Teleports", "al_proj": "Projection", "al_m_end": "Final – enter the clock in the app", "al_m_sync": "running", "al_m_ocr": "reading clock", "al_m_pause": "Paused", "al_pause": "Pause / resume", "al_end": "Final", "al_close": "Close overlay", "al_clock": "Replay clock now (top of the game, e.g. 48:25):", "al_clock_bad": "Please enter mm:ss, e.g. 48:25", "al_sync": "Run from here", "al_fin": "Final {a} · MVP {m}", "al_o_win": "Show overlay", "al_o_auto": "Take the watched match automatically", "al_o_ocr": "Read the replay clock automatically (screen)", "al_ocr_info": "Reading the clock: every ~4 s the app reads the clock at the top of the replay (or “14:49 / 1:00:02” at the bottom) and follows it exactly – also at 2×/4× and pause. Without: enter the time once + pick the speed.", "al_e_fb": "{a} first captures {b}", "al_e_occ": "{a} occupies {b}", "al_e_chg": "{a} takes over {b}", "al_e_ark1": "🏺 {n} {a} has the ark", "al_e_ark2": "🏺 {a} delivers the ark", "al_e_boss": "Boss appears", "al_e_bossk": "{a} defeats the boss (wave {w})", "al_e_tp": "teleports"})
 TXT["de"].update({"al_title": "Match-Overlay + Live-Feed (Replay)", "al_info": "Ein Match mit 📺 wählen (oder einfach im Spiel anschauen – die App erkennt es). Match-Overlay: Punkte, +Punkte/Min, Gebäude, Märsche, Kills, Teleports, Hochrechnung. Live-Feed: wie viele Märsche unterwegs sind, kämpfen, stehen oder sammeln, wohin sie laufen, wo gekämpft wird und was zuletzt passiert ist.", "al_m_end": "Endstand", "al_o_win": "Match-Overlay", "af_o_win": "Live-Feed", "af_o_tp": "Teleports im Feed", "al_size": "Größe Match-Overlay", "af_size": "Größe Live-Feed", "af_n": "Meldungen im Feed", "al_ocr_info": "Uhr lesen: Die App sucht die Replay-Uhr selbst im Spielfenster (oben oder unten, auch „14:49 / 1:00:02“) und läuft dann mit – auch bei 2×/4×, Pause und Vorspulen. Ist die Uhr nicht lesbar, nimmt sie den Punktestand. Findet sie nichts: „✂ Uhr-Bereich wählen“ und die Uhr im Spielbild markieren. Es wird nur das RoK-Fenster gelesen, nichts wird hochgeladen.", "al_e_fb": "{a} greift zuerst an: {b}", "al_e_occ": "{a} hat besetzt: {b}", "al_e_chg": "{a} nimmt ein: {b}", "al_e_fight": "Großer Kampf: {b} {n} : {m}", "al_e_flag0": "Arche erscheint gleich", "al_e_flag1": "Arche ist da", "al_e_ph": "Phase {n} beginnt", "af_title": "Live-Feed", "af_go": "unterwegs", "af_fight": "im Kampf", "af_stand": "stehen / halten", "af_back": "auf dem Rückzug", "af_gat": "sammeln", "af_tr": "Truppen auf dem Feld", "af_dest": "Wohin sie laufen", "af_fz": "Kämpfe jetzt", "af_nofight": "gerade kein Kampf", "af_ev": "Zuletzt", "af_side": "Seite {a}", "af_home": "zurück zur Basis", "af_field": "freies Feld", "af_ark": "Arche", "af_hide": "Live-Feed ausblenden", "ck_off": "Uhr wird nicht automatisch gelesen", "ck_lock": "Uhr gefunden: {c} (vor {s} s gelesen)", "ck_score": "Uhr nicht lesbar – läuft nach dem Punktestand mit: {c} (vor {s} s)", "ck_scan_nowin": "RoK-Fenster nicht gefunden (minimiert?) – die App sucht weiter", "ck_scan_covered": "RoK-Fenster ist verdeckt – die App sucht weiter", "ck_noocr": "Windows hat keine Texterkennung installiert (Einstellungen → Zeit und Sprache → Sprache → Optionen → Texterkennung)", "ck_stop": "Keine Uhr gefunden. „🔎 Nochmal suchen“ oder „✂ Uhr-Bereich wählen“ und die Uhr im Spielbild markieren.", "ck_wait": "Uhr gerade nicht lesbar – die App versucht es weiter", "ck_search": "Suche die Uhr im Spielbild … (Versuch {n})", "ck_again": "Nochmal suchen", "ck_pick": "Uhr-Bereich wählen", "ck_unpick": "Bereich vergessen"})
 TXT["en"].update({"al_title": "Match overlay + live feed (replay)", "al_info": "Pick a match with 📺 (or just watch it in game – the app detects it). Match overlay: points, +points/min, buildings, marches, kills, teleports, projection. Live feed: how many marches are moving, fighting, holding or gathering, where they are heading, where fights happen and what happened last.", "al_m_end": "Final", "al_o_win": "Match overlay", "af_o_win": "Live feed", "af_o_tp": "Teleports in feed", "al_size": "Match overlay size", "af_size": "Live feed size", "af_n": "Messages in feed", "al_ocr_info": "Reading the clock: the app finds the replay clock in the game window by itself (top or bottom, also “14:49 / 1:00:02”) and then follows it – also at 2×/4×, pause and seeking. If the clock can't be read it uses the score. If nothing is found: “✂ Pick clock area” and mark the clock in the game picture. Only the RoK window is read, nothing is uploaded.", "al_e_fb": "{a} attacks first: {b}", "al_e_occ": "{a} has occupied {b}", "al_e_chg": "{a} is taking {b}", "al_e_fight": "Big fight: {b} {n} : {m}", "al_e_flag0": "Ark appears soon", "al_e_flag1": "Ark has appeared", "al_e_ph": "Phase {n} starts", "af_title": "Live feed", "af_go": "moving", "af_fight": "fighting", "af_stand": "holding", "af_back": "retreating", "af_gat": "gathering", "af_tr": "Troops on the field", "af_dest": "Where they are heading", "af_fz": "Fights now", "af_nofight": "no fight right now", "af_ev": "Latest", "af_side": "{a} side", "af_home": "back to base", "af_field": "open field", "af_ark": "Ark", "af_hide": "Hide live feed", "ck_off": "Clock is not read automatically", "ck_lock": "Clock found: {c} (read {s} s ago)", "ck_score": "Clock not readable – following the score: {c} ({s} s ago)", "ck_scan_nowin": "RoK window not found (minimized?) – still looking", "ck_scan_covered": "RoK window is covered – still looking", "ck_noocr": "Windows has no text recognition installed (Settings → Time & language → Language → Options → OCR)", "ck_stop": "No clock found. “🔎 Search again” or “✂ Pick clock area” and mark the clock in the game picture.", "ck_wait": "Clock not readable right now – still trying", "ck_search": "Looking for the clock in the game picture … (try {n})", "ck_again": "Search again", "ck_pick": "Pick clock area", "ck_unpick": "Forget area"})
+TXT["de"].update({"upd_s_find": "Nach Update suchen", "upd_s_new": "Update auf v{v}", "upd_s_check": "Suche Update …", "upd_s_load": "Lade Update … {p} %", "upd_s_start": "Startet neu …", "upd_s_ok": "Du hast die neueste Version", "upd_s_err": "Update hat nicht geklappt", "upd_now": "Jetzt aktualisieren", "upd_web": "Lieber im Browser laden", "upd_nofrozen": "Geht nur in der fertigen .exe"})
+TXT["en"].update({"upd_s_find": "Check for update", "upd_s_new": "Update to v{v}", "upd_s_check": "Checking …", "upd_s_load": "Downloading … {p} %", "upd_s_start": "Restarting …", "upd_s_ok": "You have the latest version", "upd_s_err": "Update failed", "upd_now": "Update now", "upd_web": "Download in browser instead", "upd_nofrozen": "Only works in the built .exe"})
 #@@V184_TXT_END
 # --- v1.7 Texte Ende
 
@@ -8195,6 +8287,7 @@ class App:
         self.page = "home"
         self.started = time.time()
         self._fr_warned = set()
+        self.update_avail, self._upd = None, {}               # v1.9.2: Update mit einem Klick
         self.scanner = Scanner(self)
         try:                                                 # v1.9.1: grosse Datenmenge aus der Speicher-Suche nehmen -> keine Aussetzer (0,3–0,8 s) mehr.
             gc.disable(); gc.collect(); gc.freeze()          # Aufraeumen NUR noch im Fenster-Faden (gc_step): lief es im Hintergrund, waehrend eine
@@ -8417,6 +8510,10 @@ class App:
         tt = tk.Frame(head, bg=C["side"]); tt.pack(side="left", padx=(px(10), 0))
         tk.Label(tt, text="WIZ FAN CLUB", bg=C["side"], fg=C["gold"], font=(TITLE, 13, "bold")).pack(anchor="w")
         tk.Label(tt, text="Battle App · v" + APP_VERSION, bg=C["side"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w")
+        ul, uc_ = self.upd_text()                            # v1.9.2: ein Knopf fuer Updates
+        self._upd_lb = tk.Label(tt, text=ul, bg=C["side"], fg=uc_, font=(FONT, 8, "bold"), cursor="hand2", wraplength=px(140), justify="left")
+        self._upd_lb.pack(anchor="w", pady=(px(3), 0))
+        self._upd_lb.bind("<Button-1>", lambda e=None: self.upd_click())
         sf = tk.Frame(side, bg=C["side"]); sf.pack(fill="x", padx=px(14), pady=(0, px(8)))   # v1.8.4: Suche
         vq = tk.StringVar()
         eq = tk.Entry(sf, textvariable=vq, bg=C["card"], fg=C["text"], insertbackground=C["text"], relief="flat", font=(FONT, 9),
@@ -8948,10 +9045,15 @@ class App:
         up = getattr(self, "update_avail", None)
         if up:                                               # „Du nutzt eine alte Version“
             uc = Card(body, "⬆ " + T("upd_title"), border=C["gold"]); uc.pack(fill="x", pady=(0, px(12)))
-            tk.Label(uc.body, text=T("upd_text", old=APP_VERSION, new=up[0]), bg=C["card"], fg=C["text"], font=(FONT, 10), wraplength=px(640),
+            tk.Label(uc.body, text=T("upd_text", old=APP_VERSION, new=up["ver"]), bg=C["card"], fg=C["text"], font=(FONT, 10), wraplength=px(640),
                      justify="left").pack(anchor="w")
             import webbrowser
-            Btn(uc.body, "⬇ " + T("upd_dl"), lambda: webbrowser.open(up[1]), small=True).pack(anchor="w", pady=(px(8), 0))
+            ur = Flow(uc.body, C["card"], gap=8, vgap=4); ur.pack(fill="x", pady=(px(8), 0))
+            ur.add(Btn(ur, "⬆ " + T("upd_now"), self.upd_click, small=True))
+            ur.add(Btn(ur, T("upd_web"), lambda: webbrowser.open(up["url"]), "ghost", small=True))
+            self._upd_card = tk.Label(uc.body, text="", bg=C["card"], fg=C["gold"], font=(FONT, 9), wraplength=px(640), justify="left")
+            self._upd_card.pack(anchor="w", pady=(px(4), 0))
+            self.upd_draw()
         # --- Status
         c = Card(body, T("card_status")); c.pack(fill="x")
         hb = tk.Frame(c.body, bg=C["card"]); hb.pack(anchor="w", fill="x", pady=(0, px(8)))
@@ -9113,7 +9215,7 @@ class App:
             ap = pve_ap(bs, ids, since)
             per = ap["per"]
             rows = [{"k": k, "n": v["n"], "barbs": v["today"], "chain": v["avg"], "lvl": v["lvl"], "last": v["last"],
-                     "forts": (per.get(k) or {}).get("forts", 0)} for k, v in ps.items() if v["n"] or test]
+                     "forts": (per.get(k) or {}).get("forts", 0)} for k, v in ps.items() if v["n"] or v["today"] or test]
             for k, p in per.items():                         # Maersche, die nur Forts gemacht haben
                 if p.get("forts") and k and k[0] and not any(r["k"] == k for r in rows):
                     rows.append({"k": k, "n": 0, "barbs": 0, "chain": 0, "lvl": 0, "last": 0, "forts": p["forts"]})
@@ -9401,11 +9503,12 @@ class App:
         self._pve = pve
         kind = ov.get("march_kind", "auto")
         if kind == "pve":
-            auto = [k for k, _v in sorted(pve.items(), key=lambda kv: -kv[1]["last"])]
+            auto = [k for k, _v in sorted(pve.items(), key=lambda kv: -kv[1]["last"]) if _v["last"]]
         elif kind == "auto":
             lastp = dict(pl)
             for k, v in pve.items():
-                lastp[k] = max(lastp.get(k, 0), v["last"])
+                if v["last"]:                                # nur Fort-Rallys mit mitgetroffenen Barbaren -> kein Barbaren-Marsch
+                    lastp[k] = max(lastp.get(k, 0), v["last"])
             auto = [k for k, _v in sorted(lastp.items(), key=lambda kv: -kv[1])]
         else:
             auto = [k for k, _v in sorted(ms.items(), key=lambda kv: -kv[1]["last"])]
@@ -9901,39 +10004,105 @@ class App:
         except (ValueError, TypeError):
             return False
 
-    REPO_RAW = "https://raw.githubusercontent.com/marcopopp51200-coder/wizfanclub/%s/app/rok_app.py"
-    REPO_DL = "/api/repo?app=%s"      # v1.9.2: Download ueber die eigene Website (das Repository darf privat sein)
-
     @staticmethod
     def ver_tuple(v):
-        return tuple(int(x) for x in re.findall(r"\d+", str(v).split("-")[0])[:3])
+        return _ver(v)
+
+    def upd_check(self):
+        """Neueste fertige Version holen -> True, wenn sie neuer ist als diese."""
+        inf = upd_info("test" if "-test" in APP_VERSION else "main")
+        self.update_avail = inf if _ver(inf["ver"]) > _ver(APP_VERSION) else None
+        return bool(self.update_avail)
 
     def update_loop(self):
-        """Beim Start und alle 6 Std.: neueste Version von GitHub (nur die Versions-Zeile) – Hinweis, wenn diese App aelter ist."""
+        """Beim Start und alle 3 Std. nachsehen, ob es eine neuere fertige Version gibt – laden tut die App erst auf Knopfdruck."""
         time.sleep(15)
-        br = "test" if "-test" in APP_VERSION else "main"
+        for f in (os.path.join(UPD_DIR, x) for x in (os.listdir(UPD_DIR) if os.path.isdir(UPD_DIR) else [])):
+            if os.path.abspath(f) != os.path.abspath(sys.executable) and not self._upd.get("state"):       # Reste vom letzten Update wegraeumen
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
         while True:
             try:
-                import urllib.request
-                m = None
-                site = (self.cfg.get("api_base") or DEFAULT_CFG["api_base"]).rstrip("/")
-                src = [site + "/app/rok_app.py", self.REPO_RAW % br]        # Website zuerst, GitHub nur als Reserve (Test-Version umgekehrt)
-                for u in (src if br == "main" else src[::-1]):
-                    try:
-                        rq = urllib.request.Request(u, headers={"Range": "bytes=0-4095", "User-Agent": "WizFanClubApp"})
-                        m = re.search(r'APP_VERSION = "([^"]+)"', urllib.request.urlopen(rq, timeout=15).read(8192).decode("utf-8", "ignore"))
-                    except Exception:
-                        m = None
-                    if m:
-                        break
-                if m and self.ver_tuple(m.group(1)) > self.ver_tuple(APP_VERSION):
-                    first = not getattr(self, "update_avail", None)
-                    self.update_avail = (m.group(1), site + self.REPO_DL % br)
-                    if first:
-                        self.root.after(0, lambda: (self.flash("⬆ " + self.t("upd_new", v=self.update_avail[0])), self.page == "home" and self.render()))
+                if self._upd.get("state") not in ("load", "start"):
+                    was = (self.update_avail or {}).get("ver")
+                    if self.upd_check() and was != self.update_avail["ver"]:
+                        self.root.after(0, lambda: (self.flash("⬆ " + self.t("upd_new", v=self.update_avail["ver"])), self.page == "home" and self.render()))
             except Exception as e:
                 log("update check: %s" % e)
-            time.sleep(6 * 3600)
+            time.sleep(3 * 3600)
+
+    def upd_click(self):
+        """DER Update-Knopf: nachsehen, laden, pruefen, austauschen, neu starten."""
+        if self._upd.get("state") in ("check", "load", "start"):
+            return
+        self._upd = {"state": "check", "pct": 0, "t": time.time()}
+
+        def job():
+            try:
+                if not self.upd_check():
+                    self._upd = {"state": "ok", "t": time.time()}; return
+                if not FROZEN:                               # als .py gestartet -> nichts zum Austauschen
+                    raise RuntimeError(self.t("upd_nofrozen"))
+                inf = self.update_avail
+                self._upd = {"state": "load", "pct": 0, "t": time.time()}
+                f = upd_download(inf, os.path.join(UPD_DIR, "WizFanClubApp_%s.exe" % re.sub(r"[^0-9A-Za-z.-]", "", inf["ver"])), lambda p: self._upd.__setitem__("pct", p))
+                log("update: v%s geladen und geprueft" % inf["ver"])
+                self._upd = {"state": "start", "t": time.time()}
+                self.root.after(600, lambda: self.upd_restart(f))
+            except Exception as e:
+                log("update: %s" % e)
+                self._upd = {"state": "err", "err": str(e)[:160], "t": time.time()}
+        threading.Thread(target=job, daemon=True).start()
+        self.upd_draw()
+
+    def upd_restart(self, f):
+        try:
+            self.scanner.save(); save_cfg(self.cfg)
+            app_launch(f, ["--upd-wait=%d" % os.getpid(), "--upd-to=" + os.path.abspath(sys.executable)])
+        except Exception as e:                               # z. B. vom Virenscanner blockiert -> diese Version laeuft einfach weiter
+            log("update start: %s" % e)
+            self._upd = {"state": "err", "err": str(e)[:160], "t": time.time()}
+            return
+        self.quit()
+
+    def upd_text(self):
+        """(Text, Farbe) fuer den Update-Knopf links unter dem Namen."""
+        T, u, st = self.t, self._upd, self._upd.get("state")
+        if st in ("ok", "err") and time.time() - u.get("t", 0) > 12:
+            u.clear(); st = None
+        if st == "check":
+            return "⏳ " + T("upd_s_check"), C["gold"]
+        if st == "load":
+            return "⬇ " + T("upd_s_load", p=u.get("pct", 0)), C["gold"]
+        if st == "start":
+            return "🔄 " + T("upd_s_start"), C["good"]
+        if st == "ok":
+            return "✔ " + T("upd_s_ok"), C["good"]
+        if st == "err":
+            return "⚠ " + T("upd_s_err"), C["bad"]
+        if self.update_avail:
+            return "⬆ " + T("upd_s_new", v=self.update_avail["ver"]), C["gold"]
+        return "🔄 " + T("upd_s_find"), C["dim"]
+
+    def upd_draw(self):
+        """Jede Sekunde (beim Laden oefter): Knopf links + Karte auf der Startseite."""
+        try:
+            tx, col = self.upd_text()
+            if self._upd_lb.cget("text") != tx or str(self._upd_lb.cget("fg")) != col:
+                self._upd_lb.configure(text=tx, fg=col)
+            w = getattr(self, "_upd_card", None)
+            if w and self.page == "home":
+                e = self._upd.get("err") if self._upd.get("state") == "err" else ""
+                tx = (tx + (" – " + e if e else "")) if self._upd.get("state") else ""
+                if w.cget("text") != tx:
+                    w.configure(text=tx, fg=col)
+        except (tk.TclError, AttributeError):
+            self._upd_card = None
+        if self._upd.get("state") in ("check", "load") and not getattr(self, "_upd_fast", False):
+            self._upd_fast = True
+            self.root.after(250, lambda: (setattr(self, "_upd_fast", False), self.upd_draw()))
 
     def main_gid(self):
         ln = next((x for x in self.cfg.get("links", []) if x.get("kind") == "main"), None)
@@ -15887,6 +16056,7 @@ class App:
             if self.status.cget("text") != st:
                 self.status.configure(text=st)
             self._ticks = getattr(self, "_ticks", 0) + 1
+            self.upd_draw()
             if self.page == "home":
                 self.update_home()
             if self._ticks % 5 == 0 and self.page == "mk":
@@ -15908,6 +16078,8 @@ FONT, MONO, TITLE = "Segoe UI", "Consolas", "Georgia"
 START_LINK = next((a for a in sys.argv[1:] if a.lower().startswith(PROTO + ":")), "")
 
 if __name__ == "__main__":
+    if FROZEN and upd_finish(sys.argv[1:]):      # Update: neue Version liegt jetzt am richtigen Platz und ist gestartet
+        sys.exit(0)
     if hand_over(START_LINK):        # App laeuft schon -> Link dorthin, diese Kopie endet
         sys.exit(0)
     try:
