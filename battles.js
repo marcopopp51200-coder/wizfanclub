@@ -144,7 +144,15 @@ window.RokMods.battles = (R) => {
   // Ein Spieler = ein Eintrag, auch wenn er Allianz oder Namen wechselt: gezeigt wird der neueste Name
   var kbFoeL = new Map();
   function kbFoeIx(rows) { const m = new Map(); for (const r of rows) { if (!r.is_pvp || !(+r.enemy_player_id > 0) || !r.enemy_name) continue; const k = String(r.enemy_player_id); if (!m.has(k)) m.set(k, (r.enemy_alliance ? `[${r.enemy_alliance}] ` : '') + r.enemy_name); } kbFoeL = m; }
-  function kbWithBarb(rows, ids) { const syn = kbBarbSyn(ids); return syn.length ? rows.concat(syn).sort((a, b) => (b.battle_start || '').localeCompare(a.battle_start || '')) : rows; }
+  // Hat ein Tag beides (Tages-Summe vom Uploader und einzelne Kämpfe aus der App), zählt nur eines davon: die einzelnen Kämpfe, wenn sie vollständig sind – sonst die Tages-Summe
+  function kbBarbOnce(rows, syn) {
+    const dk = (r) => r.player_id + '|' + new Date(r.battle_start).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), S = new Map(), E = new Map();
+    syn.forEach(r => { r._bd = r.mail_id.split(':').slice(1, 3).join('|'); S.set(r._bd, (S.get(r._bd) || 0) + 1); });
+    rows.forEach(r => { if (r.is_pvp || +r.npc_btype !== 1 || +r.group_size > 1 || !kbDefeated(r)) return; const k = dk(r); if (S.has(k)) (E.get(k) || E.set(k, new Set()).get(k)).add(r); });
+    const weg = new Set(); E.forEach((L, k) => { if (L.size >= S.get(k)) S.delete(k); else L.forEach(r => weg.add(r)); });
+    return [weg.size ? rows.filter(r => !weg.has(r)) : rows, syn.filter(r => S.has(r._bd))];
+  }
+  function kbWithBarb(rows, ids) { let syn = kbBarbSyn(ids); if (syn.length) [rows, syn] = kbBarbOnce(rows, syn); return syn.length ? rows.concat(syn).sort((a, b) => (b.battle_start || '').localeCompare(a.battle_start || '')) : rows; }
   function kbApply() {
     const ids = kbScopeIds(), key = (ids ? ids.slice().sort().join(',') : '*') + '@' + (kbNeedFrom() || 'all') + '#' + kbBarbV + '#' + kbRwV + '#' + kbOwnIds().size;
     if (key === kbCurKey && kbRows) return true;
@@ -2804,7 +2812,7 @@ window.RokMods.battles = (R) => {
       <div class="text-[10px] text-slate-500 mb-2">Römische Zahl = Iconic-Stufe · kleines Symbol = Truppen-Spezialisierung · Inschriften: <span class="text-orange-400 font-bold">Spezial</span> <span class="text-sky-400 font-bold">Selten</span> <span class="text-stone-400 font-bold">Normal</span></div>
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${(kbGearIdx = [], L.slice(0, 60).map(x => kbGearCard(x.g, x.r)).join(''))}</div></details></section>`;
   }
-  // ===== 🪓 Barbaren & Ketten (Loot-Seite): Kette = gleicher Marsch, max. 5 min zwischen zwei Barbaren =====
+  // ===== 🪓 Barbaren & Ketten (Loot-Seite): Kette = besiegte Barbaren in EINEM Angriff (ein Kampfbericht), wie in der App =====
   function kbBarbHtml(st) {
     const cat = st.cat || 'barb', isB = cat === 'barb', lab = isB ? '🪓 Barbaren &amp; Ketten' : kbCatLabel(cat);   // Ketten gibt es nur bei Barbaren (Baulurs/Forts haben keine)
     const R0 = (kbRows || []).filter(r => !r.is_pvp && kbMine(r.player_id) && (!kbAccNow() || String(r.player_id) === kbAccNow()) && kxInRange(r.battle_start) && kbCatOf(r.npc_btype, r.group_size) === cat && (!isB || (!(+r.group_size > 1) && kbDefeated(r)))).concat(isB ? [] : kxRallyRows(false).filter(r => kbCatOf(r.npc_btype, r.group_size) === cat))   // Forts: mitgelaufene Rallys zählen mit
@@ -2820,30 +2828,31 @@ window.RokMods.battles = (R) => {
       return `<section class="panel rounded-2xl p-5 mt-4"><h2 class="font-display text-lg text-gold-300 mb-3">${lab}</h2><div class="grid ${gc} gap-2 items-stretch">${T.join('')}</div>
         <div class="mt-4 rounded-xl border border-ink-700 bg-ink-950/60 p-3"><div class="text-sm font-semibold text-slate-200 mb-1">📅 <span>Pro Tag</span> <span class="text-[11px] text-slate-500 font-normal">– ${pvNTxt()}</span></div>${pvDayChart({ map: (() => { const m = new Map(), s = new Set(); R0.forEach(x => { const k = cat === 'fort' ? x.r.mail_id : x.r.mail_id + '|' + x.r.opponent_id; if (s.has(k) || (cat !== 'fort' && !kbDefeated(x.r))) return; s.add(k); const d = pvDk(x.t), o = m.get(d) || m.set(d, { n: 0 }).get(d); o.n++; }); return m; })(), sets: [['n', KB_CAT_COL[cat] || '#94a3b8', kbCatLabel(cat).split(' ').slice(1).join(' ')]], end: pvEnd() })}</div></section>`;
     }
-    const acc = String(st.acc || kbProfileId() || ''), C = [], last = new Map();
-    const OT = new Map(); (kbRows || []).forEach(r => { if (r.is_pvp || !r.npc_btype || +r.npc_btype === 1 || +r.group_size > 1 || !kbMine(r.player_id) || (kbAccNow() && String(r.player_id) !== kbAccNow())) return; const t = Date.parse(r.battle_start), mk = kbMarchOf(r); if (t && mk) (OT.get(mk) || OT.set(mk, []).get(mk)).push(t); });   // Kahar & Co. brechen die Kette
-    R0.forEach(x => { const c = last.get(x.mk); if (c && x.t - c.end <= 5 * 6e4 && !(OT.get(x.mk) || []).some(o => o > c.end && o < x.t)) { c.n++; c.end = x.t; c.lv.push(+x.r.npc_level || 0); } else { const n = { mk: x.mk, n: 1, a: x.t, end: x.t, lv: [+x.r.npc_level || 0] }; C.push(n); last.set(x.mk, n); } });
+    const acc = String(st.acc || kbProfileId() || ''), C = [], G = new Map(), MX = new Set();
+    const OT = new Map(); (kbRows || []).forEach(r => { if (r.is_pvp || !r.npc_btype || +r.npc_btype === 1 || +r.group_size > 1 || !kbMine(r.player_id) || (kbAccNow() && String(r.player_id) !== kbAccNow())) return; MX.add(r.mail_id); kbNpcFix(r); const oc = kbCatOf(r.npc_btype, r.group_size); if (!KB_CATS.some(x => x[0] === oc)) return; const t = Date.parse(r.battle_start), mk = kbMarchOf(r); if (t && mk) (OT.get(mk) || OT.set(mk, []).get(mk)).push(t); });   // Fort, Baulur und Kahar brechen die Kette – Karuaks und andere Event-Gegner zählen gar nicht mit (wie in pvChains)
+    R0.forEach(x => { const k = x.r.mail_id + '|' + x.mk, c = G.get(k); if (c) { c.n++; c.end = x.t; c.lv.push(+x.r.npc_level || 0); } else { const n = { mk: x.mk, n: 1, a: x.t, end: x.t, lv: [+x.r.npc_level || 0], ok: !x.r._syn && !MX.has(x.r.mail_id) }; C.push(n); G.set(k, n); } });
+    const CA = C.filter(c => c.ok), alt = R0.some(x => x.r._syn);   // für den Schnitt: nur reine Barbaren-Angriffe (kein Karuak, Baulur … im selben Bericht) und nur Tage mit einzelnen Kämpfen
     const nAll = kbTargets((kbRows || []).filter(r => !r.is_pvp && kbMine(r.player_id) && (!kbAccNow() || String(r.player_id) === kbAccNow()) && kxInRange(r.battle_start)).concat(kxRallyRows(false)), 'barb');
-    const avg = R0.length / C.length, best = C.reduce((a, c) => c.n > a.n ? c : a, C[0]);
+    const avg = CA.reduce((a, c) => a + c.n, 0) / Math.max(1, CA.length), best = CA.reduce((a, c) => !a || c.n > a.n ? c : a, null);
     const days = new Set(R0.map(x => new Date(x.t).toDateString())).size;
     const ap = pvApStats(st, acc, R0.map(x => ({ c: 'barb', own: true, t: x.t, mk: x.mk, lv: +x.r.npc_level || 0 })).concat([...OT.entries()].flatMap(([mk, L]) => L.map(t => ({ c: 'other', own: true, t, mk })))).sort((a, b) => a.t - b.t));
     // 🛡️ Pro Marsch: nur die besten 5 (nach Barbaren) – mit Ketten-Rekord und AP
-    const M = new Map(); C.forEach(c => { const o = M.get(c.mk) || { mk: c.mk, n: 0, ch: 0, best: 0, bestT: 0 }; o.n += c.n; o.ch++; if (c.n > o.best) { o.best = c.n; o.bestT = c.a; } M.set(c.mk, o); });
+    const M = new Map(); C.forEach(c => { const o = M.get(c.mk) || { mk: c.mk, n: 0, ch: 0, na: 0, best: 0, bestT: 0 }; o.n += c.n; if (c.ok) { o.ch++; o.na += c.n; } if (c.ok && c.n > o.best) { o.best = c.n; o.bestT = c.a; } M.set(c.mk, o); });
     const ML = [...M.values()].sort((a, b) => b.n - a.n).slice(0, 5), mMax = Math.max(1, ...ML.map(o => o.n));
     // 📅 Pro Tag (ganze Breite)
     const selMk = st.barbMk && C.some(c => c.mk === st.barbMk) ? st.barbMk : '', D = new Map(); C.filter(c => !selMk || c.mk === selMk).forEach(c => { const k = pvDk(c.a), o = D.get(k) || D.set(k, { n: 0 }).get(k); o.n += c.n; });
     // ⛓️ Ketten-Verteilung 1 … 10+
-    const CD = Array.from({ length: 10 }, (_, i) => C.filter(c => i === 9 ? c.n >= 10 : c.n === i + 1).length), cdMax = Math.max(1, ...CD);
+    const CD = Array.from({ length: 10 }, (_, i) => CA.filter(c => i === 9 ? c.n >= 10 : c.n === i + 1).length), cdMax = Math.max(1, ...CD);
     // 🎚️ Level-Kurve pro Woche (Ø und höchstes Level)
     const W = new Map(); R0.forEach(x => { const l = +x.r.npc_level || 0; if (!l) return; const d = new Date(x.t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const o = W.get(d.getTime()) || W.set(d.getTime(), { s: 0, n: 0, mx: 0 }).get(d.getTime()); o.s += l; o.n++; o.mx = Math.max(o.mx, l); });
     const WL = [...W.entries()].sort((a, b) => a[0] - b[0]).slice(-16);
     const tile = (i, l, v, sub, c) => `<div class="rounded-xl border border-ink-700 bg-ink-950/60 p-3"><div class="text-[11px] text-slate-400">${i} <span>${l}</span></div><div class="text-2xl font-bold tabular-nums ${c || 'text-slate-100'}">${v}</div>${sub ? `<div class="text-[10px] text-slate-500">${sub}</div>` : ''}</div>`;
     return `<section class="panel rounded-2xl p-5 mt-4"><h2 class="font-display text-lg text-gold-300 mb-1"><span>${lab}</span></h2>
-      <div class="text-[11px] text-slate-500 mb-3">Zeitraum und Account oben · Kette = derselbe Marsch, höchstens 5 min zwischen zwei Barbaren (nur eigene Märsche, keine Forts)</div>
+      <div class="text-[11px] text-slate-500 mb-3"><span>Zeitraum und Account oben · Kette = besiegte Barbaren in einem Angriff (ein Kampfbericht), wie in der App · nur eigene Märsche, ohne Karuaks, Baulurs und Forts</span>${alt ? '<br><span>Ältere Tage sind nur als Tages-Summe gespeichert: Sie zählen bei den Barbaren mit, aber nicht bei der Kette.</span>' : ''}</div>
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-4">
         ${tile('🪓', 'Alle Barbaren', fmt(nAll), (nAll !== R0.length ? fmt(R0.length) + ' <span>mit eigenem Marsch (Ketten)</span>' : fmt(days) + ' <span>Tage</span> · Ø ' + fmt(Math.round(nAll / Math.max(1, days))) + ' <span>pro Tag</span>'), 'text-gold-200')}
-        ${tile('⛓️', 'Ø Kette', dec(avg, 1), fmt(C.length) + ' <span>Ketten</span>', 'text-sky-200')}
-        ${tile('🏆', 'Längste Kette', fmt(best.n), hmWhen(best.a))}
+        ${tile('⛓️', 'Ø Kette', CA.length ? dec(avg, 1) : '–', fmt(CA.length) + ' <span>Angriffe</span>', 'text-sky-200')}
+        ${tile('🏆', 'Längste Kette', best ? fmt(best.n) : '–', best ? hmWhen(best.a) : '')}
         ${tile('🔥', 'AP verbraucht', short(ap.barb), '<span>für Barbaren</span>')}
         ${tile('💚', 'AP gespart', short(ap.saved), '<span>durch Ketten</span>', 'text-emerald-300')}
         ${tile('🗑️', 'AP verschwendet', short(ap.waste), fmt(ap.restarts) + ' <span>neue Anläufe am selben Tag</span>', 'text-red-300')}</div>
@@ -2853,12 +2862,12 @@ window.RokMods.battles = (R) => {
         <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">${ML.map((o, i) => { const a = ap.byMk.get(o.mk) || { saved: 0, waste: 0, used: 0 }, on = selMk === o.mk; return `<button type="button" data-pvbmk="${esc(o.mk)}" class="text-left rounded-xl border p-3 transition ${on ? 'border-orange-400 bg-orange-500/15 ring-1 ring-orange-400' : 'border-ink-700 bg-ink-950/60 hover:border-orange-400/60'}">
           <div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold ${on ? 'bg-orange-400 text-ink-950' : 'bg-ink-700 text-slate-200'}">${i + 1}</span><span class="flex gap-0.5 [&_img]:w-7 [&_img]:h-7 [&_img]:rounded-lg">${hmHeroes(o.mk)}</span></div>
           <div class="text-[11px] text-slate-300 truncate mt-1" translate="no" title="${esc(o.mk)}">${esc(o.mk)}</div>
-          <div class="flex items-end justify-between mt-1"><span class="text-xl font-bold tabular-nums text-slate-100">${fmt(o.n)}</span><span class="text-[11px] text-slate-400">${fmt(o.ch)} <span>Ketten</span></span></div>
+          <div class="flex items-end justify-between mt-1"><span class="text-xl font-bold tabular-nums text-slate-100">${fmt(o.n)}</span><span class="text-[11px] text-slate-400">${o.ch ? fmt(o.ch) + ' <span>Angriffe</span>' : ''}</span></div>
           <div class="h-1.5 rounded bg-ink-800 mt-1"><div class="h-1.5 rounded ${on ? 'bg-orange-400' : 'bg-slate-500/70'}" style="width:${o.n / mMax * 100}%"></div></div>
-          <div class="grid grid-cols-2 gap-x-2 mt-2 text-[11px] tabular-nums"><span class="text-slate-400">⛓️ Ø</span><b class="text-right text-sky-200">${dec(o.n / o.ch, 1)}</b><span class="text-slate-400">🏆 <span>Rekord</span></span><b class="text-right">${fmt(o.best)}</b><span class="text-slate-400">💚 <span>gespart</span></span><b class="text-right text-emerald-300">${short(a.saved)}</b><span class="text-slate-400">🔥 <span>verbraucht</span></span><b class="text-right text-orange-300">${short(a.used)}</b></div>
-          <div class="text-[10px] text-slate-500 mt-1">🏆 ${hmWhen(o.bestT)}</div></button>`; }).join('')}</div></div>
+          <div class="grid grid-cols-2 gap-x-2 mt-2 text-[11px] tabular-nums"><span class="text-slate-400">⛓️ Ø</span><b class="text-right text-sky-200">${o.ch ? dec(o.na / o.ch, 1) : '–'}</b><span class="text-slate-400">🏆 <span>Rekord</span></span><b class="text-right">${o.best ? fmt(o.best) : '–'}</b><span class="text-slate-400">💚 <span>gespart</span></span><b class="text-right text-emerald-300">${short(a.saved)}</b><span class="text-slate-400">🔥 <span>verbraucht</span></span><b class="text-right text-orange-300">${short(a.used)}</b></div>
+          <div class="text-[10px] text-slate-500 mt-1">${o.best ? '🏆 ' + hmWhen(o.bestT) : ''}</div></button>`; }).join('')}</div></div>
       <div class="mt-5"><h3 class="text-sm font-semibold text-slate-200 mb-1">⛓️ <span>Ketten-Verteilung</span></h3><div class="flex items-end gap-1 h-28">${CD.map((n, i) => `<div class="flex-1 flex flex-col items-center justify-end h-full" title="${i === 9 ? '10+' : i + 1}er: ${n}"><span class="text-[9px] text-slate-300 tabular-nums">${n ? fmt(n) : ''}</span><div class="w-full rounded-t bg-sky-400/70" style="height:${n ? Math.max(3, n / cdMax * 100) : 0}%"></div></div>`).join('')}</div>
-          <div class="flex gap-1 mt-0.5">${CD.map((_, i) => `<span class="flex-1 text-center text-[9px] text-slate-500">${i === 9 ? '10+' : i + 1}</span>`).join('')}</div><div class="text-[10px] text-slate-500 mt-1">Wie oft eine Kette 1, 2, 3 … Barbaren lang war. „AP verschwendet“ = Mehrkosten, wenn derselbe Marsch am selben Tag eine neue Kette anfangen muss (jede neue Kette startet wieder bei 50 AP).</div></div></section>`;
+          <div class="flex gap-1 mt-0.5">${CD.map((_, i) => `<span class="flex-1 text-center text-[9px] text-slate-500">${i === 9 ? '10+' : i + 1}</span>`).join('')}</div><div class="text-[10px] text-slate-500 mt-1"><span>Wie viele Barbaren du mit einem Angriff besiegt hast.</span> <span>„AP verschwendet“ = Mehrkosten, wenn derselbe Marsch am selben Tag nach mehr als 5 min Pause neu anfangen muss (dann wieder ab 50 AP).</span></div></div></section>`;
   }
   // ===== 🚩 Gebiet & Flaggen: aus den Allianz-Mails (Territory Report, Crusader Flag Planning/Under Attack) =====
   var kbFlags = { key: '', ev: null, loading: false, err: '' };
@@ -3658,15 +3667,15 @@ window.RokMods.battles = (R) => {
   const HM_SIDE = [['val', '📊', 'Werte'], ['zone', '📍', 'Zonen'], ['march', '⚔️', 'Märsche'], ['show', '⚙️', 'Anzeige']];
   function hmListHtml(S, st) {   // 📋 Liste aller Kämpfe – wird erst gebaut, wenn der Reiter offen ist
     const { h, m } = S, pvp = h.src === 'rally', mine = S.upto.filter(p => p.mine);
-    // Alle Kämpfe: ein Bericht = eine Zeile (weitere Gegner aufklappbar) · Barbaren: Ketten desselben Marsches zusammengefasst
+    // Alle Kämpfe: ein Bericht = eine Zeile (weitere Gegner aufklappbar) · Barbaren: alle aus einem Angriff zusammengefasst
     const mkOf = (p) => p.joined ? 'Rally (Teilnehmer)' : kbMarchOf(p.r), marchCell = (mk, joined) => `<div class="flex items-center gap-1.5 min-w-0">${joined ? '🛡️' : `<span class="flex gap-0.5 shrink-0">${hmHeroes(mk)}</span>`}<span class="truncate max-w-[10rem]" translate="no">${esc(mk)}</span></div>`;
     const tog = (key, n) => `<button type="button" data-hmsub="${esc(key)}" class="ml-1 px-1.5 rounded-md border border-ink-600 text-[10px] text-slate-300 hover:border-gold-500/60">${hmSubOpen.has(key) ? '▴' : '▾'} ${n}</button>`;
     const subCls = (key) => `data-subof="${esc(key)}" class="${hmSubOpen.has(key) ? '' : 'hidden '}bg-ink-900/40 border-t border-ink-800/40 text-slate-300"`;
     let groups = [];
     if (pvp) { const B = new Map(); mine.forEach(p => { const k = String(p.r.mail_id || p.t); (B.get(k) || B.set(k, []).get(k)).push(p); });
       groups = [...B.entries()].map(([k, pts]) => ({ k, pts: pts.sort((a, b) => hmKP(b.r) - hmKP(a.r)), t: Math.min(...pts.map(p => p.t)) })); }
-    else { let cur = null; mine.slice().sort((a, b) => a.t - b.t).forEach(p => { const mk = mkOf(p);   // Kette: gleicher Marsch, max. 5 min Abstand
-        if (cur && cur.mk === mk && p.t - cur.last <= 5 * 6e4) { cur.pts.push(p); cur.last = p.t; } else { cur = { k: 'c' + p.t + mk, mk, pts: [p], t: p.t, last: p.t }; groups.push(cur); } }); }
+    else { const B = new Map(); mine.slice().sort((a, b) => a.t - b.t).forEach(p => { const mk = mkOf(p), k = 'c' + (p.r.mail_id || p.t) + '|' + mk, g = B.get(k);   // Kette: alles aus einem Angriff (ein Kampfbericht)
+        if (g) { g.pts.push(p); g.last = p.t; } else B.set(k, { k, mk, pts: [p], t: p.t, last: p.t }); }); groups = [...B.values()]; }
     groups.sort((a, b) => b.t - a.t); const bl = groups, blShow = bl.slice(0, 300);
     const enemy = (r) => (r.enemy_alliance ? `[${r.enemy_alliance}] ` : '') + (r.enemy_name || '');
     const pvpCells = (w, r, joined) => `<td class="pr-2 text-right tabular-nums text-gold-200">${short(w.kp)}</td><td class="pr-2 text-right tabular-nums text-sky-200">${w.acc ? short(w.acc) : '–'}</td><td class="pr-2 text-right tabular-nums ${w.trade >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmTradeTxt(w.trade)}</td><td class="pr-2 text-right tabular-nums whitespace-nowrap ${w.kpt >= 1 ? 'text-emerald-300' : 'text-red-300'}">${hmKptTxt(w.kpt)}</td><td class="pr-2 text-right tabular-nums text-red-300">${short(w.dead)}</td>
