@@ -24,3 +24,6 @@
   #mainNav:not(.hidden) { display: flex; overflow-x: auto; padding: .5rem 0 .35rem; margin-bottom: 1rem; scrollbar-width: none; }
   #mainNav .main-tab { flex: 0 0 auto; white-space: nowrap; padding: .45rem .8rem; }
 }
+
+/* „hidden“ gilt immer – auch wenn eine später geladene Datei eine eigene Anzeige-Regel hat (z. B. .alv-editbar{display:flex}). Klassen wie „hidden md:flex“ sind ausgenommen. */
+.hidden.hidden:where(:not([class*=":flex"]):not([class*=":block"]):not([class*=":inline"]):not([class*=":grid"]):not([class*=":table"]):not([class*=":contents"])){display:none}
