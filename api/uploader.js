@@ -17,6 +17,7 @@
 //    POST upload  {rows}              -> nur Kampfzeilen eigener, gebundener IDs
 //    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
 //    POST loot    {loot, barb}        -> Beute (rok_loot) + Barbaren-Tagessummen (rok_barb_daily, Marsch *, src app)
+//    POST gather  {rows, days}        -> Gesammeltes: Sammel-Mails der letzten 7 Tage (rok_mails, Typ Rss) + ältere Tagessummen (rok_res_daily)
 //    GET  lead_me                     -> {ok} darf diese ID Leadership-Nachrichten senden? (Tabelle lead_access)
 //    POST lead_send {text, sub, secs, test}  -> Nachricht mit Countdown an alle Apps (test = nur an mich)
 //    GET  appsync                     -> Gear-Sets, Blaupausen, Kalender (von der Website, user_state.app_sync)
@@ -349,6 +350,31 @@ module.exports = async (req, res) => {
       if (B.length) { try { await rest('POST', 'rok_barb_daily?on_conflict=player_id,day,march,src', B, 'resolution=merge-duplicates,return=minimal'); } catch (e) { err = err || e; } }
       if (err) throw err;
       return res.json({ ok: true, loot: L.length, barb_days: B.length });
+    }
+    if (action === 'gather') {                                  // 🌾 Gesammeltes aus der App (Edelsteine, Nahrung, Holz, Stein, Gold)
+      const LK = (await links(u.id)) || [], DAY = 864e5, t0 = Date.now(), iso = (ms) => new Date(ms).toISOString();
+      const mine = new Map(LK.filter((x) => x.status === 'ok' || x.kind === 'pilot').map((x) => [String(x.governor_id), x.gov_name || String(x.governor_id)]));
+      const int = (v, hi) => (Number.isFinite(+v) ? Math.max(0, Math.min(hi, Math.round(+v))) : 0), pidOk = (v) => Number.isInteger(+v) && +v > 0 && +v < 1e12, typOk = (v) => [1, 2, 3, 4, 5].includes(+v);
+      // Mails ab 7 Tagen fasst die Datenbank zu Tagessummen zusammen (rok_res_rollup) – hier nur jüngere annehmen, sonst zählt etwas doppelt
+      let G = (Array.isArray(body.rows) ? body.rows.slice(0, 1000) : []).filter((r) => r && /^\d{5,40}$/.test(String(r.mail_id)) && pidOk(r.player_id) && typOk(r.type) && +r.val > 0 && +r.t * 1000 > t0 - 7 * DAY + 6e5 && +r.t * 1000 < t0 + 36e5);
+      const maxDay = iso(t0 - 9 * DAY).slice(0, 10);   // Tagessummen nur für Tage, die sicher schon zusammengefasst sind
+      let D = (Array.isArray(body.days) ? body.days.slice(0, 1000) : []).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.day)) && !Number.isNaN(Date.parse(r.day)) && r.day <= maxDay && pidOk(r.player_id) && typOk(r.type) && +r.total > 0);
+      // Lädt der PC-Uploader (Python) die Mails dieses Accounts schon hoch? Dann hier nichts speichern – die App versucht es später wieder
+      const skip = [];
+      for (const pid of [...new Set([...G, ...D].map((r) => +r.player_id))].slice(0, 40)) {
+        const h = (await rest('GET', `rok_mails?select=mail_id&player_id=eq.${pid}&box=neq.App&uploaded_at=gte.${iso(t0 - 2 * DAY)}&limit=1`)) || [];
+        if (h.length) skip.push(String(pid));
+      }
+      G = G.filter((r) => !skip.includes(String(+r.player_id))); D = D.filter((r) => !skip.includes(String(+r.player_id)));
+      const seen = new Set(), ids = [...new Set(G.map((r) => String(r.mail_id)))];
+      for (let i = 0; i < ids.length; i += 150) ((await rest('GET', `rok_mails?select=mail_id&mail_type=eq.Rss&mail_id=in.(${ids.slice(i, i + 150).join(',')})&limit=1000`)) || []).forEach((x) => seen.add(String(x.mail_id)));
+      const rows = G.filter((r) => !seen.has(String(r.mail_id)) && seen.add(String(r.mail_id))).map((r) => ({ account: String(mine.get(String(+r.player_id)) || +r.player_id).slice(0, 60), mail_id: String(r.mail_id), player_id: +r.player_id,
+        mail_type: 'Rss', box: 'App', sender: 'app', sent_at: iso(+r.t * 1000), content: { content: { ResType: +r.type, ResValue: int(r.val, 1e10), talentAdd: int(r.talent, 1e10), ResCollectCrystal: int(r.crystal, 1e10), Level: int(r.lvl, 99) } } }));
+      if (rows.length) await rest('POST', 'rok_mails?on_conflict=account,mail_id', rows, 'resolution=ignore-duplicates,return=minimal');
+      const dk = new Set(), days = D.filter((r) => { const k = +r.player_id + '|' + r.day + '|' + +r.type; return !dk.has(k) && dk.add(k); })
+        .map((r) => ({ player_id: +r.player_id, account: String(mine.get(String(+r.player_id)) || +r.player_id).slice(0, 60), day: r.day, res_type: +r.type, total: int(r.total, 1e13), cnt: Math.max(1, int(r.cnt, 1e5)), talent: 0, crystal: 0 }));
+      if (days.length) await rest('POST', 'rok_res_daily?on_conflict=player_id,day,res_type', days, 'resolution=ignore-duplicates,return=minimal');   // Tag schon da → bleibt, wie er ist
+      return res.json({ ok: true, rows: rows.length, days: days.length, skip });
     }
     // ---------- 📣 Discord: Name im Marker ----------
     const plain = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
