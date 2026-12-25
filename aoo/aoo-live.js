@@ -24,7 +24,7 @@
   const SKILL = { 86: ['Energisch', 'Energetic'], 55: ['Staub aufwirbeln', 'Dust Up'], 49: ['Wüstensturm', 'Desert Storm'], 109: ['Nomarch', 'Nomarch'], 53: ['Verborgener Wachposten', 'Hidden Sentry'], 52: ['To The Death!', 'To The Death!'], 108: ['Time Warp', 'Time Warp'], 84: ['Stocking Up', 'Stocking Up'], 54: ['Massen-Teleport', 'Mass teleport'], 50: ['Map-Skill 50', 'Map skill 50'], 56: ['Map-Skill 56', 'Map skill 56'] };
   // Map-Skills: [Energie-Kosten, Abklingzeit Sek., Wirkung (Skill-Nr. in der Effektliste), Dauer Sek., Art]
   //   Art: own = eigene Märsche (höchstens 30), foe = gegnerische Märsche, near = Gegner im Umkreis (geschätzt), team = ganzes Team, next = nächster Skill
-  const SKI = { 86: [40, 1200, 0, 300, 'team'], 55: [40, 600, 18037, 180, 'foe'], 49: [60, 600, 0, 10, 'near'], 109: [120, 0, 0, 0, 'team'], 53: [0, 150, 0, 0, 'spot'], 52: [120, 0, 522, 60, 'own'], 108: [120, 0, 0, 0, 'next'], 84: [40, 900, 0, 0, 'team'], 54: [120, 0, 649, 180, 'own'], 50: [null, 0, 575, 120, 'any'], 56: [80, 720, 0, 0, 'team'] };
+  const SKI = { 86: [40, 1200, 0, 300, 'team'], 55: [40, 600, 18037, 180, 'foe'], 49: [60, 600, 0, 10, 'near'], 109: [120, 0, 0, 300, 'team'], 53: [0, 150, 0, 0, 'spot'], 52: [120, 0, 522, 60, 'own'], 108: [120, 0, 0, 0, 'next'], 84: [40, 900, 0, 0, 'team'], 54: [120, 0, 649, 180, 'own'], 50: [null, 0, 575, 120, 'any'], 56: [80, 720, 0, 0, 'team'] };
   // Aktiver Skill je Kommandant (aus den Kampfberichten) und wie viele Gegner ein Flächen-Skill höchstens trifft
   const ACT = {7:25,1:61,135:193,138:196,575:411,619:437,579:417,187:254,611:426,540:389,148:209,103:143,578:415,595:420,545:393,576:412,509:362,179:243,129:184,194:258,185:251,620:438,195:364,596:423,182:246,6:63,177:241,113:155,459:377,191:316,197:309,98:129,506:359,186:306,539:388,616:429,184:252,131:187,183:247,192:315,623:461,99:135,140:198,621:449,624:464,503:356,622:1842,612:427,146:206,190:311,189:314,198:373,108:1275,175:239,196:1688,147:208,145:1427,115:158,64:90,8:1014,4:62,572:413,116:161,125:178,127:180,102:1249,573:414,15:66};
   const AOE_MAX = { 6: 5, 115: 3, 135: 3, 140: 3, 148: 3, 177: 5, 179: 5, 185: 5, 186: 5, 187: 3, 189: 3, 540: 3, 545: 5, 575: 5, 578: 3, 596: 3, 619: 3, 620: 3, 621: 3, 624: 5 };
@@ -845,7 +845,7 @@
     const ownerAt = (i, t) => { const L_ = bOwn[i]; const k = lastIdx(L_, t); return k < 0 ? -1 : L_[k][1]; };
     const bGar = R.bd.map(() => []); for (const [t, i, n] of R.gr) if (bGar[i]) bGar[i].push([t, n]);
     const garAt = (i, t) => { const L_ = bGar[i]; const k = lastIdx(L_, t); return k < 0 ? 0 : L_[k][1]; };
-    const plName = (i) => (R.pl[i] ? R.pl[i][1] : '?'), plTeam = (i) => (R.pl[i] ? R.pl[i][2] : -1);
+    const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/, plName = (i) => (R.pl[i] ? (RTL.test(R.pl[i][1]) ? '\u2068' + R.pl[i][1] + '\u2069' : R.pl[i][1]) : '?'), plTeam = (i) => (R.pl[i] ? R.pl[i][2] : -1);
     const nameIdx = new Map(R.pl.map((p, i) => [p[1], i]));
     const evOf = (k) => R.ev.filter((e) => e[1] === k);
     const ph1 = (evOf('ph').find((e) => e[2] === 1) || [1800])[0], ph2 = (evOf('ph').find((e) => e[2] === 2) || [null])[0];
@@ -853,11 +853,23 @@
     const skEv = R.ev.filter((e) => e[1] === 'sk');
     const defeated = R.m.filter((m) => m.d).sort((a, b) => a.e - b.e);
     // Arche: Träger-Marsch je Aufnahme
-    const ark = []; { const open = new Map(); for (const e of R.ev) { if (e[1] === 'ark1') open.set(e[3], e); if (e[1] === 'ark2' && open.has(e[3])) { ark.push([open.get(e[3])[0], e[0], e[3], e[2]]); open.delete(e[3]); } } for (const [n, e] of open) ark.push([e[0], dur, n, e[2]]); }
-    for (const a of ark) { const pi = nameIdx.has(a[2]) ? nameIdx.get(a[2]) : -1; a.push(pi); let best = null, bd = 1e9; for (const m of R.m) { if (m.p !== pi || m.s > a[0] + 20 || m.e < a[0]) continue; const p = mPos(m, a[0]); if (!p) continue; const d = Math.hypot(p[0] - 1077, p[1] - 1077); if (d < bd) { bd = d; best = m; } } a.push(best); }
+    const ark = [], arkDrop = new Map(); { let cur = null; const stop_ = (t, dl) => { if (cur) { const a = [cur[0], t, cur[3], cur[2]]; a.dl = !!dl; ark.push(a); } cur = null; }; for (const e of R.ev) { if (e[1] === 'ark1') { stop_(e[0]); cur = e; } else if (e[1] === 'ark2') stop_(e[0], true); else if (e[1] === 'flag1' && cur) { arkDrop.set(e, cur); stop_(e[0]); } } stop_(dur); }
+    for (const a of ark) { const pi = nameIdx.has(a[2]) ? nameIdx.get(a[2]) : -1; a.push(pi); let best = null, bd = 1e9, at_ = [1077, 1077]; const pv = ark[ark.indexOf(a) - 1]; if (pv && !pv.dl && pv[5]) at_ = mPos(pv[5], Math.min(pv[1], pv[5].e)) || at_; for (const m of R.m) { if (m.p !== pi || m.s > a[0] + 20 || m.e < a[0]) continue; const p = mPos(m, Math.max(m.s, a[0])); if (!p) continue; const d = Math.hypot(p[0] - at_[0], p[1] - at_[1]) + (m.e < a[1] - 50 ? 500 : 0) - (a.dl && Math.abs(m.e - a[1]) <= 30 ? 40 : 0); if (d < bd) { bd = d; best = m; } } a.push(best); }
     const arkB = R.bd.findIndex((b) => b[0] === 48), arkPos = arkB >= 0 ? [R.bd[arkB][1], R.bd[arkB][2]] : [1077.1, 1077.1];
-    const arkSpawn = R.ev.filter((e) => e[1] === 'flag1').map((e) => e[0]);
+    const arkSpawn = R.ev.filter((e) => e[1] === 'flag1' && !arkDrop.has(e)).map((e) => e[0]);
     const arkAtCenter = (t) => arkSpawn.some((f) => { if (t < f) return false; const pk = ark.find((a) => a[0] >= f - 5); return !pk || t < pk[0]; });
+    // Arche liegt am Boden (nach dem Fallenlassen): dort, wo der letzte Träger war
+    const arkGround = []; for (const [e] of arkDrop) { const a = ark.find((x) => x[1] === e[0] && x[5]), nx = R.ev.find((x) => x[0] >= e[0] && (x[1] === 'ark1' || x[1] === 'flag1' && x !== e)), p = a && mPos(a[5], Math.min(e[0], a[5].e)); if (p) arkGround.push([e[0], nx ? nx[0] : dur, p[0], p[1]]); }
+    const arkLie = (t) => { if (arkAtCenter(t)) return arkPos; const g = arkGround.find((x) => x[0] <= t && t < x[1]); return g ? [g[2], g[3]] : null; };
+    // Punkte/Min. aus Gebäuden: zählt erst ab voller Eroberung; Nomarch +30 % (5 Min.), besiegter Anubis +15 % (4 Min.), zweiter innerhalb von 4 Min. +25 %
+    const bFull = R.bd.map(() => []); for (const e of R.ev) if ((e[1] === 'occ' || e[1] === 'chg') && bFull[e[3]]) { const L_ = bFull[e[3]], l = L_[L_.length - 1]; if (e[1] === 'occ') { if (!l || l[1] !== e[2]) L_.push([e[0], e[2]]); } else if (l && l[1] !== e[2] && l[1] >= 0) L_.push([e[0], -1]); }
+    const fullAt = (i, t) => { const L_ = bFull[i]; let o = -1; for (const x of L_) { if (x[0] > t) break; o = x[1]; } return o; };
+    const nomAt = (a, t) => (R.as || []).some((u) => u[2] === 109 && u[1] === a && u[0] <= t && t < u[0] + 3000);
+    const BKs = [0, 1].map((a) => R.ev.filter((e) => e[1] === 'bossk' && e[2] === a).map((e) => e[0]));
+    const bossAt = (a, t) => { const K = BKs[a] || [], l = K.filter((x) => x <= t).pop(); if (l == null || t >= l + 2400) return 0; return K.some((x) => x < l && l - x <= 2400) ? 0.25 : 0.15; };
+    const boostAt = (a, t) => (nomAt(a, t) ? 0.3 : 0) + bossAt(a, t);
+    const baseRate = (t) => { const r = [0, 0]; R.bd.forEach((b, i) => { const o = fullAt(i, t); if (o === 0 || o === 1) r[o] += BLD[b[0]] ? BLD[b[0]][2] : 0; }); return r; };
+    const ptsRate = (t) => baseRate(t).map((v, a) => Math.round(v * (1 + boostAt(a, t))));
     const pairs = (() => { const P = new Map(); for (const m of R.m) { if (!m.h[0]) continue; const k = m.a + '|' + m.h[0] + '|' + m.h[1]; const x = P.get(k) || { a: m.a, h: m.h, n: 0, d: 0 }; x.n++; if (m.d) x.d++; P.set(k, x); } return [...P.values()].sort((a, b) => b.n - a.n); })();
     // Verluste je Spieler (aus Truppen-Abnahme) und Sammeln je Spieler
     const lossEv = []; for (const m of R.m) { const tr = m.tr || []; for (let i = 3; i < tr.length; i += 2) { const d = tr[i - 2] - tr[i]; if (d > 0) lossEv.push([tr[i - 1], m.p, d]); } } lossEv.sort((a, b) => a[0] - b[0]);
@@ -999,7 +1011,7 @@
       <div data-alv-stats></div>`;
     const $ = (s) => host.querySelector(s);
     const cv = $('[data-alv-map]'); let ctx = cv.getContext('2d'); const sp = $('[data-alv-spark]'), sctx = sp.getContext('2d');
-    const CATS = [['all', de ? 'Alle' : 'All', null], ['tp', 'Teleports', ['tp', 'tph']], ['ral', 'Rallys', ['ry', 'ryr']], ['bld', de ? 'Gebäude' : 'Buildings', ['fb', 'occ', 'chg']], ['ark', de ? 'Arche' : 'Ark', ['ark1', 'ark2']], ['fight', de ? 'Kämpfe' : 'Fights', ['fight']], ['sk', de ? 'Skills & Bosse' : 'Skills & bosses', ['sk', 'boss', 'bossk']]];
+    const CATS = [['all', de ? 'Alle' : 'All', null], ['tp', 'Teleports', ['tp', 'tph']], ['ral', 'Rallys', ['ry', 'ryr']], ['bld', de ? 'Gebäude' : 'Buildings', ['fb', 'occ', 'chg']], ['ark', de ? 'Arche' : 'Ark', ['ark1', 'ark2', 'flag1']], ['fight', de ? 'Kämpfe' : 'Fights', ['fight']], ['sk', de ? 'Skills & Bosse' : 'Skills & bosses', ['sk', 'boss', 'bossk']]];
     $('[data-alv-cats]').innerHTML = CATS.map(([k, l]) => `<button type="button" data-alv-cat="${k}" class="alv-chip px-2 py-0.5 rounded-md border border-ink-600">${l}</button>`).join('');
 
     // ---- Highlights & Marken für die Zeitleiste
@@ -1033,7 +1045,7 @@
       if (e[1] === 'ark2') MARKS.push({ t: e[0], ic: '✅', tx: `${e[3]} (${(R.al[e[2]] || {}).tag || ''}) ${de ? 'liefert die Arche ab' : 'delivers the Ark'}`, row: 0 });
       if (e[1] === 'boss') MARKS.push({ t: e[0], ic: '👹', tx: `${de ? 'Boss Welle' : 'Boss wave'} ${e[3]} ${de ? 'erscheint (Altar of Anubis)' : 'appears (Altar of Anubis)'}`, row: 1, x: e[4], y: e[5] });
       if (e[1] === 'bossk') MARKS.push({ t: e[0], ic: '☠', tx: `${e[4] >= 0 ? plName(e[4]) : ''} (${(R.al[e[2]] || {}).tag || ''}) ${de ? 'besiegt Boss Welle' : 'defeats boss wave'} ${e[3]}`, row: 1 });
-      if (e[1] === 'flag1') MARKS.push({ t: e[0], ic: '🚩', tx: de ? 'Flaggen erscheinen' : 'Flags appear', row: 1 });
+      if (e[1] === 'flag1') MARKS.push(arkDrop.has(e) ? { t: e[0], ic: '💥', tx: `${arkDrop.get(e)[3]} (${(R.al[arkDrop.get(e)[2]] || {}).tag || ''}) ${de ? 'lässt die Arche fallen' : 'drops the Ark'}`, row: 0 } : { t: e[0], ic: '🏺', tx: de ? 'Arche erscheint in der Mitte' : 'Ark appears in the middle', row: 1 });
     }
     waves.forEach((t) => MARKS.push({ t, ic: '🌾', tx: de ? 'Ressourcen-Welle' : 'Resource wave', row: 1 }));
     HL.forEach((h) => MARKS.push(Object.assign({ row: 2 }, h)));
@@ -1169,7 +1181,7 @@
     function draw(realDt) {
       if (!host.isConnected) return;
       const t = S.t; S.lastT = t;
-      if (S.dir) camera(t, realDt); else if (S.follow) { let tp = null; if (S.follow === 'ark') { const a = ark.find((x) => x[0] <= t && t <= x[1] && x[5]); tp = a ? sPos(a[5], Math.min(t, a[5].e)) : arkAtCenter(t) ? arkPos : null; } else { const m = S.follow.m; if (t >= m.s && t <= m.e) tp = sPos(m, t); }
+      if (S.dir) camera(t, realDt); else if (S.follow) { let tp = null; if (S.follow === 'ark') { const a = ark.find((x) => x[0] <= t && t <= x[1] && x[5]); tp = a ? sPos(a[5], Math.min(t, a[5].e)) : arkLie(t); } else { const m = S.follow.m; if (t >= m.s && t <= m.e) tp = sPos(m, t); }
         if (tp) { if (S.view.k < 2) S.view.k = 2.2; fitView(); S.view.x += cw / 2 - X(tp[0]); S.view.y += chh / 2 - Y(tp[1]); fitView(); } }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, chh);
       // feste Ebene (Boden, Heatmap, Lanes, Mitte, Mauern, Ressourcen-Plätze) – nur neu zeichnen, wenn sich Ansicht/Schalter ändern
@@ -1199,7 +1211,7 @@
       // Laternen (Verborgener Wachposten)
       for (const l of R.lan || []) { if (l[0] > t || l[1] < t) continue; lantern(X(l[2]), Y(l[3]), Math.max(4, 5 * Math.min(1.6, scl)), col(l[4])); }
       // Arche-Statue in der Mitte, bis sie aufgehoben wird
-      if (arkAtCenter(t) && arkPos) { const im = icon('ark'), h = Math.max(26, 30 * Math.min(1.6, scl)), pu = 0.5 + 0.5 * Math.sin(nowMs() / 200); ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(arkPos[0]), Y(arkPos[1]), h * 0.55 + 3 * pu, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); if (im) ctx.drawImage(im, X(arkPos[0]) - h * 0.43, Y(arkPos[1]) - h * 0.75, h * 0.86, h); }
+      const aL = arkLie(t); if (aL) { const im = icon('ark'), h = Math.max(26, 30 * Math.min(1.6, scl)), pu = 0.5 + 0.5 * Math.sin(nowMs() / 200); ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(aL[0]), Y(aL[1]), h * 0.55 + 3 * pu, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); if (im) ctx.drawImage(im, X(aL[0]) - h * 0.43, Y(aL[1]) - h * 0.75, h * 0.86, h); }
       // Teleports
       if (O.tp) for (const e of tps) { if (e[0] > t || e[0] < t - 100) continue; const a = plTeam(e[2]), mk = S.marks.tp[e[2] + '_' + e[0]], age = (t - e[0]) / 100; ctx.strokeStyle = col(a).c; ctx.globalAlpha = 1 - age * 0.8; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(e[3]), Y(e[4])); ctx.lineTo(X(e[5]), Y(e[6])); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 2.5; ctx.strokeStyle = mk === 1 ? '#16a34a' : mk === 0 ? '#dc2626' : col(a).c; ctx.beginPath(); ctx.arc(X(e[5]), Y(e[6]), 7, 0, Math.PI * 2); ctx.stroke(); if (O.nm || mk != null) { ctx.fillStyle = '#1c1917'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText((mk === 1 ? '✅ ' : mk === 0 ? '❌ ' : '🌀 ') + plName(e[2]), X(e[5]), Y(e[6]) - 11); } ctx.globalAlpha = 1; }
       // Gebäude
@@ -1312,8 +1324,8 @@
     let hudKey = '';
     function hud(alive) {
       const t = S.t, sc = scoreAt(t), rate = [0, 0], nb = [0, 0];
-      R.bd.forEach((b, i) => { const o = ownerAt(i, t); if (o === 0 || o === 1) { nb[o]++; rate[o] += BLD[b[0]] ? BLD[b[0]][2] : 0; } });
-      [0, 1].forEach((i) => { const a = host.querySelector(`[data-alv-sc="${i}"]`); if (a) a.textContent = fmtN(sc[i]); const r = host.querySelector(`[data-alv-rate="${i}"]`); if (r) r.textContent = '+' + rate[i] + '/m'; });
+      R.bd.forEach((b, i) => { const o = ownerAt(i, t); if (o === 0 || o === 1) nb[o]++; }); ptsRate(t).forEach((v, a) => { rate[a] = v; });
+      [0, 1].forEach((i) => { const a = host.querySelector(`[data-alv-sc="${i}"]`); if (a) a.textContent = fmtN(sc[i]); const r = host.querySelector(`[data-alv-rate="${i}"]`); if (r) { const bo = boostAt(i, t); r.textContent = '+' + rate[i] + '/m' + (bo ? ` (▲${Math.round(bo * 100)} %)` : ''); r.title = bo ? [nomAt(i, t) ? 'Nomarch +30 %' : '', bossAt(i, t) ? `Anubis +${Math.round(bossAt(i, t) * 100)} %` : ''].filter(Boolean).join(' · ') : ''; } });
       $('[data-alv-clock]').textContent = mmss((clockEnd - t) / 10);
       $('[data-alv-rt]').textContent = (de ? 'Spielzeit ' : 'Time ') + mmss(t / 10);
       $('[data-alv-phase]').textContent = t < ph1 ? (de ? 'Vorbereitung' : 'Preparation') : ph2 && t >= ph2 ? 'Phase 2' : 'Phase 1';
@@ -1358,8 +1370,8 @@
         case 'bossk': return ['☠', `${pn(e[4])} (${tg(e[2])}) ${de ? 'besiegt Boss Welle' : 'defeats boss wave'} ${e[3]}`];
         case 'sk': { const u_ = asOf(e); return ['✨', `${e[4] >= 0 ? pn(e[4]) : tg(e[2])}: ${esc(skillName(e[3]))}${u_ && u_[7].length ? ` <b class="text-gold-300">${hitTxt(u_)}</b>` : ''}`]; }
         case 'ph': return ['📯', `Phase ${e[2]} ${de ? 'beginnt' : 'starts'}`];
-        case 'flag0': return ['🚩', de ? 'Flaggen erscheinen gleich' : 'Flags appear soon'];
-        case 'flag1': return ['🚩', de ? 'Flaggen sind da' : 'Flags have appeared'];
+        case 'flag0': return ['🏺', de ? 'Arche erscheint in 15 Sekunden' : 'Ark appears in 15 seconds'];
+        case 'flag1': return arkDrop.has(e) ? ['💥', `${esc(arkDrop.get(e)[3])} (${tg(arkDrop.get(e)[2])}) ${de ? 'lässt die Arche fallen' : 'drops the Ark'}`] : ['🏺', de ? 'Arche ist in der Mitte erschienen' : 'Ark has appeared in the middle'];
         case 'fight': return ['💥', `${de ? 'Großer Kampf' : 'Big fight'} ${e[2] >= 0 ? (de ? 'bei ' : 'at ') + bn(e[2]) : (de ? 'im Feld' : 'in the field')}: <span style="color:${COL[0].l}">${e[3]}</span> ${de ? 'gegen' : 'vs'} <span style="color:${COL[1].l}">${e[4]}</span> ${de ? 'Märsche' : 'marches'}`];
         default: return ['•', esc(e[1])];
       }
@@ -1524,14 +1536,14 @@
     function pinRing(m, x, y, r, t) { const n = pinAt(m, t); if (n < 3) return; const pu = 0.5 + 0.5 * Math.sin(nowMs() / 130); ctx.save(); ctx.strokeStyle = n >= 6 ? '#dc2626' : n >= 4 ? '#ea580c' : '#f59e0b'; ctx.lineWidth = 2; ctx.setLineDash([3, 2.5]); ctx.globalAlpha = 0.65 + 0.35 * pu; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke(); if (n >= 5) { ctx.setLineDash([]); ctx.fillStyle = '#7f1d1d'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('×' + n, x, y + r + 14); } ctx.restore(); }
 
     let panelBg = 'rgba(7,9,15,.84)';
-    const nBld = (t) => { const n = [0, 0], r = [0, 0]; R.bd.forEach((b, i) => { const o = ownerAt(i, t), v = BLD[b[0]] ? BLD[b[0]][2] : 0; if ((o === 0 || o === 1) && v) { n[o]++; r[o] += v; } }); return [n, r]; };
+    const nBld = (t) => { const n = [0, 0]; R.bd.forEach((b, i) => { const o = ownerAt(i, t), v = BLD[b[0]] ? BLD[b[0]][2] : 0; if ((o === 0 || o === 1) && v) n[o]++; }); return [n, ptsRate(t)]; };
     function ovScore(t) {
       const k = Math.min(1, cw / 620), w = 500 * k, x = (cw - w) / 2, y = 8, h = 66 * k, sc = scoreAt(t), kl = killsAt(t), [nb, rt] = nBld(t), fc = forecast(t);
       ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.fillStyle = panelBg; rrect(ctx, x, y, w, h, 10 * k); ctx.fill();
       [0, 1].forEach((a) => { const dir = a ? -1 : 1, bx = a ? x + w : x; ctx.fillStyle = COL[a].c; rrect(ctx, a ? bx - 6 * k : bx, y, 6 * k, h, 3); ctx.fill(); ctx.textAlign = a ? 'right' : 'left';
         ctx.fillStyle = COL[a].l; ctx.font = `800 ${15 * k}px system-ui`; ctx.fillText((R.al[a] || {}).tag || '?', bx + dir * 14 * k, y + 20 * k);
         ctx.fillStyle = '#fff'; ctx.font = `800 ${21 * k}px system-ui`; ctx.fillText(fmtN(sc[a]), bx + dir * 14 * k, y + 43 * k);
-        ctx.fillStyle = 'rgba(203,213,225,.85)'; ctx.font = `600 ${10.5 * k}px system-ui`; ctx.fillText(`🏛 ${nb[a]} · +${rt[a]}/m · ☠ ${fmtS(kl[a])}`, bx + dir * 14 * k, y + 58 * k); });
+        ctx.fillStyle = 'rgba(203,213,225,.85)'; ctx.font = `600 ${10.5 * k}px system-ui`; ctx.fillText(`🏛 ${nb[a]} · +${rt[a]}/m${boostAt(a, t) ? ' ▲' : ''} · ☠ ${fmtS(kl[a])}`, bx + dir * 14 * k, y + 58 * k); });
       ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a'; ctx.font = `800 ${22 * k}px system-ui`; ctx.fillText(mmss((clockEnd - t) / 10), cw / 2, y + 35 * k);
       if (fc && t < tEndM - 300) { ctx.font = `600 ${9.5 * k}px system-ui`; ctx.fillStyle = 'rgba(203,213,225,.75)'; ctx.fillText(`${de ? 'Prognose' : 'Forecast'} ${fmtN(fc[0])} : ${fmtN(fc[1])}`, cw / 2, y + 56 * k); }
       const s = sc[0] + sc[1], f = s ? sc[0] / s : 0.5, by = y + h - 3 * k; ctx.fillStyle = COL[1].c; ctx.fillRect(x + 6 * k, by, w - 12 * k, 3 * k); ctx.fillStyle = COL[0].c; ctx.fillRect(x + 6 * k, by, (w - 12 * k) * f, 3 * k);
@@ -1603,7 +1615,7 @@
       ctx.restore(); return y + 40;
     }
     function ovList(t, y) {   // linke Spalte: Arche + laufende Rallys
-      const L_ = []; if (O.arkb) { const a = ark.find((q) => q[0] <= t && t <= q[1] && q[5]); if (a) L_.push(['🏺 ' + cut(a[2], 16), mmss((t - a[0]) / 10), a[3]]); else if (arkAtCenter(t)) L_.push(['🏺 ' + (de ? 'liegt in der Mitte' : 'waiting in the middle'), '', -1]); }
+      const L_ = []; if (O.arkb) { const a = ark.find((q) => q[0] <= t && t <= q[1] && q[5]); if (a) L_.push(['🏺 ' + cut(a[2], 16), mmss((t - a[0]) / 10), a[3]]); else if (arkLie(t)) L_.push(['🏺 ' + (arkGround.some((g) => g[0] <= t && t < g[1]) ? (de ? 'liegt am Boden' : 'on the ground') : de ? 'liegt in der Mitte' : 'waiting in the middle'), '', -1]); }
       if (O.ryl) for (const r of R.ry) { if (r[0] > t) break; if (t > r[7]) continue; const m = r[5] >= 0 ? R.m[r[5]] : null, col_ = r[1] < 0 || t < r[1]; L_.push(['🔺 ' + cut(plName(r[2]), cw < 520 ? 8 : 11) + ' → ' + cut(ryGoal(r), 14), col_ ? Math.max(0, Math.ceil((r[0] + 600 - t) / 10)) + ' s' : (m && m.mem ? m.mem.length + '👤' : '➜'), r[3]]); if (L_.length > 6) break; }
       if (!L_.length) return y; ctx.save(); ctx.font = '600 11px system-ui'; ctx.textBaseline = 'middle'; const w = Math.min(cw - 16, Math.max(...L_.map((q) => ctx.measureText(q[0]).width + ctx.measureText(q[1]).width)) + 30), x = O.flip ? cw - w - 8 : 8;
       L_.forEach((q, i) => { const yy = y + i * 21; ctx.fillStyle = panelBg; rrect(ctx, x, yy, w, 18, 5); ctx.fill(); ctx.fillStyle = q[2] === 0 || q[2] === 1 ? COL[q[2]].c : '#facc15'; ctx.fillRect(x, yy + 2, 3, 14); ctx.fillStyle = '#f1f5f9'; ctx.textAlign = 'left'; ctx.fillText(q[0], x + 9, yy + 9.5); ctx.textAlign = 'right'; ctx.fillStyle = '#fde68a'; ctx.fillText(q[1], x + w - 7, yy + 9.5); });
@@ -1753,7 +1765,7 @@
       g.fillStyle = '#fde68a'; g.fillRect(X3(S.t) - 1, 0, 2, h);
     }
     const arkVal = 4000;
-    function calcFrom(t, a) { a = a == null ? (ourAi >= 0 ? ourAi : 0) : a; const s = scoreAt(t), r = [0, 0]; R.bd.forEach((b, i) => { const o = ownerAt(i, t); if (o === 0 || o === 1) r[o] += BLD[b[0]] ? BLD[b[0]][2] : 0; }); const e = enAt(a, t); return { own: s[a], opp: s[1 - a], ro: r[a], rp: r[1 - a], e: e ? Math.round(e[0]) : 100, left: Math.max(1, Math.round((clockEnd - t) / 600)), ark: arkVal, wait: 1, a }; }
+    function calcFrom(t, a) { a = a == null ? (ourAi >= 0 ? ourAi : 0) : a; const s = scoreAt(t), r = baseRate(t), e = enAt(a, t); return { own: s[a], opp: s[1 - a], ro: r[a], rp: r[1 - a], e: e ? Math.round(e[0]) : 100, left: Math.max(1, Math.round((clockEnd - t) / 600)), ark: arkVal, wait: 1, a }; }
     // Energie über T Sekunden: o = {en: Energetic zünden, arkAt: Sekunde der Abgabe durch uns (−1 = nie)}
     function simE(c, T_, o) {
       let e = c.e - (o.en ? 40 : 0), own = c.own, opp = c.opp, waste = 0, bon = 0, oe = 0, x = 0; for (let s = 0; s < T_; s++) { if (s === o.arkAt) own += c.ark; const b = bonusOf(own, opp), g = ERATE * b * (o.en && s < 300 ? 2.5 : 1); if (b > 1) bon++; x += g; const n = e + g; if (n > EMAX) waste += n - EMAX; e = Math.min(EMAX, n); oe += ERATE * bonusOf(opp, own); own += c.ro / 60; opp += c.rp / 60; } return { e, waste, bon, oe, x, own, opp };
@@ -1824,7 +1836,7 @@
         const v = srcAt(t), names = ['Ark of Osiris', de ? 'Besetzung' : 'Occupation', de ? 'Proviant' : 'Provisions'];
         body = `<div class="grid md:grid-cols-[16rem_1fr] gap-3 items-center"><table class="text-sm"><tbody>${names.map((n, k) => `<tr class="border-t border-ink-800"><td class="py-1 pr-3 text-right tabular-nums" style="color:${COL[0].l}">${fmtN(v[0][k])}</td><td class="py-1 text-slate-400 text-center">${n}</td><td class="py-1 pl-3 tabular-nums" style="color:${COL[1].l}">${fmtN(v[1][k])}</td></tr>`).join('')}</tbody></table><canvas data-alv-src class="w-full h-32 rounded-lg border border-ink-800 bg-ink-950/50"></canvas></div><div class="text-[10px] text-slate-500 mt-1">${de ? 'Linien: durchgezogen = Besetzung, gestrichelt = Arche, gepunktet = Proviant.' : 'Lines: solid = occupation, dashed = Ark, dotted = provisions.'}</div>`;
       } else if (S.tabStat === 'bld') {
-        body = `<canvas data-alv-gantt class="w-full cursor-pointer" style="height:${GORD.length * 14 + 8}px"></canvas><div class="text-[10px] text-slate-500 mt-1">${de ? 'Blau/Rot = wer das Gebäude hielt. Klick springt an die Stelle.' : 'Blue/red = who held the building. Click to jump.'}</div>`;
+        body = `<canvas data-alv-gantt class="w-full cursor-pointer" style="height:${GORD.length * 14 + 8}px"></canvas><div class="text-[10px] text-slate-500 mt-1">${de ? 'Blau/Rot = wer das Gebäude hielt. Klick springt an die Stelle. Punkte zählen erst ab voller Eroberung (3 Min. beim ersten Mal, 2 Min. bei Übernahme). Mehr Punkte aus Gebäuden: Nomarch +30 % für 5 Min., besiegter Anubis +15 % für 4 Min. (beide innerhalb von 4 Min.: +25 %).' : 'Blue/red = who held the building. Click to jump. Points only count after the full capture (3 min the first time, 2 min for a takeover). More building points: Nomarch +30% for 5 min, Anubis killed +15% for 4 min (both within 4 min: +25%).'}</div>`;
         const held_ = [0, 1].map((a) => { const m = new Map(); R.bd.forEach((b, i) => { const v = BLD[b[0]] ? BLD[b[0]][2] : 0; if (!v) return; const L_ = bOwn[i]; let s_ = 0; for (let k = 0; k < L_.length; k++) if (L_[k][1] === a) s_ += Math.max(0, Math.min(t, k + 1 < L_.length ? L_[k + 1][0] : dur) - L_[k][0]); const nm = bldName(b[0]); m.set(nm, (m.get(nm) || 0) + s_); }); return m; }), gt_ = garTime(t);
         body += `<div class="grid md:grid-cols-2 gap-3 text-xs mt-3"><div><div class="font-semibold mb-1">${de ? 'Gehalten (alle Gebäude der Art zusammen)' : 'Held (all buildings of a kind)'}</div><table class="w-full"><tbody>${[...new Set([...held_[0].keys(), ...held_[1].keys()])].map((n) => `<tr class="border-t border-ink-800"><td class="py-0.5 pr-2 text-right tabular-nums" style="color:${COL[0].l}">${mmss((held_[0].get(n) || 0) / 10)}</td><td class="text-center text-slate-400">${esc(n)}</td><td class="pl-2 tabular-nums" style="color:${COL[1].l}">${mmss((held_[1].get(n) || 0) / 10)}</td></tr>`).join('')}</tbody></table></div>
           <div><div class="font-semibold mb-1">🛡 ${de ? 'Wer hat am längsten Garnison gehalten?' : 'Who garrisoned the longest?'}</div>${gt_.length ? `<div class="max-h-72 overflow-y-auto"><table class="w-full"><thead><tr class="text-slate-400"><th class="text-left px-1">${de ? 'Spieler' : 'Player'}</th><th class="text-left px-1">${de ? 'Zeit' : 'Time'}</th><th class="text-left px-1">${de ? 'Gebäude' : 'Buildings'}</th><th class="text-left px-1">${de ? 'Ø Truppen' : 'Avg troops'}</th></tr></thead><tbody>${gt_.map(([p, x]) => `<tr class="border-t border-ink-800 cursor-pointer hover:bg-ink-900/60" data-alv-cardp="${p}"><td class="px-1 py-0.5" style="color:${col(plTeam(p)).l}">${esc(plName(p))}</td><td class="px-1 tabular-nums">${mmss(x.s / 10)}</td><td class="px-1 tabular-nums">${x.b.size}</td><td class="px-1 tabular-nums">${fmtK(x.tr / Math.max(1, x.s))}</td></tr>`).join('')}</tbody></table></div>` : `<span class="text-slate-500">${de ? 'Keine Daten (Replay neu hochladen).' : 'No data (upload again).'}</span>`}</div></div>`;
@@ -2220,7 +2232,7 @@
   function tryPending() {
     const pd = P.pending; if (!pd || !P.list) return; P.pending = null;
     const r = P.list.find((x) => x.id === pd.id || String(x.match_id) === String(pd.mid || pd.id));
-    if (r) openReplay(r.id, pd.t, pd.pl); else { if (P.view && P.view.stop) P.view.stop(); P.open = ''; P.view = null; P.err = (P.ctx.lead ? L('Für dieses Match gibt es noch kein Replay. Lade den Match-Ordner oben mit „📂 Match-Ordner hochladen“ hoch.', 'There is no replay for this match yet. Upload the match folder above.') : L('Für dieses Match gibt es noch kein Replay – der Ark-Leader muss es hochladen.', 'There is no replay for this match yet – the Ark leader has to upload it.')); paint(); }
+    if (r) openReplay(r.id, pd.t, pd.pl); else { if (P.view && P.view.stop) P.view.stop(); P.open = ''; P.view = null; P.busy = ''; P.err = (P.ctx.lead ? L('Für dieses Match gibt es noch kein Replay. Lade den Match-Ordner oben mit „📂 Match-Ordner hochladen“ hoch.', 'There is no replay for this match yet. Upload the match folder above.') : L('Für dieses Match gibt es noch kein Replay – der Ark-Leader muss es hochladen.', 'There is no replay for this match yet – the Ark leader has to upload it.')); paint(); }
   }
   async function openReplay(id, tSec, plName_) {
     const r = (P.list || []).find((x) => x.id === id); if (!r) return;
@@ -2228,8 +2240,9 @@
     P.open = id; P.err = ''; P.busy = L('⏳ Replay wird geladen …', '⏳ Loading replay …'); P.view = null; paint();
     try {
       const d = await P.ctx.db.storage.from(BUCKET).download(pathOf(P.kd, r.match_id));
+      if (P.open !== id) return;   // inzwischen zurück oder ein anderes Replay geöffnet
       if (d.error) throw new Error(storeErr(d.error));
-      const data = await gunzip(d.data);
+      const data = await gunzip(d.data); if (P.open !== id) return;
       if (!data || !(data.v >= 1)) throw new Error(L('Dieses Replay ist in einem unbekannten Format – bitte neu hochladen.', 'Unknown replay format – please upload it again.'));
       const sb = P.ctx.db;
       P.view = viewer(data, { id: r.id, kd: P.kd, plan: P.ctx.plan || null, box: P.ctx.box || null, marks: r.marks || {}, canMark: !!P.ctx.lead,
@@ -2239,7 +2252,7 @@
       if (data.v < VERSION) P.err = L('Hinweis: Dieses Replay wurde mit einer älteren Version gespeichert – für Energie, Skill-Treffer, Wut, Buffs, Schadensarten und Effektivität einmal neu hochladen.', 'Note: this replay was saved with an older version – upload it again for energy, skill hits, rage, buffs, damage types and effectiveness.');
       if (tSec != null) setTimeout(() => P.view && P.view.seekSec(+tSec), 50);
       if (plName_) setTimeout(() => P.view && P.view.focusPlayer(plName_), 80);
-    } catch (e) { P.busy = ''; P.err = (e && e.message) || String(e); P.open = ''; }
+    } catch (e) { if (P.open !== id) return; P.busy = ''; P.err = (e && e.message) || String(e); P.open = ''; }
     paint();
   }
   async function delReplay(id) {
@@ -2274,7 +2287,7 @@
     if (b.dataset.alpSort) { P.sort = b.dataset.alpSort; paint(); return; }
     if (b.dataset.alpOpen) openReplay(b.dataset.alpOpen);
     else if (b.dataset.alpDel) delReplay(b.dataset.alpDel);
-    else if (b.hasAttribute('data-alp-back')) { if (P.view && P.view.stop) P.view.stop(); P.open = ''; P.view = null; P.err = ''; paint(); }
+    else if (b.hasAttribute('data-alp-back')) { if (P.view && P.view.stop) P.view.stop(); P.open = ''; P.view = null; P.err = ''; P.busy = ''; paint(); }
     else if (b.hasAttribute('data-alp-up')) pickDir();
     else if (b.hasAttribute('data-alp-reload')) loadList();
   }

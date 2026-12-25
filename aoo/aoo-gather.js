@@ -32,7 +32,7 @@
   function rssLayer(opts) {
     const o = Object.assign({ side: 'all', lv: 0, nums: false, heat: true, faint: false }, opts || {}); const mxSeen = Math.max(...RSS.map((r) => r[3]));
     return RSS.map((r, i) => { if (o.side !== 'all' && r[5] !== o.side) return ''; if (o.lv && r[2] !== o.lv) return ''; const p = rssPt(r), f = o.heat ? 0.35 + 0.65 * (r[3] / mxSeen) : 1, rad = 7 + r[2] * 3;
-      return `<g data-aoo-grss="${i}"><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${rad}" fill="${RSS_COL[r[2]]}" fill-opacity="${(o.faint ? 0.35 : 0.85) * f}" stroke="#000" stroke-opacity="${o.faint ? .3 : .8}" stroke-width="1.5"><title>#${i + 1} · ${WXG().lv} ${r[2]} (${RSS_AMT[r[2]]}) · ${WXG().seen} ${r[3]}× · ${r[0]}, ${r[1]}</title></circle>${o.nums ? `<text x="${p[0].toFixed(1)}" y="${(p[1] - rad - 3).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${i + 1}</text>` : ''}</g>`; }).join('');
+      return `<g data-aoo-grss="${i}"><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${rad}" fill="${RSS_COL[r[2]]}" fill-opacity="${(o.faint ? 0.35 : 0.85) * f}" stroke="#000" stroke-opacity="${o.faint ? .3 : .8}" stroke-width="1.5"><title>#${i + 1} · ${WXG().lv} ${r[2]} (${RSS_AMT[r[2]]}) · ${WXG().seen} ${r[3]}× · ${Math.round(r[0])}, ${Math.round(r[1])}</title></circle>${o.nums ? `<text x="${p[0].toFixed(1)}" y="${(p[1] - rad - 3).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${i + 1}</text>` : ''}</g>`; }).join('');
   }
   function routeLayer(R, hi) {
     return R.map((rt, i) => { if (!rt.p || rt.p.length < 1) return ''; const I = rt.p.map((p) => g2i(p)), c = rt.c || ROUTE_COLS[i % ROUTE_COLS.length], on = hi == null || hi < 0 || hi === i;
@@ -47,11 +47,11 @@
     const R = gRoutes();
     const draw = gDraw ? routeLayer([gDraw], 0) : '';
     const svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="block w-full h-auto" data-aoo-gsvg style="${gDraw ? 'cursor:crosshair' : ''}">${ARR_DEF}<image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>${rssLayer({ side: gSide, lv: gLv, nums: gNo, heat: gHeat })}${routeLayer(R, gSel)}${gcLayer()}${draw}</svg>`;
-    const lvTbl = `<table class="w-full text-xs"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500"><th class="text-left">${G.lv}</th><th class="text-right">${G.pts}</th><th class="text-right">${G.amt}</th><th class="text-right">${G.allPts}</th><th class="text-right">${G.persPts}</th></tr></thead><tbody>${[1, 2, 3].map((l) => `<tr class="border-t border-ink-800"><td><span class="inline-block w-3 h-3 rounded-full align-middle mr-1" style="background:${RSS_COL[l]}"></span>${G.lv} ${l}</td><td class="text-right tabular-nums">${lvCnt[l - 1]}</td><td class="text-right tabular-nums">${RSS_AMT[l]}</td><td class="text-right tabular-nums">≈ ${(RSS_AMT[l] / 66).toFixed(2)}</td><td class="text-right tabular-nums">≈ ${(RSS_AMT[l] / 300).toFixed(2)}</td></tr>`).join('')}</tbody></table>`;
+    const lvTbl = `<table class="w-full text-xs"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500"><th class="text-left">${G.lv}</th><th class="text-right">${G.pts}</th><th class="text-right">${G.amt}</th><th class="text-right">${G.allPts}</th><th class="text-right">${G.persPts}</th></tr></thead><tbody>${[1, 2, 3].map((l) => `<tr class="border-t border-ink-800"><td><span class="inline-block w-3 h-3 rounded-full align-middle mr-1" style="background:${RSS_COL[l]}"></span>${G.lv} ${l}</td><td class="text-right tabular-nums">${lvCnt[l - 1]}</td><td class="text-right tabular-nums">${RSS_AMT[l]}</td><td class="text-right tabular-nums">≈ ${nf2(RSS_AMT[l] / 66)}</td><td class="text-right tabular-nums">≈ ${nf2(RSS_AMT[l] / 300)}</td></tr>`).join('')}</tbody></table>`;
     const top = RSS.map((r, i) => [r, i]).sort((a, b) => b[0][3] - a[0][3]).filter(([r]) => gSide === 'all' || r[5] === gSide).slice(0, 12);
     const routeList = R.length ? R.map((rt, i) => `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1 ${gSel === i ? 'ring-1 ring-gold-500/60' : ''}"><button type="button" data-aoo-gsel="${i}" class="flex-1 text-left"><span class="inline-block w-3 h-3 rounded-full align-middle mr-1" style="background:${rt.c || ROUTE_COLS[i % ROUTE_COLS.length]}"></span><b class="text-white">${esc(rt.n || '#' + (i + 1))}</b> <span class="text-slate-400">${rt.p.length} ${G.stops} · ${G.rLen} ${fmt(routeLen(rt.p))} ${G.tiles} · ${G.rSum} ${fmt(routeSum(rt.p))}</span></button>${isLead ? `<button type="button" data-aoo-gdel="${i}" class="text-slate-400 hover:text-red-300">✖ ${G.rDel}</button>` : ''}</div>`).join('') : `<div class="text-xs text-slate-500">${G.rNone}</div>`;
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-xl text-gold-300">${G.title}</div><div class="text-[11px] text-slate-400">${G.info}</div>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2">${card(G.pts, RSS.length, `${lvCnt.join(' / ')} (${G.lv} 1/2/3)`)}${card(G.wave, '10 Min.', G.waveD)}${card(G.perWave, '≈ 70', G.perWaveD)}${card(G.energy, '1.500', `${tot} ${G.seen} · ${RSS_MATCHES} Matches`)}</div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2">${card(G.pts, RSS.length, `${lvCnt.join(' / ')} (${G.lv} 1/2/3)`)}${card(G.wave, '10 Min.', G.waveD)}${card(G.perWave, '≈ 70', G.perWaveD)}${card(G.energy, fmt(1500), `${tot} ${G.seen} · ${RSS_MATCHES} Matches`)}</div>
         <div class="mt-2">${lvTbl}</div></div>
       <div class="flex flex-wrap items-center gap-1.5">${[['all', G.all], ['B', '🔵 ' + G.blue], ['M', G.mid], ['R', '🔴 ' + G.red]].map(([k, l]) => tg(`data-aoo-gside="${k}"`, gSide === k, l)).join('')}<span class="w-2"></span>${[[0, G.all], [1, G.lv + ' 1'], [2, G.lv + ' 2'], [3, G.lv + ' 3']].map(([k, l]) => tg(`data-aoo-glv="${k}"`, gLv === k, l)).join('')}<span class="w-2"></span>${tg('data-aoo-gno', gNo, G.names)}${tg('data-aoo-gheat', gHeat, G.heat)}</div>
       ${gDraw ? `<div class="rounded-xl border border-gold-500/60 bg-gold-500/10 px-3 py-2 text-[11px] text-gold-100 flex flex-wrap items-center gap-2">✏️ ${G.rDraw}<input data-aoo-gname value="${esc(gDraw.n || '')}" placeholder="${G.rName}" class="w-40 rounded-md bg-ink-950 border border-ink-700 px-2 py-1 text-sm"><button type="button" data-aoo-gundo class="px-2 py-1 rounded-md border border-ink-600">${G.rUndo}</button><button type="button" data-aoo-gdone class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 font-semibold">${G.rDone}</button><button type="button" data-aoo-gcancel class="px-2 py-1 rounded-md border border-ink-600">${G.rCancel}</button><span class="text-slate-300">${gDraw.p.length} ${G.stops} · ${fmt(routeLen(gDraw.p))} ${G.tiles} · ${G.rSum} ${fmt(routeSum(gDraw.p))}</span></div>` : ''}
@@ -59,7 +59,7 @@
       ${gcHtml()}
       <div class="grid lg:grid-cols-2 gap-3">
         <div class="panel rounded-2xl p-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="font-display text-lg text-gold-300">${G.routes}</div>${isLead ? (gDraw ? '' : `<button type="button" data-aoo-gnew class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${G.rNew}</button>`) : `<span class="text-[11px] text-slate-500">${G.rOnly}</span>`}</div><div class="mt-2 space-y-1">${routeList}</div></div>
-        <div class="panel rounded-2xl p-3"><div class="font-display text-lg text-gold-300">🔥 ${G.often}</div><div class="mt-1 space-y-0.5">${top.map(([r, i]) => `<div class="grid grid-cols-[2.5rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><b class="text-white">#${i + 1}</b><span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle mr-1" style="background:${RSS_COL[r[2]]}"></span>${G.lv} ${r[2]} · ${r[0]}, ${r[1]} · ${r[5] === 'B' ? G.blue : r[5] === 'R' ? G.red : G.mid}</span><span class="tabular-nums text-slate-300">${r[3]}× · ${r[4]}/${RSS_MATCHES}</span></div>`).join('')}</div></div></div>`;
+        <div class="panel rounded-2xl p-3"><div class="font-display text-lg text-gold-300">🔥 ${G.often}</div><div class="mt-1 space-y-0.5">${top.map(([r, i]) => `<div class="grid grid-cols-[2.5rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><b class="text-white">#${i + 1}</b><span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle mr-1" style="background:${RSS_COL[r[2]]}"></span>${G.lv} ${r[2]} · ${Math.round(r[0])}, ${Math.round(r[1])} · ${r[5] === 'B' ? G.blue : r[5] === 'R' ? G.red : G.mid}</span><span class="tabular-nums text-slate-300">${r[3]}× · ${r[4]}/${RSS_MATCHES}</span></div>`).join('')}</div></div></div>`;
   }
   // Klicks im Gather-Reiter (wird von aoo-page.js aufgerufen). true = erledigt
   function gatherClick(e) {
@@ -82,6 +82,7 @@
     return false;
   }
   // ---- 🌾 Sammeln im Replay: aus den Replay-Dateien (wer an welchem Feld wann gesammelt hat, mit Start-Position) – sonst geschätzt ----
+  const nf2 = (v) => v.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function gatherList(M) {
     if (M._gl) return M._gl; const L = M.x ? lives(M) : []; let out = [];
     if ((M.gat || []).length) {
@@ -89,9 +90,7 @@
         const l = L.find((q) => q.n === n && q.a <= s0 + 20 && q.b >= s0 - 5 && (() => { const p = lifeAt(q, Math.min(q.b, Math.max(q.a, s0))); return p && Math.hypot(p[0] - x, p[1] - y) < 15; })())
           || L.find((q) => q.n === n && q.a <= s0 + 20 && q.b >= s0 - 5);
         return { n, tag, s: s0, e: s0 + dur, x, y, lv, amt, cx, cy, l, src: 'file' }; });
-    } else if (M.x) {
-      L.forEach((l) => { idleSegs(l, 6).forEach((sg) => { const r = RSS.find((q) => Math.hypot(q[0] - sg.x, q[1] - sg.y) < 6); if (r) out.push({ n: l.n, tag: l.tag, s: sg.a, e: sg.b, x: sg.x, y: sg.y, lv: r[2], amt: RSS_AMT[r[2]], cx: null, cy: null, l, src: 'est' }); }); });
-    }
+    }   // ohne Sammel-Daten keine Schätzung: ein sammelnder Marsch verschwindet von der Karte, stehende Märsche sind keine Sammler
     M._gl = out; return out;
   }
   function matchRssLayer(M, R) {   // Ressourcen-Felder, die in diesem Match gespawnt sind (bis zum Ende des Zeitraums)
@@ -110,6 +109,7 @@
   }
   function secGatherM(M, R) {
     const G = WXG(), de = lang() === 'de', A = gatherList(M).filter((g) => (!mAl || g.tag === mAl) && (!R || (g.e >= R[0] && g.s <= R[1])));
+    if (!(M.gat || []).length && !(M.rsp || []).length) return gathNone(M);
     if (!A.length) return panel('🌾 ' + G.gmL, `<div class="text-xs text-slate-500">${G.gmNone}</div>`);
     const src = A[0].src === 'file' ? (de ? 'aus den Replay-Dateien (genau)' : 'from the replay files (exact)') : (de ? 'geschätzt (Marsch stand an einem Ressourcen-Punkt) – Ordner neu hochladen für genaue Daten' : 'estimated (march stood at a resource point) – re-upload the folder for exact data');
     return panel('🌾 ' + G.gmL, `<div class="text-[11px] text-slate-400 mb-1">${src}</div><div class="grid ${M.al.length > 1 && !mAl ? 'lg:grid-cols-2' : ''} gap-3">${M.al.filter((a) => !mAl || a.tag === mAl).map((a) => { const T_ = A.filter((g) => g.tag === a.tag).sort((p, q) => p.s - q.s); const P = {}; T_.forEach((g) => { const o = (P[g.n] = P[g.n] || { n: g.n, c: 0, amt: 0 }); o.c++; o.amt += g.amt || 0; });
@@ -134,7 +134,12 @@
     M._gq = G; return G;
   }
   let wGsel = '';
+  function gathNone(M) {   // Match wurde vor der Sammel-Auswertung hochgeladen
+    const de = lang() === 'de', pv = M.al.some((a) => a.sd && a.sd.prov != null);
+    return panel('🌾 ' + (de ? 'Ressourcen in diesem Match' : 'Resources in this match'), `<div class="text-xs text-slate-300">${de ? 'Für dieses Match gibt es noch keine Sammel-Daten, weil es vorher hochgeladen wurde.' : 'There is no gathering data for this match yet, because it was uploaded earlier.'} ${isLead ? (de ? 'Lade den Match-Ordner unter 👑 Leadership noch einmal hoch, dann erscheinen hier Felder, Sammler, Buffs und Routen.' : 'Upload the match folder again under 👑 Leadership, then fields, gatherers, buffs and routes show up here.') : (de ? 'Die Leitung kann den Match-Ordner noch einmal hochladen.' : 'Leadership can upload the match folder again.')}</div>${pv ? `<div class="grid grid-cols-2 gap-2 mt-2">${M.al.map((a, k) => `<div class="rounded-xl bg-ink-950/60 p-2 border-l-4" style="border-color:${ALC[k]}"><b style="color:${ALC[k]}">${esc(a.tag)}</b><div class="font-display text-2xl tabular-nums text-white">${fmt((a.sd || {}).prov || 0)}</div><div class="text-[11px] text-slate-400">${de ? 'Versorgungs-Punkte (Endstand)' : 'provision points (final)'}</div></div>`).join('')}</div>` : ''}`);
+  }
   function mGathHtml(M, W) {
+    if (!(M.gat || []).length && !(M.rsp || []).length) return gathNone(M);
     const G = WXG(), de = lang() === 'de', R = [0, (M.x && M.x.end) || 3600], A = gatherQual(M).filter((g) => !mAl || g.tag === mAl);
     const sideL = { B: '🔵 ' + G.blue, M: G.mid, R: '🔴 ' + G.red };
     const sp = (M.rsp || []), bySide = { B: [0, 0, 0, 0], M: [0, 0, 0, 0], R: [0, 0, 0, 0] }; sp.forEach((r) => { const s_ = sideOf(r[1], r[2]); bySide[s_][0]++; bySide[s_][r[3]] = (bySide[s_][r[3]] || 0) + 1; });
@@ -176,7 +181,7 @@
   }
   function gcHtml() {
     const de = lang() === 'de', tg = (attr, on, l) => `<button type="button" ${attr} aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold">${l}</button>`;
-    const res = gcRes ? `<div class="mt-2 text-[11px] text-slate-300">${de ? 'Grundlage' : 'Based on'}: ${gcRes.K.n ? `${gcRes.K.n} Matches` : (de ? 'Standardwerte' : 'defaults')} · ${de ? 'Tempo' : 'rate'} ${[1, 2, 3].map((l) => `${WXG().lv} ${l}: ${gcRes.K.r[l].toFixed(2)}/s`).join(' · ')} · ${de ? 'Laufen' : 'walk'} ${gcRes.K.v} ${de ? 'Felder/s' : 'tiles/s'}</div>
+    const res = gcRes ? `<div class="mt-2 text-[11px] text-slate-300">${de ? 'Grundlage' : 'Based on'}: ${gcRes.K.n ? `${gcRes.K.n} Matches` : (de ? 'Standardwerte' : 'defaults')} · ${de ? 'Tempo' : 'rate'} ${[1, 2, 3].map((l) => `${WXG().lv} ${l}: ${nf2(gcRes.K.r[l])}/s`).join(' · ')} · ${de ? 'Laufen' : 'walk'} ${gcRes.K.v} ${de ? 'Felder/s' : 'tiles/s'}</div>
       <div class="font-display text-lg text-white mt-1">≈ ${fmt(gcRes.amt)} ${WXG().amt} · ${de ? 'fertig nach' : 'done after'} ${mmss(Math.max(...gcRes.M.map((m) => m.t)))}</div>
       <div class="grid sm:grid-cols-2 gap-2 mt-1">${gcRes.M.map((m, k) => `<div class="rounded-xl bg-ink-950/60 p-2"><b style="color:${ROUTE_COLS[k % ROUTE_COLS.length]}">${de ? 'Marsch' : 'March'} ${k + 1}</b> <span class="text-[11px] text-slate-400">${m.stops.length} ${WXG().stops} · ${mmss(m.t)}</span><div class="text-[11px] text-slate-300 mt-0.5">${m.stops.map((q, j) => `${j + 1}. #${q.i + 1} <span style="color:${RSS_COL[q.r[2]]}">${WXG().lv} ${q.r[2]}</span> ${mmss(q.arr)}`).join(' · ')}</div></div>`).join('')}</div>
       <div class="text-[10px] text-slate-500 mt-1">${de ? 'Geplant für den besten Fall: Welche Felder pro Welle kommen, ist Zufall – häufige Punkte werden bevorzugt. Ein Feld wird höchstens einmal pro 10-Min.-Welle eingeplant.' : 'Planned for the best case: which fields come per wave is random – frequent points are preferred. A field is used at most once per 10-min wave.'}</div>${isLead ? `<button type="button" data-aoo-gcsave class="mt-1 px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 text-xs font-semibold">💾 ${de ? 'als Sammel-Routen speichern' : 'save as gather routes'}</button>` : ''}` : '';

@@ -5,10 +5,22 @@
   // =====================================================================
   //  ⚔️ Matches: Lolis Berichte + Replay-Auswertungen (aoo-matches.json) + Aufnahmen
   // =====================================================================
-  let mLay = { bld: true, ff: true, bf: false, st: false, city: false, ark: true }, mT = [0, 60], mRoute = '';
+  let mLay = { bld: true, ff: true, bf: false, st: false, city: false, ark: true, gath: false, rss: false }, mT = [0, 60], mRoute = '';
   const mTmax = (M) => { let mx = 1; ['ff', 'bf'].forEach((k) => Object.values(M[k] || {}).forEach((L) => L.forEach((r) => { if (r[2] > mx) mx = r[2]; }))); return mx + 1; };
   let mList = null, mErr = false, mLoading = false, selM = '', mTab = 'over', mSort = 'pts', mAl = '', mPl = '', mQ = '';
   let mDb = [], mNoTable = false, mUp = null, EQN = null;
+  const HNEW = { 623: 'Prime Julius Caesar', 624: 'Prime Cleopatra VII' };
+  function fixNames(M) {
+    const h = (v) => (HNEW[v] ? HNEW[v] : v), pr = (s) => (/\b62[34]\b/.test(String(s || '')) ? String(s).replace(/(^|; | \+ )(62[34])(?= \+|$| \(| \d+x|;)/g, (a, p, n) => p + HNEW[n]) : s);
+    try {
+      if (M.x) { if (M.x.cn) M.x.cn = M.x.cn.map(h); (M.x.speed || []).forEach((r) => { r[1] = h(r[1]); r[2] = h(r[2]); }); ((M.x.mid || {}).fights || []).forEach((f) => (f.aoe || []).forEach((r) => { r[1] = h(r[1]); }));
+        Object.keys(M.x.roles || {}).forEach((k) => { const q = k.split('|'); if (HNEW[q[1]]) { M.x.roles[q[0] + '|' + HNEW[q[1]]] = M.x.roles[k]; delete M.x.roles[k]; } }); }
+      const dr = (M.ev || []).filter((e) => isDrop(e[2])).map((e) => String(e[0])); if (dr.length) M.ev = M.ev.filter((e) => !(isAppear(e[2]) && dr.includes(String(e[0]))));
+      (M.rep || []).forEach((r) => { r[5] = h(r[5]); r[7] = h(r[7]); }); (M.mar || []).forEach((r) => { r[3] = h(r[3]); r[5] = h(r[5]); }); (M.bev || []).forEach((r) => { r[7] = pr(r[7]); });
+      (M.cmd || []).forEach((c) => { c[2] = pr(c[2]); if (typeof c[4] === 'string') c[4] = c[4].replace(/^(62[34])(?=:)/gm, (a) => HNEW[a]); (c[7] || []).forEach((q) => { q[0] = pr(q[0]); }); });
+    } catch (e) { /* egal */ }
+    return M;
+  }
   function loadMatches() {
     if (mLoading) return; mLoading = true; mErr = false;
     const a = kdFile('matches').then((d) => (d && d.matches) || []).catch(() => []);
@@ -16,7 +28,8 @@
     Promise.all([a, b]).then(([st0, rows]) => {
       mDb = rows; const L = rows.map((r) => { const o = Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched', dbBy: r.created_by }); if (o.x && !(o.x.v >= 2)) { delete o.x; o.xOld = true; } return o; });
       st0.forEach((m) => { if (!L.some((x) => x.id === m.id)) L.push(Object.assign({ kind: 'watched' }, m, { stat: true })); });
-      mList = L;
+      const dk = (M) => { const a = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(String(M.date || '')), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(M.date || '')); return (a ? a[3] + a[2].padStart(2, '0') + a[1].padStart(2, '0') : b ? b[1] + b[2] + b[3] : '0') + '|' + String(M.from || ''); };
+      mList = L.map(fixNames).sort((a, b) => dk(b).localeCompare(dk(a)));
     }).catch(() => { mErr = true; mList = []; }).finally(() => { mLoading = false; if (sub === 'matches') render(); });
     if (!EQN) fetch('/equipment.json').then((r) => r.json()).then((d) => { EQN = {}; (d.equipment || []).forEach((e) => { EQN[e.name_de] = e.name_en; EQN[e.name_en] = e.name_en; EQS[e.name_de] = EQS[e.name_en] = e.slot_id; }); if (sub === 'matches') render(); }).catch(() => { EQN = {}; });
   }
@@ -26,7 +39,7 @@
   let EQS = {}; const SLOTI = { 1: '⚔️', 2: '🪖', 3: '🦺', 4: '🧤', 5: '👖', 6: '👢', 7: '💍' };
   window.aooGearErr = (im) => { const T_ = ['_purple', '_blue', '_green'], k = +(im.dataset.f || 0); if (k < T_.length) { im.dataset.f = k + 1; im.src = im.src.replace(/(_purple|_blue|_green)?\.webp.*$/, T_[k] + '.webp'); return; } const b = document.createElement('span'); b.textContent = SLOTI[EQS[im.dataset.n]] || '•'; b.style.fontSize = '16px'; im.replaceWith(b); };
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
-  const LIVE_JS = '/aoo/aoo-live.js?v=6';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
+  const LIVE_JS = '/aoo/aoo-live.js?v=7';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -106,22 +119,23 @@
     up: '📄 oder Excel', rpUp: '📁 Replay-Ordner hochladen', rpDrop: 'oder Ordner hier reinziehen', upInfo: 'Ordner aus save\\abrecords wählen – ein Match-Unterordner oder gleich den ganzen abrecords-Ordner (dann werden alle Matches einzeln eingelesen, schon vorhandene übersprungen). Alles wird im Browser entschlüsselt, nur das Ergebnis wird für alle gespeichert.', rpNone: 'Keine Replay-Dateien gefunden (Namen wie „1578_578602611405257_0_d“). Bitte einen Ordner aus save\\abrecords wählen.', rpMiss: 'aoo/aoo-replay.js fehlt auf der Website.', rpBad: 'Kein vollständiges AoO-Replay.', rpMatch: 'Match', rpSkip: (n) => `${n} schon vorhanden, übersprungen`, rpErr: 'Fehler:', upRead: 'Lese Datei …', upCalc: 'Rechne um … (große Dateien brauchen 10–30 Sek.)', upSave: 'Speichere …', upOk: (n) => `Gespeichert: ${n}`, upBad: 'Das sieht nicht nach einer AoO-Replay-Excel aus.', upLogin: 'Bitte einloggen.', upNoTable: 'Die Tabelle aoo_matches fehlt noch in Supabase – bitte das SQL ausführen.', upPc: 'Am PC hochladen.', del: 'löschen', delQ: 'Dieses Match für alle löschen?',
     layers: 'Ebenen', lBld: 'Gebäude', lFF: 'Feldkämpfe', lBF: 'Gebäudekämpfe', lSt: 'Marsch-Startpunkte', lCity: 'TP-Spots (Start & Obelisk)', lRt: 'Weg', pickPl: 'Spieler für Weg & Startpunkte …', toMap: '🗺️ Weg auf der Karte', joins: 'Wer kam dazu (Kampf-Ereignisse)', pairsEq: 'Ausrüstung je Paar',
     loli: 'Aus Lolis Kampfberichten', replay: 'Aus Replay-Daten', rec: 'Aufnahme (abrecords)', open: 'öffnen', back: '← alle Matches', win: 'Sieg', lose: 'Niederlage',
-    tOver: 'Überblick', tPl: 'Spieler', tMap: 'Karte', tCmd: 'Kommandanten', tRep: 'Berichte', score: 'Punkte', players: 'Spieler', kw: 'Kampfwert', top: 'oben (Iset)', bot: 'unten (Seth)',
-    chart: 'Punkteverlauf', mvp: 'Bestwerte', troops: 'Truppenarten (Märsche)', pairs: 'Häufigste Kommandanten-Paare', skills: 'Map-Skills', pts: 'Spielerpunkte', kp: 'Kill-Punkte', enSev: 'Gegner schwer verw.', ownSev: 'Eigene schwer verw.', heal: 'Heilung', fights: 'Kämpfe', marches: 'Märsche', loss: 'Truppenverlust', power: 'Machtverlust',
+    tOver: 'Überblick', tPl: 'Spieler', tMap: 'Karte', tCmd: 'Kommandanten', tRep: 'Berichte', score: 'Punkte', players: 'Spieler', kw: 'Kampf-Punkte', top: 'oben (Iset)', bot: 'unten (Seth)',
+    chart: 'Punkteverlauf', mvp: 'Bestwerte', troops: 'Truppenarten (Märsche)', pairs: 'Häufigste Kommandanten-Paare', skills: 'Map-Skills', pts: 'Besatzungs-Punkte', ptot: 'Persönliche Punkte', kp: 'Kill-Punkte', enSev: 'Gegner schwer verw.', ownSev: 'Eigene schwer verw.', heal: 'Heilung', fights: 'Kämpfe', marches: 'Märsche', loss: 'Truppenverlust', power: 'Machtverlust',
     all: 'Alle', search: 'Spieler suchen …', formation: 'Formation', heroes: 'Kommandanten', gear: 'Ausrüstung', insc: 'Rüstungswerte', used: 'Genutzte Paare', mList: 'Märsche', rList: 'Kampfberichte', none: 'Keine Einträge.',
-    events: 'Ereignisse', caps: 'Gebäude erobert / übernommen', bld: 'Gebäude', own: 'gehört', time: 'Zeit', vs: 'gegen', start: 'Start', end: 'Ende', min: 'Min.', lead: 'Führung', gap: 'Abstand', note: 'Kampfwert = vermutlich getötete/verwundete Gegner (Bedeutung nicht bestätigt). Kampfberichte gibt es im Replay nur für Kämpfe an Gebäuden.' } : {
+    events: 'Ereignisse', caps: 'Gebäude erobert / übernommen', bld: 'Gebäude', own: 'gehört', time: 'Zeit', vs: 'gegen', start: 'Start', end: 'Ende', min: 'Min.', lead: 'Führung', gap: 'Abstand', note: 'Persönliche Punkte = Besatzungs-Punkte (fast gleich für alle im Team) + Kampf-Punkte (aus Kills, rund 23 Kills = 1 Punkt); Ark- und Sammel-Punkte kommen im Spiel noch dazu. Kill-Punkte, Verwundete und Heilung stammen aus Kampfberichten – die gibt es im Replay nur für Kämpfe an Gebäuden.' } : {
     title: 'Matches', info: 'Tap a match to see all data.', ownM: 'Own matches', ownInfo: 'From our players’ battle reports – will come automatically via the app later.', watched: 'Watched matches', watchedInfo: 'From replay data (abrecords), uploaded by you.',
     up: '📄 or Excel', rpUp: '📁 Upload replay folder', rpDrop: 'or drag the folder here', upInfo: 'Choose a folder from save\\abrecords – one match subfolder or the whole abrecords folder (then every match is read separately, existing ones are skipped). Everything is decoded in the browser, only the result is saved for everyone.', rpNone: 'No replay files found (names like “1578_578602611405257_0_d”). Please choose a folder from save\\abrecords.', rpMiss: 'aoo/aoo-replay.js is missing on the website.', rpBad: 'Not a complete AoO replay.', rpMatch: 'Match', rpSkip: (n) => `${n} already there, skipped`, rpErr: 'Errors:', upRead: 'Reading file …', upCalc: 'Converting … (big files take 10–30 s)', upSave: 'Saving …', upOk: (n) => `Saved: ${n}`, upBad: 'This does not look like an AoO replay Excel.', upLogin: 'Please log in.', upNoTable: 'The table aoo_matches is still missing in Supabase – please run the SQL.', upPc: 'Upload on a PC.', del: 'delete', delQ: 'Delete this match for everyone?',
     layers: 'Layers', lBld: 'Buildings', lFF: 'Field fights', lBF: 'Building fights', lSt: 'March start points', lCity: 'TP spots (start & obelisk)', lRt: 'Route', pickPl: 'Player for route & start points …', toMap: '🗺️ Route on the map', joins: 'Who joined (battle events)', pairsEq: 'Equipment per pair',
     loli: 'From Loli’s battle reports', replay: 'From replay data', rec: 'Recording (abrecords)', open: 'open', back: '← all matches', win: 'Win', lose: 'Loss',
-    tOver: 'Overview', tPl: 'Players', tMap: 'Map', tCmd: 'Commanders', tRep: 'Reports', score: 'Score', players: 'Players', kw: 'Combat value', top: 'top (Iset)', bot: 'bottom (Seth)',
-    chart: 'Score over time', mvp: 'Best values', troops: 'Troop types (marches)', pairs: 'Most used commander pairs', skills: 'Map skills', pts: 'Player points', kp: 'Kill points', enSev: 'Enemy sev. wounded', ownSev: 'Own sev. wounded', heal: 'Healing', fights: 'Fights', marches: 'Marches', loss: 'Troop loss', power: 'Power loss',
+    tOver: 'Overview', tPl: 'Players', tMap: 'Map', tCmd: 'Commanders', tRep: 'Reports', score: 'Score', players: 'Players', kw: 'Combat points', top: 'top (Iset)', bot: 'bottom (Seth)',
+    chart: 'Score over time', mvp: 'Best values', troops: 'Troop types (marches)', pairs: 'Most used commander pairs', skills: 'Map skills', pts: 'Occupation points', ptot: 'Personal points', kp: 'Kill points', enSev: 'Enemy sev. wounded', ownSev: 'Own sev. wounded', heal: 'Healing', fights: 'Fights', marches: 'Marches', loss: 'Troop loss', power: 'Power loss',
     all: 'All', search: 'Search player …', formation: 'Formation', heroes: 'Commanders', gear: 'Equipment', insc: 'Armament values', used: 'Pairs used', mList: 'Marches', rList: 'Battle reports', none: 'No entries.',
-    events: 'Events', caps: 'Buildings captured / taken', bld: 'Building', own: 'owned by', time: 'Time', vs: 'vs', start: 'Start', end: 'End', min: 'min', lead: 'Lead', gap: 'Gap', note: 'Combat value = probably killed/wounded enemies (meaning not confirmed). The replay only has battle reports for fights at buildings.' };
+    events: 'Events', caps: 'Buildings captured / taken', bld: 'Building', own: 'owned by', time: 'Time', vs: 'vs', start: 'Start', end: 'End', min: 'min', lead: 'Lead', gap: 'Gap', note: 'Personal points = occupation points (almost the same for everyone in the team) + combat points (from kills, about 23 kills = 1 point); the game adds Ark and gathering points on top. Kill points, wounded and healing come from battle reports, which the replay only has for fights at buildings.' };
   const EVT = { 'Phase 1 Start': ['🏁', 'Phase 1 start'], 'Phase 2 Start': ['🏁', 'Phase 2 start'], 'Gebäude zuerst angegriffen (First Blood)': ['🩸', 'First blood on building'], 'Gebäude erobert': ['🏳️', 'Building captured'], 'Gebäude übernommen (vom Gegner)': ['🔄', 'Building taken from enemy'],
     'Boss-Meldung': ['🐺', 'Boss message'], 'Flaggen erscheinen bald': ['🚩', 'Flags appear soon'], 'Flaggen erschienen': ['🚩', 'Flags appeared'], 'Rune aufgenommen': ['🔷', 'Rune picked up'], 'Rune abgegeben': ['🔷', 'Rune delivered'] };
   const ALC = ['#60a5fa', '#f87171'];
-  const EVR = [[/ark appears soon|flag.*(soon|bald)|flag_refresh_prepare/i, '🏺', 'Ark erscheint bald', 'Ark appears soon'], [/ark appeared|flags appeared|flaggen erschienen|flag_refresh/i, '🏺', 'Ark erschienen', 'Ark appeared'], [/(ark|rune).*(picked|aufgenommen|aufgehoben)/i, '🏺', 'Ark aufgehoben', 'Ark picked up'], [/(ark|rune).*(deliver|abgegeben|abgeliefert)/i, '🏁', 'Ark abgeliefert', 'Ark delivered'], [/anubis appears|anubis erscheint|boss/i, '🐍', 'Anubis erscheint', 'Anubis appears'],
+  const isDrop = (s) => /rune_drop|dropped|fallen gelassen/i.test(String(s || ''));
+  const EVR = [[/rune_drop|dropped|fallen gelassen/i, '💥', 'Ark fallen gelassen', 'Ark dropped'], [/ark appears soon|flag.*(soon|bald)|flag_refresh_prepare/i, '🏺', 'Ark erscheint bald', 'Ark appears soon'], [/ark appeared|flags appeared|flaggen erschienen|flag_refresh/i, '🏺', 'Ark erschienen', 'Ark appeared'], [/(ark|rune).*(picked|aufgenommen|aufgehoben)/i, '🏺', 'Ark aufgehoben', 'Ark picked up'], [/(ark|rune).*(deliver|abgegeben|abgeliefert)/i, '🏁', 'Ark abgeliefert', 'Ark delivered'], [/anubis appears|anubis erscheint|boss/i, '🐍', 'Anubis erscheint', 'Anubis appears'],
     [/first blood|zuerst angegriffen/i, '🩸', 'Gebäude zuerst angegriffen', 'Building first attacked'], [/übernommen|taken/i, '🔄', 'Gebäude übernommen', 'Building taken from enemy'], [/erobert|captured/i, '🏳️', 'Gebäude erobert', 'Building captured'],
     [/phase 1/i, '🏁', 'Phase 1 Start', 'Phase 1 start'], [/phase 2/i, '🏁', 'Phase 2 Start', 'Phase 2 start'], [/boss/i, '🐺', 'Boss-Meldung', 'Boss message'], [/flag.*(soon|bald)/i, '🚩', 'Flaggen erscheinen bald', 'Flags appear soon'], [/flag/i, '🚩', 'Flaggen erschienen', 'Flags appeared'],
     [/rune.*(aufgenommen|picked)/i, '🔷', 'Rune aufgenommen', 'Rune picked up'], [/rune/i, '🔷', 'Rune abgegeben', 'Rune delivered']];
@@ -156,15 +170,16 @@
     void m0; void ownDb; void gm; void sec;
     if (!st && !stLoading) loadState(false);
     void upBox; const R5 = WX5();
-    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><div class="font-display text-xl text-gold-300">${wCat === 'kark' ? '🏺 ' + R5.aK : '🌍 ' + R5.aO}</div><div class="text-[11px] text-slate-400">${wCat === 'kark' ? R5.aKD : R5.aOD} · ${X.watchedInfo}</div>${isLead && !testMode ? `<div class="text-[11px] text-fuchsia-300 mt-0.5">🧪 ${lang() === 'de' ? 'Hochladen & Einstellungen: oben im Testmodus' : 'Upload & settings: top right in test mode'}</div>` : ''}</div>
+    return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><div class="font-display text-xl text-gold-300">${wCat === 'kark' ? '🏺 ' + R5.aK : '🌍 ' + R5.aO}</div><div class="text-[11px] text-slate-400">${wCat === 'kark' ? R5.aKD : R5.aOD} · ${X.watchedInfo}</div>${isLead ? `<button type="button" data-aoo-area="lead" class="text-[11px] text-gold-300 mt-0.5 hover:underline">👑 ${lang() === 'de' ? 'Hochladen & Einstellungen: Leadership' : 'Upload & settings: Leadership'}</button>` : ''}</div>
         <button type="button" data-aoo-wcmp aria-pressed="${wCmp}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.cmpBtn}</button></div></div>
       ${wCmp ? wCmpHtml(W, X) : ''}
       ${mList ? rp || `<div class="py-6 text-center text-sm text-slate-400">${W.none}</div>` : `<div class="py-6 text-center text-sm text-slate-400">${t.loading}</div>`}`;
   }
   function mPlayers(M) {   // alle Werte je Spieler zusammenführen
-    const P = {}; const g = (n, tag) => (P[n] = P[n] || { n, tag, pts: 0, kw: 0, kp: 0, enSev: 0, ownSev: 0, heal: 0, fights: 0, power: 0, marches: 0, loss: 0, pid: '' });
-    M.pl.forEach((r) => { const p = g(r[0], r[1]); p.pts = r[2]; p.kw = r[3]; p.pid = r[4]; });
-    M.sum.forEach((r) => { const p = g(r[0], r[1]); p.fights = r[2]; p.kp = r[3]; p.enSev = r[4]; p.ownSev = r[6]; p.heal = r[8]; p.power = r[9]; });
+    const P = {}; const g = (n, tag) => (P[n] = P[n] || { n, tag, pts: 0, kw: 0, tot: 0, kp: 0, enSev: 0, ownSev: 0, heal: 0, fights: 0, power: 0, marches: 0, loss: 0, pid: '' });
+    M.pl.forEach((r) => { const p = g(r[0], r[1]); p.pts = r[2]; p.kw = r[3]; p.tot = (r[2] || 0) + (r[3] || 0); p.pid = r[4]; });
+    if ((M.rep || []).length) M.rep.forEach((r) => { const p = g(r[3], r[4]); p.fights++; p.kp += r[24] || 0; p.enSev += r[12] || 0; p.ownSev += r[21] || 0; p.heal += r[23] || 0; });
+    else M.sum.forEach((r) => { const p = g(r[0], r[1]); p.fights = r[2]; p.enSev = r[6]; p.ownSev = r[4]; });
     M.mar.forEach((r) => { const p = g(r[1], r[2]); p.marches++; p.loss += r[12] || 0; });
     return Object.values(P);
   }
@@ -179,11 +194,11 @@
     if (mTab === 'note' && !isLead) mTab = 'over';
     const arkB = `<div><button type="button" data-aoo-wark aria-pressed="${wArk}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${W.arkBtn}</button></div>${wArk ? secArk(M, W) : ''}`;
     let body = '';
-    try { body = mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mReplayLink(M) + mExtra(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
+    try { body = mTab === 'bld' ? (M.x ? mBldHtml(M, W) : noX(W)) : mTab === 'gath' ? mGathHtml(M, W) : mTab === 'pl' ? mCardHtml(M, W, X) : mTab === 'map' ? mMapHtml(M, X, t) : mTab === 'cmd' ? mCmdHtml(M, X) : mTab === 'rep' ? mRepHtml(M, X) : mTab === 'mid' ? mMidHtml(M, W) : mTab === 'tl' ? mTlHtml(M, W) : mTab === 'lanes' ? mLanesHtml(M, W) : mTab === 'march' ? mReplayLink(M) + mExtra(M, W) : mTab === 'fill' ? mFillHtml(M, W) : mTab === 'ana' ? mAnaHtml(M, W) : mTab === 'note' ? mNoteHtml(M, W) : mTab === 'my' ? mMyHtml(M, W) : arkB + mOverHtml(M, X); } catch (er) { console.error('AoO', er); body = `<div class="panel rounded-2xl p-4 text-sm text-red-300">⚠️ ${esc((er && er.message) || er)}</div>`; };
     const A = window.RokAuth, me = A && A.myId ? A.myId() : null, canDel = M.dbBy && (M.dbBy === me || isLead);
     return `<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" data-aoo-msel="" class="px-3 py-1.5 rounded-lg border border-ink-600 text-xs hover:text-gold-300">${X.back}</button>
         <div class="text-[11px] text-slate-400">${esc(M.date)} · ${esc(M.from)}–${esc(M.to)} · ${M.x ? W.viaFolder : W.viaExcel}${canDel ? ` · <button type="button" data-aoo-mdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${M.stat && isLead ? ` · <button type="button" data-aoo-sdel="${esc(M.id)}" class="text-red-300 hover:underline">${X.del}</button>` : ''}${isLead && (canDel || M.stat) ? ` · ${WX5().move} <button type="button" data-aoo-mcat="${catOf(M) === 'kark' ? 'other' : 'kark'}" class="text-gold-300 hover:underline">${catOf(M) === 'kark' ? WX5().toO : WX5().toK}</button>` : ''}</div></div>
-      ${head}${M.miss && M.miss.length ? `<div class="rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">⚠️ <b>${WX4().miss}: ${M.miss.map((r) => `${esc(r[2])}–${esc(r[3])} (${Math.round((r[1] - r[0]) / 60 * 10) / 10} ${WX().min})`).join(', ')}</b><div class="text-amber-100/80">${WX4().missD}</div></div>` : ''}<div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${isLead ? tb('note', '📝 ' + W.tNote) : ''}${tb('my', '⭐ ' + W.tMy)}${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🎬 ' + W.tMarch)}${tb('map', '🗺️ ' + X.tMap)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('ana', '🧠 ' + W.tAna)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + W.tCard)}${accInfo().admin ? tb('cmd', '🧠 ' + X.tCmd) : ''}${tb('rep', '📜 ' + X.tRep)}</div><div ${mTab !== 'my' && mTab !== 'note' ? `data-aoo-body="m:${mTab}"` : ''} class="space-y-4">${body}</div>
+      ${head}${M.miss && M.miss.length ? `<div class="rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">⚠️ <b>${WX4().miss}: ${M.miss.map((r) => `${esc(r[2])}–${esc(r[3])} (${fmt(Math.round((r[1] - r[0]) / 60 * 10) / 10)} ${WX().min})`).join(', ')}</b><div class="text-amber-100/80">${WX4().missD}</div></div>` : ''}<div class="flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700">${isLead ? tb('note', '📝 ' + W.tNote) : ''}${tb('my', '⭐ ' + W.tMy)}${tb('over', '📊 ' + X.tOver)}${tb('mid', '🎯 ' + W.tMid)}${tb('march', '🎬 ' + W.tMarch)}${tb('map', '🗺️ ' + X.tMap)}${tb('bld', '🏛️ ' + WXI().bld)}${tb('tl', '⏱️ ' + W.tTl)}${tb('lanes', '🛣️ ' + W.tLanes)}${tb('gath', '🌾 Gather')}${tb('ana', '🧠 ' + W.tAna)}${tb('fill', '🧱 ' + W.tFill)}${tb('pl', '👥 ' + W.tCard)}${accInfo().admin ? tb('cmd', '🧠 ' + X.tCmd) : ''}${tb('rep', '📜 ' + X.tRep)}</div><div ${mTab !== 'my' && mTab !== 'note' ? `data-aoo-body="m:${mTab}"` : ''} class="space-y-4">${body}</div>
       <p class="text-[10px] text-slate-500">${X.note}</p>`;
   }
   function mChart(M, X) {
@@ -212,10 +227,10 @@
     const tt = {}; M.mar.forEach((r) => { const k = String(r[7] || '?').split(',')[0].trim(); (tt[k] = tt[k] || [0, 0])[M.al[0].tag === r[2] ? 0 : 1]++; });
     const ttl = Object.entries(tt).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).slice(0, 10), ttm = Math.max(1, ...ttl.map(([, v]) => Math.max(v[0], v[1])));
     const pairs = M.al.map((a) => { const c = {}; M.mar.filter((r) => r[2] === a.tag).forEach((r) => { const k = [r[3], r[5]].filter(Boolean).join(' + '); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((x, y) => y[1] - x[1]).slice(0, 6); });
-    return `${secResult(M)}<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-1">📈 ${X.chart}</div>${scoreCore(M, WX())}</div>
+    return `${M.x ? secSummary(M) : ''}${secResult(M)}<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-1">📈 ${X.chart}</div>${scoreCore(M, WX())}</div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏅 ${X.mvp}</div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        ${best('pts', '⭐', X.pts)}${best('kw', '⚔️', X.kw)}${best('kp', '💀', X.kp)}${best('enSev', '🩸', X.enSev)}${best('fights', '🥊', X.fights)}${best('heal', '💚', X.heal)}${best('loss', '📉', X.loss)}${best('marches', '🐎', X.marches)}</div></div>
-      ${secCiv(M)}
+        ${best('tot', '⭐', X.ptot)}${best('kw', '⚔️', X.kw)}${best('kp', '💀', X.kp)}${best('enSev', '🩸', X.enSev)}${best('fights', '🥊', X.fights)}${best('heal', '💚', X.heal)}${best('loss', '📉', X.loss)}${best('marches', '🐎', X.marches)}</div></div>
+      ${secCiv(M)}${M.mar && M.mar.length ? secTier(M, true) : ''}
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🪖 ${X.troops}</div><div class="space-y-1">${ttl.map(([k, v]) => `<div class="grid grid-cols-[9rem_1fr] gap-2 items-center text-[11px]"><span class="text-slate-200 truncate">${esc(k)}${civU(k) ? ' ' + civU(k)[1] : ''}</span>
         <div class="space-y-0.5">${[0, 1].map((i) => `<div class="flex items-center gap-1"><div class="h-2 rounded" style="width:${Math.round(v[i] / ttm * 100)}%;background:${ALC[i]};min-width:${v[i] ? 3 : 0}px"></div><span class="text-slate-400 tabular-nums">${v[i] || ''}</span></div>`).join('')}</div></div>`).join('')}</div></div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🧭 ${X.pairs}</div><div class="grid sm:grid-cols-2 gap-3">${pairs.map((L, i) => `<div><div class="text-xs font-bold mb-1" style="color:${ALC[i]}">${esc(M.al[i].tag)}</div>${L.map(([k, n]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1 mb-0.5"><span class="truncate" translate="no">${esc(k)}</span><b class="tabular-nums">${n}×</b></div>`).join('')}</div>`).join('')}</div></div>
@@ -245,7 +260,7 @@
         <div class="text-[11px]"><b class="text-slate-400">${X.insc}:</b> <span class="text-slate-300">${esc(c[6] || '–')}</span></div>
         <details class="text-[11px]"><summary class="cursor-pointer text-sky-300">${X.heroes}</summary><div class="whitespace-pre-wrap text-slate-300 mt-1" translate="no">${esc(c[4] || '')}</div></details>` : `<div class="text-xs text-slate-500">${X.none}</div>`}</div>
       <div class="space-y-2"><div><div class="text-[10px] uppercase tracking-wider text-slate-500">🐎 ${X.mList} (${ms.length})</div><div class="max-h-56 overflow-y-auto space-y-0.5 mt-1">${ms.map((r) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-1.5 text-[11px] rounded bg-ink-900/70 px-1.5 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate" translate="no">${esc([r[3], r[5]].filter(Boolean).join(' + '))} · <span class="text-slate-500">${esc(r[7] || '')}</span></span><span class="tabular-nums">${short(r[8])}${r[12] ? ` <span class="text-red-300">−${short(r[12])}</span>` : ''}</span></div>`).join('') || X.none}</div></div>
-        <div><div class="text-[10px] uppercase tracking-wider text-slate-500">📜 ${X.rList} (${rs.length})</div><div class="max-h-56 overflow-y-auto space-y-0.5 mt-1">${rs.map((r) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-1.5 text-[11px] rounded bg-ink-900/70 px-1.5 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate">${esc(r[1] || '')}${r[2] ? ` <span class="text-slate-500">(${esc(r[2])})</span>` : ''}</span><span class="tabular-nums">${r[15] ? '💀 ' + short(r[15]) : ''}${r[12] ? ` <span class="text-red-300">🩸${short(r[12])}</span>` : ''}</span></div>`).join('') || X.none}</div></div></div></div>`;
+        <div><div class="text-[10px] uppercase tracking-wider text-slate-500">📜 ${X.rList} (${rs.length})</div><div class="max-h-56 overflow-y-auto space-y-0.5 mt-1">${rs.map((r) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-1.5 text-[11px] rounded bg-ink-900/70 px-1.5 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate">${esc(r[1] || '')}${r[2] ? ` <span class="text-slate-500">(${esc(r[2])})</span>` : ''}</span><span class="tabular-nums">${r[24] ? '💀 ' + short(r[24]) : ''}${r[21] ? ` <span class="text-red-300">🩸${short(r[21])}</span>` : ''}</span></div>`).join('') || X.none}</div></div></div></div>`;
   }
   function mMapHtml(M, X, t) {
     const caps = M.ev.filter((e) => e[7] && isCap(e[2]) && e[1] <= mT[1]), byB = {};
@@ -253,7 +268,7 @@
     const has = { ff: M.ff && Object.keys(M.ff).length, bf: M.bf && Object.keys(M.bf).length, st: M.st && Object.keys(M.st).length, city: (M.city && M.city.length) || (M.x && (M.x.cty || []).length) };
     const lay = (k, l, on) => `<button type="button" data-aoo-mlay="${k}" aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap">${l}</button>`;
     const plNames = [...new Set([...Object.keys(M.rt || {}), ...Object.keys(M.st || {}), ...(M.x ? M.x.pl.map((p) => p[0]) : [])])].filter(Boolean).sort();
-    const tool = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-slate-300">${X.layers}:</span>${lay('bld', X.lBld, mLay.bld)}${has.ff ? lay('ff', '⚔️ ' + X.lFF, mLay.ff) : ''}${has.bf ? lay('bf', '🏛️ ' + X.lBF, mLay.bf) : ''}${has.st ? lay('st', '📍 ' + X.lSt, mLay.st) : ''}${has.city ? lay('city', '🏠 ' + X.lCity, mLay.city) : ''}${M.x && arkCarry(M).length ? lay('ark', '🏺 ' + WX4().carry, mLay.ark) : ''}${mLay.ark && M.x && arkCarry(M).length ? arkSelChips(M) : ''}</div>
+    const tool = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-slate-300">${X.layers}:</span>${lay('bld', X.lBld, mLay.bld)}${has.ff ? lay('ff', '⚔️ ' + X.lFF, mLay.ff) : ''}${has.bf ? lay('bf', '🏛️ ' + X.lBF, mLay.bf) : ''}${has.st ? lay('st', '📍 ' + X.lSt, mLay.st) : ''}${has.city ? lay('city', '🏠 ' + X.lCity, mLay.city) : ''}${M.x && arkCarry(M).length ? lay('ark', '🏺 ' + WX4().carry, mLay.ark) : ''}${lay('rss', '🌾 ' + (lang() === 'de' ? 'Ressourcen-Punkte' : 'Resource points'), mLay.rss)}${M.x || (M.gat || []).length ? lay('gath', WXG().gm, mLay.gath) : ''}${mLay.ark && M.x && arkCarry(M).length ? arkSelChips(M) : ''}</div>
       ${has.ff || has.bf ? `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ <b class="tabular-nums text-white">${mT[0]}–${mT[1]} ${X.min}</b><input type="range" min="0" max="${mTmax(M)}" value="${mT[0]}" data-aoo-mt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${mTmax(M)}" value="${mT[1]}" data-aoo-mt1 class="w-24 accent-amber-400"></div>` : ''}
       ${plNames.length ? `<div>${sel('data-aoo-mroutesel', [['', X.pickPl]].concat(plNames.map((n) => [n, n])), mRoute, false, 'max-w-[16rem]')}</div>` : ''}`;
     const heatL = (D, op) => Object.entries(D || {}).map(([tag, L]) => { const c = alCol(M, tag), cell = {};
@@ -269,7 +284,7 @@
       return L.filter((x) => x[2] >= 2).map(([x, y, k]) => { const [ix, iy] = g2i([x, y]); return `<rect x="${(ix - 7).toFixed(1)}" y="${(iy - 7).toFixed(1)}" width="14" height="14" fill="${c}" fill-opacity=".8" stroke="#000" stroke-width="1.5" transform="rotate(45 ${ix.toFixed(1)} ${iy.toFixed(1)})"><title>${esc(n)} · ${k}×</title></rect>`; }).join(''); }).join('') : '';
     const cityL = mLay.city && M.x && (M.x.cty || []).length ? tpLayer(M, (P) => !mAl || P[1] === mAl, (mT[1] + 1) * 60) : mLay.city ? (M.city || []).map(([n, tag, x, y]) => { const [ix, iy] = g2i([x, y]); return `<circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="9" fill="${alCol(M, tag)}" stroke="#fff" stroke-width="2"><title>${esc(n)}</title></circle>`; }).join('') : '';
     const svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="block w-full h-auto"><defs><marker id="mArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs><image href="${MAP_URL}" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>
-      ${mLay.ff ? heatL(M.ff, 0.35) : ''}${mLay.bf ? heatL(M.bf, 0.25) : ''}${cityL}${stL}${mLay.ark && M.x ? carryLayer(M, [mT[0] * 60, (mT[1] + 1) * 60], wArkSel) : ''}
+      ${mLay.ff ? heatL(M.ff, 0.35) : ''}${mLay.bf ? heatL(M.bf, 0.25) : ''}${cityL}${stL}${mLay.rss ? ((M.rsp || []).length ? matchRssLayer(M, [mT[0] * 60, (mT[1] + 1) * 60]) : rssLayer({ heat: true })) : ''}${mLay.gath ? gatherLayer(M, [mT[0] * 60, (mT[1] + 1) * 60]) : ''}${mLay.ark && M.x ? carryLayer(M, [mT[0] * 60, (mT[1] + 1) * 60], wArkSel) : ''}
       ${M.al.map((a, i) => a.side ? (() => { const B = BASES[a.side]; return `<circle cx="${B.x}" cy="${B.y}" r="${B.r}" fill="${ALC[i]}" fill-opacity=".15" stroke="${ALC[i]}" stroke-width="6" stroke-dasharray="22 12"/><text x="${B.x}" y="${B.y + 12}" text-anchor="middle" font-size="40" font-weight="800" fill="#fff" stroke="#000" stroke-width="7" paint-order="stroke">${esc(a.tag)}</text>`; })() : '').join('')}
       ${mLay.bld ? BLD.map((b) => { const o = byB[b.id], c = o ? alCol(M, o.last) : '#94a3b8';
         return `<g data-aoo-mbld="${b.id}" style="cursor:pointer"><circle cx="${b.x}" cy="${b.y - 22}" r="44" fill="${c}" fill-opacity="${o ? .35 : .1}" stroke="${wBld === b.id ? '#fff' : c}" stroke-width="${wBld === b.id ? 10 : 5}"/>${o ? `<g transform="translate(${b.x},${b.y + 30})"><rect x="-60" y="-20" width="120" height="34" rx="12" fill="#0b0d12" fill-opacity=".85"/><text y="6" text-anchor="middle" font-size="22" font-weight="800">${M.al.map((a, i) => o.n[a.tag] ? `<tspan fill="${ALC[i]}">🏳️${o.n[a.tag]} </tspan>` : '').join('')}</text></g>` : ''}</g>`; }).join('') : ''}${routeL}</svg>`;
@@ -277,7 +292,7 @@
     const skL = (M.sk || []).filter((r) => inRng(r[1])).map((r) => `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-12">${esc(String(r[0]).slice(0, 5))}</b><span>✨</span><span class="text-slate-200">${esc(r[4])}</span><b style="color:${alCol(M, r[3])}" translate="no">${esc(r[2])}</b></div>`);
     const evL = M.ev.filter((e) => inRng(e[1])).map((e) => { const T_ = evInfo(e[2]), b = e[7] && bById(e[7]);
       return `<div class="flex flex-wrap items-center gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-12">${esc(String(e[0]).slice(0, 5))}</b><span>${T_[0]}</span><span class="text-slate-200">${esc(T_[1])}</span>${e[3] ? `<b style="color:${alCol(M, e[3])}">${esc(e[3])}</b>` : ''}${b ? `<span class="text-slate-400">· ${esc(bName(b, t))}</span>` : e[4] ? `<span class="text-slate-400">· ${esc(e[4])}</span>` : ''}</div>`; }).join('');
-    return `${tool}<div class="panel rounded-2xl p-1.5 overflow-hidden">${svg}</div>${bldCard(M, t)}
+    return `${tool}<div class="panel rounded-2xl p-1.5 overflow-hidden">${svg}</div>${bldCard(M, t)}${mLay.gath ? secGatherM(M, [mT[0] * 60, (mT[1] + 1) * 60]) : ''}
       ${(M.bh || []).length ? `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏛️ ${X.bld}</div><div class="space-y-1">${M.bh.map((r) => { const b = bById(r[0]); return `<div class="text-[11px] rounded bg-ink-950/60 px-2 py-1"><div class="flex justify-between gap-2"><b class="text-slate-100">${b ? esc(bName(b, t)) : esc(r[1])}</b><span>${r[2]}× · ${X.end}: <b style="color:${alCol(M, r[5])}">${esc(r[5] || '–')}</b></span></div><div class="text-slate-400">${esc(r[6] || '')}</div></div>`; }).join('')}</div></div>` : ''}
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏳️ ${X.caps}</div><div class="grid sm:grid-cols-2 gap-1">${BLD.filter((b) => byB[b.id]).map((b) => { const o = byB[b.id]; return `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span>${esc(bName(b, t))}</span><span>${M.al.map((a, i) => `<b style="color:${ALC[i]}">${o.n[a.tag] || 0}</b>`).join(' : ')} · <span class="text-slate-400">${X.end}: </span><b style="color:${alCol(M, o.last)}">${esc(o.last)}</b></span></div>`; }).join('') || X.none}</div></div>
       <div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">📜 ${X.events} · ${mT[0]}–${mT[1]} ${X.min} (${M.ev.filter((e) => inRng(e[1])).length + skL.length})</div><div class="space-y-0.5 max-h-[60vh] overflow-y-auto">${evL}${skL.join('')}</div></div>`;
@@ -296,7 +311,7 @@
   }
   function mRepHtml(M, X) {
     const q = mQ.trim().toLowerCase(), R_ = M.rep.filter((r) => (!mAl || r[4] === mAl) && (!q || String(r[3]).toLowerCase().includes(q)));
-    const byT = {}; M.rep.forEach((r) => { const k = r[1] || '?'; const o = (byT[k] = byT[k] || {}); const a = (o[r[4]] = o[r[4]] || { n: 0, kp: 0, sev: 0 }); a.n++; a.kp += r[15] || 0; a.sev += r[12] || 0; });
+    const byT = {}; M.rep.forEach((r) => { const k = r[1] || '?'; const o = (byT[k] = byT[k] || {}); const a = (o[r[4]] = o[r[4]] || { n: 0, kp: 0, sev: 0 }); a.n++; a.kp += r[24] || 0; a.sev += r[21] || 0; });
     const chip = (v, l) => `<button type="button" data-aoo-mal="${esc(v)}" aria-pressed="${mAl === v}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">${l}</button>`;
     return `<div class="panel rounded-2xl p-3 sm:p-4"><div class="font-display text-lg text-gold-300 mb-2">🏛️ ${X.bld}</div><div class="space-y-1">${Object.entries(byT).map(([k, o]) => `<div class="grid grid-cols-[8rem_1fr] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="text-slate-200">${esc(k)}</span><span>${M.al.map((a, i) => o[a.tag] ? `<span style="color:${ALC[i]}"><b>${esc(a.tag)}</b> ${o[a.tag].n}× · 💀 ${short(o[a.tag].kp)} · 🩸 ${short(o[a.tag].sev)}</span>` : '').filter(Boolean).join(' &nbsp; ')}</span></div>`).join('')}</div></div>
       ${(M.bev || []).length ? `<details class="panel rounded-2xl p-3 sm:p-4"><summary class="cursor-pointer font-display text-lg text-gold-300">➕ ${X.joins} (${M.bev.length})</summary><div class="mt-2 space-y-0.5 max-h-[50vh] overflow-y-auto">${M.bev.filter((r) => (!mAl || r[6] === mAl) && (!q || String(r[5]).toLowerCase().includes(q))).map((r) => `<div class="grid grid-cols-[3.4rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate"><span class="text-slate-500">${esc(r[1] || '')}</span> · <b style="color:${alCol(M, r[6])}" translate="no">${esc(r[5])}</b> <span class="text-slate-400" translate="no">${esc(r[7] || '')}</span></span><span class="tabular-nums">+${r[4]}s · ${short(r[8])}</span></div>`).join('')}</div></details>` : ''}
@@ -304,7 +319,7 @@
         <input data-aoo-mq value="${esc(mQ)}" placeholder="${X.search}" class="flex-1 min-w-[9rem] rounded-lg bg-ink-950 border border-ink-700 px-3 py-1.5 text-sm"></div>
       <div class="panel rounded-2xl p-2 overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">${X.time}</th><th class="px-1.5">${X.bld}</th><th class="px-1.5">${X.players}</th><th class="px-1.5">${X.heroes}</th><th class="px-1.5 text-right">${X.start}</th><th class="px-1.5 text-right">💀 KP</th><th class="px-1.5 text-right">🩸 ${X.ownSev}</th><th class="px-1.5 text-right">${X.enSev}</th></tr></thead>
         <tbody>${R_.map((r) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1 tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</td><td class="px-1.5">${esc(r[1] || '')}${r[2] ? ` <span class="text-slate-500">(${esc(r[2])})</span>` : ''}</td><td class="px-1.5 whitespace-nowrap" style="color:${alCol(M, r[4])}" translate="no">${esc(r[3])}</td><td class="px-1.5 text-slate-400 whitespace-nowrap" translate="no">${esc([r[5], r[7]].filter(Boolean).join(' + '))}</td>
-          <td class="px-1.5 text-right tabular-nums">${r[9] ? short(r[9]) : '–'}</td><td class="px-1.5 text-right tabular-nums">${r[15] ? short(r[15]) : '–'}</td><td class="px-1.5 text-right tabular-nums text-red-300">${r[12] ? short(r[12]) : '–'}</td><td class="px-1.5 text-right tabular-nums text-emerald-300">${r[21] ? short(r[21]) : '–'}</td></tr>`).join('')}</tbody></table></div>`;
+          <td class="px-1.5 text-right tabular-nums">${r[18] ? short(r[18]) : '–'}</td><td class="px-1.5 text-right tabular-nums">${r[24] ? short(r[24]) : '–'}</td><td class="px-1.5 text-right tabular-nums text-red-300">${r[21] ? short(r[21]) : '–'}</td><td class="px-1.5 text-right tabular-nums text-emerald-300">${r[12] ? short(r[12]) : '–'}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   // =====================================================================
@@ -323,7 +338,7 @@
     engD: (s, a, b, k) => `Ankunft im Kasten: ${a}–${b} · Streuung ${s} s${k ? ` (ohne die ${k} ersten/letzten)` : ''}`, afkD: (p, s) => `${p}% der Zeit mit Gegner in Reichweite ohne Angriff und ohne Bewegung (${s})`,
     rageD: (k, n, s) => `${k} von ${n} angreifenden Märschen machten einen Todesstoß (Wut weg) · ${s} Zielwechsel`, aoeD: (p, c) => `${p}% der möglichen Ziele getroffen · ${c} Flächenskills`,
     midTr: 'Truppen im Mitte-Kasten (je Minute)', plTable: 'Spieler in der Mitte', cArr: 'Ankunft', cDiff: 'Δ Team', cAfk: 'AFK %', cLives: 'Märsche', cKills: 'Todesstöße', cSw: 'Zielwechsel', cAoe: 'AoE %', cHits: 'Treffer', cMin: 'Min.', cScore: 'Score',
-    how: 'So wird gerechnet', howTxt: 'Mitte = nur der Kasten am Ark-Turm zwischen den zwei Wänden (siehe Karte). Mittelkämpfe = Zeiträume mit vielen Treffern im Kasten (Ark 1, Ark 2 …). Engagement = wie eng die Märsche eines Teams im Kasten ankommen: Zeit vom ersten bis zum letzten Marsch, die 3 frühesten und 3 spätesten zählen nicht; 0 s = 100, 5 Min. = 0. AFK = Sekunden mit Gegner in Reichweite (≈14 Felder), in denen der Marsch weder angreift noch sich bewegt. Wutkontrolle = Anteil der angreifenden Märsche OHNE Todesstoß (eigener Treffer war der letzte, Gegner fiel auf 0 → eigene Wut weg). Gut ist: anhitten und Ziel wechseln. AoE = Ø getroffene Gegner pro Flächenskill geteilt durch die Ziele des Kommandanten aus der Kommandanten-Liste (❓ = 5). Gesamt = Mittelwert der vier Werte. Wut selbst steht nicht im Replay – alles Annäherungen.',
+    how: 'So wird gerechnet', howTxt: 'Mitte = nur der Kasten am Ark-Turm zwischen den zwei Wänden (siehe Karte). Mittelkämpfe = Zeiträume mit vielen Treffern im Kasten (Ark 1, Ark 2 …). Engagement = Pünktlichkeit je Spieler und Ark: rechtzeitig zum Midcall (oder X Min. vor dem Ark-Spawn) im Kasten = 100, danach alle 1,8 s ein Punkt weniger, nicht da = 0. AFK = Sekunden mit Gegner in Reichweite (≈14 Felder), in denen der Marsch weder angreift noch sich bewegt. Wutkontrolle = Anteil der angreifenden Märsche OHNE Todesstoß (eigener Treffer war der letzte, Gegner fiel auf 0 → eigene Wut weg). Gut ist: anhitten und Ziel wechseln. AoE = Ø getroffene Gegner pro Flächenskill geteilt durch die Ziele des Kommandanten aus der Kommandanten-Liste (gemessen 3 oder 5, unbekannt = 5). Gesamt = Mittelwert der vier Werte. Die Wut je Marsch und die genauen Skill-Treffer stehen im 🎬 Replay.',
     // Zeitleisten
     skills: 'Map-Skills', bldTl: 'Gebäude-Besitz', score: 'Punkteverlauf', tlInfo: 'Punkte antippen bzw. darüberfahren für Details.', held: 'gehalten', changes: 'Wechsel', retake: 'Ø zurückerobert in', longest: 'längste Lücke', laneSum: 'Besitz je Lane',
     // Lanes
@@ -345,10 +360,10 @@
     // My Overview
     myEdit: '✏️ Bearbeiten', myDone: '✓ Fertig', mySave: '💾 Speichern', myDef: '⭐ Als Standard für alle', myAdd: '➕ Baustein hinzufügen …', myEmpty: 'Noch leer – „Bearbeiten“ antippen und Bausteine auswählen.', half: '½', full: '▭', mySaved: 'gespeichert ✓',
     // Kommandanten-Liste
-    cmdT: '⚙️ Kommandanten-Liste (AoE & Rolle)', cmdD: 'Gilt für alle Matches. AoE = wie viele Ziele der Flächenskill trifft. Rolle = Rückfall, wenn sie nicht aus den Berichten erkannt wird. Nur die Leitung kann ändern.', cmdQ: 'Kommandant suchen …', unk: '❓',
+    cmdT: '⚙️ Kommandanten-Liste (AoE & Rolle)', cmdD: 'Gilt für alle Matches. AoE = wie viele Ziele der Flächenskill trifft („auto“ = aus den Replays gemessen). Rolle = geht vor; „–“ = automatisch aus den Berichten. Nur die Leitung kann ändern.', cmdQ: 'Kommandant suchen …', unk: '❓',
     // Vergleich
     cmpBtn: '🆚 Vergleich', cmpT: 'Vergleich', cmpPick: 'Match wählen …', cmpTeam: 'Team', cmpCats: 'Was vergleichen', cmpPl: 'Spieler in beiden Matches', cmpNo: 'Zwei Matches wählen.',
-    cats: { score: 'Punkte & Kampfwert', mid: 'Mitte-Scores', afk: 'AFK', fill: 'Filling', bld: 'Gebäude', lanes: 'Lanes', sad: 'Traurig / frisch', speed: 'Tempo', idle: 'Leerlauf & zu spät' },
+    cats: { score: 'Punkte & Kampf-Punkte', mid: 'Mitte-Scores', afk: 'AFK', fill: 'Filling', bld: 'Gebäude', lanes: 'Lanes', sad: 'Traurig / frisch', speed: 'Tempo', idle: 'Leerlauf & zu spät' },
     del: '🗑️', delT: 'Match löschen'
   } : {
     aOwn: 'Own', aOwnD: 'Planning, filling & analyses from our reports (later via the app)', aW: 'Watched', aWD: 'Upload replays: mid, march lines, timelines, lanes, compare',
@@ -361,7 +376,7 @@
     engD: (s, a, b, k) => `Arrival in the box: ${a}–${b} · spread ${s} s${k ? ` (without the first/last ${k})` : ''}`, afkD: (p, s) => `${p}% of the time with an enemy in range without attacking or moving (${s})`,
     rageD: (k, n, s) => `${k} of ${n} attacking marches landed a killing blow (rage lost) · ${s} target switches`, aoeD: (p, c) => `${p}% of possible targets hit · ${c} AoE skills`,
     midTr: 'Troops in the mid box (per minute)', plTable: 'Players in the middle', cArr: 'Arrival', cDiff: 'Δ team', cAfk: 'AFK %', cLives: 'Marches', cKills: 'Kills', cSw: 'Switches', cAoe: 'AoE %', cHits: 'Hits', cMin: 'Min.', cScore: 'Score',
-    how: 'How it is calculated', howTxt: 'Mid = only the box at the Ark tower between the two walls (see map). Mid fights = periods with many hits in the box (Ark 1, Ark 2 …). Engagement = how tightly a team\'s marches arrive in the box: time from first to last march, ignoring the 3 earliest and 3 latest; 0 s = 100, 5 min = 0. AFK = seconds with an enemy in range (≈14 tiles) where the march neither attacks nor moves. Rage control = share of attacking marches WITHOUT a killing blow (own hit was the last one and the enemy dropped to 0 → own rage lost). Good: hit low and switch targets. AoE = Ø enemies hit per AoE skill divided by the commander\'s targets from the commander list (❓ = 5). Overall = average of the four. Rage itself is not in the replay – all approximations.',
+    how: 'How it is calculated', howTxt: 'Mid = only the box at the Ark tower between the two walls (see map). Mid fights = periods with many hits in the box (Ark 1, Ark 2 …). Engagement = punctuality per player and ark: in the box in time for the mid call (or X min before the ark spawn) = 100, after that one point less every 1.8 s, not there = 0. AFK = seconds with an enemy in range (≈14 tiles) where the march neither attacks nor moves. Rage control = share of attacking marches WITHOUT a killing blow (own hit was the last one and the enemy dropped to 0 → own rage lost). Good: hit low and switch targets. AoE = Ø enemies hit per AoE skill divided by the commander\'s targets from the commander list (measured 3 or 5, unknown = 5). Overall = average of the four. Rage per march and the exact skill hits are in the 🎬 replay.',
     skills: 'Map skills', bldTl: 'Building ownership', score: 'Score over time', tlInfo: 'Tap or hover the dots for details.', held: 'held', changes: 'changes', retake: 'Ø retaken in', longest: 'longest gap', laneSum: 'Ownership per lane',
     lanes: 'Marches per lane', lanesD: 'Marches that fought in the zone · players', roleBtn: '🎭 by role', roles: { g: 'Garrison', r: 'Rally', f: 'Filler', x: 'Field', ga: 'Gatherer' }, marches: 'Marches', players: 'Players',
     sad: 'Fresh & sad marches', sadD: 'top first team, bottom second · blue = fresh out · red = sad (0 troops)', fresh: 'fresh', sadL: 'sad', perPl: 'Per player', speed: 'March speed', spMed: 'Ø speed', spMax: 'max', spN: 'Marches', pair: 'Pair', pairsTop: 'Most used march groups',
@@ -374,9 +389,9 @@
     cardPick: 'Enter player name …', cardThis: 'This match', cardAll: 'All matches', cardNone: 'Choose a player and everything about them shows up here.', toLines: '🎬 Watch in the replay', gearRG: 'Gear (rally / garrison)', midRows: 'Mid', reports: 'Battle reports', lateN: 'late', idleN: 'idle',
     noteT: 'Match notes', notePl: 'Player note', notePick: 'Enter player …', save: '💾 Save now', copy: '📋 Copy', copied: 'Copied ✓', saved: (t) => `saved ${t}`, unsaved: '⚠️ not saved', saving: 'saving …', noteTable: 'Table "aoo_notes" missing – run the SQL.', noteOnly: 'Only visible to leadership.',
     myEdit: '✏️ Edit', myDone: '✓ Done', mySave: '💾 Save', myDef: '⭐ Set as default for everyone', myAdd: '➕ Add block …', myEmpty: 'Still empty – tap "Edit" and choose blocks.', half: '½', full: '▭', mySaved: 'saved ✓',
-    cmdT: '⚙️ Commander list (AoE & role)', cmdD: 'Applies to all matches. AoE = how many targets the AoE skill hits. Role = fallback when it is not detected from the reports. Only leadership can change it.', cmdQ: 'Search commander …', unk: '❓',
+    cmdT: '⚙️ Commander list (AoE & role)', cmdD: 'Applies to all matches. AoE = how many targets the AoE skill hits (“auto” = measured from the replays). Role = takes priority; “–” = automatic from the reports. Only leadership can change it.', cmdQ: 'Search commander …', unk: '❓',
     cmpBtn: '🆚 Compare', cmpT: 'Compare', cmpPick: 'Choose match …', cmpTeam: 'Team', cmpCats: 'What to compare', cmpPl: 'Players in both matches', cmpNo: 'Choose two matches.',
-    cats: { score: 'Score & combat value', mid: 'Mid scores', afk: 'AFK', fill: 'Filling', bld: 'Buildings', lanes: 'Lanes', sad: 'Sad / fresh', speed: 'Speed', idle: 'Idle & late' },
+    cats: { score: 'Score & combat points', mid: 'Mid scores', afk: 'AFK', fill: 'Filling', bld: 'Buildings', lanes: 'Lanes', sad: 'Sad / fresh', speed: 'Speed', idle: 'Idle & late' },
     del: '🗑️', delT: 'Delete match'
   };
   let wPl = '', wPairs = null, wAll = false, wStart = false, wT = null, wLife = -1, pbT = null, pbTimer = null, wMs = 9, wFi = -1, wPbOnly = false, wPbSpd = 1, wArk = false, wRole = false;
@@ -403,7 +418,8 @@
   const inMap = (p) => p[0] > -20 && p[1] > -20 && p[0] < MAP_W + 20 && p[1] < MAP_H + 20;
   // Kommandanten-Liste (in aoo_state, gilt für alle Matches)
   const cmdT = () => (st && st.cmdT) || {};
-  const aoeRef = (c1) => { const v = (cmdT()[c1] || {}).a; return v === 1 || v === 3 || v === 5 ? v : 5; };
+  const AOEN = { 'Yi Seong-Gye': 5, 'William I': 3, 'Honda Tadakatsu': 3, 'Scipio Africanus': 3, 'Joan of Arc': 3, Heraclius: 5, 'Zhuge Liang': 5, 'Liu Che': 5, Ashurbanipal: 5, Hermann: 3, 'Gonzalo de Córdoba': 3, 'Arthur Pendragon': 3, 'Bai Qi': 5, Achilles: 5, 'David IV': 3, Ivar: 3, 'Ivan IV': 3, 'William Marshal': 3, 'Yi Do': 3, 'Prime Cleopatra VII': 5 };   // Ziele je Flächenskill, aus den Replays gemessen
+  const aoeRef = (c1) => { const v = (cmdT()[c1] || {}).a; return v === 1 || v === 3 || v === 5 ? v : AOEN[c1] || 5; };
   const roleOf = (M, pl, c1) => { const own = (cmdT()[c1] || {}).r; if (own) return own; const x = M.x; const r = x && x.roles && x.roles[pl + '|' + c1]; return r || 'x'; };   // Admin-Einstellung geht vor
   const LVC = new WeakMap();
   // v4: Punkte als kurze Zeichenfolge, Kommandanten als Nummer
@@ -456,7 +472,7 @@
     const x = M.x, D = x.mid, pm = D.perMin, mx = Math.max(1, ...pm), CW = 900, CH = 120, bw = (CW - 30) / Math.max(1, pm.length);
     const inF = (m) => (D.fights || []).findIndex((f) => m * 60 >= f.a && m * 60 < f.b);
     const svg = `<svg viewBox="0 0 ${CW} ${CH + 18}" class="w-full h-auto">${pm.map((v, m) => { const h = (v / mx) * (CH - 10), fi = inF(m), on = fi >= 0 && (wFi < 0 || wFi === fi);
-      return `<rect x="${(25 + m * bw).toFixed(1)}" y="${(CH - h).toFixed(1)}" width="${Math.max(1, bw - 1.5).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${on ? '#f5c542' : fi >= 0 ? '#a16207' : '#475569'}"><title>${minClk(M, m)} · ${v}</title></rect>${m % 5 === 0 ? `<text x="${(25 + m * bw + bw / 2).toFixed(1)}" y="${CH + 13}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>` : ''}`; }).join('')}</svg>`;
+      return `<rect x="${(25 + m * bw).toFixed(1)}" y="${(CH - h).toFixed(1)}" width="${Math.max(1, bw - 1.5).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${on ? '#f5c542' : fi >= 0 ? '#a16207' : '#475569'}"><title>${minClk(M, m)} · ${v}</title></rect>${m % 5 === 0 ? `<text x="${(25 + m * bw + bw / 2).toFixed(1)}" y="${CH + 13}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m).slice(0, 5)}</text>` : ''}`; }).join('')}</svg>`;
     return panel('', `<div class="text-[11px] text-slate-400">${W.hitsMin}</div>${svg}`);
   }
   function fightChips(M, W) {
@@ -477,7 +493,7 @@
   }
   function secMidTroops(M, W) {
     const D = M.x.mid, tr = D.tr, tmx = Math.max(1, ...tr.map((r) => Math.max(r[1], r[2]))), TW = 900, TH = 190, n = Math.max(1, tr.length - 1);
-    const tx = (m) => 40 + (m / n) * (TW - 50), ty = (v) => TH - 8 - (v / tmx) * (TH - 20);
+    const tx = (m) => 50 + (m / n) * (TW - 66), ty = (v) => TH - 8 - (v / tmx) * (TH - 20);
     const sh = (D.fights || []).map((f, i) => `<rect x="${tx(f.a / 60).toFixed(1)}" y="4" width="${Math.max(2, tx(f.b / 60) - tx(f.a / 60)).toFixed(1)}" height="${TH - 12}" fill="#f5c542" fill-opacity="${wFi < 0 || wFi === i ? .15 : .05}"/>`).join('');
     const SPs = arkSpawns(M), de = lang() === 'de';
     const arkL = SPs.map((sp, i) => { const sn = arkCfg(i).snap, x0 = tx(Math.max(0, sp - sn * 60) / 60), x1 = tx(sp / 60); return `<rect x="${x0.toFixed(1)}" y="4" width="${Math.max(1, x1 - x0).toFixed(1)}" height="${TH - 12}" fill="#a78bfa" fill-opacity=".14"/><line x1="${x1.toFixed(1)}" x2="${x1.toFixed(1)}" y1="4" y2="${TH - 8}" stroke="#facc15" stroke-width="2.5"/><text x="${(x1 + 4).toFixed(1)}" y="${16 + (i % 2) * 15}" font-size="12" font-weight="700" fill="#facc15" stroke="#0b1220" stroke-width="3" paint-order="stroke">🏺 ${i + 1} · ${clk(M, sp).slice(0, 5)}</text>`; }).join('');
@@ -485,9 +501,9 @@
     const cols = SPs.map((sp, i) => { const sn = arkCfg(i).snap, a = sp - sn * 60, P = {}; L_.forEach((l) => { if (l.b < a || l.a > sp) return; for (let t = Math.max(a, l.a); t <= Math.min(sp, l.b); t += 10) { const q = lifeAt(l, t); if (q && inBoxUI(q[0], q[1])) { (P[l.tag] = P[l.tag] || new Set()).add(l.n); break; } } });
       return `<div class="rounded-xl bg-ink-950/60 p-2"><div class="text-xs font-bold text-gold-200">🏺 ${i + 1} · ${clk(M, a).slice(0, 5)}–${clk(M, sp).slice(0, 5)} <span class="text-slate-400 font-normal">(${sn} ${de ? 'Min. vor Spawn' : 'min before spawn'})</span></div>${M.al.filter((t) => !mAl || t.tag === mAl).map((t) => `<div class="text-[11px] mt-1"><b style="color:${alCol(M, t.tag)}">${esc(t.tag)} (${(P[t.tag] || new Set()).size})</b> <span class="text-slate-300" translate="no">${[...(P[t.tag] || [])].map(esc).join(', ') || '–'}</span></div>`).join('')}</div>`; }).join('');
     return panel('🪖 ' + W.midTr, `<svg viewBox="0 0 ${TW} ${TH + 16}" class="w-full h-auto">${sh}${arkL}
-      ${[0, .5, 1].map((f) => `<text x="34" y="${(ty(tmx * f) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${short(tmx * f)}</text>`).join('')}
+      ${[0, .5, 1].map((f) => `<text x="45" y="${(ty(tmx * f) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${short(tmx * f)}</text>`).join('')}
       ${[1, 2].map((k) => `<polyline points="${tr.map((r) => tx(r[0]).toFixed(1) + ',' + ty(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[k - 1]}" stroke-width="2.5"/>`).join('')}
-      ${tr.filter((r) => r[0] % 5 === 0).map((r) => `<text x="${tx(r[0]).toFixed(1)}" y="${TH + 11}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, r[0])}</text>`).join('')}</svg>${cols ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-2">${cols}</div>` : ''}`);
+      ${tr.filter((r) => r[0] % 5 === 0).map((r) => `<text x="${tx(r[0]).toFixed(1)}" y="${TH + 11}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, r[0]).slice(0, 5)}</text>`).join('')}</svg>${cols ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-2">${cols}</div>` : ''}`);
   }
   function secMidBox(M, W) {
     const pts = boxPoly(); return panel('🏺 ' + W.boxT, `<div class="max-w-md mx-auto">${wMapSvg(`<polygon points="${pts}" fill="#f5c542" fill-opacity=".18" stroke="#f5c542" stroke-width="6"/>`, '420 260 760 560')}</div>`);
@@ -503,9 +519,9 @@
   }
   function mMidHtml(M, W) {
     const x = M.x; if (!x) return noX(W);
-    if (!(x.mid.fights || []).length) return `${secMidBox(M, W)}${secBoxEdit(M)}<div class="panel rounded-2xl p-4 text-sm text-slate-300">${W.midNone}</div>`;
+    if (!(x.mid.fights || []).length) return `${secMidBox(M, W)}<div class="panel rounded-2xl p-4 text-sm text-slate-300">${W.midNone}</div>`;
     if (wFi >= x.mid.fights.length) wFi = -1;
-    return `${fightChips(M, W)}${secMidHits(M, W)}${secMidCards(M, W)}${secArkEng(M, W)}${secMidTroops(M, W)}${secMidPlayers(M, W)}${secMidBox(M, W)}${secBoxEdit(M)}
+    return `${fightChips(M, W)}${secMidHits(M, W)}${secMidCards(M, W)}${secArkEng(M, W)}${secMidTroops(M, W)}${secMidPlayers(M, W)}${secMidBox(M, W)}
       <details class="panel rounded-2xl p-3 text-[11px] text-slate-400"><summary class="cursor-pointer text-sky-300">ℹ️ ${W.how}</summary><p class="mt-1">${W.howTxt}</p></details>`;
   }
 
@@ -513,7 +529,7 @@
   function secArk(M, W) {
     const ev = M.ev.filter((e) => /rune|ark|flag/i.test(String(e[2])) && !/boss|anubis|soon|prepare|bald/i.test(String(e[2])));
     const rows = ev.map((e) => ({ t: String(e[0]).slice(0, 5), ic: evInfo(e[2])[0], tx: (evInfo(e[2])[1] || e[2]) + (mdGet(e, 'player_name') ? ' · ' + mdGet(e, 'player_name') : ''), tag: e[3] }));
-    const x = M.x; (x && x.anubis || []).forEach((a) => rows.push({ t: clk(M, a[4]), ic: '🐍', tx: `${W.anubis} ${a[0] + 1}: ${W.anTaken(M.al[a[5]] ? M.al[a[5]].tag : '?', x.pl[a[8]] ? x.pl[a[8]][0] : '')} · ${W.anHits} ${a[6]}/${a[7]}`, tag: M.al[a[5]] && M.al[a[5]].tag }));
+    const x = M.x; if (x) bossKills(M).forEach((k) => rows.push({ t: clk(M, k.t), ic: '🐍', tx: `${W.anubis} ${k.i + 1}${k.wave ? ` (${lang() === 'de' ? 'Welle' : 'wave'} ${k.wave})` : ''}: ${k.open ? (lang() === 'de' ? 'letzter Treffer ' : 'last hit ') + (k.tag || '?') + (k.pl ? ' · ' + k.pl : '') : W.anTaken(k.tag || (lang() === 'de' ? 'unbekannt' : 'unknown'), k.pl)}`, tag: k.tag }));
     (x && x.mid.fights || []).forEach((f, i) => rows.push({ t: clk(M, f.a), ic: '⚔️', tx: `${W.midF} ${W.ark} ${i + 1} (${clk(M, f.a)}–${clk(M, f.b)})`, tag: '' }));
     rows.sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')));
     return panel('🏺 ' + W.arkT, rows.length ? `<div class="space-y-0.5">${rows.map((r) => `<div class="flex flex-wrap gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400 w-11">${esc(r.t)}</b><span>${r.ic}</span><span class="text-slate-200">${esc(r.tx)}</span>${r.tag ? `<b style="color:${alCol(M, r.tag)}">${esc(r.tag)}</b>` : ''}</div>`).join('')}</div>` : `<div class="text-xs text-slate-500">${W.arkNone}</div>`);
@@ -521,7 +537,7 @@
 
   // ---------- v3: Zusätze (Ergebnis, Anordnen/Einklappen, Midcall, Kasten, Start-Statistik, Gebäude-Karte) ----------
   const WX3 = () => lang() === 'de' ? {
-    res: 'Ergebnis', occ: 'Besatzung', ark: 'Ark of Osiris', prov: 'Versorgung', tot: 'Gesamt', tp: 'Teleports', kills: 'Total Kills', sev: 'Schwer verwundet', resG: 'Gesammelt',
+    res: 'Ergebnis', occ: 'Besatzung', ark: 'Ark of Osiris', prov: 'Versorgung', tot: 'Gesamt', tp: 'Teleports', kills: 'Total Kills', sev: 'Schwer verwundet', resG: 'Geheilte Truppen',
     arr: '✏️ Anordnen', arrDone: '✓ Fertig', reset: '↺ Standard', marks: 'Markierungen',
     mc: 'Midcall', mcSet: 'Midcall-Zeit (Uhrzeit, z. B. 21:30:05)', mcPick: 'Wähle oben einen Mittelkampf (Ark 1, Ark 2 …), um den Midcall einzutragen.', mcNone: 'Noch kein Midcall eingetragen.', mcList: 'Ankunft in der Mitte nach dem Midcall', mcLate: 'spät', mcOnly: 'Nur die Leitung kann den Midcall eintragen.',
     box: '📐 Mitte-Kasten anpassen', boxD: 'Gilt für dieses Kingdom ab dem nächsten Upload (vorhandene Matches bitte neu hochladen).', boxW: 'Breite (Wand zu Wand)', boxL: 'Länge (entlang der Wände)', boxS: 'Verschieben', boxReset: 'Standard',
@@ -530,7 +546,7 @@
     bCard: 'Gebäude', bRally: 'Rallys', bGarn: 'Garnison', bFill: 'Filling', bOwn: 'Besitz', bClose: '✖', bHint: 'Gebäude auf der Karte antippen für Rallys, Garnison und Filling.', top: 'Obere Hälfte (Iset)', bot: 'Untere Hälfte (Seth)',
     bars: 'Balken', lines: 'Linien', sum: 'Summe', delSt: 'Match aus den übernommenen Dateien löschen?'
   } : {
-    res: 'Result', occ: 'Occupation', ark: 'Ark of Osiris', prov: 'Provisions', tot: 'Total', tp: 'Teleports', kills: 'Total kills', sev: 'Severely wounded', resG: 'Gathered',
+    res: 'Result', occ: 'Occupation', ark: 'Ark of Osiris', prov: 'Provisions', tot: 'Total', tp: 'Teleports', kills: 'Total kills', sev: 'Severely wounded', resG: 'Healed troops',
     arr: '✏️ Arrange', arrDone: '✓ Done', reset: '↺ Default', marks: 'Markers',
     mc: 'Mid call', mcSet: 'Mid call time (clock, e.g. 21:30:05)', mcPick: 'Choose a mid fight above (Ark 1, Ark 2 …) to enter the mid call.', mcNone: 'No mid call entered yet.', mcList: 'Arrival in the middle after the mid call', mcLate: 'late', mcOnly: 'Only leadership can enter the mid call.',
     box: '📐 Adjust mid box', boxD: 'Applies to this kingdom from the next upload (please re-upload existing matches).', boxW: 'Width (wall to wall)', boxL: 'Length (along the walls)', boxS: 'Move', boxReset: 'Default',
@@ -543,10 +559,10 @@
   // ---- Ergebnis wie im Spiel ----
   function secResult(M) {
     const R = WX3(), R5 = WX5(); if (!M.al.some((a) => a.sd) && !M.x) return '';
-    const fm = M.x ? M.al.map((a) => lives(M).filter((l) => l.tag === a.tag && ['x', 'r'].includes(roleOf(M, l.pl, l.c1))).length) : null;
+    const de = lang() === 'de', fill = M.al.map((a) => fillData(M).filter((r) => r[6] === a.tag).reduce((s, r) => s + (r[8] || 0), 0)), sadS = M.x && M.x.sad ? M.al.map((a, ti) => [M.x.sad.reduce((s, r) => s + (r[3 + ti] || 0), 0), M.x.sad.reduce((s, r) => s + (r[1 + ti] || 0), 0)]) : null;
     const val = (a, k) => (a.sd && a.sd[k] != null ? (k === 'kills' || k === 'sev' || k === 'res' ? short(a.sd[k]) : fmt(a.sd[k])) : '–');
     const rows = [['occ', R.occ], ['ark', R.ark], ['prov', R.prov], ['tp', R.tp], ['kills', R.kills], ['sev', R.sev], ['res', R.resG]].map(([k, l]) => [l, M.al.map((a) => val(a, k))]);
-    rows.unshift([R5.players, M.al.map((a) => fmt(a.n || 0))]); if (fm) rows.push([R5.field, fm.map((v) => fmt(v))]);
+    rows.unshift([R5.players, M.al.map((a) => fmt(a.n || 0))]); rows.push([de ? '🧱 Filling (Truppen)' : '🧱 Filling (troops)', fill.map((v) => short(v))]); if (sadS) { rows.push([de ? '🌱 Frische Märsche' : '🌱 Fresh marches', sadS.map((v) => fmt(v[0]))]); rows.push([de ? '😢 Traurige Märsche' : '😢 Sad marches', sadS.map((v) => fmt(v[1]))]); }
     const A = M.al[0] || {}, B = M.al[1] || {};
     const line = (l, v, big) => `<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-ink-800 py-1"><span class="text-left tabular-nums ${big ? 'font-display text-2xl' : 'text-sm'}" style="color:${ALC[0]}">${v[0]}</span><span class="text-center text-[11px] ${big ? 'font-bold text-white' : 'text-slate-300'}">${l}</span><span class="text-right tabular-nums ${big ? 'font-display text-2xl' : 'text-sm'}" style="color:${ALC[1]}">${v[1]}</span></div>`;
     return panel('🏆 ' + R.res, `<div class="grid grid-cols-[1fr_auto_1fr] gap-3 text-xs font-bold"><span style="color:${ALC[0]}">${esc(A.tag || '')}</span><span></span><span class="text-right" style="color:${ALC[1]}">${esc(B.tag || '')}</span></div>
@@ -585,7 +601,7 @@
     [/füller-rangliste|filler ranking/i, 'Wer wie viele Truppen in Gebäude gefüllt hat, pro Team.', 'Who filled how many troops into buildings, per team.'],
     [/^\W*tps\b/i, 'Start-Aufstellung und Obelisk-Teleports mit Reihenfolge und Zeit, verglichen mit dem Plan.', 'Start formation and obelisk teleports with order and time, compared with the plan.'],
     [/bälle|balls/i, 'Lila Ziele, die die Leitung setzt: wer ist wann angekommen.', 'Purple targets set by leadership: who arrived when.'],
-    [/übermacht|kampfwert|combat value/i, 'Kampfwert = vermutlich getötete/verwundete Gegner (Bedeutung nicht bestätigt).', 'Combat value = probably killed/wounded enemies (meaning not confirmed).']
+    [/kampf-punkte|combat points/i, 'Kampf-Punkte = persönliche Punkte aus Kills (rund 23 Kills = 1 Punkt).', 'Combat points = personal points from kills (about 23 kills = 1 point).']
   ];
   function enhance() {
     if (!rootEl) return; loadPref(); const R = WX3();
@@ -672,7 +688,9 @@
   }
   const inBoxUI = (x, y) => { const B = boxCur(); const s = x + y, d = x - y; return s >= B.s0 && s <= B.s1 && d >= B.d0 && d <= B.d1; };
   // ---- Gebäude-Karte (Karte & Ereignisse) ----
-  const bAt = (gx, gy) => { if (typeof gx !== 'number') return null; const p = g2i([gx, gy]); let b = null, d = 1e9; BLD.forEach((q) => { const e = Math.hypot(q.x - p[0], q.y - p[1]); if (e < d) { d = e; b = q; } }); return d < 70 ? b : null; };
+  const BPOS = { oi_3: [987.7, 1167.8], oi_1: [987.7, 1262.8], oi_2: [892.7, 1167.8], os_1: [1167.7, 987.8], os_2: [1262.7, 987.8], os_3: [1167.7, 892.8], sow_w: [962.7, 1082.8], sol_s: [962.7, 892.8], sky_e: [1252.7, 1172.8], sky_w: [902.7, 982.8], da_n: [1132.7, 1162.8], da_s: [1022.7, 992.8], ob_w: [872.7, 1082.8], ob_n: [1102.7, 1262.8], sow_e: [1192.2, 1072.9], sol_n: [1192.7, 1262.8], ob_e: [1282.7, 1072.8], ob_s: [1052.7, 892.8] };   // echte Spiel-Koordinaten
+  const bNear = (gx, gy, r) => { let b = null, d = 1e9; BLD.forEach((q) => { const g = BPOS[q.id], e = Math.hypot(g[0] - gx, g[1] - gy); if (e < d) { d = e; b = q; } }); return d < r ? b : null; };
+  const bAt = (gx, gy) => (typeof gx !== 'number' ? null : bNear(gx, gy, 15));
   const halfOf = (b) => { const [x1, y1] = ANUBIS.A1, [x2, y2] = ANUBIS.A2; return (x2 - x1) * (b.y - y1) - (y2 - y1) * (b.x - x1) < 0 ? 0 : 1; };
   function bldCard(M, t) {
     const R = WX3(); if (!wBld) return `<div class="text-[11px] text-slate-500">🏛️ ${R.bHint}</div>`;
@@ -680,14 +698,14 @@
     const secM = (tm) => { const s = M.x ? clkToSec(M, String(tm).slice(0, 8)) : null; return s != null ? s / 60 : null; };
     const reps = (M.rep || []).filter((r) => { const bb = bAt(r[25], r[26]); return bb && bb.id === b.id; }).filter((r) => { const m = secM(r[0]); return m == null || inR(m); });
     const ral = reps.filter((r) => (r[18] || 0) > 450000); const garn = {}; reps.forEach((r) => { const g = String(r[1] || '').split(' / ')[0].trim(); if (g && String(r[1]).includes(' / ')) garn[g + '|' + r[2]] = (garn[g + '|' + r[2]] || 0) + 1; });
-    const fills = (M.bev || []).filter((r) => r[2] === b.id && /18|join/i.test(String(r[3]))).filter((r) => { const m = secM(r[0]); return m == null || inR(m); });
+    const fills = fillData(M).filter((r) => r[2] === b.id).filter((r) => { const m = secM(r[0]); return m == null || inR(m); });
     const own = (owners(M).O[b.id] || []).filter((g) => g[1] / 60 >= mT[0] && g[0] / 60 <= mT[1] + 1);
     const fs = M.al.map((a) => fills.filter((r) => r[6] === a.tag).reduce((p, r) => p + (r[8] || 0), 0));
     const line = (a, b_, c, col) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${a}</span><span class="truncate" ${col ? `style="color:${col}"` : ''} translate="no">${b_}</span><span class="tabular-nums">${c}</span></div>`;
     return panel(`🏛️ ${esc(bName(b, t))} <button type="button" data-aoo-mbld="" class="ml-2 text-xs text-slate-400 hover:text-red-300">${R.bClose}</button>`, `<div class="grid lg:grid-cols-2 gap-3">
       <div><div class="text-[10px] uppercase tracking-wider text-slate-500">⚔️ ${R.bRally} (${ral.length})</div>${ral.map((r) => line(esc(String(r[0]).slice(0, 5)), `${esc(r[3])} <span class="text-slate-400">${esc([r[5], r[7]].filter(Boolean).join(' + '))}</span>`, short(r[18]), alCol(M, r[4]))).join('') || `<div class="text-xs text-slate-500">–</div>`}
         <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">🛡️ ${R.bGarn}</div>${Object.entries(garn).map(([k, n]) => { const [g, tag] = k.split('|'); return line('', esc(g), n + '×', alCol(M, tag)); }).join('') || `<div class="text-xs text-slate-500">–</div>`}</div>
-      <div><div class="text-[10px] uppercase tracking-wider text-slate-500">🧱 ${R.bFill} (${fills.length}) · ${M.al.map((a, i) => `<span style="color:${ALC[i]}">${esc(a.tag)} ${short(fs[i])}</span>`).join(' · ')}</div>${fills.map((r) => line(esc(String(r[0]).slice(0, 5)), `${esc(r[5])} <span class="text-slate-400">${esc(r[7] || '')}</span>`, short(r[8]), alCol(M, r[6]))).join('') || `<div class="text-xs text-slate-500">–</div>`}
+      <div><div class="text-[10px] uppercase tracking-wider text-slate-500">🧱 ${R.bFill} (${fills.length}) · ${M.al.map((a, i) => `<span style="color:${ALC[i]}">${esc(a.tag)} ${short(fs[i])}</span>`).join(' · ')}</div>${fills.map((r) => line(esc(bevT(r)), `${esc(r[5])} <span class="text-slate-400">${esc(r[7] || '')}</span>`, short(r[8]), alCol(M, r[6]))).join('') || `<div class="text-xs text-slate-500">–</div>`}
         <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">🏳️ ${R.bOwn}</div>${own.map((g) => line('', `<b style="color:${alCol(M, g[2])}">${esc(g[2])}</b>`, `${clk(M, g[0])}–${clk(M, g[1])} · ${Math.round((g[1] - g[0]) / 60)} ${WX().min}`)).join('') || `<div class="text-xs text-slate-500">–</div>`}</div></div>`);
   }
 
@@ -696,7 +714,7 @@
     arkE: 'Ark-Engagement', arkAll: 'Gesamt', arkSp: 'Ark-Spawn', arkWin: 'Märsche sollen so viele Minuten vor dem Ark-Spawn in der Mitte sein', arkCall: 'Eigener Midcall für diese Ark (Uhrzeit)', arkCallD: 'leer = Regel oben', dl: 'Soll-Zeit',
     ok: 'pünktlich', late: 'zu spät', no: 'nicht da', score: 'Score', onTime: 'pünktlich', tot: 'Gesamt über alle Arks', arkN: 'Ark', none: 'Keine Ark-Spawns im Replay (Ordner neu hochladen).', only: 'Nur die Leitung kann die Zeiten einstellen.',
     carry: 'Ark-Träger', carryT: 'getragen', pts: 'Punkte', deliv: 'abgeliefert', drop: 'nicht abgeliefert', parts: 'Punkte-Aufteilung', occ: 'Besatzung', ark: 'Ark', prov: 'Versorgung', partsNone: 'Keine Aufteilung vorhanden (Ordner neu hochladen).',
-    loss: 'Punkte durch Gebäudeverlust', lossD: 'Geschätzt aus dem Besatzungs-Verlauf: so viele Punkte hätte das Team mehr, wenn es das Gebäude nicht verloren hätte.', rate: 'Punkte/Min. je Gebäude', bonus: 'Eroberungs-Bonus', wait: 'Wartezeit nach Eroberung', missed: 'verpasst', lostTo: 'verloren an', back: 'zurück', never: 'nicht zurückgeholt', est: '≈ geschätzt',
+    loss: 'Punkte durch Gebäudeverlust', lossD: 'So viele Punkte hätte das Team mehr, wenn es das Gebäude nicht verloren hätte (bis zur Rückeroberung oder bis Spielende).', rate: 'Punkte/Min. je Gebäude', bonus: '1. Eroberung', wait: 'Punkte zählen erst, wenn die Eroberung fertig ist: 3 Min. beim ersten Mal, 2 Min. bei einer Übernahme, 1 Min. beim Zurückholen vor Ablauf. Mehr Punkte aus Gebäuden gibt es durch Nomarch (+30 %, 5 Min.) und nach einem besiegten Anubis (+15 %, 4 Min.; sind beide innerhalb von 4 Min. besiegt, +25 %).', missed: 'verpasst', lostTo: 'verloren an', back: 'zurück', never: 'nicht zurückgeholt', est: '≈ geschätzt',
     afk: '💤 AFK', afkS: 'ab Sekunden', afkG: 'mit Garnison', afkL: 'Stillstand ohne Kampf', afkNone: 'Kein Stillstand in diesem Zeitraum.', where: 'wo', dur: 'Dauer',
     showAll: '👥 alle zeigen', tpE: 'Entry-TP (Start-Aufstellung)', tpO: 'Obelisk-TPs', tpNone: 'Keine TP-Daten (Ordner neu hochladen).', toMid: 'Richtung Mitte', plan: 'Plan', notPlan: 'nicht im Plan', missP: 'fehlt laut Plan', early: 'zu früh', other: 'andere Stelle',
     balls: 'Bälle', ballNew: '🟣 Ball setzen', ballDone: '✓ Fertig', ballHint: 'Auf die Karte tippen, wohin die Märsche laufen sollen (Team oben wählen). Mehrere Bälle möglich.', arrived: 'angekommen', notArr: 'nicht angekommen', first: 'erster', last: 'letzter', ballNone: 'Noch keine Bälle gesetzt.',
@@ -706,14 +724,14 @@
     arkE: 'Ark engagement', arkAll: 'Total', arkSp: 'Ark spawn', arkWin: 'Marches should be in the middle this many minutes before the ark spawns', arkCall: 'Own mid call for this ark (clock)', arkCallD: 'empty = rule above', dl: 'Target time',
     ok: 'on time', late: 'late', no: 'missing', score: 'Score', onTime: 'on time', tot: 'Total over all arks', arkN: 'Ark', none: 'No ark spawns in the replay (re-upload the folder).', only: 'Only leadership can set the times.',
     carry: 'Ark carrier', carryT: 'carried', pts: 'points', deliv: 'delivered', drop: 'not delivered', parts: 'Score breakdown', occ: 'Occupation', ark: 'Ark', prov: 'Provisions', partsNone: 'No breakdown available (re-upload the folder).',
-    loss: 'Points lost by losing buildings', lossD: 'Estimated from the occupation curve: the team would have this many more points if it had not lost the building.', rate: 'Points/min per building', bonus: 'Capture bonus', wait: 'Wait after capture', missed: 'missed', lostTo: 'lost to', back: 'back', never: 'not retaken', est: '≈ estimated',
+    loss: 'Points lost by losing buildings', lossD: 'The team would have this many more points if it had not lost the building (until it was retaken or the match ended).', rate: 'Points/min per building', bonus: '1st capture', wait: 'Points only count once the capture is finished: 3 min the first time, 2 min for a takeover, 1 min when retaking before it completes. Buildings give more points with Nomarch (+30%, 5 min) and after killing an Anubis (+15%, 4 min; +25% if both die within 4 min).', missed: 'missed', lostTo: 'lost to', back: 'back', never: 'not retaken', est: '≈ estimated',
     afk: '💤 AFK', afkS: 'from seconds', afkG: 'incl. garrison', afkL: 'Standing still without fighting', afkNone: 'No standing still in this period.', where: 'where', dur: 'duration',
     showAll: '👥 show all', tpE: 'Entry TP (start formation)', tpO: 'Obelisk TPs', tpNone: 'No TP data (re-upload the folder).', toMid: 'towards the middle', plan: 'Plan', notPlan: 'not in plan', missP: 'missing per plan', early: 'too early', other: 'other spot',
     balls: 'Balls', ballNew: '🟣 Set ball', ballDone: '✓ Done', ballHint: 'Tap the map where the marches should go (choose the team above). Several balls possible.', arrived: 'arrived', notArr: 'not arrived', first: 'first', last: 'last', ballNone: 'No balls set yet.',
     rallyL: 'Rally', joined: 'in rally', miss: 'Parts of the replay are missing', missD: 'Marches and fights are missing in this period. Jump there in the replay, wait until it has loaded and upload the folder again.', dup: (a, d) => `The match ${a} from ${d} already exists. Replace (delete) the old one?`,
     clear: '✖', pickPl: 'Choose player …'
   };
-  let wArkI = -1, wArkL = false, wAfk = false, wAfkS = 20, wAfkG = false;
+  let wRally = true, wErr = false, wEff = false, wGath = false, wArkI = -1, wArkL = false, wAfk = false, wAfkS = 20, wAfkG = false;
   const evSec = (M, e) => { if (e[9] != null && e[9] !== '') return +e[9]; const s = M.x ? clkToSec(M, String(e[0]).slice(0, 8)) : null; return s != null ? s : (e[1] || 0) * 60; };
   const mdGet = (e, k) => { const m = new RegExp('(?:^|; )' + k + '=([^;]*)').exec(String(e[8] || '')); return m ? m[1] : ''; };
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -736,19 +754,25 @@
   const partAt = (M, tag, m, k) => { const R = (M.tlp || {})[tag] || []; let v = 0; for (const r of R) { if (r[0] <= m) v = r[k]; else break; } return v; };
   function arkCarry(M) {   // jede Aufnahme ist ein Abschnitt; Ark-Nummer = Anzahl Ablieferungen davor
     if (M._ac) return M._ac;
-    const E = M.ev.filter((e) => isPick(e[2]) || isDeliv(e[2])).map((e) => ({ s: evSec(M, e), up: isPick(e[2]), tag: e[3], n: mdGet(e, 'player_name') })).sort((a, b) => a.s - b.s);
+    const E = M.ev.filter((e) => isPick(e[2]) || isDeliv(e[2]) || isDrop(e[2])).map((e, i) => ({ s: evSec(M, e), dr: isDrop(e[2]), up: isPick(e[2]), tag: e[3], n: mdGet(e, 'player_name'), i })).sort((a, b) => a.s - b.s || (a.up ? 0 : 1) - (b.up ? 0 : 1) || a.i - b.i);
     const R = []; let ark = 0, cur = null;
-    E.forEach((e) => { if (e.up) { if (cur) cur.nx = e.s; cur = { ark, a: e.s, n: e.n, tag: e.tag, b: null, nx: null, re: R.some((q) => q.ark === ark) }; R.push(cur); } else { if (cur && (!e.n || cur.n === e.n || cur.tag === e.tag)) { cur.b = e.s; } ark++; cur = null; } });
+    E.forEach((e) => { if (e.dr) { const c = R.slice().reverse().find((q) => q.n === e.n && q.b == null && q.dr == null); if (c) { c.dr = e.s; if (cur === c) cur = null; } return; } if (e.up) { if (cur) cur.nx = e.s; cur = { ark, a: e.s, n: e.n, tag: e.tag, b: null, nx: null, re: R.some((q) => q.ark === ark) }; R.push(cur); } else { if (cur && (!e.n || cur.n === e.n || cur.tag === e.tag)) { cur.b = e.s; } ark++; cur = null; } });
     R.forEach((r) => { r.pts = r.b != null && M.tlp ? partAt(M, r.tag, Math.floor(r.b / 60) + 1, 2) - partAt(M, r.tag, Math.floor(r.a / 60) - 1, 2) : null; });
     M._ac = R; return R;
   }
-  const carryEnd = (M, c) => { if (c.b != null) return c.b; const L = M.x ? lives(M).filter((l) => l.n === c.n && l.a <= c.a + 5 && l.b >= c.a) : []; const lb = L.length ? Math.max(...L.map((l) => l.b)) : null; const nx = c.nx != null ? c.nx : c.a + 600; return lb != null ? Math.min(lb, nx) : nx; };
+  function carryLife(M, c) {   // der Marsch, der die Ark trägt: beim Aufheben am nächsten an der Mitte bzw. an der Stelle, wo sie zuletzt lag
+    if (c.l !== undefined) return c.l; const C = arkCarry(M), i = C.indexOf(c), pv = C[i - 1]; let at_ = [1077.1, 1077.1];
+    if (pv && pv.ark === c.ark) { const l = carryLife(M, pv), q = l && lifeAt(l, Math.max(l.a, Math.min(l.b, pv.dr != null ? pv.dr : c.a))); if (q) at_ = q; }
+    let b = null, d = 1e9; lives(M).forEach((l) => { if (l.n !== c.n || l.a > c.a + 5 || l.b < c.a) return; const q = lifeAt(l, Math.max(l.a, c.a)); if (!q) return; const en = c.b != null ? c.b : c.dr != null ? c.dr : c.a, e = Math.hypot(q[0] - at_[0], q[1] - at_[1]) + (l.b < en - 5 ? 500 : 0) - (c.b != null && Math.abs(l.b - en) <= 3 ? 40 : 0); if (e < d) { d = e; b = l; } });
+    Object.defineProperty(c, 'l', { value: b, enumerable: false, configurable: true }); return b;
+  }
+  const carryEnd = (M, c) => { if (c.b != null) return c.b; if (c.dr != null) return c.dr; const L = M.x ? lives(M).filter((l) => l.n === c.n && l.a <= c.a + 5 && l.b >= c.a) : []; const lb = L.length ? Math.max(...L.map((l) => l.b)) : null; const nx = c.nx != null ? c.nx : c.a + 600; return lb != null ? Math.min(lb, nx) : nx; };
   const tri = (x, y, up, col, tt, tm) => `<g><path d="${up ? `M${x - 11},${y + 9} L${x + 11},${y + 9} L${x},${y - 11} Z` : `M${x - 11},${y - 9} L${x + 11},${y - 9} L${x},${y + 11} Z`}" fill="${col}" stroke="#000" stroke-width="2"><title>${esc(tt)}</title></path><text x="${x}" y="${y + 26}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke">${esc(tm)}</text></g>`;
   function carryLayer(M, R, only) {
-    if (!M.x) return ''; const L = lives(M); let h = '';
+    if (!M.x) return ''; let h = '';
     arkCarry(M).forEach((c) => { if (only != null && only >= 0 && c.ark !== only) return; const end = carryEnd(M, c); if (R && (end < R[0] || c.a > R[1])) return;
-      L.filter((l) => l.n === c.n && l.b >= c.a && l.a <= end).forEach((l) => { h += lifeLine(M, l, [c.a, end], true, false, '#facc15'); });
-      const at = (s) => { const l = L.find((q) => q.n === c.n && q.a <= s + 2 && q.b >= s - 2); const q = l && lifeAt(l, Math.max(l.a, Math.min(l.b, s))); return q ? g2i([q[0], q[1]]) : null; };
+      const cl = carryLife(M, c); if (cl) h += lifeLine(M, cl, [c.a, end], true, false, '#facc15');
+      const at = (s) => { const l = cl; const q = l && lifeAt(l, Math.max(l.a, Math.min(l.b, s))); return q ? g2i([q[0], q[1]]) : null; };
       const p0 = at(c.a); if (p0) h += tri(p0[0], p0[1], true, '#22c55e', `${WX4().arkN} ${c.ark + 1} · ${c.n} ${lang() === 'de' ? 'aufgenommen' : 'picked up'} ${clk(M, c.a)}`, clk(M, c.a).slice(0, 5)) + `<text x="${(p0[0] + 16).toFixed(1)}" y="${(p0[1] - 12).toFixed(1)}" font-size="17" font-weight="800" fill="#facc15" stroke="#000" stroke-width="5" paint-order="stroke">${WX4().arkN} ${c.ark + 1} · ${esc(c.n)}</text>`;
       if (c.b != null) { const p1 = at(c.b); if (p1) h += `<text x="${p1[0].toFixed(1)}" y="${(p1[1] + 8).toFixed(1)}" text-anchor="middle" font-size="26">🏁<title>${esc(c.n)} · ${clk(M, c.b)}</title></text><text x="${p1[0].toFixed(1)}" y="${(p1[1] + 30).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke">${clk(M, c.b).slice(0, 5)}</text>`; }
       else { const p1 = at(end); if (p1) h += tri(p1[0], p1[1], false, '#ef4444', `${c.n} ${lang() === 'de' ? 'fallen gelassen' : 'dropped'} ~${clk(M, end)}`, clk(M, end).slice(0, 5)); } });
@@ -764,7 +788,7 @@
         <div class="mt-1 space-y-0.5">${L.map((c) => { const end = carryEnd(M, c); return `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-900/60 px-2 py-0.5"><span translate="no"><span class="text-emerald-400">▲</span> <b style="color:${alCol(M, c.tag)}">${esc(c.n || '?')}</b> <span class="text-slate-400">${esc(c.tag || '')} · ${clk(M, c.a)} → ${clk(M, end)}</span></span><span class="tabular-nums ${c.b != null ? 'text-emerald-300' : 'text-red-300'}">${c.b != null ? '🏁 ' + mmss(c.b - c.a) : '<span class="text-red-400">▼</span> ' + mmss(end - c.a)}</span></div>`; }).join('')}</div></div>`; }).join('')}</div>`);
   }
   // ---- Ark-Engagement (pro Ark eigene Regel: X Min. vor Spawn oder eigener Midcall) ----
-  const arkCfg = (i) => { const c = Object.assign({}, ((st && st.arkCfg && st.arkCfg[selM]) || {})[i] || {}); const lc = st && st.arkCall && st.arkCall[selM] && st.arkCall[selM][i]; if (c.call == null && lc != null) c.call = lc; const D = DEF(); return { min: c.min != null ? +c.min : (st && st.arkWin != null && !(st.def && st.def.arkWin != null) ? +st.arkWin : D.arkWin), call: c.call != null ? +c.call : null, soll: c.soll != null ? +c.soll : D.soll, snap: c.snap != null ? +c.snap : D.snap }; };
+  const arkCfg = (i) => { const c = Object.assign({}, ((st && st.arkCfg && st.arkCfg[selM]) || {})[i] || {}); const lc = st && st.arkCall && st.arkCall[selM] && st.arkCall[selM][i], mc = st && st.midCall && st.midCall[selM] && st.midCall[selM][i]; if (c.call == null && lc != null) c.call = lc; if (c.call == null && mc != null) c.call = mc; const D = DEF(); return { min: c.min != null ? +c.min : D.arkWin, call: c.call != null ? +c.call : null, soll: c.soll != null ? +c.soll : D.soll, snap: c.snap != null ? +c.snap : D.snap }; };
   const arkWinM = () => DEF().arkWin;
   function arkEng(M) {
     if (!M.x) return null; const SP = arkSpawns(M); if (!SP.length) return null;
@@ -813,13 +837,13 @@
   // ---- Punkte-Aufteilung (Besatzung / Ark / Versorgung) ----
   function secScoreParts(M) {
     const R4 = WX4(); if (!M.tlp) return panel('📊 ' + R4.parts, `<div class="text-xs text-slate-400">${R4.partsNone}</div>`);
-    const S = M.al.map((a) => (M.tlp[a.tag] || [])); const m1 = Math.max(1, ...S.flatMap((R) => R.map((r) => r[0]))), mx = Math.max(1, ...S.flatMap((R) => R.map((r) => Math.max(r[1], r[2], r[3]))));
-    const CW = 900, CH = 220, X_ = (m) => 50 + (m / m1) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);
+    const S = M.al.map((a) => (M.tlp[a.tag] || [])); const m1 = Math.max(1, ...S.flatMap((R) => R.map((r) => r[0] + 1))), mx = Math.max(1, ...S.flatMap((R) => R.map((r) => Math.max(r[1], r[2], r[3]))));
+    const CW = 900, CH = 220, X_ = (m) => 50 + (m / m1) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);   // r[0] = Minute, der Wert gilt am Ende dieser Minute
     const DS = ['', '10 6', '2 5'];
     let g = [0, .5, 1].map((f) => `<line x1="50" x2="${CW - 20}" y1="${Y_(mx * f)}" y2="${Y_(mx * f)}" stroke="#2e3a55" stroke-dasharray="3 5"/><text x="44" y="${Y_(mx * f) + 4}" text-anchor="end" font-size="11" fill="#64748b">${short(mx * f)}</text>`).join('');
-    S.forEach((R, ti) => [1, 2, 3].forEach((k) => { if (!R.length) return; g += `<polyline points="${R.map((r) => X_(r[0]).toFixed(1) + ',' + Y_(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[ti]}" stroke-width="${k === 1 ? 3 : 2.5}" ${DS[k - 1] ? `stroke-dasharray="${DS[k - 1]}"` : ''}/>`; }));
+    S.forEach((R, ti) => [1, 2, 3].forEach((k) => { if (!R.length) return; g += `<polyline points="${[[Math.max(-1, R[0][0] - 1), 0, 0, 0]].concat(R).map((r) => X_(r[0] + 1).toFixed(1) + ',' + Y_(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[ti]}" stroke-width="${k === 1 ? 3 : 2.5}" ${DS[k - 1] ? `stroke-dasharray="${DS[k - 1]}"` : ''}/>`; }));
     arkSpawns(M).forEach((s, i) => { g += `<line x1="${X_(s / 60)}" x2="${X_(s / 60)}" y1="10" y2="${CH - 20}" stroke="#facc15" stroke-opacity=".6" stroke-dasharray="4 4"/><text x="${X_(s / 60)}" y="12" text-anchor="middle" font-size="13">🏺<title>${R4.arkN} ${i + 1} · ${clk(M, s)}</title></text>`; });
-    for (let m = 0; m <= m1; m += 5) g += `<text x="${X_(m)}" y="${CH - 4}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`;
+    for (let m = 0; m <= m1; m += 5) g += `<text x="${X_(m)}" y="${CH - 4}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m).slice(0, 5)}</text>`;
     const leg = `<div class="flex flex-wrap gap-3 text-[11px] text-slate-300"><span>━ ${R4.occ}</span><span>╍ ${R4.ark}</span><span>┈ ${R4.prov}</span>${M.al.map((a, i) => `<b style="color:${ALC[i]}">${esc(a.tag)}: ${fmt(partAt(M, a.tag, 1e9, 1))} / ${fmt(partAt(M, a.tag, 1e9, 2))} / ${fmt(partAt(M, a.tag, 1e9, 3))}</b>`).join('')}</div>`;
     return panel('📊 ' + R4.parts, `${leg}<div class="text-[11px] text-slate-300 min-h-[1.2rem]" data-aoo-scinfo>${lang() === 'de' ? '👆 Maus/Finger über den Verlauf für die Werte' : '👆 Hover/tap the chart for values'}</div><svg viewBox="0 0 ${CW} ${CH}" class="w-full h-auto touch-pan-y" data-aoo-sp data-m1="${m1}" data-mx="${mx}" style="cursor:crosshair">${g}<g data-aoo-sch pointer-events="none"></g></svg>`);
   }
@@ -828,57 +852,66 @@
     const pt = sv.createSVGPoint(); pt.x = clientX; pt.y = 0; const cm = sv.getScreenCTM(); if (!cm) return; const vx = pt.matrixTransform(cm.inverse()).x;
     const CW = 900, CH = 220, m1 = +sv.dataset.m1 || 1, mx = +sv.dataset.mx || 1, m = Math.max(0, Math.min(m1, Math.round(((vx - 50) / (CW - 70)) * m1)));
     const X_ = 50 + (m / m1) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);
-    const g = sv.querySelector('[data-aoo-sch]'); if (g) g.innerHTML = `<line x1="${X_}" x2="${X_}" y1="10" y2="${CH - 20}" stroke="#e2e8f0" stroke-width="1.5"/>${M.al.map((a, i) => [1, 2, 3].map((k) => `<circle cx="${X_}" cy="${Y_(partAt(M, a.tag, m, k))}" r="4.5" fill="${ALC[i]}" stroke="#fff" stroke-width="1.5"/>`).join('')).join('')}`;
+    const g = sv.querySelector('[data-aoo-sch]'); if (g) g.innerHTML = `<line x1="${X_}" x2="${X_}" y1="10" y2="${CH - 20}" stroke="#e2e8f0" stroke-width="1.5"/>${M.al.map((a, i) => [1, 2, 3].map((k) => `<circle cx="${X_}" cy="${Y_(partAt(M, a.tag, m - 1, k))}" r="4.5" fill="${ALC[i]}" stroke="#fff" stroke-width="1.5"/>`).join('')).join('')}`;
     const box = sv.parentElement && sv.parentElement.querySelector('[data-aoo-scinfo]');
-    if (box) { const v = M.al.map((a) => [1, 2, 3].map((k) => partAt(M, a.tag, m, k))), tot = v.map((r) => r[0] + r[1] + r[2]), d = tot[0] - (tot[1] || 0), lead = d >= 0 ? M.al[0] : M.al[1];
+    if (box) { const v = M.al.map((a) => [1, 2, 3].map((k) => partAt(M, a.tag, m - 1, k))), tot = v.map((r) => r[0] + r[1] + r[2]), d = tot[0] - (tot[1] || 0), lead = d >= 0 ? M.al[0] : M.al[1];
       box.innerHTML = `<b class="tabular-nums text-white">${minClk(M, m)}</b> · ${M.al.map((a, i) => `<b style="color:${ALC[i]}">${esc(a.tag)} ${fmt(tot[i])}</b> <span class="text-slate-400">(${R4.occ} ${fmt(v[i][0])} · ${R4.ark} ${fmt(v[i][1])} · ${R4.prov} ${fmt(v[i][2])})</span>`).join(' · ')}${lead ? ` · <b style="color:${alCol(M, lead.tag)}">${esc(lead.tag)} +${fmt(Math.abs(d))}</b>` : ''}`; }
   }
-  // ---- Punkte durch Gebäudeverlust (Rate je Gebäudetyp aus dem Besatzungs-Verlauf geschätzt) ----
-  function solveLS(X, y) {   // kleinste Quadrate, negative Werte rausnehmen
-    let act = X[0] ? X[0].map((_, j) => j) : [];
-    for (let it = 0; it < 12 && act.length; it++) {
-      const n = act.length, A = Array.from({ length: n }, () => Array(n).fill(0)), b = Array(n).fill(0);
-      X.forEach((r, i) => { act.forEach((j, a) => { b[a] += r[j] * y[i]; act.forEach((k, c) => { A[a][c] += r[j] * r[k]; }); }); });
-      for (let a = 0; a < n; a++) A[a][a] += 1e-6;
-      for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]]; const d = A[c][c] || 1e-9; for (let r = 0; r < n; r++) { if (r === c) continue; const f = A[r][c] / d; for (let k = c; k < n; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } }
-      const sol = b.map((v, a) => v / (A[a][a] || 1e-9)); const neg = sol.findIndex((v) => v < 0);
-      if (neg < 0) { const w = Array(X[0].length).fill(0); act.forEach((j, a) => { w[j] = sol[a]; }); return w; }
-      act = act.filter((_, a) => sol[a] >= 0 && a !== neg);
-    }
-    return X[0] ? X[0].map(() => 0) : [];
+  // ---- Gebäude-Punkte: feste Raten (aus den Replay-Daten gemessen) ----
+  // Punkte/Min. je Gebäude, Bonus nur bei der allerersten Eroberung; gezählt wird erst ab voller Eroberung („captured“) bis zur Übernahme durch den Gegner
+  const BKK = (b) => (b.k === 'oi' || b.k === 'os' ? 'op' : b.k);
+  const BRATE = { op: 30, ob: 20, sow: 80, sol: 80, sky: 150, da: 150 }, BFIRST = { op: 80, ob: 100, sow: 400, sol: 400, sky: 750, da: 750 };
+  const isFull = (s) => /erobert|captured/i.test(String(s || ''));
+  function bldPts(M) {
+    if (M._bp) return M._bp; if (!M.tlp || !M.ev) return null;
+    const end = Math.min(owners(M).end, 60 * (1 + Math.max(0, ...M.al.map((a) => { const R = M.tlp[a.tag] || []; return R.length ? R[R.length - 1][0] : 0; })))), H = {}, first = [], tix = {}; M.al.forEach((a, i) => { tix[a.tag] = i; });
+    const E = M.ev.filter((e) => e[7] && isCap(e[2]) && e[3]).map((e) => ({ s: evSec(M, e), b: e[7], tag: e[3], full: isFull(e[2]) })).sort((a, b) => a.s - b.s);
+    if (!E.some((e) => e.full)) return null;
+    E.forEach((e) => { const L = (H[e.b] = H[e.b] || []), l = L[L.length - 1];
+      if (l && l[1] == null && l[2] !== e.tag) l[1] = e.s;   // Übernahme beendet die Punkte des alten Besitzers
+      if (e.full && !(l && l[1] == null && l[2] === e.tag)) { if (!L.length) first.push([e.s, e.b, e.tag]); L.push([e.s, null, e.tag]); } });
+    Object.values(H).forEach((L) => L.forEach((g) => { if (g[1] == null) g[1] = end; }));
+    // echter Zuwachs je Minute (Zeile m = Stand am Ende der Minute m) geteilt durch die Grundrate = Verstärkung (Nomarch, Anubis-Bonus …)
+    const nm = Math.ceil(end / 60) + 1, base = M.al.map(() => Array(nm).fill(0)), bon = M.al.map(() => Array(nm).fill(0)), F = M.al.map(() => Array(nm).fill(1));
+    const seg = (s, e, f) => { for (let k = Math.max(0, Math.floor(s / 60)); k < nm && k * 60 < e; k++) { const o = Math.min(e, (k + 1) * 60) - Math.max(s, k * 60); if (o > 0) f(k, o / 60); } };
+    BLD.forEach((b) => (H[b.id] || []).forEach((g) => { const t = tix[g[2]]; if (t != null) seg(g[0], g[1], (k, o) => { base[t][k] += BRATE[BKK(b)] * o; }); }));
+    first.forEach(([s, bid, tag]) => { const b = bById(bid), t = tix[tag]; if (b && t != null) bon[t][Math.min(nm - 1, Math.floor(s / 60))] += BFIRST[BKK(b)]; });
+    M.al.forEach((a, t) => { const R = M.tlp[a.tag] || []; let pv = 0, k0 = 0; R.forEach((r) => { let B_ = 0, N_ = 0; for (let k = k0; k <= r[0] && k < nm; k++) { B_ += base[t][k]; N_ += bon[t][k]; } if (B_ > 5) for (let k = k0; k <= r[0] && k < nm; k++) F[t][k] = Math.max(0, (r[1] - pv - N_) / B_); pv = r[1]; k0 = r[0] + 1; }); });
+    const pts = {}; BLD.forEach((b) => { const o = (pts[b.id] = {}); M.al.forEach((a) => { o[a.tag] = 0; }); (H[b.id] || []).forEach((g) => { const t = tix[g[2]]; if (t != null) seg(g[0], g[1], (k, q) => { o[g[2]] += BRATE[BKK(b)] * q * F[t][k]; }); }); });
+    first.forEach(([, bid, tag]) => { const b = bById(bid); if (b && pts[bid] && pts[bid][tag] != null) pts[bid][tag] += BFIRST[BKK(b)]; });
+    M._bp = { H, pts, F, seg, tix, end, first }; return M._bp;
+  }
+  // Anubis-Kills: 12 Minuten nach einem Kill erscheint der nächste; wer ihn hatte, zeigt der letzte Treffer oder der Punkte-Bonus danach (+15 % / +25 % für 4 Min.)
+  function bossKills(M) {
+    if (M._bk) return M._bk; const G = {}, out = [], P = bldPts(M), end = (M.x && M.x.end) || 3600;
+    (M.ev || []).filter((e) => /boss|anubis/i.test(e[2]) && typeof e[5] === 'number').forEach((e) => { const k = Math.round(e[5]) + '|' + Math.round(e[6]); (G[k] = G[k] || { x: e[5], y: e[6], A: [] }).A.push([evSec(M, e), +mdGet(e, 'wave') || 0]); });
+    const nom = (tag, t) => (M.sk || []).some((s) => s[3] === tag && s[4] === 'Nomarch' && M.x && (() => { const q = clkToSec(M, String(s[0]).slice(0, 8)); return q != null && t >= q && t < q + 300; })());
+    const boost = (tag, s) => { if (!P) return null; const f = P.F[P.tix[tag]], v = []; for (let k = Math.ceil(s / 60); k * 60 + 60 <= Math.min(end, s + 240); k++) if (f[k] != null) v.push(f[k] - (nom(tag, k * 60 + 30) ? 0.3 : 0)); return v.length ? v.sort((a, b) => a - b)[Math.floor(v.length / 2)] - 1 : null; };
+    const who = (s) => { const b = M.al.map((a) => boost(a.tag, s)); if (b[0] == null || b[1] == null) return null; const k = b[0] >= b[1] ? 0 : 1; return b[k] > 0.08 && b[k] - b[1 - k] > 0.07 ? M.al[k].tag : null; };
+    Object.values(G).forEach((g, gi) => { g.A.sort((a, b) => a[0] - b[0]); const last = (M.x && M.x.anubis || []).find((a) => Math.hypot(a[1] - g.x, a[2] - g.y) < 20), lt = last && M.al[last[5]] ? M.al[last[5]].tag : null; let hit = false;
+      g.A.slice(1).forEach(([s, w]) => { const t = s - 721, own = last && Math.abs(last[4] - t) <= 8; if (own) hit = true; out.push({ i: gi, wave: w ? w - 1 : 0, t, tag: own ? lt : who(t), pl: own && M.x.pl[last[8]] ? M.x.pl[last[8]][0] : '' }); });
+      if (last && !hit && last[4] > g.A[g.A.length - 1][0]) out.push({ i: gi, wave: g.A[g.A.length - 1][1], t: last[4], tag: lt, pl: M.x.pl[last[8]] ? M.x.pl[last[8]][0] : '', open: who(last[4]) !== lt }); });
+    out.sort((a, b) => a.t - b.t); M._bk = out; return out;
   }
   function bldLoss(M) {
-    if (!M.tlp || !M.x) return null; if (M._bl) return M._bl;
-    const { O, end } = owners(M), KK = (b) => (b.k === 'oi' || b.k === 'os' ? 'op' : b.k), K = [...new Set(BLD.map(KK))], nm = Math.floor(end / 60);
-    const occ = M.al.map((a) => { const m = new Map(); (M.tlp[a.tag] || []).forEach((r) => m.set(r[0], r[1])); return m; });
-    const caps = M.al.map((a) => M.ev.filter((e) => e[3] === a.tag && isCap(e[2])).map((e) => evSec(M, e)));
-    let best = null;
-    [0, 30, 60, 90, 120, 180].forEach((lag) => {
-      const X = [], y = [];
-      M.al.forEach((a, ti) => { for (let m = 1; m <= nm; m++) { if (!occ[ti].has(m) || !occ[ti].has(m - 1)) continue; const t0 = m * 60, t1 = t0 + 60; const row = K.map(() => 0);
-        BLD.forEach((b) => (O[b.id] || []).forEach((g) => { if (g[2] !== a.tag) return; const o = Math.max(0, Math.min(t1, g[1]) - Math.max(t0, g[0] + lag)); if (o > 0) row[K.indexOf(KK(b))] += o / 60; }));
-        row.push(caps[ti].filter((s) => s >= t0 && s < t1).length); X.push(row); y.push(occ[ti].get(m) - occ[ti].get(m - 1)); } });
-      if (X.length < 8) return; const w = solveLS(X, y); let e = 0; X.forEach((r, i) => { const p = r.reduce((s, v, j) => s + v * w[j], 0); e += (p - y[i]) ** 2; });
-      if (!best || e < best.e) best = { e, w, lag };
-    });
-    if (!best) return null;
-    const rate = {}; K.forEach((k, j) => { rate[k] = best.w[j]; });
+    if (M._bl) return M._bl; const P = bldPts(M); if (!P) return null;
     const L = [], tot = {}; M.al.forEach((a) => { tot[a.tag] = 0; });
-    BLD.forEach((b) => { const G = O[b.id] || []; G.forEach((g, i) => { if (i === 0) return; const A_ = G[i - 1][2]; if (!A_ || A_ === g[2]) return; const back = G.slice(i).find((h) => h[2] === A_);
-      const until = back ? Math.min(end, back[0] + best.lag) : end; const pts = Math.round((rate[KK(b)] || 0) * (until - g[0]) / 60); if (pts <= 0) return; tot[A_] = (tot[A_] || 0) + pts; L.push({ b, tag: A_, to: g[2], t: g[0], back: back ? back[0] : null, pts }); }); });
+    BLD.forEach((b) => { const H = P.H[b.id] || []; H.forEach((g, i) => { if (g[1] >= P.end) return; const back = H.slice(i + 1).find((h) => h[2] === g[2]), until = back ? back[0] : P.end, t = P.tix[g[2]]; if (t == null) return;
+      let pts = 0; P.seg(g[1], until, (k, o) => { pts += BRATE[BKK(b)] * o * Math.max(1, Math.min(1.6, P.F[t][k])); }); pts = Math.round(pts); if (pts <= 0) return;
+      const to = M.al.find((a) => a.tag !== g[2]); tot[g[2]] += pts; L.push({ b, tag: g[2], to: to ? to.tag : '', t: g[1], back: back ? back[0] : null, pts }); }); });
     L.sort((p, q) => q.pts - p.pts);
-    M._bl = { rate, bonus: best.w[K.length] || 0, lag: best.lag, L, tot }; return M._bl;
+    M._bl = { rate: BRATE, first: BFIRST, pts: P.pts, L, tot }; return M._bl;
   }
   function secBldLoss(M) {
     const R4 = WX4(), B = bldLoss(M); if (!B) return M.tlp ? '' : panel('💸 ' + R4.loss, `<div class="text-xs text-slate-400">${R4.partsNone}</div>`);
     const kn = (k) => { const b = BLD.find((q) => q.k === (k === 'op' ? 'oi' : k)); return b ? bName(b, T()).replace(/\s+\S+$/, '') : k; };
     return panel('💸 ' + R4.loss, `<div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[11px] text-slate-400">${R4.lossD}</div>${teamChips(M, WX())}</div>
       <div class="grid ${mAl ? '' : 'grid-cols-2'} gap-2 mt-2">${M.al.filter((a) => !mAl || a.tag === mAl).map((a) => { const i = tIdx(M, a.tag); return a; }).map((a) => { const i = tIdx(M, a.tag); return `<div class="rounded-xl bg-ink-950/60 p-2 border-l-4" style="border-color:${ALC[i]}"><b style="color:${ALC[i]}">${esc(a.tag)}</b><div class="font-display text-2xl tabular-nums text-white">−${fmt(B.tot[a.tag] || 0)}</div><div class="text-[11px] text-slate-400">${R4.missed} ${R4.est}</div></div>`; }).join('')}</div>
-      <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${R4.rate} ${R4.est}</div><div class="flex flex-wrap gap-1 mt-1">${Object.entries(B.rate).map(([k, v]) => `<span class="text-[11px] rounded bg-ink-950/60 px-2 py-0.5">${esc(kn(k))} <b class="tabular-nums text-white">${Math.round(v * 10) / 10}</b></span>`).join('')}<span class="text-[11px] rounded bg-ink-950/60 px-2 py-0.5">${R4.bonus} <b class="text-white">${Math.round(B.bonus)}</b></span><span class="text-[11px] rounded bg-ink-950/60 px-2 py-0.5">${R4.wait} <b class="text-white">${B.lag} s</b></span></div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${R4.rate}</div><div class="flex flex-wrap gap-1 mt-1">${Object.entries(B.rate).map(([k, v]) => `<span class="text-[11px] rounded bg-ink-950/60 px-2 py-0.5">${esc(kn(k))} <b class="tabular-nums text-white">${v}</b> <span class="text-slate-400">· ${R4.bonus} +${B.first[k]}</span></span>`).join('')}</div><div class="text-[11px] text-slate-400 mt-1">${R4.wait}</div>
       <div class="mt-2 space-y-0.5 max-h-72 overflow-y-auto">${B.L.filter((r) => !mAl || r.tag === mAl).map((r) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span><b style="color:${alCol(M, r.tag)}">${esc(r.tag)}</b> · ${esc(bName(r.b, T()))} · ${R4.lostTo} <b style="color:${alCol(M, r.to)}">${esc(r.to)}</b> ${clk(M, r.t)} · ${r.back != null ? R4.back + ' ' + clk(M, r.back) : R4.never}</span><b class="tabular-nums text-red-300">−${fmt(r.pts)}</b></div>`).join('')}</div>`);
   }
   // ---- AFK: Stillstand ohne Kampf ----
-  const nearB4 = (x, y) => { const p = g2i([x, y]); return BLD.find((b) => Math.hypot(b.x - p[0], b.y - 22 - p[1]) < 70); };
+  const nearB4 = (x, y) => bNear(x, y, 30) || undefined;
   function idleSegs(l, X) {
     const P = l.P, S = []; let i = 0;
     while (i < P.length - 1) { let j = i; while (j + 1 < P.length && Math.hypot(P[j + 1][1] - P[i][1], P[j + 1][2] - P[i][2]) < 2.5) j++;
@@ -939,7 +972,7 @@
         (G[key] = G[key] || []).push({ n: P[0], tag: P[1], s: q[0], p, k, prev: k ? g2i([L[k - 1][1], L[k - 1][2]]) : null }); }); });
     return Object.entries(G).map(([key, R]) => { R.sort((a, b) => a.s - b.s); R.forEach((r, i) => { r.o = i + 1; }); return { key, R }; });
   }
-  function tpLayer(M, names_, s) {
+  function tpLayer(M, names_, s, simple) {   // simple = beim Abspielen: nur Nadeln, Namen nur bei frischen TPs
     const G = tpGroups(M, names_, s); let h = '', lab = '';
     const boxes = [];
     G.forEach(({ key, R }) => {
@@ -948,13 +981,14 @@
       let bx = left ? Math.min(...R.map((r) => r.p[0])) - bw - 40 : Math.max(...R.map((r) => r.p[0])) + 40, by = cy - bh / 2;
       bx = Math.max(-TP_PAD + 4, Math.min(MAP_W + TP_PAD - bw - 4, bx)); by = Math.max(-TP_PAD + 4, Math.min(MAP_H + TP_PAD - bh - 4, by));
       for (let it = 0; it < 30; it++) { const hit = boxes.find((b) => bx < b[0] + b[2] + 6 && bx + bw + 6 > b[0] && by < b[1] + b[3] + 6 && by + bh + 6 > b[1]); if (!hit) break; by = hit[1] + hit[3] + 8; if (by + bh > MAP_H + TP_PAD) { by = -TP_PAD + 4; bx += left ? -bw - 10 : bw + 10; } }
-      boxes.push([bx, by, bw, bh]);
+      if (!simple) boxes.push([bx, by, bw, bh]);
       R.forEach((r, i) => { const hi = wTpHi && r.n === wTpHi, fresh = s != null && s - r.s < 15, col = alCol(M, r.tag);
         if (wTpW && r.prev) h += `<line x1="${r.prev[0].toFixed(1)}" y1="${r.prev[1].toFixed(1)}" x2="${r.p[0].toFixed(1)}" y2="${r.p[1].toFixed(1)}" stroke="${col}" stroke-width="3" stroke-dasharray="8 8" stroke-opacity=".6"/>`;
         const ly = by + 4 + i * lh + lh / 2, lx = left ? bx + bw : bx;
+        if (simple) { if (fresh) h += `<text x="${(r.p[0] + 16).toFixed(1)}" y="${(r.p[1] - 10).toFixed(1)}" font-size="18" font-weight="800" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke">${esc(r.n)}</text>`; } else
         lab += `<line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${r.p[0].toFixed(1)}" y2="${r.p[1].toFixed(1)}" stroke="${hi ? '#fff' : col}" stroke-opacity="${hi ? .9 : .35}" stroke-width="${hi ? 2.5 : 1.2}"/>`;
         h += `<g data-aoo-wtph="${esc(r.n)}" style="cursor:pointer"><circle cx="${r.p[0].toFixed(1)}" cy="${r.p[1].toFixed(1)}" r="${hi || fresh ? 15 : 11}" fill="${col}" stroke="${hi ? '#fff' : '#000'}" stroke-width="${hi ? 4 : 2}"/><text x="${r.p[0].toFixed(1)}" y="${(r.p[1] + 5).toFixed(1)}" text-anchor="middle" font-size="${hi || fresh ? 15 : 12}" font-weight="800" fill="#fff">${r.o}</text><title>${esc(r.n)} · ${clk(M, r.s)}${r.k ? ' · TP' : ' · Start'}</title></g>`; });
-      lab += `<g><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw}" height="${bh}" rx="8" fill="#0b1220" fill-opacity=".82" stroke="#334155"/>${R.map((r, i) => `<text data-aoo-wtph="${esc(r.n)}" x="${(bx + 8).toFixed(1)}" y="${(by + 4 + i * lh + 14).toFixed(1)}" font-size="13" font-weight="${wTpHi === r.n ? 800 : 600}" fill="${wTpHi === r.n ? '#fff' : alCol(M, r.tag)}" style="cursor:pointer">${r.o} ${esc(String(r.n).slice(0, 15))} <tspan fill="#94a3b8" font-weight="500">${mmss(r.s)}</tspan></text>`).join('')}</g>`;
+      if (!simple) lab += `<g><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw}" height="${bh}" rx="8" fill="#0b1220" fill-opacity=".82" stroke="#334155"/>${R.map((r, i) => `<text data-aoo-wtph="${esc(r.n)}" x="${(bx + 8).toFixed(1)}" y="${(by + 4 + i * lh + 14).toFixed(1)}" font-size="13" font-weight="${wTpHi === r.n ? 800 : 600}" fill="${wTpHi === r.n ? '#fff' : alCol(M, r.tag)}" style="cursor:pointer">${r.o} ${esc(String(r.n).slice(0, 15))} <tspan fill="#94a3b8" font-weight="500">${mmss(r.s)}</tspan></text>`).join('')}</g>`;
     });
     return h + lab;
   }
@@ -982,30 +1016,30 @@
   function scHover(sv, clientX) {
     const M = mList && mList.find((m) => m.id === selM); if (!M || !(M.tl || []).length) return;
     const pt = sv.createSVGPoint(); pt.x = clientX; pt.y = 0; const cm = sv.getScreenCTM(); if (!cm) return; const vx = pt.matrixTransform(cm.inverse()).x;
-    const tl = M.tl, CW = 900, CH = 220, m0 = tl[0][0], m1 = tl[tl.length - 1][0], mx = Math.max(1, ...tl.map((r) => Math.max(r[2], r[3])));
-    const m = m0 + ((vx - 50) / (CW - 70)) * Math.max(1, m1 - m0); let r = tl[0]; tl.forEach((q) => { if (Math.abs(q[0] - m) < Math.abs(r[0] - m)) r = q; });
-    const X_ = 50 + ((r[0] - m0) / Math.max(1, m1 - m0)) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);
+    const tl = M.tl, CW = 900, CH = 220, m0 = tl[0][0], m1 = tl[tl.length - 1][0] + 1, mx = Math.max(1, ...tl.map((r) => Math.max(r[2], r[3])));
+    const m = m0 + ((vx - 50) / (CW - 70)) * Math.max(1, m1 - m0); let r = tl[0]; tl.forEach((q) => { if (Math.abs(q[0] + 1 - m) < Math.abs(r[0] + 1 - m)) r = q; });
+    const X_ = 50 + ((r[0] + 1 - m0) / Math.max(1, m1 - m0)) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);
     const g = sv.querySelector('[data-aoo-sch]'); if (g) g.innerHTML = `<line x1="${X_}" x2="${X_}" y1="10" y2="${CH - 20}" stroke="#e2e8f0" stroke-width="1.5"/>${[2, 3].map((k) => `<circle cx="${X_}" cy="${Y_(r[k])}" r="6" fill="${ALC[k - 2]}" stroke="#fff" stroke-width="2"/>`).join('')}`;
     const R4 = WX4(), d = (r[2] || 0) - (r[3] || 0), lead = d >= 0 ? M.al[0] : M.al[1];
     const box = sv.parentElement && sv.parentElement.querySelector('[data-aoo-scinfo]');
-    if (box) box.innerHTML = `<b class="tabular-nums text-white">${esc(r[1] || minClk(M, r[0]))}</b> · ${M.al.map((a, i) => `<b style="color:${ALC[i]}">${esc(a.tag)} ${fmt(r[2 + i] || 0)}</b>${M.tlp ? ` <span class="text-slate-400">(${fmt(partAt(M, a.tag, r[0], 1))} / ${fmt(partAt(M, a.tag, r[0], 2))} / ${fmt(partAt(M, a.tag, r[0], 3))})</span>` : ''}`).join(' · ')} · <b style="color:${alCol(M, lead && lead.tag)}">${esc(lead ? lead.tag : '')} +${fmt(Math.abs(d))}</b>${M.tlp ? ` <span class="text-slate-500">(${R4.occ} / ${R4.ark} / ${R4.prov})</span>` : ''}`;
+    if (box) box.innerHTML = `<b class="tabular-nums text-white">${esc(M.x && M.x.c0 ? minClk(M, r[0] + 1).slice(0, 5) : r[1] || '')}</b> · ${M.al.map((a, i) => `<b style="color:${ALC[i]}">${esc(a.tag)} ${fmt(r[2 + i] || 0)}</b>${M.tlp ? ` <span class="text-slate-400">(${fmt(partAt(M, a.tag, r[0], 1))} / ${fmt(partAt(M, a.tag, r[0], 2))} / ${fmt(partAt(M, a.tag, r[0], 3))})</span>` : ''}`).join(' · ')} · <b style="color:${alCol(M, lead && lead.tag)}">${esc(lead ? lead.tag : '')} +${fmt(Math.abs(d))}</b>${M.tlp ? ` <span class="text-slate-500">(${R4.occ} / ${R4.ark} / ${R4.prov})</span>` : ''}`;
   }
 
   // ---------- v5: Bereiche, Einstellungen, Admin, Hochladen mit Vorschau ----------
   const WX5 = () => lang() === 'de' ? {
-    aPlan: 'Plan', aPlanD: 'Von der Leitung erstellt – für alle im Kingdom sichtbar', aStats: 'My Stats', aStatsD: 'Profil, Filling, Analyse & Spiele aus unseren Berichten', aK: 'Kingdom Ark', aKD: 'Eigene Matches des Kingdoms', aO: 'Other Games', aOD: 'Fremde Matches, z. B. Olympic Games', aAdmD: 'Kommandanten-Liste & Rollen',
-    set: '⚙️ Einstellungen (Standard für jedes Match)', setD: 'Gilt für alle Matches dieses Kingdoms. Pro Match/Ark kann man trotzdem abweichen.', setWin: 'Minuten vor Ark-Spawn in der Mitte', setSnap: 'Momentaufnahme X Min. vor Spawn', setSoll: 'Soll-Märsche in der Mitte zum Spawn (je Team)', setAfk: 'AFK ab Sekunden', setBox: 'Mitte-Kasten', setBoxE: 'unter Mitte → Mitte-Kasten anpassen',
+    aPlan: 'Plan', aPlanD: 'Von der Leitung erstellt – für alle im Kingdom sichtbar', aStats: 'My Stats', aStatsD: 'Profil, Filling, Analyse & Spiele aus unseren Berichten', aK: 'Kingdom Ark', aKD: 'Eigene Matches des Kingdoms', aO: 'Other Games', aOD: 'Fremde Matches, z. B. Olympic Games', aAdmD: 'Kommandanten-Liste & Rollen', aLeadD: 'KD-Einstellungen, Mitte-Kasten & Hochladen', setRet: 'Rückkehr mit Truppen zählen ab (Truppen)',
+    set: '⚙️ KD-Einstellungen (Standard für jedes Match)', setD: 'Gilt für alle Matches dieses Kingdoms. Pro Match/Ark kann man trotzdem abweichen.', setWin: 'Minuten vor Ark-Spawn in der Mitte', setSnap: 'Momentaufnahme X Min. vor Spawn', setSoll: 'Soll-Märsche in der Mitte zum Spawn (je Team)', setAfk: 'AFK ab Sekunden', setBox: 'Mitte-Kasten', setBoxE: 'unter Mitte → Mitte-Kasten anpassen',
     up: '📤 Hochladen', prev: 'Vorschau – wohin soll das Match?', toK: '🏺 Kingdom Ark', toO: '🌍 Other Games', drop: '✖ verwerfen', saved: 'gespeichert', move: 'verschieben nach', inK: 'in Kingdom Ark', inO: 'in Other Games',
     adm: '🛡️ Admin – Kommandanten', admD: 'Für jeden Kommandanten (erster Kommandant eines Marschs) festlegen, was er ist und wie seine Fläche ist. Das ersetzt die automatische Schätzung in allen Auswertungen.',
     gather: 'Sammler', field: 'Feld-Märsche', players: 'Spieler', civ: 'Land'
   } : {
-    aPlan: 'Plan', aPlanD: 'Made by leadership – visible to everyone in the kingdom', aStats: 'My Stats', aStatsD: 'Profile, filling, analysis & games from our reports', aK: 'Kingdom Ark', aKD: 'Our own kingdom matches', aO: 'Other Games', aOD: 'Other matches, e.g. Olympic Games', aAdmD: 'Commander list & roles',
-    set: '⚙️ Settings (default for every match)', setD: 'Applies to all matches of this kingdom. You can still override per match/ark.', setWin: 'Minutes before ark spawn in the middle', setSnap: 'Snapshot X min before spawn', setSoll: 'Target marches in the middle at spawn (per team)', setAfk: 'AFK from seconds', setBox: 'Mid box', setBoxE: 'under Mid → adjust mid box',
+    aPlan: 'Plan', aPlanD: 'Made by leadership – visible to everyone in the kingdom', aStats: 'My Stats', aStatsD: 'Profile, filling, analysis & games from our reports', aK: 'Kingdom Ark', aKD: 'Our own kingdom matches', aO: 'Other Games', aOD: 'Other matches, e.g. Olympic Games', aAdmD: 'Commander list & roles', aLeadD: 'KD settings, mid box & upload', setRet: 'Count returns with troops from (troops)',
+    set: '⚙️ KD settings (default for every match)', setD: 'Applies to all matches of this kingdom. You can still override per match/ark.', setWin: 'Minutes before ark spawn in the middle', setSnap: 'Snapshot X min before spawn', setSoll: 'Target marches in the middle at spawn (per team)', setAfk: 'AFK from seconds', setBox: 'Mid box', setBoxE: 'under Mid → adjust mid box',
     up: '📤 Upload', prev: 'Preview – where should the match go?', toK: '🏺 Kingdom Ark', toO: '🌍 Other Games', drop: '✖ discard', saved: 'saved', move: 'move to', inK: 'in Kingdom Ark', inO: 'in Other Games',
     adm: '🛡️ Admin – Commanders', admD: 'Set for every commander (first commander of a march) what it is and its area of effect. This replaces the automatic estimate in all analyses.',
     gather: 'Gatherer', field: 'Field marches', players: 'Players', civ: 'Civilization'
   };
-  const DEF = () => Object.assign({ arkWin: 1, snap: 5, soll: 0, afkS: 20 }, (st && st.def) || {});
+  const DEF = () => Object.assign({ arkWin: 1, snap: 5, soll: 0, afkS: 20, ret: 100000 }, (st && st.def) || {});
   let mPend = [];   // hochgeladene Matches, die noch auf die Auswahl Kingdom Ark / Other Games warten
   // Status + Vorschau der eingelesenen Matches (Auswahl Kingdom Ark / Other Games) – im Testmodus und beim Import aus der App
   function pendBox(busy) {
@@ -1105,9 +1139,9 @@
   }
   function testPanel() {
     if (!isLead) return ''; const R5 = WX5(), D = DEF(), X = MX(), busy = mUp && mUp.st;
-    const num = (k, v, mx) => `<label class="flex items-center gap-2 text-[11px] text-slate-300"><span class="flex-1">${k[1]}</span><input type="number" min="0" max="${mx}" step="${k[0] === 'arkWin' ? 0.5 : 1}" value="${v}" data-aoo-def="${k[0]}" class="w-20 rounded-md bg-ink-950 border border-ink-700 px-2 py-1 text-sm tabular-nums"></label>`;
-    return `<div class="mt-2 grid lg:grid-cols-2 gap-2">
-      <div data-aoo-drop class="panel rounded-2xl p-3 border-2 border-dashed border-fuchsia-400/40"><div class="font-display text-lg text-gold-300">${R5.up}</div>
+    const num = (k, v, mx) => `<label class="flex items-center gap-2 text-[11px] text-slate-300"><span class="flex-1">${k[1]}</span><input type="number" min="0" max="${mx}" step="${k[0] === 'arkWin' ? 0.5 : 1}" value="${v}" data-aoo-def="${k[0]}" class="w-28 rounded-md bg-ink-950 border border-ink-700 px-2 py-1 text-sm tabular-nums"></label>`;
+    return `<div class="grid lg:grid-cols-2 gap-2">
+      <div data-aoo-drop class="panel rounded-2xl p-3 border-2 border-dashed border-gold-500/40"><div class="font-display text-lg text-gold-300">${R5.up}</div>
         <div class="flex flex-wrap items-center gap-2 mt-1"><label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-500/90 hover:bg-gold-400 text-ink-950 text-sm font-semibold ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}">${X.rpUp}<input type="file" webkitdirectory directory multiple data-aoo-rpup class="hidden"></label>
           ${window.showDirectoryPicker ? `<button type="button" data-aoo-rpdir class="px-2 py-1 rounded-lg border border-gold-500/60 text-xs text-gold-200 ${busy ? 'opacity-50 pointer-events-none' : ''}">📂 ${lang() === 'de' ? 'Ordner wählen (merkt sich abrecords)' : 'Pick folder (remembers abrecords)'}</button>` : ''}
           <button type="button" data-aoo-appget class="px-2 py-1 rounded-lg border border-sky-400/60 text-xs text-sky-200">🖥 ${lang() === 'de' ? 'Aus der App holen' : 'Get from the app'}</button>
@@ -1116,8 +1150,8 @@
         <div class="mt-1 text-[11px] text-slate-400">${X.rpDrop}</div>
         ${pendBox(busy)}</div>
       <div class="panel rounded-2xl p-3"><div class="font-display text-lg text-gold-300">${R5.set}</div><div class="text-[11px] text-slate-400">${R5.setD}</div>
-        <div class="mt-2 space-y-1">${num(['arkWin', R5.setWin], D.arkWin, 30)}${num(['snap', R5.setSnap], D.snap, 30)}${num(['soll', R5.setSoll], D.soll, 999)}${num(['afkS', R5.setAfk], D.afkS, 600)}
-          <div class="text-[11px] text-slate-400">${R5.setBox}: ${st && st.box ? `s ${st.box.s0}–${st.box.s1} · d ${st.box.d0}–${st.box.d1}` : (lang() === 'de' ? 'Standard' : 'default')} (${R5.setBoxE})</div></div></div></div>`;
+        <div class="mt-2 space-y-1">${num(['arkWin', R5.setWin], D.arkWin, 30)}${num(['snap', R5.setSnap], D.snap, 30)}${num(['soll', R5.setSoll], D.soll, 999)}${num(['afkS', R5.setAfk], D.afkS, 600)}${num(['ret', R5.setRet], D.ret, 5000000)}
+</div></div></div>`;
   }
   async function saveMatch(M, cat) {
     const sb = db(), X = MX(); if (!sb) return false; M.cat = cat;
@@ -1129,7 +1163,7 @@
     return nid;
   }
   async function moveCat(M, cat) {   // Match zwischen Kingdom Ark und Other Games verschieben
-    const sb = db(); if (!sb || !M) return; const data = Object.assign({}, M); ['id', 'kind', 'dbBy', 'stat', '_ae', '_bl'].forEach((k) => delete data[k]); data.cat = cat;
+    const sb = db(); if (!sb || !M) return; const data = Object.assign({}, M); ['id', 'kind', 'dbBy', 'stat', 'xOld'].concat(Object.keys(data).filter((k) => k[0] === '_')).forEach((k) => delete data[k]); data.cat = cat;
     if (M.stat) { if (!isLead) return; const d = (await kdFile('matches')) || {}; const L = (d.matches || []).map((m) => (m.id === M.id ? Object.assign({}, m, { cat }) : m)); await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: L }), updated_at: new Date().toISOString() }); }
     else { const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data, kingdom: +KD }); if (q.error) { alert(q.error.message); return; } }
     M.cat = cat; wCat = cat; LS.set('aoo_cat', cat); render();
@@ -1138,26 +1172,26 @@
   function secScore(M, W) { return panel('📈 ' + W.score, scoreCore(M, W)); }
   function scoreCore(M, W) {
     const tl = M.tl || []; if (!tl.length) return `<div class="text-xs text-slate-500">${W.none}</div>`;
-    const CW = 900, CH = 220, m0 = tl[0][0], m1 = tl[tl.length - 1][0], mx = Math.max(1, ...tl.map((r) => Math.max(r[2], r[3])));
+    const CW = 900, CH = 220, m0 = tl[0][0], m1 = tl[tl.length - 1][0] + 1, mx = Math.max(1, ...tl.map((r) => Math.max(r[2], r[3])));   // Wert einer Zeile = Ende der Minute
     const X_ = (m) => 50 + ((m - m0) / Math.max(1, m1 - m0)) * (CW - 70), Y_ = (v) => CH - 20 - (v / mx) * (CH - 40);
     let g = [0, .5, 1].map((f) => `<line x1="50" x2="${CW - 20}" y1="${Y_(mx * f)}" y2="${Y_(mx * f)}" stroke="#2e3a55" stroke-dasharray="3 5"/><text x="44" y="${Y_(mx * f) + 4}" text-anchor="end" font-size="11" fill="#64748b">${short(mx * f)}</text>`).join('');
     const marks = [], R4m = WX4(); arkSpawns(M).forEach((sp, i) => marks.push([sp / 60, '🏺', `${R4m.arkN} ${i + 1} ${lang() === 'de' ? 'erscheint' : 'appears'}`, clk(M, sp)]));
     arkCarry(M).forEach((c) => { if (c.b != null) marks.push([c.b / 60, '🏁', `${lang() === 'de' ? 'Ark abgeliefert' : 'Ark delivered'} · ${c.tag || ''} · ${c.n || ''}${c.pts ? ' +' + fmt(c.pts) : ''}`, clk(M, c.b)]); });
-    (M.x && M.x.anubis || []).forEach((a) => marks.push([Math.round(a[4] / 60), '🐍', W.anubis + ' ' + (a[0] + 1) + ' · ' + (M.al[a[5]] ? M.al[a[5]].tag : ''), clk(M, a[4])]));
-    (M.x && M.x.mid.fights || []).forEach((f, i) => marks.push([Math.round(f.a / 60), '⚔️', W.midF + ' ' + W.ark + ' ' + (i + 1), clk(M, f.a)]));
+    if (M.x) bossKills(M).forEach((k) => marks.push([k.t / 60, '🐍', W.anubis + ' ' + (k.i + 1) + (k.open ? (lang() === 'de' ? ' letzter Treffer' : ' last hit') : (lang() === 'de' ? ' besiegt' : ' killed')) + ' · ' + (k.tag || (lang() === 'de' ? 'Team unbekannt' : 'team unknown')), clk(M, k.t)]));
+    (M.x && M.x.mid.fights || []).forEach((f, i) => marks.push([f.a / 60, '⚔️', W.midF + ' ' + W.ark + ' ' + (i + 1), clk(M, f.a)]));
     marks.sort((a, b) => a[0] - b[0]);
     marks.forEach(([m, ic, t, tt]) => { if (m < m0 || m > m1) return; g += `<line x1="${X_(m)}" x2="${X_(m)}" y1="14" y2="${CH - 20}" stroke="#f5c542" stroke-opacity=".5" stroke-dasharray="4 4"/><text x="${X_(m)}" y="14" text-anchor="middle" font-size="16">${ic}<title>${esc(t)}</title></text>`; });
-    [2, 3].forEach((k) => { g += `<polyline points="${tl.map((r) => X_(r[0]).toFixed(1) + ',' + Y_(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[k - 2]}" stroke-width="3"/>`; });
+    [2, 3].forEach((k) => { g += `<polyline points="${tl.map((r) => X_(r[0] + 1).toFixed(1) + ',' + Y_(r[k]).toFixed(1)).join(' ')}" fill="none" stroke="${ALC[k - 2]}" stroke-width="3"/>`; });
     let last = -1e9; tl.forEach((r) => { if (r[0] - last >= Math.max(1, (m1 - m0) / 8)) { last = r[0]; g += `<text x="${X_(r[0])}" y="${CH - 4}" text-anchor="middle" font-size="11" fill="#64748b">${esc(r[1])}</text>`; } });
     const R3 = WX3();
     return `<div class="text-[11px] text-slate-300 min-h-[1.2rem]" data-aoo-scinfo>${lang() === 'de' ? '👆 Maus/Finger über den Verlauf für die Werte' : '👆 Hover/tap the chart for values'}</div><svg viewBox="0 0 ${CW} ${CH}" class="w-full h-auto touch-pan-y" data-aoo-sc style="cursor:crosshair">${g}<g data-aoo-sch pointer-events="none"></g></svg>${marks.length ? `<div class="mt-1 text-[10px] uppercase tracking-wider text-slate-500">${R3.marks}</div><div class="flex flex-wrap gap-1 mt-0.5">${marks.map(([, ic, t, tt]) => `<span class="text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><b class="tabular-nums text-slate-400">${esc(tt || '')}</b> ${ic} ${esc(t)}</span>`).join('')}</div>` : ''}`;
   }
   function secSkillTl(M, W) {
     const sk = M.sk || []; const end = Math.max(1, ...(M.tl || []).map((r) => r[0]), ...sk.map((r) => r[1]));
-    const TW = 900, L_ = 90, R_ = 10, RH = 30, TH = 2 * RH + 26; const xx = (m) => L_ + (m / end) * (TW - L_ - R_); let g = '';
-    for (let m = 0; m <= end; m += 5) g += `<line x1="${xx(m)}" x2="${xx(m)}" y1="4" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m)}" y="${TH - 6}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`;
+    const TW = 900, L_ = 90, R_ = 26, RH = 30, TH = 2 * RH + 26, skM = (r) => { const s = M.x ? clkToSec(M, String(r[0]).slice(0, 8)) : null; return s != null ? s / 60 : r[1]; }; const xx = (m) => L_ + (m / end) * (TW - L_ - R_); let g = '';
+    for (let m = 0; m <= end; m += 5) g += `<line x1="${xx(m)}" x2="${xx(m)}" y1="4" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m)}" y="${TH - 6}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m).slice(0, 5)}</text>`;
     M.al.forEach((a, ti) => { const y = 8 + ti * RH + RH / 2; g += `<text x="4" y="${y + 4}" font-size="12" fill="${ALC[ti]}">${esc(a.tag)}</text><line x1="${L_}" x2="${TW - R_}" y1="${y}" y2="${y}" stroke="#334155"/>`;
-      sk.filter((r) => r[3] === a.tag).forEach((r) => { const tt = `${String(r[0]).slice(0, 8)} · ${r[2]} · ${r[4]}`; g += `<circle data-aoo-wtli="${esc('✨ ' + tt)}" cx="${xx(r[1]).toFixed(1)}" cy="${y}" r="8" fill="${ALC[ti]}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"><title>${esc(tt)}</title></circle>`; }); });
+      sk.filter((r) => r[3] === a.tag).forEach((r) => { const tt = `${String(r[0]).slice(0, 8)} · ${r[2]} · ${r[4]}`; g += `<circle data-aoo-wtli="${esc('✨ ' + tt)}" cx="${xx(skM(r)).toFixed(1)}" cy="${y}" r="8" fill="${ALC[ti]}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"><title>${esc(tt)}</title></circle>`; }); });
     return panel('✨ ' + W.skills, `<div class="text-[11px] text-slate-400">${W.tlInfo}</div>${wTlInfo && wTlInfo.startsWith('✨') ? `<div class="mt-1 rounded bg-sky-500/10 border border-sky-500/40 px-2 py-1 text-[11px] text-sky-200" translate="no">${esc(wTlInfo)}</div>` : ''}<div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[560px] h-auto">${g}</svg></div>
       <details class="mt-1"><summary class="cursor-pointer text-xs text-sky-300">${sk.length}×</summary><div class="grid ${sk.length > 12 ? 'sm:grid-cols-2' : ''} gap-0.5 max-h-80 overflow-y-auto mt-1">${sk.map((r) => `<div class="flex gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><b class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</b><span style="color:${alCol(M, r[3])}" translate="no">${esc(r[2])}</span><span class="text-slate-200">${esc(r[4])}</span></div>`).join('')}</div></details>`);
   }
@@ -1172,18 +1206,18 @@
     const S0 = bldStats(M); if (!S0.length) return panel('🏛️ ' + W.bldTl, `<div class="text-xs text-slate-500">${W.none}</div>`); const R3 = WX3();
     S0.forEach((o) => { o.h = halfOf(o.b); }); const S = S0.filter((o) => o.h === 0).concat(S0.filter((o) => o.h === 1)); const nTop = S0.filter((o) => o.h === 0).length;
     const end = S[0].end, TW = 900, L_ = 150, RH = 18, GAP = 14, TH = S.length * RH + 24 + GAP, xx = (s) => L_ + (s / end) * (TW - L_ - 10);
-    let g = ''; for (let m = 0; m <= end / 60; m += 5) g += `<line x1="${xx(m * 60)}" x2="${xx(m * 60)}" y1="2" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m * 60)}" y="${TH - 5}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`;
+    let g = ''; for (let m = 0; m <= end / 60; m += 5) g += `<line x1="${xx(m * 60)}" x2="${xx(m * 60)}" y1="2" y2="${TH - 18}" stroke="#2e3a55" stroke-dasharray="2 4"/><text x="${xx(m * 60)}" y="${TH - 5}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m).slice(0, 5)}</text>`;
     if (nTop && nTop < S.length) { const yd = 4 + nTop * RH + GAP / 2; g += `<line x1="0" x2="${TW}" y1="${yd}" y2="${yd}" stroke="#f5c542" stroke-width="2"/>`; }
     S.forEach((o, i) => { const y = 4 + i * RH + (i >= nTop ? GAP : 0); g += `<text x="4" y="${y + 12}" font-size="11" fill="#cbd5e1">${esc(bName(o.b, T()))}</text><rect x="${L_}" y="${y + 2}" width="${TW - L_ - 10}" height="${RH - 5}" fill="#1e293b"/>`;
-      o.L.forEach((h) => { const tt = `🏛️ ${bName(o.b, T())} · ${h[2]} · ${clk(M, h[0])}–${clk(M, h[1])} · ${Math.round((h[1] - h[0]) / 6) / 10} ${W.min}`; g += `<rect data-aoo-wtli="${esc(tt)}" x="${xx(h[0]).toFixed(1)}" y="${y + 2}" width="${Math.max(1, xx(h[1]) - xx(h[0])).toFixed(1)}" height="${RH - 5}" fill="${alCol(M, h[2])}" style="cursor:pointer"><title>${esc(tt)}</title></rect>`; }); });
+      o.L.forEach((h) => { const tt = `🏛️ ${bName(o.b, T())} · ${h[2]} · ${clk(M, h[0])}–${clk(M, h[1])} · ${fmt(Math.round((h[1] - h[0]) / 6) / 10)} ${W.min}`; g += `<rect data-aoo-wtli="${esc(tt)}" x="${xx(h[0]).toFixed(1)}" y="${y + 2}" width="${Math.max(1, xx(h[1]) - xx(h[0])).toFixed(1)}" height="${RH - 5}" fill="${alCol(M, h[2])}" style="cursor:pointer"><title>${esc(tt)}</title></rect>`; }); });
     const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length / 6) / 10 : null);
     const tbl = `<div class="overflow-x-auto mt-2"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1"></th>${M.al.map((a, i) => `<th class="px-1.5 text-right" style="color:${ALC[i]}">${esc(a.tag)} ${W.held}</th>`).join('')}<th class="px-1.5 text-right">${W.changes}</th>${M.al.map((a, i) => `<th class="px-1.5 text-right" style="color:${ALC[i]}">${W.retake}</th>`).join('')}</tr></thead>
-      <tbody>${S.map((o, i) => `${i === 0 || i === nTop ? `<tr><td colspan="${2 * M.al.length + 2}" class="px-1.5 pt-2 text-[10px] uppercase tracking-wider text-gold-300 ${i ? 'border-t-2 border-gold-500/60' : ''}">${o.h ? R3.bot : R3.top}</td></tr>` : ''}<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap text-slate-200">${esc(bName(o.b, T()))} <span class="text-slate-500">${zn(o.lane)}</span></td>${M.al.map((a) => `<td class="px-1.5 text-right tabular-nums">${Math.round((o.tm[a.tag] || 0) / 60)} ${W.min} <span class="text-slate-500">${Math.round(((o.tm[a.tag] || 0) / Math.max(1, o.end - o.first)) * 100)}%</span></td>`).join('')}<td class="px-1.5 text-right tabular-nums">${o.ch}</td>${M.al.map((a) => { const v = avg(o.lost[a.tag] || []); return `<td class="px-1.5 text-right tabular-nums text-slate-300">${v == null ? '–' : v + ' ' + W.min}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+      <tbody>${S.map((o, i) => `${i === 0 || i === nTop ? `<tr><td colspan="${2 * M.al.length + 2}" class="px-1.5 pt-2 text-[10px] uppercase tracking-wider text-gold-300 ${i ? 'border-t-2 border-gold-500/60' : ''}">${o.h ? R3.bot : R3.top}</td></tr>` : ''}<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap text-slate-200">${esc(bName(o.b, T()))} <span class="text-slate-500">${zn(o.lane)}</span></td>${M.al.map((a) => `<td class="px-1.5 text-right tabular-nums">${Math.round((o.tm[a.tag] || 0) / 60)} ${W.min} <span class="text-slate-500">${Math.round(((o.tm[a.tag] || 0) / Math.max(1, o.end - o.first)) * 100)}%</span></td>`).join('')}<td class="px-1.5 text-right tabular-nums">${o.ch}</td>${M.al.map((a) => { const v = avg(o.lost[a.tag] || []); return `<td class="px-1.5 text-right tabular-nums text-slate-300">${v == null ? '–' : fmt(v) + ' ' + W.min}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
     const lane = {}; S.forEach((o) => { const r = (lane[o.lane] = lane[o.lane] || {}); M.al.forEach((a) => { r[a.tag] = (r[a.tag] || 0) + (o.tm[a.tag] || 0); }); });
     const lsum = `<div class="mt-2 grid sm:grid-cols-5 gap-1">${[5, 4, 3, 2, 1].filter((z) => lane[z]).map((z) => { const r = lane[z], tot = Object.values(r).reduce((a, b) => a + b, 0) || 1; return `<div class="rounded bg-ink-950/60 px-2 py-1 text-[11px]"><b class="text-gold-200">${zn(z)}</b> ${M.al.map((a, i) => `<span style="color:${ALC[i]}">${esc(a.tag)} ${Math.round((r[a.tag] || 0) / tot * 100)}%</span>`).join(' · ')}</div>`; }).join('')}</div>`;
     return panel('🏛️ ' + W.bldTl, `${wTlInfo && wTlInfo.startsWith('🏛️') ? `<div class="mb-1 rounded bg-sky-500/10 border border-sky-500/40 px-2 py-1 text-[11px] text-sky-200" translate="no">${esc(wTlInfo)}</div>` : ''}<div class="overflow-x-auto"><svg viewBox="0 0 ${TW} ${TH}" class="w-full min-w-[620px] h-auto">${g}</svg></div><div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${W.laneSum}</div>${lsum}${tbl}`);
   }
-  function mTlHtml(M, W) { return `${secScore(M, W)}${secScoreParts(M)}${secCarry(M)}${secSkillTl(M, W)}${secBldTl(M, W)}${secBldLoss(M)}`; }
+  function mTlHtml(M, W) { return `${secScore(M, W)}${secScoreParts(M)}${M.x ? secCtrl(M) : ''}${secCarry(M)}${secSkillTl(M, W)}`; }
 
   // ---------- 🛣️ Lanes & Märsche ----------
   function secLanes(M, W) {
@@ -1201,7 +1235,7 @@
       if (!wSadLine) [0, 1].forEach((t) => { const hf = (r[3 + t] / sm) * (mid - 10), hs = (r[1 + t] / sm) * (mid - 10); const up = t === 0;
         if (hf) sg += `<rect x="${x0.toFixed(1)}" y="${(up ? mid - hf : mid).toFixed(1)}" width="${w.toFixed(1)}" height="${hf.toFixed(1)}" fill="#3b82f6"><title>${minClk(M, m)} · ${esc(M.al[t].tag)} · ${r[3 + t]} ${W.fresh}</title></rect>`;
         if (hs) sg += `<rect x="${(x0 + w).toFixed(1)}" y="${(up ? mid - hs : mid).toFixed(1)}" width="${w.toFixed(1)}" height="${hs.toFixed(1)}" fill="#ef4444"><title>${minClk(M, m)} · ${esc(M.al[t].tag)} · ${r[1 + t]} ${W.sadL}</title></rect>`; });
-      if (m % 5 === 0) sg += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${SH + 12}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`; });
+      if (m % 5 === 0) sg += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${SH + 12}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m).slice(0, 5)}</text>`; });
     sg += `<line x1="30" x2="${SW}" y1="${mid}" y2="${mid}" stroke="#000" stroke-width="1.6"/>`;   // Mittellinie vorne, dünn
     const tot = [0, 1].map((i) => [S.reduce((a, r) => a + r[3 + i], 0), S.reduce((a, r) => a + r[1 + i], 0)]);
     return panel('😢 ' + W.sad, `<div class="flex justify-end"><button type="button" data-aoo-wsadl class="px-2 py-0.5 rounded-md border border-ink-600 text-[11px] hover:text-gold-300">${wSadLine ? '📊 ' + R3.bars : '📈 ' + R3.lines}</button></div><div class="text-[11px] text-slate-400">${W.sadD}</div><div class="flex flex-wrap gap-3 text-[11px] mt-1">${M.al.map((a, i) => `<span style="color:${ALC[i]}"><b>${esc(a.tag)}</b> · <span class="text-sky-300">${tot[i][0]} ${W.fresh}</span> · <span class="text-red-300">${tot[i][1]} ${W.sadL}</span></span>`).join('')}</div><svg viewBox="0 0 ${SW} ${SH + 16}" class="w-full h-auto">${sg}</svg>`);
@@ -1213,13 +1247,13 @@
   function secSpeed(M, W) {
     const x = M.x, sp = x.speed.filter((r) => !mAl || x.pl[r[0]][1] === mAl).slice(0, 60);
     return fold('🏇 ' + W.speed, `<div class="overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">${W.players}</th><th class="px-1.5">${W.pair}</th><th class="px-1.5 text-right">${W.spMed}</th><th class="px-1.5 text-right">${W.spMax}</th><th class="px-1.5 text-right">${W.spN}</th></tr></thead>
-      <tbody>${sp.map((r) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap" style="color:${alCol(M, x.pl[r[0]][1])}" translate="no">${esc(x.pl[r[0]][0])}</td><td class="px-1.5 text-slate-300" translate="no">${esc([r[1], r[2]].filter(Boolean).join(' + '))}</td><td class="px-1.5 text-right tabular-nums text-white">${r[3]}</td><td class="px-1.5 text-right tabular-nums text-slate-400">${r[4]}</td><td class="px-1.5 text-right tabular-nums text-slate-400">${r[5]}</td></tr>`).join('')}</tbody></table></div>`, false);
+      <tbody>${sp.map((r) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1 whitespace-nowrap" style="color:${alCol(M, x.pl[r[0]][1])}" translate="no">${esc(x.pl[r[0]][0])}</td><td class="px-1.5 text-slate-300" translate="no">${esc([r[1], r[2]].filter(Boolean).join(' + '))}</td><td class="px-1.5 text-right tabular-nums text-white">${fmt(r[3])}</td><td class="px-1.5 text-right tabular-nums text-slate-400">${fmt(r[4])}</td><td class="px-1.5 text-right tabular-nums text-slate-400">${r[5]}</td></tr>`).join('')}</tbody></table></div>`, false);
   }
   function secPairs(M, W) {
     const L = lives(M); const T_ = M.al.map((a, ti) => { const c = {}; L.filter((l) => l.t === ti && l.c1).forEach((l) => { const k = [l.c1, l.c2].filter(Boolean).join(' + '); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((p, q) => q[1] - p[1]).slice(0, 10); });
     return fold('🧭 ' + W.pairsTop, `<div class="grid sm:grid-cols-2 gap-3">${T_.map((Lp, i) => `<div><div class="text-xs font-bold mb-1" style="color:${ALC[i]}">${esc(M.al[i].tag)}</div>${Lp.map(([k, n]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5 mb-0.5"><span class="truncate" translate="no">${esc(k)}</span><b class="tabular-nums">${n}×</b></div>`).join('')}</div>`).join('')}</div>`, false);
   }
-  function mLanesHtml(M, W) { if (!M.x) return noX(W); return `<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}</div>${secLanes(M, W)}${secSadChart(M, W)}${secSadList(M, W)}${secPairs(M, W)}${secSpeed(M, W)}`; }
+  function mLanesHtml(M, W) { if (!M.x) return noX(W); return `${secLanePress(M)}<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}</div>${secLanes(M, W)}${secSadChart(M, W)}${secSadList(M, W)}${secPairs(M, W)}${secSpeed(M, W)}`; }
 
   // ---------- 🧠 Analyse: Übermacht, Rotation, Leerlauf, zu spät ----------
   const pName = (M, p) => (M.x.pl[p] || ['?'])[0], pTag = (M, p) => (M.x.pl[p] || ['', ''])[1];
@@ -1242,7 +1276,7 @@
     const Z = {}; (x.idle || []).forEach((e) => { if (e[5] || (mAl && pTag(M, e[2]) !== mAl)) return; Z[zm(e[6])] = (Z[zm(e[6])] || 0) + (e[1] - e[0]); });
     return fold('💤 ' + W.idleT, `<div class="text-[11px] text-slate-400 mb-1">${W.idleD}</div>
       <div class="flex flex-wrap gap-1.5 text-[11px] mb-2"><span class="text-slate-400">${W.idleZ}:</span>${Object.entries(Z).sort((a, b) => b[1] - a[1]).map(([z, s]) => `<span class="rounded bg-ink-950/60 px-2 py-0.5"><b class="text-gold-200">${zn(+z)}</b> ${Math.round(s / 60)} ${W.min}</span>`).join('')}</div>
-      <div class="grid sm:grid-cols-2 gap-1">${R.map(([p, t, w, a]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="truncate" style="color:${alCol(M, pTag(M, p))}" translate="no">${esc(pName(M, p))}</span><span class="tabular-nums">${Math.round(t / 6) / 10} ${W.min} · <span class="text-slate-400">${W.idleW} ${Math.round(w / 60)}</span> · <span class="text-red-300">${W.idleA} ${Math.round(a / 60)}</span></span></div>`).join('')}</div>
+      <div class="grid sm:grid-cols-2 gap-1">${R.map(([p, t, w, a]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="truncate" style="color:${alCol(M, pTag(M, p))}" translate="no">${esc(pName(M, p))}</span><span class="tabular-nums">${fmt(Math.round(t / 6) / 10)} ${W.min} · <span class="text-slate-400">${W.idleW} ${Math.round(w / 60)}</span> · <span class="text-red-300">${W.idleA} ${Math.round(a / 60)}</span></span></div>`).join('')}</div>
       <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${W.idleTop}</div><div class="space-y-0.5 max-h-64 overflow-y-auto mt-1">${E.map((e) => `<div class="grid grid-cols-[6.5rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span class="tabular-nums text-slate-400">${clk(M, e[0])}–${clk(M, e[1])}</span><span class="truncate"><b style="color:${alCol(M, pTag(M, e[2]))}" translate="no">${esc(pName(M, e[2]))}</b> · ${zn(e[6])}</span><span class="${e[5] ? 'text-slate-400' : 'text-red-300'}">${e[5] ? W.idleW : W.idleA}</span></div>`).join('')}</div>`, false);
   }
   function secLate(M, W) {
@@ -1251,7 +1285,7 @@
     return fold('⏰ ' + W.lateT, `<div class="text-[11px] text-slate-400 mb-1">${W.lateD}</div><div class="text-[10px] uppercase tracking-wider text-slate-500">${W.lateRank}</div><div class="grid sm:grid-cols-3 gap-1 mt-1">${R.map(([p, n]) => `<div class="flex justify-between gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="truncate" style="color:${alCol(M, pTag(M, p))}" translate="no">${esc(pName(M, p))}</span><b class="tabular-nums">${n}×</b></div>`).join('') || `<div class="text-xs text-slate-500">${W.none}</div>`}</div>
       <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">${W.lateF}</div><div class="space-y-1 max-h-80 overflow-y-auto mt-1">${F.map(([f, l]) => `<div class="rounded bg-ink-950/60 px-2 py-1 text-[11px]"><b class="tabular-nums text-slate-400">${clk(M, f[0])}–${clk(M, f[1])}</b> · <b class="text-gold-200">${zn(f[2])}</b> · ${f[5].length} ${W.players}<div class="mt-0.5">${l.map((r) => `<span class="inline-block mr-2" style="color:${alCol(M, pTag(M, r[0]))}" translate="no">${esc(pName(M, r[0]))} <span class="text-red-300">+${Math.round(r[1] - f[0])}s</span></span>`).join('')}</div></div>`).join('')}</div>`, true);
   }
-  function mAnaHtml(M, W) { if (!M.x) return noX(W); return `<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}</div>${secLate(M, W)}${secOM(M, W)}${secRot(M, W)}${secIdle(M, W)}`; }
+  function mAnaHtml(M, W) { if (!M.x) return noX(W); return `<div class="flex flex-wrap items-center gap-2">${teamChips(M, W)}</div>${secMistakes(M)}${secTier(M)}${secLate(M, W)}${secOM(M, W)}${secRot(M, W)}${secIdle(M, W)}`; }
 
   // ---------- 🧭 Marsch-Linien + Abspielen + Start ----------
   function pbLayer(M, s) {
@@ -1262,7 +1296,7 @@
       h += `<circle data-aoo-wdot="${l.i}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(q[2] === 0 ? 6 : 8 + 12 * Math.sqrt(Math.max(0, f))).toFixed(1)}" fill="${q[2] === 0 ? '#64748b' : ALC[l.t]}" fill-opacity="${q[2] === 0 ? .6 : .85}" stroke="${sl ? '#fff' : '#000'}" stroke-width="${sl ? 5 : 1.5}" style="cursor:pointer"><title>${esc(l.n)} · ${esc([l.c1, l.c2].filter(Boolean).join(' + '))}${q[2] != null ? ' · ' + short(q[2]) : ''}</title></circle>`;
       if (wNames || sl) h += `<text x="${(p[0] + 14).toFixed(1)}" y="${(p[1] - 10).toFixed(1)}" font-size="20" font-weight="700" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke" pointer-events="none">${esc(l.n)}</text>`;
       if (wAfk) { const sg = idleCache(l).find((g) => g.a <= s && s <= g.b && s - g.a >= wAfkS && (!g.g || wAfkG)); if (sg) h += `<text x="${(p[0] - 18).toFixed(1)}" y="${(p[1] - 16).toFixed(1)}" font-size="26" pointer-events="none">💤</text><text x="${(p[0] + 12).toFixed(1)}" y="${(p[1] + 30).toFixed(1)}" font-size="16" font-weight="700" fill="#c4b5fd" stroke="#000" stroke-width="4" paint-order="stroke" pointer-events="none">${Math.round(s - sg.a)}s</text>`; } });
-    if ((wStart || wTp) && M.x) h += tpLayer(M, (P) => (wPl && wPbOnly ? P[0] === wPl : !mAl || P[1] === mAl), s);
+    if ((wStart || wTp) && M.x) h += tpLayer(M, (P) => (wPl && wPbOnly ? P[0] === wPl : !mAl || P[1] === mAl), s, true);
     if (wStart) h += ballLayer(M, wBS, s);
     return h + `<text x="${MAP_W - 20}" y="60" text-anchor="end" font-size="44" font-weight="800" fill="#fff" stroke="#000" stroke-width="8" paint-order="stroke">${clk(M, s)}</text>`;
   }
@@ -1286,8 +1320,16 @@
   }
   const hitLine = (l, R) => { const P = l.P.filter((q) => q[0] >= R[0] && q[0] <= R[1] && inMap(g2i([q[1], q[2]]))); if (P.length < 2) return ''; return `<polyline data-aoo-wlife="${l.i}" points="${P.map((q) => { const p = g2i([q[1], q[2]]); return p[0].toFixed(0) + ',' + p[1].toFixed(0); }).join(' ')}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="22" style="cursor:pointer"/>`; };
   // 🎬 Die alten Marsch-Linien sind durch das Replay ersetzt (Auswertungen wie Watched/Mitte/Lanes rechnen weiter wie bisher)
+  let rpIds = null, rpLoad = false, rpKd = '';   // Match-Nummern, für die schon ein Replay hochgeladen ist (null = noch nicht geladen)
+  function loadRp() {
+    if (rpKd !== KD) { rpKd = KD; rpIds = null; }
+    if (rpLoad || rpIds || !canReplay() || !KD) return; const sb = db(); if (!sb) return; rpLoad = true; const k = KD;
+    sb.from('aoo_replays').select('match_id').eq('kingdom', +KD).then((q) => { if (k === KD && !q.error) { rpIds = new Set((q.data || []).map((r) => String(r.match_id))); if (sub === 'matches' && selM) render(); } }, () => {}).then(() => { rpLoad = false; });
+  }
+  const hasRp = (M) => !!(M && M.folder && canReplay() && (!rpIds || rpKd !== KD || rpIds.has(String(M.folder))));
   function mReplayLink(M) {
-    const de = lang() === 'de', ok = canReplay(), mid = M.folder || '';
+    const de = lang() === 'de', ok = canReplay(), mid = M.folder || ''; loadRp();
+    if (ok && mid && !hasRp(M)) return `<div class="panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-display text-lg text-gold-300">🎬 ${de ? 'Noch kein Replay' : 'No replay yet'}</div><div class="text-[11px] text-slate-400">${isLead ? (de ? 'Für dieses Match ist noch kein Replay hochgeladen. Lade den Match-Ordner im Bereich „Replay“ hoch. Bis dahin gibt es hier die Marsch-Linien.' : 'No replay has been uploaded for this match. Upload the match folder in the “Replay” area. Until then you get the march lines here.') : (de ? 'Der Ark-Leader hat für dieses Match noch kein Replay hochgeladen. Bis dahin gibt es hier die Marsch-Linien.' : 'The Ark leader has not uploaded a replay for this match yet. Until then you get the march lines here.')}</div></div>${isLead ? `<button type="button" data-aoo-area="replay" class="px-3 py-2 rounded-lg border border-gold-500/60 text-gold-200 text-sm font-semibold">🎬 ${de ? 'Zum Replay-Bereich' : 'Go to replays'}</button>` : ''}</div>`;
     return `<div class="panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-display text-lg text-gold-300">🎬 ${de ? 'Märsche jetzt im Replay' : 'Marches now in the replay'}</div>
       <div class="text-[11px] text-slate-400">${de ? 'Die alten Marsch-Linien sind durch das Replay ersetzt: eigene Karte, ruckelfreie Märsche, Live-Ticker, Teleports, Ressourcen und Statistik.' : 'The old march lines were replaced by the replay: own map, smooth marches, live ticker, teleports, resources and stats.'}</div></div>
       ${ok && mid ? `<button type="button" data-aoo-toreplay="${esc(mid)}" class="px-3 py-2 rounded-lg bg-gold-500 text-ink-950 text-sm font-semibold">🎬 ${de ? 'Im Replay öffnen' : 'Open in replay'}</button>` : `<span class="text-xs text-slate-400">${!ok ? (de ? '🔒 Dafür fehlt dir das Häkchen „AoO-Replay“.' : '🔒 You need the “AoO Replay” tick.') : (de ? 'Für dieses Match gibt es keinen Replay-Ordner (nur Excel-Import).' : 'No replay folder for this match (Excel import only).')}</span>`}</div>`;
@@ -1297,7 +1339,7 @@
   function setExtra(k) { wExtra = wExtra === k ? '' : k; stopPb(); pbT = null; wBallEdit = false; wInfo = null; wLife = -1; wPl = ''; wPairs = null; wStart = wExtra === 'start'; wAll = wExtra === 'afk'; wAfk = wExtra === 'afk'; wT = null; if (wAfk) wAfkS = DEF().afkS || 20; }
   function mExtra(M, W) {
     if (!M.x) return ''; const de = lang() === 'de', b = (k, l) => `<button type="button" data-aoo-wextra="${k}" aria-pressed="${wExtra === k}" class="seg-btn rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold">${l}</button>`;
-    return `<div class="flex flex-wrap gap-1.5">${b('start', de ? '🚀 Start & Bälle auswerten' : '🚀 Start & ball analysis')}${b('afk', de ? '💤 AFK-Liste' : '💤 AFK list')}</div>${wExtra ? mMarchHtml(M, W) : ''}`;
+    return `<div class="flex flex-wrap gap-1.5">${b('start', de ? '🚀 Start & Bälle auswerten' : '🚀 Start & ball analysis')}${b('afk', de ? '💤 AFK-Liste' : '💤 AFK list')}${hasRp(M) ? '' : b('lines', de ? '🧭 Marsch-Linien' : '🧭 March lines')}</div>${wExtra ? mMarchHtml(M, W) : ''}`;
   }
   function mMarchHtml(M, W) {
     const x = M.x; if (!x) return noX(W); const R3 = WX3(), R4 = WX4();
@@ -1330,8 +1372,12 @@
       l.F.forEach((f) => { if (f[0] < R[0] || f[0] > R[1]) return; const p = g2i([f[2], f[3]]); if (!inMap(p)) return; const tg = x.pl[f[4]]; lay += `<text x="${p[0].toFixed(1)}" y="${(p[1] + 9).toFixed(1)}" text-anchor="middle" font-size="26">⚔️<title>${clk(M, f[0])}–${clk(M, f[1])}${tg ? ' · ' + esc(tg[0]) : ''}</title></text>`; });
       if (l.wiped && l.b <= R[1]) { const e = I[I.length - 1]; lay += `<text x="${e[0].toFixed(1)}" y="${(e[1] + 12).toFixed(1)}" text-anchor="middle" font-size="34">💀</text>`; }
     });
+    if (wGath) lay += matchRssLayer(M, R) + gatherLayer(M, R);
+    if (wEff) lay += effLayer(M, R);
+    if (wRally && (wAll || wStart || !wPl)) lay += rallyLayer(M, R);
+    if (wErr) lay += isoLayer(M, R) + retLayer(M, R);
     if (wArkL) lay += carryLayer(M, R, wArkSel);
-    if (wTp && !wStart) lay += tpLayer(M, (P) => (wPl && !wAll ? P[0] === wPl : !mAl || P[1] === mAl));
+    if (wTp && !wStart && pbT == null) lay += tpLayer(M, (P) => (wPl && !wAll ? P[0] === wPl : !mAl || P[1] === mAl));
     let afkA = null; if (wAfk) { afkA = afkList(M, wAll || wStart || !wPl ? L.filter((l) => (wPl && !wAll ? l.n === wPl : teamOk(l))) : vis, R); lay += afkLayer(M, afkA); }
     const pb = pbT != null ? `<g data-aoo-pbl>${pbLayer(M, pbT)}</g>` : '<g data-aoo-pbl></g>';
     const em = Math.ceil(end / 60);
@@ -1340,7 +1386,7 @@
     const ctl = `<div class="flex flex-wrap items-center gap-2">
         ${wExtra ? '' : tg('data-aoo-wstart', wStart, W.startBtn) + tg('data-aoo-wall', wAll, W.allRoutes)}${teamChips(M, W)}
         ${wAll ? '' : plSelect('data-aoo-wpl', M, wPl, W.pick, 'data-aoo-wplclr')}</div>
-      <div class="flex flex-wrap items-center gap-1.5">${tg('data-aoo-wnames', wNames, R3.names)}${tg('data-aoo-wtp', wTp, R3.tps)}${wTp || wStart ? tg('data-aoo-wtpw', wTpW, lang() === 'de' ? '〰️ TP-Wege' : '〰️ TP paths') : ''}${tg('data-aoo-warkl', wArkL, '🏺 ' + R4.carry)}${wArkL ? arkSelChips(M) : ''}${tg('data-aoo-wafk', wAfk, R4.afk)}
+      <div class="flex flex-wrap items-center gap-1.5">${tg('data-aoo-wnames', wNames, R3.names)}${tg('data-aoo-wtp', wTp, R3.tps)}${wTp || wStart ? tg('data-aoo-wtpw', wTpW, lang() === 'de' ? '〰️ TP-Wege' : '〰️ TP paths') : ''}${tg('data-aoo-wrally', wRally, WXI().rally)}${tg('data-aoo-weff', wEff, WXI().effM)}${tg('data-aoo-werr', wErr, WXI().isoM + ' / ' + WXI().retM)}${tg('data-aoo-wgath', wGath, WXG().gm)}${tg('data-aoo-warkl', wArkL, '🏺 ' + R4.carry)}${wArkL ? arkSelChips(M) : ''}${tg('data-aoo-wafk', wAfk, R4.afk)}
         ${wAfk ? `<label class="text-[11px] text-slate-300">${R4.afkS} <input type="number" min="5" max="600" step="5" value="${wAfkS}" data-aoo-wafks class="w-16 rounded-md bg-ink-950 border border-ink-700 px-1.5 py-0.5 text-xs tabular-nums"></label>${tg('data-aoo-wafkg', wAfkG, R4.afkG)}` : ''}
         ${wStart ? `<label class="text-xs text-slate-300">${R3.startMin} ${sel('data-aoo-wstartmin', [3, 5, 10, 15].map((v) => [String(v), v + ' ' + W.min]), String(wStartMin))}</label>${isLead ? tg('data-aoo-wball', wBallEdit, wBallEdit ? R4.ballDone : R4.ballNew) : ''}` : ''}</div>
       ${!wAll && !wStart && pairs.length ? `<div class="flex flex-wrap items-center gap-1">${tg('data-aoo-wpairall', !wPairs, R3.pairsAll)}${pairs.map((k) => { const [c1, c2] = k.split('|'); return `<button type="button" data-aoo-wpair="${esc(k)}" aria-pressed="${!!wPairs && wPairs.includes(k)}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold" translate="no">${esc([c1, c2].filter(Boolean).join(' + ') || '?')}</button>`; }).join('')}${wPairs && !wPairs.length ? `<span class="text-[11px] text-amber-300">👆 ${R3.pairsHint}</span>` : ''}</div>` : ''}
@@ -1360,9 +1406,9 @@
       info = `<div class="panel rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
           <div class="col-span-2 sm:col-span-4 flex justify-between gap-2"><span class="font-display text-gold-300" translate="no">🧭 <span style="color:${ALC[one.t]}">${esc(one.n)}</span> · ${esc([one.c1, one.c2].filter(Boolean).join(' + '))} · ${W.roles[roleOf(M, one.pl, one.c1)] || ''}</span><button type="button" data-aoo-winfox class="text-slate-400 hover:text-red-300">✖</button></div>
           ${q ? `<div class="col-span-2 sm:col-span-4 text-sky-300">${R3.at} ${clk(M, wInfo.s)}: ${q[2] != null ? short(q[2]) + ' ' + W.troops : ''}</div>` : ''}
-          <div><span class="text-slate-400">${W.start}–${W.end}</span><div class="text-white tabular-nums">${clk(M, one.a)}–${clk(M, one.b)}</div></div><div><span class="text-slate-400">${W.dur}</span><div class="text-white tabular-nums">${Math.round((one.b - one.a) / 60 * 10) / 10} ${W.min}</div></div>
+          <div><span class="text-slate-400">${W.start}–${W.end}</span><div class="text-white tabular-nums">${clk(M, one.a)}–${clk(M, one.b)}</div></div><div><span class="text-slate-400">${W.dur}</span><div class="text-white tabular-nums">${fmt(Math.round((one.b - one.a) / 60 * 10) / 10)} ${W.min}</div></div>
           <div><span class="text-slate-400">${W.dist}</span><div class="text-white tabular-nums">${fmt(d.d)} ${W.tiles}</div></div><div><span class="text-slate-400">${W.speedU}</span><div class="text-white tabular-nums">${one.sp || '–'}</div></div>
-          <div><span class="text-slate-400">${W.fightT}</span><div class="text-white tabular-nums">${Math.round(d.ft / 6) / 10} ${W.min} · ${one.F.length} ${W.fights}</div></div><div><span class="text-slate-400">${W.troops}</span><div class="text-white tabular-nums">${d.tr0 != null ? short(d.tr0) : '–'} → ${d.tr1 != null ? short(d.tr1) : '–'}</div></div>
+          <div><span class="text-slate-400">${W.fightT}</span><div class="text-white tabular-nums">${fmt(Math.round(d.ft / 6) / 10)} ${W.min} · ${one.F.length} ${W.fights}</div></div><div><span class="text-slate-400">${W.troops}</span><div class="text-white tabular-nums">${d.tr0 != null ? short(d.tr0) : '–'} → ${d.tr1 != null ? short(d.tr1) : '–'}</div></div>
           <div class="col-span-2"><span class="text-slate-400">Status</span><div class="${one.wiped ? 'text-red-300' : 'text-emerald-300'}">${one.wiped ? W.wiped : W.alive}</div></div>
           ${one.n !== wPl ? `<div class="col-span-2 sm:col-span-4"><button type="button" data-aoo-wcardlines="${esc(one.n)}" class="px-2 py-1 rounded-md border border-ink-600 hover:text-gold-300">🧭 ${esc(one.n)}</button></div>` : ''}</div>`; }
     if (!wAll && !wStart && wPl) {
@@ -1370,11 +1416,16 @@
       info += `<div class="panel rounded-2xl p-2"><div class="text-[10px] uppercase tracking-wider text-slate-500 px-1">${W.lives} (${ls.length})</div><div class="max-h-64 overflow-y-auto space-y-0.5 mt-1">${ls.map((l) => { const tr0 = (l.P.find((q) => q[3] != null) || [])[3], tr1 = l.P[l.P.length - 1][3];
         return `<button type="button" data-aoo-wlife="${l.i}" class="w-full grid grid-cols-[6.5rem_1fr_auto] gap-2 text-left text-[11px] rounded px-2 py-1 ${wLife === l.i ? 'bg-gold-500/15 border border-gold-500/50' : 'bg-ink-950/60 hover:bg-ink-800'}"><span class="tabular-nums text-slate-400">${clk(M, l.a)}–${clk(M, l.b)}</span><span class="truncate" translate="no">${pOn(l.c1 + '|' + l.c2) ? '👁 ' : ''}${esc([l.c1, l.c2].filter(Boolean).join(' + '))}</span><span class="tabular-nums ${l.wiped ? 'text-red-300' : 'text-slate-300'}">${tr0 != null ? short(tr0) : '–'} → ${tr1 != null ? short(tr1) : '–'}${l.wiped ? ' 💀' : ''} · ⚔️${l.F.length}</span></button>`; }).join('')}</div></div>`;
     }
-    return `${ctl}<div class="panel rounded-2xl p-1.5 overflow-hidden" data-aoo-wsvg>${wMapSvg(lay + pb, null, wTp || wStart ? TP_PAD : 0)}</div><div class="text-[10px] text-slate-500">${W.legend} · ${W.pbInfo}</div>${info}${afkA ? secAfk(M, afkA) : ''}${wArkL ? secCarry(M) : ''}${below}${wTp || wStart ? secTp(M) : ''}`;
+    return `${ctl}<div class="panel rounded-2xl p-1.5 overflow-hidden" data-aoo-wsvg>${wMapSvg(lay + pb, null, wTp || wStart ? TP_PAD : 0)}</div><div class="text-[10px] text-slate-500">${W.legend} · ${W.pbInfo}</div>${info}${afkA ? secAfk(M, afkA) : ''}${wEff ? secEff(M, R) : ''}${wGath ? secGatherM(M, R) : ''}${wArkL ? secCarry(M) : ''}${below}${wTp || wStart ? secTp(M) : ''}`;
   }
 
   // ---------- 🧱 Filling ----------
-  function fillData(M) { return (M.bev || []).filter((r) => /18|join/i.test(String(r[3]))); }
+  function bevAll(M) {
+    if (M._bv) return M._bv; const I = {}; (M.rep || []).forEach((r) => { const k = r[0] + '|' + r[1]; if (!(k in I)) { const b = bAt(r[25], r[26]); I[k] = b ? b.id : null; } });
+    M._bv = (M.bev || []).map((r) => { const k = r[0] + '|' + r[1]; if (!(k in I) || I[k] === r[2]) return r; const q = r.slice(); q[2] = I[k]; return q; }); return M._bv;
+  }
+  function fillData(M) { return bevAll(M).filter((r) => /18|join/i.test(String(r[3]))); }
+  const bevT = (r) => { const q = /^(\d+):(\d+):(\d+)/.exec(String(r[0])); if (!q) return String(r[0]).slice(0, 5); let s = +q[1] * 3600 + +q[2] * 60 + +q[3] + (+r[4] || 0); s = ((s % 86400) + 86400) % 86400; return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0'); };   // Kampfbeginn + Sekunden = wirklicher Zeitpunkt
   const bLane = (bid) => { const b = bid && bById(bid); return b ? (b.lane || imgZone(b.x, b.y)) : null; };
   function secFillTot(M, W) {
     const B = fillData(M); const T_ = M.al.map((a) => { const R = B.filter((r) => r[6] === a.tag); return [R.length, R.reduce((s, r) => s + (r[8] || 0), 0)]; });
@@ -1407,7 +1458,7 @@
   // ---------- 👥 Spieler-Karte ----------
   function pSum(M, n) {
     const x = M.x, P = mPlayers(M).find((p) => p.n === n); if (!P) return null;
-    const o = { n, tag: P.tag, pts: P.pts, kw: P.kw, fills: 0, fillTr: 0, sad: null, fresh: null, late: null, idle: null, mid: null, afk: null };
+    const o = { n, tag: P.tag, pts: P.pts, kw: P.kw, tot: P.tot, fills: 0, fillTr: 0, sad: null, fresh: null, late: null, idle: null, mid: null, afk: null };
     fillData(M).filter((r) => r[5] === n).forEach((r) => { o.fills++; o.fillTr += r[8] || 0; });
     if (x) { const pi = x.pl.findIndex((p) => p[0] === n); if (pi >= 0) { o.pi = pi; o.sad = x.sadP[pi]; o.fresh = x.freshP[pi]; o.late = x.lateP[pi]; o.idle = (x.idleP[pi] || [0])[0]; const sv = wFi; wFi = -1; const r = midAgg(M).rows.find((q) => q.pl === pi); wFi = sv; if (r) { o.mid = r.v[9]; o.afk = r.v[3]; o.midRow = r; } } }
     return o;
@@ -1423,8 +1474,9 @@
     if (wCardAll) {
       const R = (mList || []).filter((m) => m.kind !== 'own').map((m) => [m, pSum(m, wCard)]).filter(([, s]) => s);
       const cv = (mList || []).map((m) => civOf(m, wCard)).find(Boolean);
-      return `${head}${panel(`👤 <span translate="no">${esc(wCard)}</span>${cv ? ` <span class="text-sm text-slate-300">${civLbl(cv)}</span>` : ''}`, `<div class="overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">Match</th><th class="px-1.5 text-right">${X.pts}</th><th class="px-1.5 text-right">${W.cScore} ${W.tMid}</th><th class="px-1.5 text-right">${W.cAfk}</th><th class="px-1.5 text-right">${W.fills}</th><th class="px-1.5 text-right">${W.sadL}</th><th class="px-1.5 text-right">${W.lateN}</th><th class="px-1.5 text-right">${W.idleN}</th></tr></thead>
-        <tbody>${R.map(([m, s]) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1"><button type="button" data-aoo-msel="${esc(m.id)}" class="hover:text-gold-300">${esc(m.date)} · ${m.al.map((a) => esc(a.tag)).join(' vs ')}</button></td><td class="px-1.5 text-right tabular-nums">${fmt(s.pts || 0)}</td><td class="px-1.5 text-right tabular-nums">${s.mid != null ? `<b style="color:${scCol(s.mid)}">${s.mid}</b>` : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.afk != null ? s.afk + '%' : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.fills} · ${short(s.fillTr)}</td><td class="px-1.5 text-right tabular-nums">${s.sad != null ? s.sad : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.late != null ? s.late : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.idle != null ? Math.round(s.idle / 60) + ' ' + W.min : '–'}</td></tr>`).join('')}</tbody></table></div>`)}`;
+      const tsP = (mList || []).map((m) => ((m.mar || []).length ? tierStats(m)[wCard] : null)).filter(Boolean), tc = tsP.reduce((s, o) => s + o.c, 0), tsOut = tsP.filter((o) => o.out4 || o.outL).length;
+      return `${head}${panel(`👤 <span translate="no">${esc(wCard)}</span>${cv ? ` <span class="text-sm text-slate-300">${civLbl(cv)}</span>` : ''}${tc ? ` <span class="text-sm text-slate-300">· T5 ${Math.round((tsP.reduce((s, o) => s + o.t5, 0) / tc) * 100)}%${tsOut ? ` · <span class="text-amber-300">🪫 ${tsOut}× ${WXI().out.toLowerCase()}</span>` : ''}</span>` : ''}`, `<div class="overflow-x-auto"><table class="text-[11px] w-full"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="px-1.5 py-1">Match</th><th class="px-1.5 text-right">${X.ptot}</th><th class="px-1.5 text-right">${W.cScore} ${W.tMid}</th><th class="px-1.5 text-right">${W.cAfk}</th><th class="px-1.5 text-right">${W.fills}</th><th class="px-1.5 text-right">${W.sadL}</th><th class="px-1.5 text-right">${W.lateN}</th><th class="px-1.5 text-right">${W.idleN}</th></tr></thead>
+        <tbody>${R.map(([m, s]) => `<tr class="border-t border-ink-800"><td class="px-1.5 py-1"><button type="button" data-aoo-msel="${esc(m.id)}" class="hover:text-gold-300">${esc(m.date)} · ${m.al.map((a) => esc(a.tag)).join(' vs ')}</button></td><td class="px-1.5 text-right tabular-nums">${fmt(s.tot || 0)}</td><td class="px-1.5 text-right tabular-nums">${s.mid != null ? `<b style="color:${scCol(s.mid)}">${s.mid}</b>` : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.afk != null ? s.afk + '%' : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.fills} · ${short(s.fillTr)}</td><td class="px-1.5 text-right tabular-nums">${s.sad != null ? s.sad : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.late != null ? s.late : '–'}</td><td class="px-1.5 text-right tabular-nums">${s.idle != null ? Math.round(s.idle / 60) + ' ' + W.min : '–'}</td></tr>`).join('')}</tbody></table></div>`)}`;
     }
     const s = pSum(M, wCard), x = M.x, P = mPlayers(M).find((p) => p.n === wCard);
     const tile = (l, v) => `<div class="rounded-xl bg-ink-950/70 border border-ink-700 p-2"><div class="text-[10px] uppercase tracking-wider text-slate-400">${l}</div><div class="text-sm font-bold text-white tabular-nums">${v}</div></div>`;
@@ -1433,13 +1485,13 @@
     const fills = fillData(M).filter((r) => r[5] === wCard); const reps = M.rep.filter((r) => r[3] === wCard);
     const midR = s.midRow; const nt = isLead && NOTES[M.id] && NOTES[M.id].p && NOTES[M.id].p[wCard];
     return `${head}${panel(`👤 <span translate="no" style="color:${alCol(M, s.tag)}">${esc(wCard)}</span> <span class="text-xs text-slate-400">${esc(s.tag)}</span>`, `
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${tile(X.pts, fmt(s.pts || 0))}${tile(X.kw, short(s.kw || 0))}${tile(W.cScore + ' ' + W.tMid, s.mid != null ? s.mid : '–')}${tile(W.cAfk, s.afk != null ? s.afk + '%' : '–')}${tile(W.fills, `${s.fills} · ${short(s.fillTr)}`)}${tile(W.fresh + ' / ' + W.sadL, `${s.fresh != null ? s.fresh : '–'} / ${s.sad != null ? s.sad : '–'}`)}${tile(W.lateN, s.late != null ? s.late + '×' : '–')}${tile(W.idleN, s.idle != null ? Math.round(s.idle / 60) + ' ' + W.min : '–')}</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${tile(X.ptot, fmt(s.tot || 0))}${tile(X.kw, fmt(s.kw || 0))}${tile(W.cScore + ' ' + W.tMid, s.mid != null ? s.mid : '–')}${tile(W.cAfk, s.afk != null ? s.afk + '%' : '–')}${tile(W.fills, `${s.fills} · ${short(s.fillTr)}`)}${tile(W.fresh + ' / ' + W.sadL, `${s.fresh != null ? s.fresh : '–'} / ${s.sad != null ? s.sad : '–'}`)}${tile(W.lateN, s.late != null ? s.late + '×' : '–')}${tile(W.idleN, s.idle != null ? Math.round(s.idle / 60) + ' ' + W.min : '–')}</div>
       ${x ? `<div class="mt-2"><button type="button" data-aoo-wcardlines="${esc(wCard)}" class="px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${W.toLines}</button></div>` : ''}
       ${nt ? `<div class="mt-2 rounded-lg bg-amber-500/10 border border-amber-500/30 p-2 text-[11px] whitespace-pre-wrap">📝 ${esc(nt)}</div>` : ''}`)}
-      ${Object.keys(pr).length ? panel('🐎 ' + W.marches, `<div class="space-y-0.5">${Object.entries(pr).sort((a, b) => b[1].n - a[1].n).map(([k, o]) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span translate="no">${esc(k)} <span class="text-slate-500">${W.roles[o.r] || ''}</span></span><span class="tabular-nums text-slate-300">${o.n}× · 💀${o.w} · ${W.speedU} ${o.sp || '–'}</span></div>`).join('')}</div>`) : ''}
+      ${Object.keys(pr).length ? panel('🐎 ' + W.marches, `<div class="space-y-0.5">${Object.entries(pr).sort((a, b) => b[1].n - a[1].n).map(([k, o]) => `<div class="grid grid-cols-[1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-1"><span translate="no">${esc(k)} <span class="text-slate-500">${W.roles[o.r] || ''}</span></span><span class="tabular-nums text-slate-300">${o.n}× · 💀${o.w} · ${W.speedU} ${o.sp ? fmt(o.sp) : '–'}</span></div>`).join('')}</div>`) : ''}
       ${midR ? panel('🎯 ' + W.midRows, `<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${tile(W.cArr, midR.v[1] != null ? clk(M, midR.v[1]) : '–')}${tile(W.cDiff, midR.v[2] != null ? (midR.v[2] > 0 ? '+' : '') + midR.v[2] + 's' : '–')}${tile(W.cKills, midR.v[5])}${tile(W.cSw, midR.v[6])}${tile(W.cAoe, midR.v[7] != null ? midR.v[7] + '%' : '–')}</div>`) : ''}
       ${rgPairs.length ? panel('🛡️ ' + W.gearRG, rgPairs.map((pq) => `<div class="mb-1"><div class="text-[11px] text-slate-300" translate="no">${esc(pq[0])}</div><div class="flex flex-wrap gap-1">${(pq[1] || []).map(gearDia).join('')}</div></div>`).join('')) : ''}
-      ${fills.length ? fold(`🧱 ${W.tFill} (${fills.length})`, `<div class="space-y-0.5">${fills.map((r) => { const b = r[2] && bById(r[2]); return `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate">${b ? esc(bName(b, T())) : esc(String(r[1]).split(' / ').pop())} <span class="text-slate-500" translate="no">${esc(r[7] || '')}</span></span><span class="tabular-nums">${short(r[8])}</span></div>`; }).join('')}</div>`, false) : ''}
+      ${fills.length ? fold(`🧱 ${W.tFill} (${fills.length})`, `<div class="space-y-0.5">${fills.map((r) => { const b = r[2] && bById(r[2]); return `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${esc(bevT(r))}</span><span class="truncate">${b ? esc(bName(b, T())) : esc(String(r[1]).split(' / ').pop())} <span class="text-slate-500" translate="no">${esc(r[7] || '')}</span></span><span class="tabular-nums">${short(r[8])}</span></div>`; }).join('')}</div>`, false) : ''}
       ${reps.length ? fold(`📜 ${W.reports} (${reps.length})`, `<div class="space-y-0.5">${reps.map((r) => `<div class="grid grid-cols-[3.6rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${esc(String(r[0]).slice(0, 5))}</span><span class="truncate">${esc(r[1] || '')} <span class="text-slate-500" translate="no">${esc([r[5], r[7]].filter(Boolean).join(' + '))}</span></span><span class="tabular-nums">${r[18] ? short(r[18]) : ''}</span></div>`).join('')}</div>`, false) : ''}`;
   }
 
@@ -1481,7 +1533,7 @@
 
   function secMvp(M) {
     const X = MX(), P = mPlayers(M); const best = (k, ic, l) => { const p = P.slice().sort((a, b) => b[k] - a[k])[0]; return p && p[k] ? `<div class="rounded-xl bg-ink-950/70 border border-ink-700 p-2"><div class="text-[10px] uppercase tracking-wider text-slate-400">${ic} ${l}</div><div class="text-sm font-bold truncate" style="color:${alCol(M, p.tag)}" translate="no">${esc(p.n)}</div><div class="text-[11px] text-slate-300 tabular-nums">${short(p[k])}</div></div>` : ''; };
-    return panel('🏅 ' + X.mvp, `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${best('pts', '⭐', X.pts)}${best('kw', '⚔️', X.kw)}${best('kp', '💀', X.kp)}${best('fights', '🥊', X.fights)}${best('heal', '💚', X.heal)}${best('marches', '🐎', X.marches)}</div>`);
+    return panel('🏅 ' + X.mvp, `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${best('tot', '⭐', X.ptot)}${best('kw', '⚔️', X.kw)}${best('kp', '💀', X.kp)}${best('fights', '🥊', X.fights)}${best('heal', '💚', X.heal)}${best('marches', '🐎', X.marches)}</div>`);
   }
   // ---------- ⭐ My Overview ----------
   const MYW = () => { const W = WX(); return [
@@ -1513,7 +1565,7 @@
   function mMyHtml(M, W) {
     loadMy(); const R = MYW(), lay = myLay || MY_DEF;
     const tool = `<div class="flex flex-wrap items-center gap-2"><button type="button" data-aoo-myedit class="px-2.5 py-1 rounded-md border border-gold-500/60 text-gold-200 text-xs font-semibold">${myEdit ? W.myDone : W.myEdit}</button>
-      ${myEdit ? `<select data-aoo-myadd class="rounded-md bg-ink-950 border border-ink-700 px-1.5 py-1 text-xs"><option value="">${W.myAdd}</option>${R.filter(([k]) => !lay.some((q) => q[0] === k)).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+      ${myEdit ? `<select data-aoo-myadd class="max-w-full rounded-md bg-ink-950 border border-ink-700 px-1.5 py-1 text-xs"><option value="">${W.myAdd}</option>${R.filter(([k]) => !lay.some((q) => q[0] === k)).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
         <button type="button" data-aoo-mysave class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${W.mySave}</button>${isLead ? `<button type="button" data-aoo-mydef class="px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${W.myDef}</button>` : ''}` : ''}<span class="text-xs text-slate-400">${esc(myMsg)}</span></div>`;
     if (!lay.length) return `${tool}<div class="panel rounded-2xl p-4 text-sm text-slate-400">${W.myEmpty}</div>`;
     return `${tool}<div class="grid gap-3 lg:grid-cols-2">${lay.map(([k, w], i) => { const d = R.find((q) => q[0] === k); if (!d) return ''; let html = ''; try { html = d[2](M); } catch (e) { html = `<div class="text-xs text-red-300">${esc(e.message)}</div>`; }
@@ -1540,7 +1592,7 @@
     let body = `<div class="text-xs text-slate-400">${W.cmpNo}</div>`;
     if (A && B) {
       const a = wTeamStats(A, wCmpTa), b = wTeamStats(B, wCmpTb);
-      const MET = { score: [['score', lang() === 'de' ? 'Punkte' : 'Score', 1], ['kw', 'Kampfwert', 1]], mid: [['midAll', W.overall, 1], ['eng', W.eng, 1], ['rage', W.rage, 1], ['aoe', W.aoe, 1]], afk: [['afkS', W.afk, 1], ['afkMin', 'AFK ' + W.min, -1]],
+      const MET = { score: [['score', lang() === 'de' ? 'Punkte' : 'Score', 1], ['kw', MX().kw, 1]], mid: [['midAll', W.overall, 1], ['eng', W.eng, 1], ['rage', W.rage, 1], ['aoe', W.aoe, 1]], afk: [['afkS', W.afk, 1], ['afkMin', 'AFK ' + W.min, -1]],
         fill: [['fills', W.fills, 1], ['fillTr', W.fillTot, 1]], bld: [['caps', lang() === 'de' ? 'Eroberungen' : 'Captures', 1], ['lost', lang() === 'de' ? 'Gebäude verloren' : 'Buildings lost', -1], ['heldMin', lang() === 'de' ? 'Besitz-Minuten' : 'Owned minutes', 1]],
         lanes: [['marches', W.marches, 1]], sad: [['fresh', W.fresh, 1], ['sad', W.sadL, -1]], speed: [['speed', W.spMed, 1]], idle: [['idle', W.idleN + ' ' + W.min, -1], ['late', W.lateN, -1]] };
       const rows = wCmpCats.flatMap((c) => MET[c] || []).map(([k, l, dir]) => { const va = a[k], vb = b[k]; const d = va != null && vb != null ? vb - va : null; const good = d == null || d === 0 ? '' : (d * dir > 0 ? 'text-emerald-300' : 'text-red-300');
