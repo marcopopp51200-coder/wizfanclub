@@ -4145,13 +4145,16 @@ window.RokApp = () => {
   // true = Kachel-Startseite, false = gewählter Bereich (Upload, Ergebnis, Verlauf)
   R.scanHub = true;
   function showHub(on) {
-    R.scanHub = !!on;
+    R.scanHub = !!on; if (on) R.dashFrom = null;
     $('scanHub').classList.toggle('hidden', !R.scanHub);
     $('scanArea').classList.toggle('hidden', R.scanHub);
     $('scanBack').textContent = R.scanHub ? '← Zurück' : '← Alle Bereiche';
     if (R.scanHub) renderHub(); else if (chart) setTimeout(() => chart?.resize?.(), 0);
   }
   R.showHub = showHub;
+  // direkt in ein Dashboard springen (z. B. von My Data → Scans)
+  R.openDash = (mode) => { const from = R.view; R.mode = mode; LS.set(MODE_KEY, mode); hideError(); R.goView('scanner'); showHub(false); setAreaTab('dash'); applyMode(); R.dashFrom = from !== 'scanner' ? from : null; if (R.dashFrom) $('scanBack').textContent = '← Zurück'; };
+  $('scanBack').addEventListener('click', (e) => { if (!R.dashFrom || R.view !== 'scanner' || R.scanHub) return; e.stopImmediatePropagation(); const v = R.dashFrom; R.dashFrom = null; R.navBack = true; R.goView(v); }, true);   // aus My Data geöffnet → auch dorthin zurück
 
   // Browser bitten, den lokalen Zwischenspeicher nicht automatisch aufzuräumen
   try { navigator.storage?.persist?.(); } catch {}

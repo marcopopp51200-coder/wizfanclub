@@ -511,7 +511,7 @@
     if (s1.ok) return 'ok';
     const p = playerByName(s1.p), m = p ? reportOf(p) : null;
     if (!m || !m.castle || m.castle.length < 2) return null;
-    const g = i2g([b.x, b.y - 22]), plan = parseClock(s1.t);
+    const g = BPOS[b.id] || i2g([b.x, b.y - 22]), plan = parseClock(s1.t);
     const hit = m.castle.slice(1).find((c) => Math.hypot(c[1] - g[0], c[2] - g[1]) <= 32);
     if (!hit) return 'bad';
     return hit[0] < plan - 1.5 ? 'early' : 'ok';
@@ -775,7 +775,7 @@
     const toolbar = `<div class="flex flex-wrap items-center gap-2">
         <button type="button" data-aoo-prss aria-pressed="${pRss}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">🌾 ${lang() === 'de' ? 'Ressourcen' : 'Resources'}</button><button type="button" data-aoo-proutes aria-pressed="${pRoutes}" class="seg-btn rounded-md px-2.5 py-1 text-xs font-semibold">🧭 ${lang() === 'de' ? 'Sammel-Routen' : 'Gather routes'} (${gRoutes().length})</button>
         <span class="text-sm text-slate-300">🔥 ${X.heat}:</span>
-        <div class="flex gap-1 p-1 rounded-lg bg-ink-950 border border-ink-700">${hb('off', X.hOff)}${hb('all', X.hAll)}${hb('rally', X.hRally)}${hb('gar', '🛡️ ' + X.hGar)}${hb('swarm', '🐝 ' + X.hSwarm)}</div>
+        <div class="flex flex-wrap gap-1 p-1 rounded-lg bg-ink-950 border border-ink-700 max-w-full">${hb('off', X.hOff)}${hb('all', X.hAll)}${hb('rally', X.hRally)}${hb('gar', '🛡️ ' + X.hGar)}${hb('swarm', '🐝 ' + X.hSwarm)}</div>
         ${heatMode === 'swarm' || heatMode === 'gar' ? `<label class="flex items-center gap-1 text-xs text-slate-300">${X.swMax} ${sel('data-aoo-swthr', [250000, 300000, 350000, 400000, 500000].map((v) => [v, '≤ ' + short(v)]), swThr, false)}</label>` : ''}
         ${(() => { const m = match(); if (!m) return ''; const own = new Set([m.me]); [...(m.ownGarrisons || []), ...(m.ownRallies || [])].forEach((g) => { g.members.forEach((x) => own.add(x[0])); if (g.L) own.add(g.L.name); });
           const opts = [['', X.pAll]].concat([...own].map((n) => [n === m.me ? 'me:' + n : 'own:' + n, '🟢 ' + n])).concat(m.enemies.map((e) => ['en:' + e.name, '🔴 ' + e.name]));

@@ -4,7 +4,7 @@
 
   const WXI = () => lang() === 'de' ? {
     tier: 'Truppen-Stufen', tierD: 'Stufe des Haupt-Truppentyps je Marsch (T5 = Royal …/Elite …, T4 = Knight, Crossbowman …).', t5: 'T5-Anteil', low: 'mit T1–T3',
-    out: 'Ausgelaufen', outD: 'Ab wann Feld-Märsche nur noch T4 (oder weniger) hatten oder deutlich kleiner waren als vorher (unter 85 % der bisher größten Marschgröße).', outT4: 'ab T4', outLess: 'weniger Truppen', since: 'ab', noOut: 'Niemand ausgelaufen.',
+    out: 'Ausgelaufen', outD: 'Ab wann mindestens die Hälfte der restlichen Feld-Märsche nur noch T4 hatte oder deutlich kleiner war (unter 85 % der größten Marschgröße desselben Kommandanten-Paars). Einzelne kleine Märsche zählen nicht.', outT4: 'nur noch T4', outLess: 'weniger Truppen', since: 'ab', noOut: 'Niemand ausgelaufen.',
     eff: 'Laufweg-Effizienz', effD: 'Jeder Laufweg zwischen zwei Stopps wird mit der direkten Strecke verglichen. Umwege und Umdrehen kosten Zeit.', detour: 'Umweg', turns: 'umgedreht', lost: 'verschenkt', best: 'beste Wege', worst: 'schlechteste Wege', legs: 'Laufwege', per: 'Ø pro Marsch',
     iso: 'Isolierte Märsche', isoD: 'Allein unterwegs (kein eigener Marsch in der Nähe) und gestorben – ohne Gebäude, Ark oder Rally in der Nähe.', none: 'Keine gefunden.',
     ret: 'Rückkehr mit Truppen', retD: (n) => `Märsche, die mit mindestens ${n} Truppen (ohne traurig zu sein) in die Stadt zurückgelaufen sind – das kostet Zeit. Grenze unter Leadership einstellbar.`, back: 'Rückweg', open: '🧭 zeigen',
@@ -17,7 +17,7 @@
     rally: '🔺 Rallys', retM: '↩ Rückkehr', isoM: '☠️ allein gestorben', effM: '🐌 Umwege'
   } : {
     tier: 'Troop tiers', tierD: 'Tier of the main troop type per march (T5 = Royal …/Elite …, T4 = Knight, Crossbowman …).', t5: 'T5 share', low: 'with T1–T3',
-    out: 'Ran out', outD: 'From when field marches only had T4 (or lower) or were clearly smaller than before (under 85 % of the biggest march so far).', outT4: 'from T4', outLess: 'fewer troops', since: 'from', noOut: 'Nobody ran out.',
+    out: 'Ran out', outD: 'From when at least half of the remaining field marches had only T4 or were clearly smaller (below 85% of the biggest march of the same commander pair). Single small marches do not count.', outT4: 'T4 only', outLess: 'fewer troops', since: 'from', noOut: 'Nobody ran out.',
     eff: 'Path efficiency', effD: 'Every walk between two stops is compared with the direct distance. Detours and turning around cost time.', detour: 'detour', turns: 'turned', lost: 'wasted', best: 'best paths', worst: 'worst paths', legs: 'walks', per: 'Ø per march',
     iso: 'Isolated marches', isoD: 'Alone (no own march nearby) and died – without a building, ark or rally nearby.', none: 'None found.',
     ret: 'Returns with troops', retD: (n) => `Marches that walked back to the city with at least ${n} troops (without being sad) – that costs time. Threshold in Leadership.`, back: 'way back', open: '🧭 show',
@@ -32,15 +32,16 @@
   const RALLY_COL = ['#a855f7', '#f97316'];   // Rallys: blaues Team lila, rotes Team orange
   // ---------- Truppen-Stufen (aus dem Haupt-Truppentyp des Marschs) ----------
   const TIER = [[/^(royal |elite |strife )|trebuchet/i, 5], [/^(long swordsman|knight|crossbowman|ballista)$/i, 4], [/^(spearman|heavy cavalry|composite bowman|mangonel)$/i, 3], [/^(swordsman|light cavalry|bowman|arcuballista)$/i, 2], [/^(warrior|horseman|slinger|battering ram)$/i, 1]];
-  const tierOf = (ty) => { const s = String(ty || '').trim(); if (!s) return null; for (const [re, t] of TIER) if (re.test(s)) return t; if (civU(s)) return /^elite/i.test(s) ? 5 : 4; return null; };
+  const tierOf = (ty) => { const s = String(ty || '').split(',')[0].trim(); if (!s) return null; for (const [re, t] of TIER) if (re.test(s)) return t; if (civU(s)) return /^elite/i.test(s) ? 5 : 4; return null; };
   const isField = (M, r) => { const own = (cmdT()[r[3]] || {}).r; return own ? ['x', 'r'].includes(own) : (r[8] || 0) >= 50000; };
   function tierStats(M) {
     if (M._ti) return M._ti; const P = {};
-    (M.mar || []).slice().sort((a, b) => String(a[0]).localeCompare(String(b[0]))).forEach((r) => { if (!isField(M, r)) return; const t = tierOf(r[7]); const o = (P[r[1]] = P[r[1]] || { n: r[1], tag: r[2], c: 0, t5: 0, low: 0, max: 0, out4: null, outL: null, outPct: null, n4: 0, nL: 0, f4: null, fL: null });
-      o.c++; if (t === 5) o.t5++; if (t != null && t <= 3) o.low++;
-      // erst ab dem 2. Mal zählen (ein einzelner kleiner/T4-Marsch kann Absicht sein)
-      if (t != null && t <= 4 && o.t5 > 0 && o.out4 == null) { o.n4++; if (o.n4 === 1) o.f4 = r[0]; else o.out4 = o.f4; }
-      const s = r[8] || 0; if (o.max > 0 && s < o.max * 0.85 && o.outL == null && o.c > 2) { o.nL++; if (o.nL === 1) { o.fL = r[0]; o.fP = Math.round((s / o.max) * 100); } else { o.outL = o.fL; o.outPct = o.fP; } } o.max = Math.max(o.max, s); });
+    (M.mar || []).slice().sort((a, b) => String(a[0]).localeCompare(String(b[0]))).forEach((r) => { if (!isField(M, r)) return; const t = tierOf(r[7]); const o = (P[r[1]] = P[r[1]] || { n: r[1], tag: r[2], c: 0, t5: 0, low: 0, max: 0, out4: null, outL: null, outPct: null, A: [], bp: {} });
+      const s = r[8] || 0, k = [r[3], r[5]].join('|'), b = o.bp[k] || 0; o.A.push({ t: r[0], f4: t != null && t <= 4 && o.t5 > 0, sm: b > 0 && s < b * 0.85, pc: b ? s / b : 1 }); o.bp[k] = Math.max(b, s);
+      o.c++; if (t === 5) o.t5++; if (t != null && t <= 3) o.low++; o.max = Math.max(o.max, s); });
+    // ausgelaufen = ab hier war mindestens die Hälfte aller restlichen Märsche betroffen (mind. 3) – einzelne kleine oder T4-Märsche zählen nicht
+    const from = (A, k) => { for (let i = 0; i + 3 <= A.length; i++) { if (!A[i][k]) continue; const R_ = A.slice(i), n = R_.filter((q) => q[k]).length; if (n >= 3 && n * 2 >= R_.length) return R_; } return null; };
+    Object.values(P).forEach((o) => { const f = from(o.A, 'f4'), l = from(o.A, 'sm'); if (f) o.out4 = f[0].t; if (l) { o.outL = l[0].t; const q = l.filter((x) => x.sm); o.outPct = Math.round((q.reduce((x, y) => x + y.pc, 0) / q.length) * 100); } delete o.A; delete o.bp; });
     M._ti = P; return P;
   }
   function secTier(M, compact) {
@@ -134,11 +135,16 @@
     for (let m = 0; m < nm; m++) { const t = m * 60 + 30; L.forEach((l) => { if (l.a > t || l.b < t) return; const q = lifeAt(l, t); if (!q) return; const p = g2i([q[0], q[1]]); const z = zm(inBoxUI(q[0], q[1]) ? 0 : imgZone(p[0], p[1])); const k = z + '|' + m; (G[k] = G[k] || [0, 0])[l.t] = ((G[k] || [0, 0])[l.t] || 0) + 1; }); }
     M._lp = { G, nm }; return M._lp;
   }
+  // unser Team = die Allianz, die in den meisten eigenen Matches dieses Kingdoms vorkommt
+  function ourIdx(M) {
+    const c = {}; (mList || []).filter((q) => (q.cat || 'kark') !== 'other').forEach((q) => (q.al || []).forEach((a) => { c[a.tag] = (c[a.tag] || 0) + 1; }));
+    let b = 0; M.al.forEach((a, k) => { if ((c[a.tag] || 0) > (c[M.al[b].tag] || 0)) b = k; }); return b;
+  }
   function secLanePress(M) {
-    const I = WXI(), { G, nm } = lanePress(M), me = mAl ? tIdx(M, mAl) : 0, op = 1 - me;
+    const I = WXI(), { G, nm } = lanePress(M), me = mAl ? tIdx(M, mAl) : ourIdx(M), op = 1 - me;
     const cell = (z, m) => { const v = G[z + '|' + m] || [0, 0], d = (v[me] || 0) - (v[op] || 0), a = Math.min(1, Math.abs(d) / 6); return `<td data-aoo-ijump="${m}|" title="${minClk(M, m)} · ${M.al[me].tag} ${v[me] || 0} : ${v[op] || 0} ${M.al[op] ? M.al[op].tag : ''}" class="cursor-pointer text-center tabular-nums text-[10px] ${d ? 'text-white' : 'text-slate-600'}" style="background:${d > 0 ? `rgba(16,185,129,${0.15 + a * 0.6})` : d < 0 ? `rgba(239,68,68,${0.15 + a * 0.6})` : 'transparent'}">${d > 0 ? '+' + d : d || '·'}</td>`; };
     return panel('🛣️ ' + I.lp, `<div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[11px] text-slate-400">${I.lpD} ${I.our}: <b style="color:${alCol(M, M.al[me].tag)}">${esc(M.al[me].tag)}</b></div>${teamChips(M, WX())}</div>
-      <div class="overflow-x-auto mt-1"><table class="text-[10px] border-separate" style="border-spacing:1px"><thead><tr><th></th>${Array.from({ length: nm }, (_, m) => `<th class="text-slate-500 font-normal">${m % 5 === 0 ? minClk(M, m) : ''}</th>`).join('')}</tr></thead><tbody>${[5, 4, 3, 2, 1].map((z) => `<tr><th class="pr-2 text-left text-gold-200">${zn(z)}</th>${Array.from({ length: nm }, (_, m) => cell(z, m)).join('')}</tr>`).join('')}</tbody></table></div>`);
+      <div class="overflow-x-auto mt-1"><table class="text-[10px] border-separate" style="border-spacing:1px;table-layout:fixed;width:${40 + nm * 21}px"><colgroup><col style="width:40px">${'<col style="width:20px">'.repeat(nm)}</colgroup><thead><tr><th></th>${Array.from({ length: nm }, (_, m) => `<th class="text-slate-500 font-normal text-left whitespace-nowrap" style="overflow:visible">${m % 5 === 0 ? minClk(M, m).slice(0, 5) : ''}</th>`).join('')}</tr></thead><tbody>${[5, 4, 3, 2, 1].map((z) => `<tr><th class="pr-2 text-left text-gold-200">${zn(z)}</th>${Array.from({ length: nm }, (_, m) => cell(z, m)).join('')}</tr>`).join('')}</tbody></table></div>`);
   }
   // ---------- Karten-Kontrolle über Zeit ----------
   function ctrlSeries(M) {
@@ -151,7 +157,7 @@
     const up = S.map((r) => `${X_(r[0]).toFixed(1)},${(mid - r[1] * (mid - 12)).toFixed(1)}`).join(' '), dn = S.map((r) => `${X_(r[0]).toFixed(1)},${(mid + r[2] * (mid - 12)).toFixed(1)}`).join(' ');
     let g = `<polygon points="${X_(0)},${mid} ${up} ${X_(m1)},${mid}" fill="${ALC[0]}" fill-opacity=".55"/><polygon points="${X_(0)},${mid} ${dn} ${X_(m1)},${mid}" fill="${ALC[1]}" fill-opacity=".55"/><line x1="50" x2="${CW - 20}" y1="${mid}" y2="${mid}" stroke="#000" stroke-width="1.5"/>`;
     arkSpawns(M).forEach((sp, i) => { g += `<line x1="${X_(sp / 60)}" x2="${X_(sp / 60)}" y1="6" y2="${CH - 18}" stroke="#facc15" stroke-dasharray="4 4"/><text x="${X_(sp / 60) + 3}" y="14" font-size="11" fill="#facc15">🏺${i + 1}</text>`; });
-    for (let m = 0; m <= m1; m += 5) g += `<text x="${X_(m)}" y="${CH - 4}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m)}</text>`;
+    for (let m = 0; m <= m1; m += 5) g += `<text x="${X_(m)}" y="${CH - 4}" text-anchor="middle" font-size="11" fill="#64748b">${minClk(M, m).slice(0, 5)}</text>`;
     const maj = [0, 1].map((i) => S.filter((r) => r[3 + i] > r[4 - i]).length);
     const streak = [0, 1].map((i) => { let b = 0, c = 0; S.forEach((r) => { if (r[3 + i] > r[4 - i]) { c++; b = Math.max(b, c); } else c = 0; }); return b; });
     return panel('🗺️ ' + I.mc, `<div class="text-[11px] text-slate-400">${I.mcD}</div><div class="flex flex-wrap gap-3 text-[11px] mt-1">${M.al.map((a, i) => `<b style="color:${ALC[i]}">${esc(a.tag)}: ${maj[i]} ${I.maj} · ${I.streak} ${streak[i]} Min.</b>`).join('')}</div>
@@ -168,7 +174,7 @@
     if (M._df) return M._df; const { O } = owners(M), L = lives(M), out = [];
     const secR = (r) => { const s = M.x ? clkToSec(M, String(r[0]).slice(0, 8)) : null; return s; };
     const byB = {}; (M.rep || []).forEach((r) => { const b = bAt(r[25], r[26]); const s = secR(r); if (!b || s == null) return; (byB[b.id] = byB[b.id] || []).push([s, r]); });
-    Object.entries(byB).forEach(([bid, R]) => { R.sort((a, b) => a[0] - b[0]); const b = bById(bid), bp = i2g([b.x, b.y - 22]); let ep = null;
+    Object.entries(byB).forEach(([bid, R]) => { R.sort((a, b) => a[0] - b[0]); const b = bById(bid), bp = BPOS[bid]; let ep = null;
       const flush = () => { if (!ep) return; const own = ownerAt(M, bid, ep.a - 1); if (!own) { ep = null; return; } const atk = ep.R.find((x) => x[1][4] && x[1][4] !== own); if (!atk) { ep = null; return; }
         const after = ownerAt(M, bid, ep.b + 30); const garn = ep.R.some((x) => String(x[1][1] || '').includes(' / ') && x[1][2] === own);
         let first = null; L.forEach((l) => { if (l.tag !== own || l.b < ep.a || l.a > ep.b + 120) return; for (let t = Math.max(ep.a, l.a); t <= Math.min(ep.b + 120, l.b); t += 5) { const q = lifeAt(l, t); if (q && Math.hypot(q[0] - bp[0], q[1] - bp[1]) < 30) { if (first == null || t < first) first = t; break; } } });
@@ -182,16 +188,16 @@
     const teams = M.al.filter((a) => !mAl || a.tag === mAl);
     return panel('🛡️ ' + I.def, `<div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[11px] text-slate-400">${I.defD}</div>${teamChips(M, WX())}</div>
       <div class="grid ${teams.length > 1 ? 'sm:grid-cols-2' : ''} gap-2 mt-2">${teams.map((a) => { const T_ = D.filter((d) => d.own === a.tag), rc = T_.map((d) => d.react).filter((v) => v != null); return `<div class="rounded-xl bg-ink-950/60 p-2 border-l-4" style="border-color:${alCol(M, a.tag)}"><b style="color:${alCol(M, a.tag)}">${esc(a.tag)}</b> <span class="text-[11px] text-slate-300">${T_.length} ${I.attacks} · ${T_.filter((d) => d.fell).length} ${I.fell} · ${I.react} Ø ${rc.length ? mmss(rc.reduce((s, v) => s + v, 0) / rc.length) : '–'} · <span class="text-red-300">${T_.filter((d) => d.fell && !d.garn).length} ${I.noGarn}</span></span></div>`; }).join('')}</div>
-      <div class="space-y-0.5 mt-2 max-h-80 overflow-y-auto">${D.map((d) => `<div class="grid grid-cols-[5.5rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${clk(M, d.a)}</span><span class="truncate"><b style="color:${alCol(M, d.own)}">${esc(d.own)}</b> ${esc(bName(d.b, T()))} ← <b style="color:${alCol(M, d.atk)}">${esc(d.atk)}</b>${d.fell && !d.garn ? ` <span class="text-red-300">· ${I.noGarn}</span>` : ''}${d.fell && d.react == null && d.near.length ? ` <span class="text-amber-300" translate="no">· ${I.help}: ${d.near.slice(0, 4).map(esc).join(', ')}</span>` : ''}</span><span class="tabular-nums ${d.fell ? 'text-red-300' : 'text-emerald-300'}">${d.fell ? I.fell : I.held} · ${d.react != null ? I.react + ' ' + mmss(d.react) : I.noDef}</span></div>`).join('')}</div>`);
+      <div class="space-y-0.5 mt-2 max-h-80 overflow-y-auto">${D.map((d) => `<div class="grid grid-cols-[5.5rem_1fr_auto] gap-2 text-[11px] rounded bg-ink-950/60 px-2 py-0.5"><span class="tabular-nums text-slate-400">${clk(M, d.a)}</span><span class="truncate"><b style="color:${alCol(M, d.own)}">${esc(d.own)}</b> ${esc(bName(d.b, T()))} ← <b style="color:${alCol(M, d.atk)}">${esc(d.atk)}</b>${d.fell && !d.garn ? ` <span class="text-red-300">· ${I.noGarn}</span>` : ''}${d.fell && d.react == null && d.near.length ? ` <span class="text-amber-300" translate="no">· ${I.help}: ${d.near.slice(0, 4).map(esc).join(', ')}</span>` : ''}</span><span class="tabular-nums ${d.fell ? 'text-red-300' : 'text-emerald-300'}">${d.fell ? I.fell : I.held} · ${d.react == null ? I.noDef : d.react <= 5 ? (lang() === 'de' ? 'Verteidiger schon da' : 'defender already there') : I.react + ' ' + mmss(d.react)}</span></div>`).join('')}</div>`);
   }
   // ---------- Reiter „Gebäude“ ----------
   let wBldTab = '';
   function mBldHtml(M, W) {
     const I = WXI(), { O, end } = owners(M), B = typeof bldLoss === 'function' ? bldLoss(M) : null, D = defStats(M);
-    const rows = BLD.map((b) => { const G = O[b.id] || []; const held = M.al.map((a) => G.filter((g) => g[2] === a.tag).reduce((s, g) => s + (g[1] - g[0]), 0)); const rate = B ? B.rate[b.k === 'oi' || b.k === 'os' ? 'op' : b.k] || 0 : 0;
-      return { b, held, ch: Math.max(0, G.length - 1), pts: held.map((h) => Math.round((rate * h) / 60)), ng: D.filter((d) => d.b.id === b.id && d.fell && !d.garn).length, att: D.filter((d) => d.b.id === b.id).length }; }).filter((r) => r.held.some((v) => v > 0) || r.att);
+    const rows = BLD.map((b) => { const G = O[b.id] || []; const held = M.al.map((a) => G.filter((g) => g[2] === a.tag).reduce((s, g) => s + (g[1] - g[0]), 0)); 
+      return { b, held, ch: Math.max(0, G.length - 1), pts: M.al.map((a) => (B ? Math.round(B.pts[b.id][a.tag] || 0) : 0)), ng: D.filter((d) => d.b.id === b.id && d.fell && !d.garn).length, att: D.filter((d) => d.b.id === b.id).length }; }).filter((r) => r.held.some((v) => v > 0) || r.att);
     const tbl = `<div class="overflow-x-auto"><table class="w-full text-[11px]"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500"><th class="text-left">${I.bld}</th>${M.al.map((a, i) => `<th class="text-right" style="color:${ALC[i]}">${esc(a.tag)} ${I.heldT}</th>`).join('')}<th class="text-right">${I.changes}</th><th class="text-right">${I.attacks}</th>${B ? M.al.map((a, i) => `<th class="text-right" style="color:${ALC[i]}">${I.pts} ≈</th>`).join('') : ''}<th class="text-right">${I.noGarn}</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr data-aoo-mbld="${r.b.id}" class="border-t border-ink-800 cursor-pointer hover:bg-ink-800/60 ${wBld === r.b.id ? 'bg-gold-500/10' : ''}"><td class="py-0.5">${esc(bName(r.b, T()))} <span class="text-slate-500">${zn(r.b.lane || imgZone(r.b.x, r.b.y))}</span></td>${r.held.map((h) => `<td class="text-right tabular-nums">${mmss(h)} <span class="text-slate-500">${Math.round((h / end) * 100)}%</span></td>`).join('')}<td class="text-right tabular-nums">${r.ch}</td><td class="text-right tabular-nums">${r.att}</td>${B ? r.pts.map((p) => `<td class="text-right tabular-nums">${fmt(p)}</td>`).join('') : ''}<td class="text-right tabular-nums ${r.ng ? 'text-red-300' : 'text-slate-500'}">${r.ng || '–'}</td></tr>`).join('')}</tbody></table></div>`;
+      <tbody>${rows.map((r) => `<tr data-aoo-mbld="${r.b.id}" class="border-t border-ink-800 cursor-pointer hover:bg-ink-800/60 ${wBld === r.b.id ? 'bg-gold-500/10' : ''}"><td class="py-0.5">${esc(bName(r.b, T()))} <span class="text-slate-500">${zn(r.b.lane || imgZone(r.b.x, r.b.y))}</span></td>${r.held.map((h) => `<td class="text-right tabular-nums">${mmss(h)} <span class="text-slate-500">${Math.round((h / end) * 100)}%</span></td>`).join('')}<td class="text-right tabular-nums">${r.ch}</td><td class="text-right tabular-nums">${r.att}</td>${B ? r.pts.map((p) => `<td class="text-right tabular-nums">${fmt(p)}</td>`).join('') : ''}<td class="text-right tabular-nums ${r.ng ? 'text-red-300' : 'text-slate-500'}">${r.ng || '–'}</td></tr>`).join('')}${B ? `<tr class="border-t border-ink-700 font-bold"><td class="py-0.5 text-white">Σ</td><td colspan="${M.al.length + 2}"></td>${M.al.map((a, q) => `<td class="text-right tabular-nums" style="color:${ALC[q]}">${fmt(rows.reduce((s, r) => s + r.pts[q], 0))}</td>`).join('')}<td></td></tr>` : ''}</tbody></table></div>`;
     const t = T();
     return `${panel('🏛️ ' + I.bldAll, `<div class="text-[11px] text-slate-400 mb-1">${I.tapB}</div>${tbl}`)}${wBld ? bldCardFull(M, t) : ''}${secDefense(M)}${secBldTl(M, W)}${typeof secBldLoss === 'function' ? secBldLoss(M) : ''}`;
   }
@@ -208,10 +214,10 @@
   // ---------- Zusammenfassung (3 Stärken / 3 Probleme je Team) ----------
   function secSummary(M) {
     const I = WXI(), de = lang() === 'de'; if (!M.x) return '';
-    let A = null, iso = [], ret = [], ti = {}, ef = {}, df = [], gl = [], mc = [], bl = null;
+    let A = null, iso = [], ret = [], ti = {}, ef = {}, df = [], mc = [], bl = null;
     try { A = arkEng(M); } catch (e) { /* egal */ } try { iso = isoList(M); } catch (e) { /* egal */ } try { ret = retList(M); } catch (e) { /* egal */ }
     try { ti = tierStats(M); } catch (e) { /* egal */ } try { ef = effStats(M); } catch (e) { /* egal */ } try { df = defStats(M); } catch (e) { /* egal */ }
-    try { gl = gatherList(M); } catch (e) { /* egal */ } try { mc = ctrlSeries(M); } catch (e) { /* egal */ } try { bl = bldLoss(M); } catch (e) { /* egal */ }
+    try { mc = ctrlSeries(M); } catch (e) { /* egal */ } try { bl = bldLoss(M); } catch (e) { /* egal */ }
     const teams = M.al.map((a, i) => { const tag = a.tag, P = [], G = []; const add = (arr, sc, tx, tab) => arr.push({ sc, tx, tab });
       if (A) A.forEach((k, j) => { const R = k.rows.filter((r) => r.tag === tag), late = R.filter((r) => r.st !== 'ok').length, sc = teamArkSc(A, tag, j); if (late >= 4) add(P, late * 3, de ? `Ark ${j + 1}: ${late} Spieler zu spät/nicht da` : `Ark ${j + 1}: ${late} players late/missing`, 'mid'); else if (sc != null && sc >= 85) add(G, sc / 10, de ? `Ark ${j + 1}: pünktlich (Score ${sc})` : `Ark ${j + 1}: on time (score ${sc})`, 'mid'); });
       const is = iso.filter((r) => r.l.tag === tag).length; if (is >= 3) add(P, is * 2, de ? `${is} Märsche allein gestorben` : `${is} marches died alone`, 'ana');
@@ -219,7 +225,7 @@
       const out = Object.values(ti).filter((o) => o.tag === tag && (o.out4 || o.outL)).length; if (out >= 3) add(P, out * 1.5, de ? `${out} Spieler ausgelaufen (T4/weniger Truppen)` : `${out} players ran out (T4/fewer troops)`, 'ana');
       const E = Object.values(ef).filter((o) => o.tag === tag), w = E.reduce((s, o) => s + o.waste, 0) / Math.max(1, E.reduce((s, o) => s + o.lives, 0)); if (w > 15) add(P, w / 3, de ? `Ø ${Math.round(w)} s Umweg pro Marsch` : `Ø ${Math.round(w)} s detour per march`, 'march'); else if (E.length) add(G, 3, de ? `saubere Laufwege (Ø ${Math.round(w)} s Umweg)` : `clean paths (Ø ${Math.round(w)} s detour)`, 'march');
       const ng = df.filter((d) => d.own === tag && d.fell && !d.garn).length; if (ng >= 2) add(P, ng * 2.5, de ? `${ng} Gebäude ohne Garnison verloren` : `${ng} buildings lost without garrison`, 'bld');
-      const ga = gl.filter((g) => g.tag === tag).reduce((s, g) => s + (g.amt || 0), 0), go = gl.filter((g) => g.tag !== tag).reduce((s, g) => s + (g.amt || 0), 0); if (ga > go * 1.5 && ga > 300) add(G, 4, de ? `mehr gesammelt (${fmt(ga)} zu ${fmt(go)})` : `gathered more (${fmt(ga)} vs ${fmt(go)})`, 'gath'); else if (go > ga * 1.5 && go > 300) add(P, 4, de ? `weniger gesammelt (${fmt(ga)} zu ${fmt(go)})` : `gathered less (${fmt(ga)} vs ${fmt(go)})`, 'gath');
+      const pv = (a.sd || {}).prov, po = ((M.al[1 - i] || {}).sd || {}).prov; if (pv != null && po != null) { if (pv > po * 1.5 && pv - po > 300) add(G, 4, de ? `mehr Versorgungs-Punkte (${fmt(pv)} zu ${fmt(po)})` : `more provision points (${fmt(pv)} vs ${fmt(po)})`, 'gath'); else if (po > pv * 1.5 && po - pv > 300) add(P, 4, de ? `weniger Versorgungs-Punkte (${fmt(pv)} zu ${fmt(po)})` : `fewer provision points (${fmt(pv)} vs ${fmt(po)})`, 'gath'); }
       const maj = mc.filter((r) => r[3 + i] > r[4 - i]).length, majO = mc.filter((r) => r[4 - i] > r[3 + i]).length; if (maj > majO * 1.3) add(G, 5, de ? `Karte kontrolliert (${maj} Min. Mehrheit)` : `controlled the map (${maj} min majority)`, 'tl'); else if (majO > maj * 1.3) add(P, 5, de ? `Karte meist beim Gegner (${majO} Min.)` : `map mostly enemy's (${majO} min)`, 'tl');
       if (bl && bl.tot[tag] > 3000) add(P, bl.tot[tag] / 1000, de ? `≈ ${fmt(bl.tot[tag])} Punkte durch Gebäudeverluste` : `≈ ${fmt(bl.tot[tag])} points lost to building losses`, 'bld');
       const sd = a.sd || {}, so = (M.al[1 - i] || {}).sd || {}; if (sd.ark > (so.ark || 0)) add(G, 6, de ? `mehr Ark-Punkte (${fmt(sd.ark)})` : `more ark points (${fmt(sd.ark)})`, 'tl');

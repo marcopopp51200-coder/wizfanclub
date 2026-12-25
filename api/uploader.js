@@ -318,11 +318,17 @@ module.exports = async (req, res) => {
         event_name: r.event_name ? String(r.event_name).slice(0, 60) : null, item_type: int(r.item_type), item_id: int(r.item_id), amount: int(r.amount) || 0,
         npc_btype: int(r.npc_btype), npc_level: int(r.npc_level),
       }));
+      // Liegt dieselbe Mail in zwei Spiel-Ordnern, schickt die App sie zweimal mit → Postgres lehnt dann das ganze Paket ab
+      // („ON CONFLICT DO UPDATE command cannot affect row a second time“) und die App hängt in einer Endlosschleife. Darum hier: jede Zeile nur einmal.
+      const once = (arr, key) => [...new Map(arr.map((r) => [key(r), r])).values()];
+      L = once(L, (r) => r.account + '|' + r.mail_id + '|' + r.idx);
       // Mail schon da (z. B. vom Python-Uploader mit anderem Account-Namen)? Dann nicht noch einmal speichern -> nichts doppelt
       const mids = [...new Set(L.map((r) => r.mail_id))].filter((m) => /^[\w-]+$/.test(m));
       for (let i = 0; i < mids.length; i += 150) {
-        const have = (await rest('GET', `rok_loot?select=mail_id,account&mail_id=in.(${mids.slice(i, i + 150).join(',')})`)) || [];
-        const other = new Set(have.filter((h) => !L.some((r) => r.mail_id === h.mail_id && r.account === h.account)).map((h) => h.mail_id));
+        const have = [];   // seitenweise: Supabase gibt höchstens 1.000 Zeilen auf einmal zurück
+        for (let o = 0; o < 20000; o += 1000) { const h = (await rest('GET', `rok_loot?select=mail_id,account&mail_id=in.(${mids.slice(i, i + 150).join(',')})&order=mail_id,account,idx&limit=1000&offset=${o}`)) || []; have.push(...h); if (h.length < 1000) break; }
+        const mineKeys = new Set(L.map((r) => r.mail_id + '|' + r.account));
+        const other = new Set(have.filter((h) => !mineKeys.has(h.mail_id + '|' + h.account)).map((h) => h.mail_id));
         if (other.size) L = L.filter((r) => !other.has(r.mail_id));
       }
       const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -330,15 +336,18 @@ module.exports = async (req, res) => {
         const loot = {}; for (const [k, v] of Object.entries(r.loot).slice(0, 300)) if (/^-?\d+_-?\d+$/.test(k) && Array.isArray(v)) loot[k] = v.slice(0, 4).map((x) => int(x) || 0);
         return { player_id: +r.player_id, day: String(r.day), march: '*', src: 'app', account: null, hero1: null, hero2: null, n: 0, chains: [], wounded: 0, severe: 0, dead: 0, loot, updated_at: new Date().toISOString() };
       });
+      B = once(B, (r) => r.player_id + '|' + r.day);
       // Tag hat schon eine Beute-Summe vom Python-Uploader (src „up“)? Dann gilt die – App-Zeile nicht speichern
       if (B.length) {
         const pids = [...new Set(B.map((r) => r.player_id))], days = [...new Set(B.map((r) => r.day))];
-        const up = (await rest('GET', `rok_barb_daily?select=player_id,day&march=eq.*&src=eq.up&player_id=in.(${pids.join(',')})&day=in.(${days.join(',')})`)) || [];
+        const up = (await rest('GET', `rok_barb_daily?select=player_id,day&march=eq.*&src=eq.up&loot=not.is.null&player_id=in.(${pids.join(',')})&day=in.(${days.join(',')})`)) || [];
         const hasUp = new Set(up.map((x) => x.player_id + '|' + x.day));
         B = B.filter((r) => !hasUp.has(r.player_id + '|' + r.day));
       }
-      if (L.length) await rest('POST', 'rok_loot?on_conflict=account,mail_id,idx', L, 'resolution=merge-duplicates,return=minimal');
-      if (B.length) await rest('POST', 'rok_barb_daily?on_conflict=player_id,day,march,src', B, 'resolution=merge-duplicates,return=minimal');
+      let err = null;   // ein Fehler bei der Beute darf die Barbaren-Summen nicht mit blockieren (und umgekehrt)
+      if (L.length) { try { await rest('POST', 'rok_loot?on_conflict=account,mail_id,idx', L, 'resolution=merge-duplicates,return=minimal'); } catch (e) { err = e; } }
+      if (B.length) { try { await rest('POST', 'rok_barb_daily?on_conflict=player_id,day,march,src', B, 'resolution=merge-duplicates,return=minimal'); } catch (e) { err = err || e; } }
+      if (err) throw err;
       return res.json({ ok: true, loot: L.length, barb_days: B.length });
     }
     // ---------- 📣 Discord: Name im Marker ----------
