@@ -3177,6 +3177,7 @@ window.RokMods.showcase = (R) => {
     el.querySelectorAll('button').forEach(b => b.onclick = () => { onPick(b.dataset.v); R.saveSpeedUi(); drawPc(); });
   }
 
+  let apexP = null;
   function drawPc() {
     if (!pcData) return;
     const ui = R.speedUi.pc;
@@ -3200,7 +3201,9 @@ window.RokMods.showcase = (R) => {
     const empty = R.$('pcEmpty');
     if (pcChart) { pcChart.destroy(); pcChart = null; }
     R.$('pcChart').innerHTML = '';
-    if (!window.ApexCharts) { empty.textContent = 'Diagramm-Bibliothek konnte nicht geladen werden (Internet/Adblocker prüfen).'; empty.classList.remove('hidden'); return; }
+    if (!window.ApexCharts) {   // Diagramm-Bibliothek erst laden, wenn das Fenster zum ersten Mal aufgeht
+      if (!apexP) { empty.textContent = 'Lädt …'; empty.classList.remove('hidden'); apexP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); apexP.then(() => { empty.classList.add('hidden'); drawPc(); }, () => { apexP = null; empty.textContent = 'Diagramm-Bibliothek konnte nicht geladen werden (Internet/Adblocker prüfen).'; }); }
+      return; }
     if (!rows.length) {
       const what = PC_TABS.find(t => t.id === ui.tab).label;
       empty.textContent = all.length ? `Keine ${what}-Daten im gewählten Zeitraum – „All“ zeigt den ganzen Verlauf.`
