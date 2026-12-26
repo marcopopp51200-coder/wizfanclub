@@ -1102,12 +1102,13 @@ window.RokMods.battles = (R) => {
         if (error) throw error; all.push(...(data || [])); if (!data || data.length < 1000) break;
       }
       const rsSeen = new Set();   // dieselbe Mail aus zwei Spiel-Ordnern (z. B. PC + MuMu) nur einmal zählen
-      rsRows = all.filter(r => !rsSeen.has(r.mail_id) && rsSeen.add(r.mail_id)).map(r => { let c = r.content; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } } c = (c && (c.content || c)) || {};
+      const neu = all.filter(r => !rsSeen.has(r.mail_id) && rsSeen.add(r.mail_id)).map(r => { let c = r.content; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } } c = (c && (c.content || c)) || {};
         return { id: r.mail_id, pid: r.player_id, acc: r.account, t: r.sent_at, type: +c.ResType || 0, val: +c.ResValue || 0, talent: +c.talentAdd || 0, lvl: +c.Level || 0, crystal: +c.ResCollectCrystal || 0 }; });
       try { const agg = []; for (let f = 0; f < 200000; f += 1000) { const { data, error } = await db.from('rok_res_daily').select('player_id,account,day,res_type,total,cnt,talent,crystal').order('day', { ascending: false }).range(f, f + 999); if (error) break; agg.push(...(data || [])); if (!data || data.length < 1000) break; }
-        agg.forEach(a => rsRows.push({ id: 'agg' + a.player_id + a.day + a.res_type, pid: a.player_id, acc: a.account, t: a.day + 'T12:00:00Z', type: +a.res_type || 0, val: +a.total || 0, talent: +a.talent || 0, lvl: 0, crystal: +a.crystal || 0, cnt: +a.cnt || 1, agg: true })); } catch {}
+        agg.forEach(a => neu.push({ id: 'agg' + a.player_id + a.day + a.res_type, pid: a.player_id, acc: a.account, t: a.day + 'T12:00:00Z', type: +a.res_type || 0, val: +a.total || 0, talent: +a.talent || 0, lvl: 0, crystal: +a.crystal || 0, cnt: +a.cnt || 1, agg: true })); } catch {}
+      rsRows = neu;   // erst wenn Mails UND Tagessummen da sind – sonst stand kurz (oder bis zum nächsten Klick) zu wenig da
     } catch (e) { rsRows = rsRows || []; rsErr = e?.message || String(e); }
-    rsLoading = false; if (R.view === 'battles' && ['res', 'ach'].includes(kbSt().page)) renderKampf();
+    rsLoading = false; if (R.view === 'battles' && ['res', 'ach', 'pveo', 'week', 'loot', 'hist'].includes(kbSt().page)) renderKampf();
   }
   // Gruppen: jede Farm (Spieler-ID) frei einer Gruppe zuordnen, z. B. „Mirox“ oder „Loli“ – lokal gespeichert
   var RS_GROUPS = ['g1', 'g2', 'g3', 'g4', 'g5'];
