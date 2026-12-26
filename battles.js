@@ -433,11 +433,12 @@ window.RokMods.battles = (R) => {
   function kbMyIds0() { const s = new Set((kbSt().linkIds || []).map(String)); const p = kbProfileId(); if (p) s.add(p); if (typeof kbAdmIds !== 'undefined') kbAdmIds.forEach(x => s.add(x)); (kbAppIds || []).forEach(x => s.add(x)); kbPilotLinks.forEach(x => s.add(x)); if (!kbAppIds) kbLoadAppIds(); return s; }
   // In der Wiz-fan-Club-App gebundene IDs (Main + Zweitaccounts, bestätigt) zählen automatisch mit
   var kbAppIds = null;
+  var kbOthPil = new Set();   // Accounts, die andere Spieler steuern (nur als Admin lesbar)
   var kbSeeIds = new Set(), kbPilotLinks = new Set();   // 🕹️ Accounts, die du als Pilot steuerst
   async function kbLoadAppIds() { if (kbAppIds) return; kbAppIds = new Set();
     try { const db = RokAuth?.db?.(); if (!db || !RokAuth?.userId?.()) { kbAppIds = null; return; }
       let q = await db.from('governor_links').select('governor_id,kind,status,user_id').eq('status', 'ok'); if (q.error) q = await db.from('governor_links').select('governor_id,kind,status').eq('status', 'ok').eq('user_id', RokAuth.userId());
-      const me = RokAuth.userId(); (q.data || []).filter(x => x.kind === 'pilot' && (!x.user_id || x.user_id === me)).forEach(x => kbPilotLinks.add(String(x.governor_id))); (q.data || []).filter(x => x.kind !== 'pilot').forEach(x => { const g = String(x.governor_id); if (!x.user_id || x.user_id === me) kbAppIds.add(g); else kbSeeIds.add(g); });   // eigene → werden geladen · fremde (nur als Admin lesbar) → nur anzeigen, laden erst beim Anklicken
+      const me = RokAuth.userId(); (q.data || []).filter(x => x.kind === 'pilot' && (!x.user_id || x.user_id === me)).forEach(x => kbPilotLinks.add(String(x.governor_id))); (q.data || []).filter(x => x.kind === 'pilot' && x.user_id && x.user_id !== me).forEach(x => kbOthPil.add(String(x.governor_id))); (q.data || []).filter(x => x.kind !== 'pilot').forEach(x => { const g = String(x.governor_id); if (!x.user_id || x.user_id === me) kbAppIds.add(g); else kbSeeIds.add(g); });   // eigene → werden geladen · fremde (nur als Admin lesbar) → nur anzeigen, laden erst beim Anklicken
       kbAppIds.forEach(g => kbSeeIds.delete(g)); } catch {}
     if (kbAppIds.size && R.view === 'battles') renderKampf(); }
   var kbSiteNames = null;   // Governor-ID → Name auf der Website (leaderboard)
@@ -720,7 +721,10 @@ window.RokMods.battles = (R) => {
     const st = kbSt(), pidP = kbProfileId(), ids = [...kbMyIds()], resP = st.page === 'res', cur = String((resP ? st.rsAcc : st.acc) || ''); if (!kbSiteNames) kbLoadSiteNames();
     const seen = (st.idAuto = st.idAuto || {}); kbCache.forEach((rows, id) => { if (rows[0]?.self_name) seen[id] = rows[0].self_name; });
     const names = new Map(Object.entries(seen)), loaded = (id) => kbCache.has(id);
-    const farms = st.page === 'res' && rsRows && !kbVisitId() ? [...new Map(rsRows.filter(r => r.pid != null && !ids.includes(String(r.pid))).map(r => [String(r.pid), rsNameOf(r.pid, r.acc)])).entries()] : [];
+    const fremd = resP && rsRows ? rsFremd() : new Set(), rsAll = resP && rsRows ? [...new Map(rsRows.filter(r => r.pid != null).map(r => [String(r.pid), rsNameOf(r.pid, r.acc)])).entries()] : [];
+    rsAll.forEach(([id, l]) => { if (!names.get(id) && l !== id) names.set(id, l); });   // Name aus den Sammel-Mails, wenn sonst keiner bekannt ist
+    const farms = rsAll.filter(([id]) => !ids.includes(id) && !fremd.has(id)), wRang = (id) => kbPilotLinks.has(id) || kbSeeIds.has(id) ? 0 : ids.includes(id) ? 1 : 2;
+    const weitere = rsAll.filter(([id]) => id !== pidP && (ids.includes(id) || fremd.has(id))).map(([id, l]) => [id, kbSiteNames?.get(id) || (l === id ? (st.idNames || {})[id] || seen[id] || '' : l)]).sort((a, b) => wRang(a[0]) - wRang(b[0]) || !a[1] - !b[1] || String(a[1] || a[0]).localeCompare(String(b[1] || b[0]), 'de', { numeric: true }));   // Zweitaccounts, gepilotete Accounts und andere Spieler
     const chip = (id, icon, label, extra) => { const on = cur === id; return `<span class="inline-flex items-center rounded-xl border transition ${on ? 'border-gold-400 bg-gold-500/20 text-gold-100 shadow-[0_0_12px_rgba(245,197,66,.25)]' : 'border-ink-600 bg-ink-950/60 text-slate-300 hover:border-gold-500/60'}" translate="no">
       <button type="button" data-kbaccbar="${esc(id)}" class="px-3 py-1.5 text-sm font-semibold whitespace-nowrap">${icon} ${label}${id ? ` <span class="text-[10px] tabular-nums ${on ? 'text-gold-300/80' : 'text-slate-500'}">${esc(id)}</span>${loaded(id) ? '' : ' <span class="text-[10px] text-slate-600" title="Noch nicht geladen">•</span>'}` : ''}</button>${extra || ''}</span>`; };
     const own = ids.slice().sort((a, b) => (b === pidP) - (a === pidP)).map(id => { const n = kbIdName(id, names), me = id === pidP;
@@ -729,7 +733,10 @@ window.RokMods.battles = (R) => {
       return chip(id, me ? '👤' : '🔗', (n ? esc(n) : '<span class="text-slate-500">?</span>') + kbBadgeIcons(id), (kbSiteNames?.get(id) ? '' : `<button type="button" data-hmidname="${esc(id)}" class="pr-1 text-slate-500 hover:text-gold-300" title="Namen eintragen">✏️</button>`) + (me ? '' : `<button type="button" data-kbunlink="${esc(id)}" class="pr-2 text-slate-500 hover:text-red-300" title="Verknüpfung lösen">✕</button>`)); });
     return `<div class="max-w-6xl mx-auto mt-3 mb-1 flex flex-wrap items-center justify-center gap-2">
       ${resP ? `<button type="button" data-kbaccbar="" class="rounded-xl border ${!cur ? 'border-gold-400 bg-gold-500/20 text-gold-100' : 'border-ink-600 bg-ink-950/60 text-slate-300 hover:border-gold-500/60'} px-3 py-1.5 text-sm font-semibold">🌍 <span>Alle</span></button>` : ''}${own.filter((_, i) => { const id = ids.slice().sort((a, b) => (b === pidP) - (a === pidP))[i]; return id === pidP || id === cur || !pidP && i === 0; }).join('')}${!resP && cur && cur !== pidP && pidP ? `<button type="button" data-kbaccbar="${esc(pidP)}" class="rounded-xl border border-ink-600 bg-ink-950/60 px-2.5 py-1.5 text-xs text-slate-400 hover:border-gold-500/60" title="Zurück zu deinem Account">✕</button>` : ''}
-      ${ids.filter(i => i !== pidP && !kbAdmOnly(i)).length ? `<button type="button" data-kbgopilot class="rounded-xl border border-ink-600 bg-ink-950/60 px-3 py-1.5 text-sm text-slate-300 hover:border-gold-500/60">🕹️ <span>Weitere Accounts</span> <span class="text-[10px] text-slate-500 tabular-nums">${ids.filter(i => i !== pidP && !kbAdmOnly(i)).length}</span></button>` : ''}
+      ${resP && cur && !ids.includes(cur) && fremd.has(cur) ? chip(cur, '👁️', esc((weitere.find(([id]) => id === cur) || [])[1] || '?')) : ''}
+      ${resP ? (weitere.length ? `<span class="relative inline-block"><button type="button" data-kbwacctog class="inline-flex items-center gap-1.5 rounded-xl border ${st.wAccOpen ? 'border-gold-400 text-gold-100' : 'border-ink-600 text-slate-300'} bg-ink-950/60 px-3 py-1.5 text-sm font-semibold hover:border-gold-500/60">👥 <span>Weitere Accounts</span> <span class="text-[10px] text-slate-500 tabular-nums">${fmt(weitere.length)}</span> ${st.wAccOpen ? '▴' : '▾'}</button>
+          ${st.wAccOpen ? `<div class="absolute z-40 left-1/2 -translate-x-1/2 mt-2 w-[min(92vw,640px)] rounded-2xl border border-ink-600 bg-ink-900 shadow-2xl p-3"><div class="max-h-72 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 pr-1">${weitere.map(([id, l]) => `<button type="button" data-kbaccbar="${esc(id)}" class="text-left rounded-lg border ${cur === id ? 'border-gold-400 bg-gold-500/20 text-gold-100' : 'border-ink-700 bg-ink-950/60 text-slate-300 hover:border-gold-500/60'} px-2 py-1 text-xs" translate="no"><div class="font-semibold truncate">${kbPilotLinks.has(id) ? '🕹️' : fremd.has(id) ? '👁️' : '🔗'} ${esc(l || '?')}</div><div class="text-[10px] text-slate-500 tabular-nums">${esc(id)}</div></button>`).join('')}</div></div>` : ''}</span>` : '')
+        : ids.filter(i => i !== pidP && !kbAdmOnly(i)).length ? `<button type="button" data-kbgopilot class="rounded-xl border border-ink-600 bg-ink-950/60 px-3 py-1.5 text-sm text-slate-300 hover:border-gold-500/60">🕹️ <span>Weitere Accounts</span> <span class="text-[10px] text-slate-500 tabular-nums">${ids.filter(i => i !== pidP && !kbAdmOnly(i)).length}</span></button>` : ''}
       ${farms.length ? (() => { const curF = farms.find(([id]) => id === cur), fs = farms.slice().sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'de', { numeric: true }));
         return `${curF ? chip(curF[0], '🌾', esc(curF[1])) : ''}<span class="relative inline-block"><button type="button" data-kbfarmtog class="inline-flex items-center gap-1.5 rounded-xl border ${st.farmOpen ? 'border-gold-400 text-gold-100' : 'border-ink-600 text-slate-300'} bg-ink-950/60 px-3 py-1.5 text-sm font-semibold hover:border-gold-500/60">🌾 <span>Farmen</span> <span class="text-[10px] text-slate-500 tabular-nums">${fmt(farms.length)}</span> ${st.farmOpen ? '▴' : '▾'}</button>
           ${st.farmOpen ? `<div class="absolute z-40 left-1/2 -translate-x-1/2 mt-2 w-[min(92vw,640px)] rounded-2xl border border-ink-600 bg-ink-900 shadow-2xl p-3"><input data-kbfarmq placeholder="🔍 Farm suchen …" value="${esc(st.farmQ || '')}" class="w-full mb-2 bg-ink-950 border border-ink-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-gold-500">
@@ -752,7 +759,7 @@ window.RokMods.battles = (R) => {
     const idWarn = kbProfileId() ? '' : `<div class="max-w-3xl mx-auto mb-3 rounded-2xl border-2 border-red-500/70 bg-red-500/10 p-4 text-center"><div class="text-lg font-bold text-red-200">🆔 <span>Bitte trag deine Governor-ID ein</span></div><div class="text-sm text-slate-300 mt-1">Ohne ID kann die Seite deine Kämpfe, Erfolge und Pilot-Daten nicht zuordnen. Du findest sie im Spiel im Profil („Governor (ID: …)“).</div><button type="button" data-kbgoprof class="mt-3 rounded-xl bg-red-500 hover:bg-red-400 text-white font-bold px-5 py-2">👤 <span>Zum Profil – ID eintragen</span></button></div>`;
     const wip = idWarn + `<div class="flex flex-wrap items-center justify-center gap-2">
       <button type="button" data-kbapp class="relative inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-amber-500 text-ink-950 font-bold px-5 py-2 shadow-lg shadow-amber-500/30 hover:brightness-110"><span class="absolute -top-1 -right-1 flex w-3 h-3"><span class="absolute inset-0 rounded-full bg-emerald-400 animate-ping"></span><span class="relative w-3 h-3 rounded-full bg-emerald-400"></span></span>📲 <span>App herunterladen</span> <span class="text-[10px] font-semibold opacity-70">Windows</span></button></div>`;
-    if (!kbBootAcc && kbProfileId()) { kbBootAcc = true; st0.accV2 = 1; st0.acc = kbProfileId(); }
+    if (!kbBootAcc && kbProfileId()) { kbBootAcc = true; st0.accV2 = 1; st0.acc = kbProfileId(); if (st0.rsCarry) { st0.rsAcc = ''; st0.rsCarry = 0; } st0.wAccOpen = false; }
     if (!kbBootAcc && !kbProfileId() && !kbBootWait) { kbBootWait = true; st0.acc = ''; let n = 0; const t = setInterval(() => { if (kbProfileId() || ++n > 30) { clearInterval(t); if (R.view === 'battles') renderKampf(); } }, 400); }   // Profil noch nicht da → nichts laden, kurz warten   // My Data startet immer mit dem eigenen Account (auch nach einem Besuch)
     kbPerApply(st0);
     if (st0.pvpV2 !== 1) { st0.pvpV2 = 1; st0.pvpMode = 'field'; }   // KvK und Ark of Osiris getrennt – Standard: nur Weltkarte   // Standard: dein Profil-Account
@@ -1098,12 +1105,12 @@ window.RokMods.battles = (R) => {
     try { const db = RokAuth.db?.(); if (!db) throw new Error('offline');
       const all = [];
       for (let f = 0; f < 200000; f += 1000) {
-        const { data, error } = await db.from('rok_mails').select('mail_id,player_id,account,sent_at,content').eq('mail_type', 'Rss').order('sent_at', { ascending: false }).range(f, f + 999);
+        const { data, error } = await db.from('rok_mails').select('mail_id,player_id,account,sent_at,content,box').eq('mail_type', 'Rss').order('sent_at', { ascending: false }).range(f, f + 999);
         if (error) throw error; all.push(...(data || [])); if (!data || data.length < 1000) break;
       }
       const rsSeen = new Set();   // dieselbe Mail aus zwei Spiel-Ordnern (z. B. PC + MuMu) nur einmal zählen
       const neu = all.filter(r => !rsSeen.has(r.mail_id) && rsSeen.add(r.mail_id)).map(r => { let c = r.content; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } } c = (c && (c.content || c)) || {};
-        return { id: r.mail_id, pid: r.player_id, acc: r.account, t: r.sent_at, type: +c.ResType || 0, val: +c.ResValue || 0, talent: +c.talentAdd || 0, lvl: +c.Level || 0, crystal: +c.ResCollectCrystal || 0 }; });
+        return { id: r.mail_id, pid: r.player_id, acc: r.account, t: r.sent_at, type: +c.ResType || 0, val: +c.ResValue || 0, talent: +c.talentAdd || 0, lvl: +c.Level || 0, crystal: +c.ResCollectCrystal || 0, app: r.box === 'App' }; });
       try { const agg = []; for (let f = 0; f < 200000; f += 1000) { const { data, error } = await db.from('rok_res_daily').select('player_id,account,day,res_type,total,cnt,talent,crystal').order('day', { ascending: false }).range(f, f + 999); if (error) break; agg.push(...(data || [])); if (!data || data.length < 1000) break; }
         agg.forEach(a => neu.push({ id: 'agg' + a.player_id + a.day + a.res_type, pid: a.player_id, acc: a.account, t: a.day + 'T12:00:00Z', type: +a.res_type || 0, val: +a.total || 0, talent: +a.talent || 0, lvl: 0, crystal: +a.crystal || 0, cnt: +a.cnt || 1, agg: true })); } catch {}
       rsRows = neu;   // erst wenn Mails UND Tagessummen da sind – sonst stand kurz (oder bis zum nächsten Klick) zu wenig da
@@ -1115,7 +1122,23 @@ window.RokMods.battles = (R) => {
   function rsGroupOf(pid) { const g = (kbSt().rsGroups || {})[String(pid)] || ''; return RS_GROUPS.includes(g) ? g : ''; }
   function rsGroupLabel(g) { return ((kbSt().rsGroupNames || {})[g] || '').trim() || 'Gruppe ' + (RS_GROUPS.indexOf(g) + 1); }
   function rsNameOf(pid, fallback) { return ((kbSt().rsNames || {})[String(pid)] || '').trim() || fallback || ('Farm ' + pid); }
-  function rsFiltered(noGroup) { const st = kbSt(), rz = +st.rsResetSum || 0; return (rsRows || []).filter(r => (!st.rsAcc || String(r.pid) === st.rsAcc) && (noGroup || !st.rsGroup || rsGroupOf(r.pid) === (st.rsGroup === '–' ? '' : st.rsGroup)) && kxInRange(r.t) && (!rz || Date.parse(r.t || 0) >= rz)); }   // ↺ Gesammelt: zählt erst ab dem Zurücksetzen
+  // Accounts anderer Spieler (aus deren App, z. B. Saif): zählen nicht in „Alle“ mit, sind aber einzeln wählbar. Eigene, benannte Farmen und alles mit Gruppe bleibt deins.
+  var rsFrMemo = { src: null, sig: '', v: new Set() };
+  function rsFremd() { const st = kbSt(), own = new Set([kbProfileId(), ...(st.linkIds || []), ...[...(kbAppIds || [])].filter(g => !kbPilotLinks.has(g))].map(String)), gr = Object.keys(st.rsGroups || {}).filter(k => rsGroupOf(k));
+    const sig = [...own].join() + '|' + gr.join() + '|' + kbOthPil.size + '|' + kbPilotLinks.size + '|' + kbSeeIds.size; if (rsFrMemo.src === rsRows && rsFrMemo.sig === sig) return rsFrMemo.v;
+    gr.forEach(k => own.add(k)); const v = new Set(), M = new Map();
+    (rsRows || []).forEach(r => { const k = String(r.pid); if (own.has(k)) return; const o = M.get(k) || M.set(k, { app: 0, pc: 0, name: 0 }).get(k); if (r.app) o.app = 1; else if (!r.agg) o.pc = 1; if (r.acc && String(r.acc) !== k) o.name = 1; });
+    M.forEach((o, k) => { const wer = kbPilotLinks.has(k) || kbSeeIds.has(k); if ((kbOthPil.has(k) && !kbPilotLinks.has(k)) || (o.app && (wer || !o.pc)) || (!o.name && !o.pc)) v.add(k); });   // aus einer App, von jemand anderem gesteuert oder nur als Nummer bekannt
+    rsFrMemo = { src: rsRows, sig, v }; return v; }
+  function rsPick(noGroup) { const st = kbSt(), a = String(st.rsAcc || ''), F = rsFremd(), g = st.rsGroup === '–' ? '' : st.rsGroup;   // gewählter Account gewinnt, sonst alle eigenen (+ Gruppe)
+    return (r) => { const k = String(r.pid); return a ? k === a : !F.has(k) && (noGroup || !st.rsGroup || rsGroupOf(k) === g); }; }
+  function rsGast() { const a = String(kbSt().rsAcc || ''); return !!a && (rsFremd().has(a) || kbAdmOnly(a)); }   // gerade ein Account von jemand anderem offen?
+  function rsWahl(id, go) { const st = kbSt(), me = kbProfileId() || ''; id = String(id || ''); st.rsAcc = id; st.farmOpen = st.wAccOpen = false;   // ein Account = überall derselbe: Ressourcen und die anderen Seiten zeigen den gleichen Spieler
+    const spieler = id && id !== me && (go || rsFremd().has(id) || kbMyIds().has(id)); st.rsCarry = spieler ? 1 : 0;
+    if (spieler && (kbMyIds().has(id) || kbIsAdm)) { if (!kbMyIds().has(id)) { kbAdmIds.add(id); kbMyIdsC = null; } st.acc = id; st.accV2 = 1; } else if (me) st.acc = me; }
+  function rsMit(alt) { const st = kbSt(), a = kbAccNow(), me = kbProfileId() || ''; if (st.page !== 'res' || alt === 'res') return;   // Wechsel auf Ressourcen: den Spieler mitnehmen, den man gerade anschaut
+    if (a && a !== me) { st.rsAcc = a; st.rsCarry = 1; } else if (st.rsCarry) { st.rsAcc = ''; st.rsCarry = 0; } }
+  function rsFiltered(noGroup) { const st = kbSt(), rz = rsGast() ? 0 : +st.rsResetSum || 0, ok = rsPick(noGroup); return (rsRows || []).filter(r => ok(r) && kxInRange(r.t) && (!rz || Date.parse(r.t || 0) >= rz)); }   // ↺ Gesammelt: zählt erst ab dem Zurücksetzen
   // ================= 📸 Scans aus der App (Edelsteine, AP, Speed-ups, Ressourcen, VIP, Blaupausen, Truhen) =================
   // Die App liest die Zahlen aus dem RoK-Fenster und schickt nur Zahlen (keine Bilder) in public.rok_scans.
   let scRows = null, scLoading = false, scErr = '', scFor = '';
@@ -1203,14 +1226,15 @@ window.RokMods.battles = (R) => {
     const shown = types.length ? types : [1, 2, 3, 4];
     const rBtn = (attr, on, l, t) => `<button type="button" ${attr} title="${t}" class="rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${on ? 'border-gold-400 bg-gold-500/15 text-gold-100' : 'border-ink-600 text-slate-300 hover:border-gold-500/60'}">${l}</button>`;
     const resetBar = `<div class="flex flex-wrap items-center gap-2 mb-2">${rBtn('data-rsreset="sum"', st.rsResetSum, st.rsResetSum ? '↺ <span>Gesammelt seit</span> ' + new Date(+st.rsResetSum).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ✕' : '↺ <span>Gesammelt zurücksetzen</span>', 'Zählt das Gesammelte ab jetzt neu – der Durchschnitt pro 3/7 Tage bleibt')}${rBtn('data-rsreset="avg"', st.rsResetAvg, st.rsResetAvg ? '↺ <span>Ø seit</span> ' + new Date(+st.rsResetAvg).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ✕' : '↺ <span>Ø zurücksetzen</span>', 'Durchschnitt pro Tag ab jetzt neu rechnen')}</div>`;
-    const tiles = resetBar + `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+    const gast = rsGast(), leer = st.rsAcc && !rsRows.some(r => String(r.pid) === String(st.rsAcc));
+    const tiles = (gast ? '' : resetBar) + (leer ? '<div class="mb-2 text-xs text-amber-300">Von diesem Account gibt es noch nichts Gesammeltes. Die App lädt es ab Version 1.9.3 automatisch hoch.</div>' : '') + `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         ${tile('📦', 'Gesamt', tot, `${fmt(rows.reduce((a, r) => a + (r.cnt || 1), 0))}× <span>gesammelt</span>`, '#ffffff')}
         ${shown.map(t => { const [i, l, c] = rsType(t), o = by[t] || { val: 0, n: 0, talent: 0 }; return tile(i, l, o.val, `${fmt(o.n)}× · <span>Talent</span> +${short(o.talent)}`, c); }).join('')}
         ${cry ? tile('🔷', 'Kristalle', cry, '<span>aus Kristallminen</span>', '#38bdf8') : ''}</div>`;
     const err = rsErr ? `<div class="mb-2 text-[11px] text-red-400">Laden hat nicht geklappt: ${esc(rsErr)}</div>` : '';
     // Gruppen: oben benennen (bis zu 5) und auswählen
     const used = new Set((rsRows || []).map(r => rsGroupOf(r.pid)));
-    const gBtn = (k, l) => `<button type="button" data-rsgfilter="${esc(k)}" aria-pressed="${(st.rsGroup || '') === k}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition" translate="no">${l}</button>`;
+    const gBtn = (k, l) => `<button type="button" data-rsgfilter="${esc(k)}" aria-pressed="${!st.rsAcc && (st.rsGroup || '') === k}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition" translate="no">${l}</button>`;
     const gInp = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1 text-xs w-28 text-slate-100 focus:outline-none focus:border-gold-500';
     const editG = !!st.rsEditGroups;
     const groupSel = `<section class="sticky top-0 z-30 panel rounded-2xl p-3 !bg-ink-900/95 backdrop-blur shadow-xl">
@@ -1221,11 +1245,10 @@ window.RokMods.battles = (R) => {
     const groups = RS_GROUPS.filter(g => used.has(g));
     // Verlauf & Hochrechnung
     // Hochrechnung unabhängig vom Zeitraum oben: Ø aus den letzten N Tagen × Ziel-Tage (oder bis zum nächsten KvK)
-    const avgD0 = +st.rsAvg || 7, since = Math.max(Date.now() - avgD0 * 86400000, +st.rsResetAvg || 0), avgD = Math.max(0.5, (Date.now() - since) / 86400000);   // ↺ Ø: Durchschnitt erst ab dem Zurücksetzen (eigener Knopf)
+    const avgD0 = +st.rsAvg || 7, since = Math.max(Date.now() - avgD0 * 86400000, gast ? 0 : +st.rsResetAvg || 0), avgD = Math.max(0.5, (Date.now() - since) / 86400000);   // ↺ Ø: Durchschnitt erst ab dem Zurücksetzen (eigener Knopf)
     const kvkDays = st.rsKvk ? Math.max(0, Math.ceil((new Date(st.rsKvk + 'T00:00:00').getTime() - Date.now()) / 86400000)) : null;
     const hzKey = st.rsHz || 30, hz = hzKey === 'kvk' ? (kvkDays ?? 0) : +hzKey;
-    const grpOk = (r) => !st.rsGroup || rsGroupOf(r.pid) === (st.rsGroup === '–' ? '' : st.rsGroup);
-    const base = (rsRows || []).filter(r => (!st.rsAcc || String(r.pid) === st.rsAcc) && grpOk(r) && Date.parse(r.t || 0) >= since);
+    const pickOk = rsPick(), base = (rsRows || []).filter(r => pickOk(r) && Date.parse(r.t || 0) >= since);
     const bBy = {}; base.forEach(r => { bBy[r.type] = (bBy[r.type] || 0) + r.val; }); const bTot = base.reduce((a, r) => a + r.val, 0);
     const pTypes = [...new Set([...shown, ...Object.keys(bBy).map(Number)])].sort((a, b) => a - b);
     const card = (i, l, big, sub, c) => `<div class="rounded-xl border border-ink-700 bg-ink-950/70 p-3"><div class="text-xs text-slate-400">${i} <span>${l}</span></div><div class="font-display text-xl tabular-nums" style="color:${c}">${big}</div><div class="text-[11px] text-slate-500">${sub}</div></div>`;
@@ -1250,16 +1273,16 @@ window.RokMods.battles = (R) => {
         <div class="mt-1 text-[11px] text-slate-500">${hzKey === 'kvk' ? (kvkDays == null ? '<span class="text-amber-300">Trag rechts das Datum vom nächsten KvK ein.</span>' : `<span>Noch</span> <b class="text-gold-300">${fmt(kvkDays)}</b> <span>Tage bis zum KvK.</span> `) : ''}<span>Unabhängig vom Zeitraum oben – Account und Gruppe gelten aber auch hier.</span></div>${proj}</section>${tripBox}`;
     // Pro Account: sortierbar, Bearbeiten-Modus, Summe oder Ø pro Tag
     const td = 'py-1 px-2 text-right tabular-nums', inp = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1 text-xs w-28 focus:outline-none focus:border-gold-500';
-    const accRows = rsFiltered(true).filter(r => !st.rsAcc || String(r.pid) === st.rsAcc), per = new Map();
-    (rsRows || []).filter(r => kxInRange(r.t)).forEach(r => { const k = String(r.pid); const o = per.get(k) || { pid: k, acc: r.acc, n: 0, v: {}, tot: 0, last: 0 }; o.n += r.cnt || 1; o.v[r.type] = (o.v[r.type] || 0) + r.val; o.tot += r.val; o.last = Math.max(o.last, Date.parse(r.t || 0) || 0); per.set(k, o); });
-    (rsRows || []).forEach(r => { const k = String(r.pid); if (!per.has(k)) per.set(k, { pid: k, acc: r.acc, n: 0, v: {}, tot: 0, last: 0 }); });   // auch ohne Mails im Zeitraum zuordnen können
+    const accRows = rsFiltered(true), per = new Map(), FR = rsFremd(), tabOk = (r) => gast ? String(r.pid) === String(st.rsAcc) : !FR.has(String(r.pid));   // Tabelle: deine Accounts – oder nur der eine, den du gerade anschaust
+    (rsRows || []).filter(r => tabOk(r) && kxInRange(r.t)).forEach(r => { const k = String(r.pid); const o = per.get(k) || { pid: k, acc: r.acc, n: 0, v: {}, tot: 0, last: 0 }; o.n += r.cnt || 1; o.v[r.type] = (o.v[r.type] || 0) + r.val; o.tot += r.val; o.last = Math.max(o.last, Date.parse(r.t || 0) || 0); per.set(k, o); });
+    (rsRows || []).filter(tabOk).forEach(r => { const k = String(r.pid); if (!per.has(k)) per.set(k, { pid: k, acc: r.acc, n: 0, v: {}, tot: 0, last: 0 }); });   // auch ohne Mails im Zeitraum zuordnen können
     const cols = [1, 2, 3, 4, ...[...new Set(accRows.map(r => r.type))].filter(t => t > 4).sort()];
     const editA = !!st.rsEditAcc, mode = ['sum', 'avg', '7', '14', '30'].includes(st.rsAccMode) ? st.rsAccMode : 'sum', dDays = Math.max(1, kbRange(rows.map(r => ({ battle_start: r.t }))).n);
     const fac = mode === 'sum' ? 1 : mode === 'avg' ? 1 / dDays : +mode / dDays;
     const V = (v) => v * fac, nm = (o) => rsNameOf(o.pid, o.acc);
     const so = st.rsSort || { k: 'tot', dir: 'desc' };
     const sv = (o) => so.k === 'name' ? nm(o).toLowerCase() : so.k === 'id' ? +o.pid : so.k === 'n' ? o.n : so.k === 'last' ? o.last : so.k === 'tot' ? o.tot : (o.v[so.k] || 0);
-    let accs = [...per.values()].filter(o => !st.rsGroup || rsGroupOf(o.pid) === (st.rsGroup === '–' ? '' : st.rsGroup));
+    let accs = [...per.values()].filter(o => gast || !st.rsGroup || rsGroupOf(o.pid) === (st.rsGroup === '–' ? '' : st.rsGroup));
     const mainP = String(kbProfileId() || ''); accs.sort((a, b) => { if ((a.pid === mainP) !== (b.pid === mainP)) return a.pid === mainP ? -1 : 1;   // Main immer oben
       const g = (rsGroupOf(a.pid) || 'z').localeCompare(rsGroupOf(b.pid) || 'z'); if (g) return g; const x = sv(a), y = sv(b); const r = typeof x === 'string' ? x.localeCompare(y) : x - y; return so.dir === 'asc' ? r : -r; });
     const addSum = (list) => { const s = { n: 0, v: {}, tot: 0 }; list.forEach(o => { s.n += o.n; s.tot += o.tot; cols.forEach(t => s.v[t] = (s.v[t] || 0) + (o.v[t] || 0)); }); return s; };
@@ -1288,8 +1311,8 @@ window.RokMods.battles = (R) => {
     const lg = st.rsListGroup || '', lgG = lg || st.rsGroup || '';
     const now = Date.now(), DAY = 86400000;
     // Basis für Liste + Zähler: unabhängig vom Zeitraum oben, aber mit Account- und Gruppenwahl
-    const lbase = (rsRows || []).filter(r => r.t && (!st.rsAcc || String(r.pid) === st.rsAcc) && (!lgG || lgG === 'all' || rsGroupOf(r.pid) === (lgG === '–' ? '' : lgG)));
-    const lfarm = st.rsListFarm || '', lgem = st.rsListGem !== false, lfarms = [...new Map(lbase.filter(r => !r.agg).map(r => [String(r.pid), r])).values()].sort((a, b) => rsNameOf(a.pid, a.acc).localeCompare(rsNameOf(b.pid, b.acc)));
+    const lbase = (rsRows || []).filter(r => r.t && (st.rsAcc ? String(r.pid) === String(st.rsAcc) && (!lg || lg === 'all' || gast || rsGroupOf(r.pid) === (lg === '–' ? '' : lg)) : !FR.has(String(r.pid)) && (!lgG || lgG === 'all' || rsGroupOf(r.pid) === (lgG === '–' ? '' : lgG))));
+    const lfarm = st.rsAcc ? '' : st.rsListFarm || '', lgem = st.rsListGem !== false, lfarms = [...new Map(lbase.filter(r => !r.agg).map(r => [String(r.pid), r])).values()].sort((a, b) => rsNameOf(a.pid, a.acc).localeCompare(rsNameOf(b.pid, b.acc)));
     const cntBox = (() => {
       const per = [7, 14].map(d => { const rr = lbase.filter(r => now - new Date(r.t) <= d * DAY), o = {}; rr.forEach(r => { const x = o[r.type] || (o[r.type] = { n: 0, v: 0 }); x.n++; x.v += r.val; }); return { d, rr, o }; });
       const ts = [...new Set(lbase.map(r => r.type))].sort((a, b) => a - b);
@@ -1363,11 +1386,11 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-kblive]').forEach(b => b.onclick = () => { st.acc = b.dataset.kblive; st.page = 'heat'; const h = hmCfg(st); h.mode = 'my'; re(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     el.querySelectorAll('[data-kbadm]').forEach(b => b.onclick = (e) => { e.stopPropagation(); st.admOpen = !st.admOpen; renderKampf(); });
     el.querySelectorAll('[data-kbadmq]').forEach(i => { i.oninput = () => { const q = i.value.toLowerCase(); i.nextElementSibling.querySelectorAll('[data-kbadmpick]').forEach(b => b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none'); };
-      i.onkeydown = (e) => { const id = i.value.replace(/\D/g, ''); if (e.key === 'Enter' && id.length >= 5) { kbAdmIds.add(id); st.admOpen = false; st.acc = id; re(); } };   // Admin: beliebige ID eintippen + Enter (auch nicht verknüpfte)
+      i.onkeydown = (e) => { const id = i.value.replace(/\D/g, ''); if (e.key === 'Enter' && id.length >= 5) { kbAdmIds.add(id); st.admOpen = false; st.acc = id; rsWahl(id, 1); re(); } };   // Admin: beliebige ID eintippen + Enter (auch nicht verknüpfte)
       setTimeout(() => i.focus(), 0); });
-    el.querySelectorAll('[data-kbseeacc]').forEach(b => b.onclick = () => { const id = b.dataset.kbseeacc; kbAdmIds.add(id); st.acc = id; st.accV2 = 1; savePassive(); re(); });
+    el.querySelectorAll('[data-kbseeacc]').forEach(b => b.onclick = () => { const id = b.dataset.kbseeacc; kbAdmIds.add(id); st.acc = id; rsWahl(id, 1); st.accV2 = 1; savePassive(); re(); });
     el.querySelectorAll('[data-kbseetog]').forEach(b => b.onclick = () => { st.seeOpen = !st.seeOpen; re(); });
-    el.querySelectorAll('[data-kbadmpick]').forEach(b => b.onclick = () => { const id = b.dataset.kbadmpick; kbAdmIds.add(id); st.admOpen = false; st.acc = id; re(); });
+    el.querySelectorAll('[data-kbadmpick]').forEach(b => b.onclick = () => { const id = b.dataset.kbadmpick; kbAdmIds.add(id); st.admOpen = false; st.acc = id; rsWahl(id, 1); re(); });
     if (st.page !== 'heat') { const h = hmCfg(st);
       el.querySelectorAll('[data-hmfw]').forEach(b => b.onclick = (e) => { e.preventDefault(); h.fw = +b.dataset.hmfw; re(); });
       el.querySelectorAll('[data-hmfrel]').forEach(b => b.onclick = (e) => { e.preventDefault(); kbFieldLoad(kbField.key ? kbField.key.split(',') : [], true); });
@@ -1378,7 +1401,7 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-rsgroup]').forEach(i => i.addEventListener('change', () => { const g = (st.rsGroups = st.rsGroups || {}); if (i.value) g[i.dataset.rsgroup] = i.value; else delete g[i.dataset.rsgroup]; re(); }));
     el.querySelectorAll('[data-rsgname]').forEach(i => i.addEventListener('change', () => { const g = (st.rsGroupNames = st.rsGroupNames || {}); g[i.dataset.rsgname] = i.value.trim().slice(0, 20); re(); }));
     el.querySelectorAll('[data-rsname]').forEach(i => i.addEventListener('change', () => { const n = (st.rsNames = st.rsNames || {}), v = i.value.trim().slice(0, 30); if (v) n[i.dataset.rsname] = v; else delete n[i.dataset.rsname]; re(); }));
-    el.querySelectorAll('[data-rsgfilter]').forEach(b => b.onclick = () => { st.rsGroup = b.dataset.rsgfilter; re(); });
+    el.querySelectorAll('[data-rsgfilter]').forEach(b => b.onclick = () => { st.rsGroup = b.dataset.rsgfilter; rsWahl(''); re(); });
     el.querySelectorAll('[data-rssort]').forEach(b => b.onclick = () => { const k = b.dataset.rssort, cur = st.rsSort || { k: 'tot', dir: 'desc' }; st.rsSort = { k, dir: cur.k === k ? (cur.dir === 'desc' ? 'asc' : 'desc') : (k === 'name' ? 'asc' : 'desc') }; savePassive(); renderKampf(); });
     el.querySelectorAll('[data-rsopen]').forEach(b => b.onclick = () => { st.rsOpen = st.rsOpen === b.dataset.rsopen ? '' : b.dataset.rsopen; savePassive(); renderKampf(); });
     el.querySelector('[data-rsaccedit]')?.addEventListener('click', () => { st.rsEditAcc = !st.rsEditAcc; savePassive(); renderKampf(); });
@@ -1395,13 +1418,14 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-rshz]').forEach(b => b.onclick = () => { st.rsHz = b.dataset.rshz === 'kvk' ? 'kvk' : +b.dataset.rshz; savePassive(); renderKampf(); });
     el.querySelectorAll('[data-kbaccpick]').forEach(b => b.onclick = () => { const v = b.dataset.kbaccpick; st.acc = st.acc === v ? '' : v; re(); });
     el.querySelector('[data-kblinkid]')?.addEventListener('change', (ev) => { const v = ev.target.value.replace(/\D/g, ''); if (v) { st.linkIds = [...new Set([...(st.linkIds || []), v])]; } re(); });
-    el.querySelectorAll('[data-kbadmclose]').forEach(b => b.onclick = () => { const id = b.dataset.kbadmclose; kbAdmIds.delete(id); kbCache.delete(id); if (String(st.acc) === id) st.acc = kbProfileId() || ''; re(); });
+    el.querySelectorAll('[data-kbadmclose]').forEach(b => b.onclick = () => { const id = b.dataset.kbadmclose; kbAdmIds.delete(id); kbCache.delete(id); if (String(st.acc) === id) st.acc = kbProfileId() || ''; if (String(st.rsAcc) === id) { st.rsAcc = ''; st.rsCarry = 0; } re(); });
     el.querySelectorAll('[data-kbunlink]').forEach(b => b.onclick = () => { st.linkIds = (st.linkIds || []).filter(x => String(x) !== b.dataset.kbunlink); re(); });
-    el.querySelectorAll('[data-kbpage]').forEach(b => b.onclick = () => { st.page = b.dataset.kbpage; re(); });
+    el.querySelectorAll('[data-kbpage]').forEach(b => b.onclick = () => { const alt = st.page; st.page = b.dataset.kbpage; rsMit(alt); re(); });
+    el.querySelectorAll('[data-kbwacctog]').forEach(b => b.onclick = (e) => { e.stopPropagation(); st.wAccOpen = !st.wAccOpen; st.farmOpen = false; re(); });
     el.querySelectorAll('[data-kbtop]').forEach(b => b.onclick = () => { const t = b.dataset.kbtop; if (kbTopOf(st.page || 'battles') !== t) { st.page = KB_TOP[t][0]; re(); } });
-    el.querySelectorAll('[data-kbfarmtog]').forEach(b => b.onclick = (e) => { e.stopPropagation(); st.farmOpen = !st.farmOpen; re(); });
+    el.querySelectorAll('[data-kbfarmtog]').forEach(b => b.onclick = (e) => { e.stopPropagation(); st.farmOpen = !st.farmOpen; st.wAccOpen = false; re(); });
     el.querySelectorAll('[data-kbfarmq]').forEach(i => { i.oninput = () => { st.farmQ = i.value; const q = i.value.toLowerCase(); i.nextElementSibling.querySelectorAll('[data-kbaccbar]').forEach(b => b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none'); }; });
-    el.querySelectorAll('[data-kbaccbar]').forEach(b => b.onclick = () => { st.farmOpen = false; if (st.page === 'res') { st.rsAcc = b.dataset.kbaccbar || ''; savePassive(); renderKampf(); return; } /* 🌾 Ressourcen: eigene Auswahl (Standard: alle Farmen), lädt keine Kämpfe */ if (!b.dataset.kbaccbar) st.accAllOpen = !st.accAllOpen; st.acc = b.dataset.kbaccbar; st.accV2 = 1; st.march = ''; st.enemy = ''; const h = st.heat; if (h) { h.fight = null; h.tl = null; h.pop = null; h.iso = null; h.march = ''; try { const mp = hmAk(hmCfg(st)).map; if (mp) h.map = mp; } catch {} } hmView = { s: 1, x: 0, y: 0 }; re(); });
+    el.querySelectorAll('[data-kbaccbar]').forEach(b => b.onclick = () => { st.farmOpen = false; if (st.page === 'res') { rsWahl(b.dataset.kbaccbar); savePassive(); renderKampf(); return; } /* 🌾 Ressourcen: eigene Auswahl (Standard: alle Farmen), lädt keine Kämpfe */ if (!b.dataset.kbaccbar) st.accAllOpen = !st.accAllOpen; st.acc = b.dataset.kbaccbar; st.accV2 = 1; st.march = ''; st.enemy = ''; const h = st.heat; if (h) { h.fight = null; h.tl = null; h.pop = null; h.iso = null; h.march = ''; try { const mp = hmAk(hmCfg(st)).map; if (mp) h.map = mp; } catch {} } hmView = { s: 1, x: 0, y: 0 }; re(); });
     el.querySelectorAll('[data-hmidname]').forEach(b => b.onclick = () => { const id = b.dataset.hmidname, n = (st.idNames || {})[id] || '';
       hmAsk('Name für ' + id, n, (v) => { st.idNames = { ...(st.idNames || {}) }; if (v) st.idNames[id] = v.slice(0, 24); else delete st.idNames[id]; re(); }, '', 'z. B. Farm 1'); });
     el.querySelectorAll('[data-kblootcat]').forEach(b => b.onclick = () => { st.lootCat = b.dataset.kblootcat; re(); });
