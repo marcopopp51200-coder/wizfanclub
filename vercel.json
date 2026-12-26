@@ -1,5 +1,9 @@
 {
   "functions": {
-    "api/scan.js": { "maxDuration": 60 }
-  }
+    "api/scan.js": { "maxDuration": 60 },
+    "api/repo.js": { "includeFiles": "icons/{gear,frames,avatar,city skins}/**" }
+  },
+  "headers": [
+    { "source": "/app/rok_app.py", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] }
+  ]
 }
