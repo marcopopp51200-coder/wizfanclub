@@ -38,7 +38,7 @@ TEXTS = {
         "ui_mode": "Modus", "ui_mode_fight_s": "Kill Points, Acclaim, Trade", "ui_mode_off_s": "Barbaren, Forts, Ketten",
         "ui_mode_ark_s": "Nur das laufende Match", "ui_mode_auto": "Modus automatisch umschalten", "ui_ark_auto": "Ark-Match automatisch erkennen",
         "ui_overlay": "Overlay", "ui_cal_ov": "Kalender als Overlay", "ui_cal_ov_s": "Die nächsten Events direkt über dem Spiel, mit den Teilen für dein Gear.", "ui_ov_all": "Overlay anzeigen", "ui_ov_on_s": "Overlay, Märsche, Feed und Pop-ups laufen.",
-        "ui_ov_off_s": "Aus. Nur das Ark-Overlay kommt im Match trotzdem. Strg+Alt+O schaltet alles an.", "ui_click": "Durchklicken", "ui_click_s": "Mausklicks gehen durch das Overlay ins Spiel.",
+        "ui_ark_btn": "Match und Zeit", "ui_ov_off_s": "Aus. Nur das Ark-Overlay kommt im Match trotzdem. Strg+Alt+O schaltet alles an.", "ui_click": "Durchklicken", "ui_click_s": "Mausklicks gehen durch das Overlay ins Spiel.",
         "ui_sound": "Ton", "ui_sound_all": "Ton für alle Alarme", "ui_vol": "Lautstärke", "ui_site": "Website öffnen", "ui_connect": "Verbindung",
         "ui_notconn_t": "Noch nicht mit der Website verbunden", "ui_notconn": "Klick auf der Website auf „Mit App verbinden“ oder gib den Code von Hand ein.",
         "ui_code": "Code eingeben", "ui_menu": "Bereiche", "ui_search": "Suchen", "ui_yes": "Ja", "ui_no": "Nein", "ui_ok": "OK", "ui_id": "ID {n}",
@@ -88,7 +88,7 @@ TEXTS = {
         "ui_mode": "Mode", "ui_mode_fight_s": "Kill points, acclaim, trade", "ui_mode_off_s": "Barbarians, forts, chains",
         "ui_mode_ark_s": "Only the current match", "ui_mode_auto": "Switch mode automatically", "ui_ark_auto": "Detect ark matches automatically",
         "ui_overlay": "Overlay", "ui_cal_ov": "Calendar as overlay", "ui_cal_ov_s": "The next events right on top of the game, with the pieces for your gear.", "ui_ov_all": "Show overlay", "ui_ov_on_s": "Overlay, marches, feed and pop-ups are running.",
-        "ui_ov_off_s": "Off. Only the ark overlay still shows up in a match. Ctrl+Alt+O turns everything on.", "ui_click": "Click-through", "ui_click_s": "Mouse clicks go through the overlay into the game.",
+        "ui_ark_btn": "Match and time", "ui_ov_off_s": "Off. Only the ark overlay still shows up in a match. Ctrl+Alt+O turns everything on.", "ui_click": "Click-through", "ui_click_s": "Mouse clicks go through the overlay into the game.",
         "ui_sound": "Sound", "ui_sound_all": "Sound for all alerts", "ui_vol": "Volume", "ui_site": "Open website", "ui_connect": "Connection",
         "ui_notconn_t": "Not connected to the website yet", "ui_notconn": "On the website click “Connect with app”, or enter the code by hand.",
         "ui_code": "Enter code", "ui_menu": "Sections", "ui_search": "Search", "ui_yes": "Yes", "ui_no": "No", "ui_ok": "OK", "ui_id": "ID {n}",
@@ -939,6 +939,10 @@ class AppUi(Host):
         if getattr(a, "up_err", None) and now < (getattr(sc, "_up_wait", 0) or 0):
             rows.append(["err", "bad", T("ui_st_err"), str(a.up_err)[:120]])
         pilots = [x for x in accs if x[0].isdigit() and x[0] != mg]
+        ark = None                                           # v2.2: Ark-Replay im Spiel erkannt -> Zeile auf der Startseite
+        if a._rp.get("st") in ("ok", "uhr", "fremd") and time.time() - a._rp.get("st_t", 0) < 30:
+            nm = next((a.aoo_vs(m, True) for m in a.aoorec.matches if a.aool and m["id"] == a.aool.get("id")), "") if a._rp["st"] == "ok" else ""
+            ark = [a._rp["st"], nm, a.replay_text()[0]]
         return {
             "pg": self._pg,
             "app": {"lang": cfg.get("lang", "de"), "lead": bool(a.lead_ok()), "dialog": self._dlg, "menu": self._menu,
@@ -951,7 +955,7 @@ class AppUi(Host):
                     "old": T("upd_old_s", old=self.R.APP_VERSION) if ust == "new" else "", "msg": a.upd_msg(),
                     "err": str(a._upd.get("err") or "") if ust == "err" else ""},
             "home": {"setup": bool(cfg.get("setup_done") or (cfg.get("token") and cfg.get("links"))), "mode": a.mode(), "mode_auto": bool(cfg.get("mode_auto")),
-                     "ark_auto": bool(cfg.get("ark_auto", True)), "sound": bool(al.get("sound_on", True)), "vol": int(al.get("master_vol", 100)),
+                     "ark_auto": bool(cfg.get("ark_auto", True)), "ark": ark, "sound": bool(al.get("sound_on", True)), "vol": int(al.get("master_vol", 100)),
                      "ov_on": bool(ov.get("all_on", True)), "click": bool(ov.get("clickthrough", False)), "rows": rows,
                      "ovn": bool(ov.get("ov_neu")) or a.ovn is None, "ovn_s": a.ovn_status()[0], "cov": bool(ov.get("cal_win")),
                      "pilot_on": bool(cfg.get("pilot_on") and cfg.get("pilot_gid")), "pilot_gid": str(cfg.get("pilot_gid") or ""), "pilots": pilots},
@@ -961,7 +965,7 @@ class AppUi(Host):
                     "cal": bool(ov.get("cal_win")), "cn": int(ov.get("cal_n", 4)), "cs": ov.get("cal_style", "full"), "csz": int(ov.get("cal_size", 11)),
                     "ck": [k for k in self.R.CAL_KINDS if k not in (ov.get("cal_off") or [])], "kinds": list(self.R.CAL_KINDS),
                     "aon": bool(ov.get("ark_ov", True)), "alay": a.ark_lay(), "apan": a.ark_flags(), "aat": ov.get("ark_at", "t"), "asz": float(ov.get("ark_sz", 1)), "aal": float(ov.get("ark_al", 0.84)),
-                    "arun": a.ark_on(), "apos": bool(ov.get("ark_p")), **{k: int(ov.get(k, d)) for k, (d, _v) in a.ARK_NUM.items()}},
+                    "arun": a.ark_on(), "avs": a.ark_vs_text() if a.page == "ovl" else "", "apos": bool(ov.get("ark_p")), **{k: int(ov.get(k, d)) for k, (d, _v) in a.ARK_NUM.items()}},
         }
 
     def planner(self):

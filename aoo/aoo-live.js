@@ -1799,6 +1799,7 @@
       ctx.drawImage(c.cv, x, y, W / dpr, H / dpr);
     }
     const PNL = { ob: de ? 'Anzeigetafel' : 'Scoreboard', enb: de ? 'Energie' : 'Energy', sbar: de ? 'Skill-Leiste' : 'Skill bar', bl: de ? 'Gebäude' : 'Buildings', ban: de ? 'Skill- und Ereignis-Banner' : 'Skill and event banners', race: de ? 'Kill-Rennen' : 'Kill race', arkb: de ? 'Arche-Status' : 'Ark status', ryl: de ? 'Laufende Rallys' : 'Running rallies', kf: de ? 'Kill-Feed' : 'Kill feed', mini: de ? 'Mini-Karte' : 'Mini map', gth: de ? 'Sammeln: Welle & Proviant' : 'Gathering: wave & provisions' };
+    Object.assign(PNL, { cmp: de ? 'Team-Vergleich' : 'Team comparison', pls: de ? 'Spieler live' : 'Players live', tick: de ? 'Ereignisse' : 'Events', src: de ? 'Punkte-Quellen' : 'Score sources', lane: de ? 'Lanes und Truppen' : 'Lanes and troops', vlf: de ? 'Punkteverlauf' : 'Score over time', fgt: de ? 'Kämpfe jetzt' : 'Fights now' });
     let FL = { t: 8, l: 8, r: 8, b: 8 };
     // App-Overlay: Platz für die Anzeigen des Spiels frei lassen (Anteile der Bildhöhe: oben Mitte, links, rechts, unten Mitte, Ecke unten rechts)
     const SF = () => (OV && O.sf ? O.sf.map((v) => v * chh) : null);
@@ -1818,7 +1819,13 @@
       else if (side === 'u' && atO() === 'b') { x = (cw - W) / 2; y = weich(x, FL.t, W, H, 1); FL.t = y + H + 5; }
       else if (side === 't') { x = (cw - W) / 2; y = weich(x, FL.t, W, H, 1); FL.t = y + H + 5; }
       else if (side === 'b') { x = cw - W - 8; y = chh - H - (SF() ? SF()[4] : 24); if (SF() && y < FL.r) x -= (FL.rw || 0) + 6; y = weich(x, y, W, H, -1); } else if (side === 'u') { x = (cw - W) / 2; y = weich(x, chh - H - (SF() ? SF()[3] : 8), W, H, -1); }
-      else { const q = O.flip ? (side === 'l' ? 'r' : 'l') : side; x = q === 'l' ? 8 : cw - W - 8; y = weich(x, FL[q], W, H, 1); FL[q] = y + H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
+      else {
+        const q = O.flip ? (side === 'l' ? 'r' : 'l') : side, sf = SF(), v = q + 'v', b = q + 'b';      // v = Einzug der laufenden Spalte, b = ihre Breite
+        const an = () => { x = q === 'l' ? 8 + (FL[v] || 0) : cw - W - 8 - (FL[v] || 0); y = weich(x, FL[q], W, H, 1); };
+        an();
+        if (sf && y + H > chh - sf[4] && FL[b] && (FL[v] || 0) + FL[b] + W < cw * 0.36) { FL[v] = (FL[v] || 0) + FL[b] + 6; FL[b] = 0; FL[q] = q === 'l' ? sf[1] : sf[2]; an(); }      // Seite voll -> daneben weiter
+        FL[q] = y + H + 6; FL[b] = Math.max(FL[b] || 0, W); if (q === 'r') FL.rw = (FL[v] || 0) + FL[b];
+      }
       if (paint) { if (key == null) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.textBaseline = 'middle'; paint(); ctx.restore(); } else pane(id, key, w, h, k, x, y, paint); }
       S._pan.push({ id, x, y, w: W, h: H, k }); return { x, y, k, w: W, h: H, left: p ? p[0] < 0.5 : (side === 'l') !== !!O.flip };
     }
@@ -1872,7 +1879,7 @@
     function ovRace(t, dt) {
       if (Math.floor(t / 10) !== raceT) { raceT = Math.floor(t / 10); raceL = R.pl.map((p, i) => [i, ksAt(i, t)[0]]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, cw < 520 ? 3 : 7); }
       const nar = cw < 520, w = nar ? 146 : 204, rh = 21, h = 27 + raceL.length * rh; if (!raceL.length) { ghost('race', w, 110, 'l'); return; }
-      const Y_ = raceL.map(([i], k) => { const ty = 24 + k * rh, py = raceY.has(i) && dt > 0 ? raceY.get(i) + (ty - raceY.get(i)) * Math.min(1, dt * 7) : ty; const v = Math.abs(py - ty) < 0.4 ? ty : py; raceY.set(i, v); return v; }), mx = raceL[0][1];
+      const Y_ = raceL.map(([i], k) => { const ty = 24 + k * rh, py = raceY.has(i) && dt > 0 ? raceY.get(i) + (ty - raceY.get(i)) * Math.min(1, dt * 7) : ty; const v = Math.abs(py - ty) < 0.4 ? ty : py; if (v !== ty) S._leb = true; raceY.set(i, v); return v; }), mx = raceL[0][1];
       const p = put('race', w, h, 'l', raceL.map((r, k) => r[0] + ':' + Math.round(r[1] / 1000) + ':' + Y_[k].toFixed(1)).join(), () => { card(w, h, 10); gly('kill', 14, 13, 13, GOLD); txt(de ? 'Kill-Rennen' : 'Kill race', 25, 13.5, F_(700, 11.5), GOLD);
         raceL.forEach(([i, v], k) => { const y = Y_[k], c = COL[plTeam(i)] || NEU; ctx.fillStyle = 'rgba(148,163,184,.08)'; rrect(ctx, 6, y, w - 12, rh - 3, 4); ctx.fill(); const g = ctx.createLinearGradient(6, 0, w - 6, 0); g.addColorStop(0, c.c + 'e0'); g.addColorStop(1, c.c + '60'); ctx.fillStyle = g; rrect(ctx, 6, y, Math.max(6, (w - 12) * v / mx), rh - 3, 4); ctx.fill(); txt(String(k + 1), 16, y + 9.5, F_(800, 10), 'rgba(255,255,255,.75)', 'center'); txt(fitT(plName(i), F_(600, 11), w - 78), 26, y + 9.5, F_(600, 11), '#fff'); txt(fmtS(v), w - 11, y + 9.5, F_(700, 11), '#fff', 'right'); }); });
       raceL.forEach(([i], k) => hitBox(p.x, p.y + (24 + k * rh) * p.k, p.w, (rh - 2) * p.k, () => { S.pl = S.pl === i ? -1 : i; press(); draw(0); }, `${esc(plName(i))}<br><span style="color:#94a3b8">${de ? 'Klick: nur ihn zeigen' : 'Click: show only them'}</span>`));
@@ -1908,6 +1915,64 @@
       const p = put('kf', w, h, 'r', A_ + '|' + S.pl + '|' + L_.map((k) => k[0] + ':' + k[1] + ':' + Math.round(Math.min(4, (1 - (t - k[0]) / win) * 8))).join(), () => { L_.forEach((k, i) => { const age = (t - k[0]) / win, a = S.pl >= 0 && k[4].includes(S.pl) ? S.pl : k[4][0], more = k[4].length > 1 ? ' +' + (k[4].length - 1) : '', mw = nar ? 66 : 96, s1 = fitT(plName(a), F_(700, 11), mw), s2 = fitT(plName(k[1]), F_(600, 11), mw); ctx.font = F_(700, 11); const w1 = ctx.measureText(s1).width; ctx.font = F_(700, 9.5); const wm = more ? ctx.measureText(more).width : 0; ctx.font = F_(600, 11); const w2 = ctx.measureText(s2).width, W_ = w1 + wm + w2 + 40, x = A_ ? 0 : w - W_, y = i * rh; ctx.save(); ctx.globalAlpha = age > 0.75 ? Math.max(0.05, (1 - age) * 4) : 1; ctx.translate(x, y); card(W_, rh - 3, 6); const me = S.pl >= 0 && (a === S.pl || k[1] === S.pl); if (me) { ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.5; ctx.stroke(); }
           const c = COL[plTeam(a)] || NEU; ctx.fillStyle = c.c; rrect(ctx, 1, 1, 3, rh - 5, 1.5); ctx.fill(); txt(s1, 9, 11, F_(700, 11), c.l); if (more) txt(more, 9 + w1, 11, F_(700, 9.5), MUT); gly('kill', 9 + w1 + wm + 11, 10.5, 12, '#e2e8f0'); txt(s2, 9 + w1 + wm + 22, 11, F_(600, 11), (COL[plTeam(k[1])] || NEU).l); ctx.restore(); }); });
       L_.forEach((k, i) => hitBox(p.x, p.y + i * rh * p.k, p.w, (rh - 3) * p.k, () => glide(k[2], k[3]), `${de ? 'Beteiligt' : 'Involved'}: ${k[4].slice(0, 8).map((q) => esc(plName(q))).join(', ')}`));
+    }
+    // ---- v2.2 (App-Overlay): die Zahlen und Tabellen unter dem Replay als Anzeigen über dem Spiel
+    const sek = (t) => Math.floor(t / 10);
+    const kopf = (g_, s_, w) => { gly(g_, 14, 13, 12.5, GOLD); txt(fitT(s_, F_(700, 11.5), w - 34), 25, 13.5, F_(700, 11.5), GOLD); };
+    let cmpK = -1, cmpV = null;
+    function cmpAt(t, alive) {   // einmal je Sekunde rechnen
+      if (sek(t) === cmpK) return cmpV; cmpK = sek(t);
+      const nm = [0, 0], tr = [0, 0], cat = [[0, 0, 0, 0], [0, 0, 0, 0]], lane = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], nd = [0, 0], ntp = [0, 0], gt = [0, 0], ks = [[0, 0], [0, 0]], ry = [[0, 0], [0, 0]];
+      for (const m of alive) { if (m.a !== 0 && m.a !== 1) continue; nm[m.a]++; tr[m.a] += trAt(m.tr, t) || 0; const c = troopCat(m.tt); if (c >= 0) cat[m.a][c]++; const p = m._p; if (p) lane[m.a][zoneAt(p[0], p[1])]++; }
+      for (const m of defeated) { if (m.e > t) break; if (m.a === 0 || m.a === 1) nd[m.a]++; }
+      for (const e of tps) { if (e[0] > t) break; const a = plTeam(e[2]); if (a === 0 || a === 1) ntp[a]++; }
+      R.pl.forEach((p, i) => { if (p[2] !== 0 && p[2] !== 1) return; gt[p[2]] += cAt(gatC[i], t); const d = ksAt(i, t); ks[p[2]][0] += d[0]; ks[p[2]][1] += d[1]; });
+      for (const r of R.ry) { if (r[0] > t) break; if (!ry[r[3]]) continue; ry[r[3]][1]++; if (r[6] === 'erobert' && r[7] <= t) ry[r[3]][0]++; }
+      return (cmpV = { nm, tr, cat, lane, nd, ntp, gt, ks, ry, kl: killsAt(t), rr: realRate(t).map((v) => Math.max(0, Math.round(v))) });
+    }
+    function ovCmp(t, alive) {
+      const v = cmpAt(t, alive), L_ = [['Kills', fmtS(v.kl[0]), fmtS(v.kl[1]), v.kl], [de ? 'Schwer verwundet' : 'Severely wounded', fmtS(v.ks[0][1]), fmtS(v.ks[1][1]), [v.ks[1][1], v.ks[0][1]]], ['Trade', tradeTxt(v.ks[0]), tradeTxt(v.ks[1]), [tradeR(v.ks[0]) || 0, tradeR(v.ks[1]) || 0]],
+        [de ? 'Märsche im Feld' : 'Marches out', v.nm[0], v.nm[1], v.nm], [de ? 'Truppen im Feld' : 'Troops out', fmtS(v.tr[0]), fmtS(v.tr[1]), v.tr], [de ? 'Märsche verloren' : 'Marches lost', v.nd[0], v.nd[1], [v.nd[1], v.nd[0]]], [de ? 'Punkte letzte Min.' : 'Points last min', '+' + fmtN(v.rr[0]), '+' + fmtN(v.rr[1]), v.rr],
+        [de ? 'Rallys erobert' : 'Rallies won', v.ry[0].join('/'), v.ry[1].join('/'), [v.ry[0][0], v.ry[1][0]]], [de ? 'Gesammelt' : 'Gathered', fmtS(v.gt[0]), fmtS(v.gt[1]), v.gt], ['Teleports', `${v.ntp[0]}/${nTeam[0]}`, `${v.ntp[1]}/${nTeam[1]}`, [0, 0]]];
+      const w = 236, rh = 17.5, h = 27 + L_.length * rh + 4;
+      put('cmp', w, h, 'l', L_.map((x) => x[1] + '|' + x[2]).join(), () => { card(w, h, 10); kopf('kill', PNL.cmp, w);
+        L_.forEach(([l, a, b, q], i) => { const y = 34 + i * rh; if (i % 2) { ctx.fillStyle = 'rgba(148,163,184,.07)'; ctx.fillRect(5, y - rh / 2, w - 10, rh); } txt(l, w / 2, y, F_(500, 10), MUT, 'center'); const st = q[0] === q[1] ? -1 : q[0] > q[1] ? 0 : 1; txt(String(a), 11, y, F_(st === 0 ? 800 : 600, 11.5), COL[0].l); txt(String(b), w - 11, y, F_(st === 1 ? 800 : 600, 11.5), COL[1].l, 'right'); }); });
+    }
+    let plsK = -1, plsV = [];
+    function ovPls(t) {
+      const n = O.np || 8; if (sek(t) + n * 1e6 !== plsK) { plsK = sek(t) + n * 1e6; const d = R.pl.map(() => 0); for (const m of defeated) { if (m.e > t) break; d[m.p]++; } plsV = R.pl.map((p, i) => [i, ...ksAt(i, t), d[i]]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n); }
+      const w = 288, rh = 18, h = 42 + plsV.length * rh; if (!plsV.length) { ghost('pls', w, 120, 'r'); return; }
+      put('pls', w, h, 'r', plsV.map((r) => r[0] + ':' + Math.round(r[1] / 1000) + ':' + Math.round(r[2] / 1000) + ':' + r[3]).join(), () => { card(w, h, 10); kopf('ppl', PNL.pls, w); const X_ = [158, 206, 246, w - 10];
+        ['Kills', de ? 'Verw.' : 'Wound.', 'Trade', de ? 'Tot' : 'Lost'].forEach((s_, i) => txt(s_, X_[i], 31, F_(500, 9.5), MUT, 'right'));
+        plsV.forEach(([i, k, s_, d], r) => { const y = 46 + r * rh, c = COL[plTeam(i)] || NEU, tr = tradeR([k, s_]); if (r % 2) { ctx.fillStyle = 'rgba(148,163,184,.07)'; ctx.fillRect(5, y - rh / 2, w - 10, rh); } ctx.fillStyle = c.c; rrect(ctx, 7, y - 6, 3, 12, 1.5); ctx.fill(); txt(fitT(plName(i), F_(600, 11), 100), 15, y, F_(600, 11), c.l); txt(fmtS(k), X_[0], y, F_(700, 11), '#fff', 'right'); txt(fmtS(s_), X_[1], y, F_(500, 11), INK, 'right'); txt(tradeTxt([k, s_]), X_[2], y, F_(700, 11), tr == null ? MUT : tr >= 1 ? '#6ee7b7' : '#fca5a5', 'right'); txt(String(d), X_[3], y, F_(500, 11), INK, 'right'); }); });
+    }
+    const evPlain = new Map(), evTx = (e) => { let r = evPlain.get(e); if (!r) { const [ic, h_] = evText(e), d = document.createElement('i'); d.innerHTML = h_; r = [/</.test(ic) ? '✨' : ic, d.textContent.replace(/\s+/g, ' ').trim()]; evPlain.set(e, r); } return r; };
+    const EVO = EVT.filter((e) => !['tph', 'ry'].includes(e[1]));
+    function ovTick(t) {
+      const n = O.ne || 8, k = lastIdx(EVO, t), L_ = []; for (let i = k; i >= 0 && L_.length < n; i--) { const e = EVO[i]; if (e[1] === 'tp' && O.notp) continue; L_.push(e); }
+      const w = 288, rh = 17, h = 27 + L_.length * rh + 3; if (!L_.length) { ghost('tick', w, 120, 'r'); return; }
+      put('tick', w, h, 'r', k + '|' + L_.length, () => { card(w, h, 10); kopf('flag', PNL.tick, w); L_.forEach((e, i) => { const y = 34 + i * rh, a = evTeam(e), [ic, s_] = evTx(e); ctx.save(); ctx.globalAlpha = 1 - i / L_.length * 0.45; txt(mmss((clockEnd - e[0]) / 10), 41, y, F_(500, 10), MUT, 'right'); txt(ic, 54, y, F_(500, 10), INK, 'center'); txt(fitT(s_, F_(600, 10.5), w - 76), 65, y, F_(600, 10.5), a === 0 || a === 1 ? COL[a].l : INK); ctx.restore(); }); });
+    }
+    function ovSrc(t) {
+      const v = srcAt(t), sum = v.map((x) => x[0] + x[1] + x[2]), mx = Math.max(1, ...sum), w = 236, h = 88; if (!sum[0] && !sum[1]) { ghost('src', w, h, 'l'); return; }
+      put('src', w, h, 'l', v.join('|'), () => { card(w, h, 10); kopf('flag', PNL.src, w);
+        [0, 1].forEach((a) => { const y = 27 + a * 19; txt(fitT((R.al[a] || {}).tag || '?', F_(700, 10.5), 38), 10, y + 7.5, F_(700, 10.5), COL[a].l); let x = 50; v[a].forEach((q, i) => { const b = (w - 60) * q / mx; if (b < 0.5) return; ctx.fillStyle = SRCC[i]; ctx.fillRect(x, y, Math.max(1, b - 1), 14); if (b > 30) txt(fmtS(q), x + b / 2, y + 7.5, F_(700, 9), '#fff', 'center'); x += b; }); });
+        let x = 10; SRCN.forEach((s_, i) => { ctx.fillStyle = SRCC[i]; rrect(ctx, x, 70, 8, 8, 2); ctx.fill(); const q = fitT(s_, F_(500, 9.5), 62); txt(q, x + 11, 74.5, F_(500, 9.5), MUT); x += 17 + ctx.measureText(q).width + 6; }); });
+    }
+    function ovLane(t, alive) {
+      const v = cmpAt(t, alive), w = 236, h = 88, N_ = [de ? 'Mitte' : 'Mid', 'TD', 'TC', 'M', 'TB', 'TA'];
+      put('lane', w, h, 'l', [v.lane, v.cat].join(), () => { card(w, h, 10); kopf('ppl', PNL.lane, w); const st = (w - 16) / 6;
+        N_.forEach((s_, z) => { const x = 8 + z * st, a = v.lane[0][z], b = v.lane[1][z], g = Math.max(1, a + b), bw = st - 6; txt(s_, x + st / 2, 29, F_(500, 9), MUT, 'center'); ctx.fillStyle = 'rgba(148,163,184,.2)'; ctx.fillRect(x + 3, 35, bw, 5); ctx.fillStyle = COL[0].c; ctx.fillRect(x + 3, 35, bw * a / g, 5); ctx.fillStyle = COL[1].c; ctx.fillRect(x + 3 + bw * (1 - b / g), 35, bw * b / g, 5); txt(String(a), x + st / 2 - 4, 49, F_(700, 10.5), COL[0].l, 'right'); txt(':', x + st / 2, 48.5, F_(500, 10), MUT, 'center'); txt(String(b), x + st / 2 + 4, 49, F_(700, 10.5), COL[1].l); });
+        ctx.fillStyle = 'rgba(148,163,184,.18)'; ctx.fillRect(9, 60, w - 18, 1); [0, 1].forEach((a) => TICON.slice(0, 4).forEach((ic, i) => { const x = a ? w - 11 - (3 - i) * 27 : 11 + i * 27; txt(ic + v.cat[a][i], x, 75, F_(700, 10.5), COL[a].l, a ? 'right' : 'left'); })); });
+    }
+    function ovVlf(t) {
+      const w = 236, h = 96, k = lastIdx(R.sc, t), X_ = (q) => 9 + (w - 18) * q / clockEnd, mx = Math.max(500, k >= 0 ? R.sc[k][1] : 0, k >= 0 ? R.sc[k][2] : 0), Y_ = (q) => h - 14 - (h - 42) * q / mx; if (k < 1) { ghost('vlf', w, h, 'l'); return; }
+      put('vlf', w, h, 'l', Math.floor(t / 50), () => { card(w, h, 10); kopf('flag', PNL.vlf, w); txt(fmtS(mx), w - 9, 13.5, F_(500, 9.5), MUT, 'right'); ctx.fillStyle = 'rgba(148,163,184,.18)'; ctx.fillRect(9, h - 14, w - 18, 1); if (ph2 && ph2 < clockEnd) { ctx.fillRect(X_(ph2), 26, 1, h - 40); txt('Phase 2', X_(ph2) + 3, h - 6.5, F_(500, 8.5), MUT); }
+        for (const a of [1, 0]) { ctx.strokeStyle = COL[a].l; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(X_(0), Y_(0)); const st = Math.max(1, Math.floor(k / 160)); for (let i = 0; i <= k; i += st) ctx.lineTo(X_(R.sc[i][0]), Y_(R.sc[i][1 + a])); ctx.lineTo(X_(t), Y_(R.sc[k][1 + a])); ctx.stroke(); ctx.fillStyle = COL[a].l; ctx.beginPath(); ctx.arc(X_(t), Y_(R.sc[k][1 + a]), 3, 0, Math.PI * 2); ctx.fill(); } });
+    }
+    function ovFgt(t) {
+      const L_ = (R.bm.length ? fightsNow(t) : []).slice(0, 4).map((g) => { let x = 0, y = 0, c = 0; for (const m of g.m) if (m._p) { x += m._p[0]; y += m._p[1]; c++; } return c ? [placeTx(x / c, y / c), g.n[0], g.n[1]] : null; }).filter(Boolean), w = 236, rh = 19, h = 27 + L_.length * rh + 3; if (!L_.length) { ghost('fgt', w, 80, 'r'); return; }
+      put('fgt', w, h, 'r', L_.join('|'), () => { card(w, h, 10); kopf('sword', PNL.fgt, w); L_.forEach(([s_, a, b], i) => { const y = 35 + i * rh, g = a + b, bw = w - 18; ctx.fillStyle = COL[0].c + '66'; ctx.fillRect(9, y - 8, bw * a / g, 16); ctx.fillStyle = COL[1].c + '66'; ctx.fillRect(9 + bw * a / g, y - 8, bw * b / g, 16); txt(String(a), 15, y, F_(800, 12), '#fff'); txt(fitT(s_, F_(600, 10.5), w - 80), w / 2, y, F_(600, 10.5), '#fff', 'center'); txt(String(b), w - 15, y, F_(800, 12), '#fff', 'right'); }); });
     }
     // ---- Mini-Karte
     function ovMini(t, alive) {
@@ -1954,7 +2019,7 @@
       for (let i = lastIdx(NOTES, t, 't'); i >= 0 && t - NOTES[i].t < win; i--) { const n = NOTES[i]; if (SLOT.includes(n) || !noteOn(n)) continue; let k = -1; for (let j = 0; j < max; j++) if (!SLOT[j]) { k = j; break; } if (k < 0) { for (let j = 0; j < max; j++) if (SLOT[j] !== S.hov && n.w > SLOT[j].w + 8 && (k < 0 || SLOT[j].w < SLOT[k].w)) k = j; } if (k >= 0) { SLOT[k] = n; } }
       const any = SLOT.some(Boolean); if (!any) { if (S.edit) { ghost('ban', w, rh - 6, 't'); } return; }
       const p = put('ban', w, max * rh, 't', null, null);
-      SLOT.forEach((n, i) => { if (!n) return; const age = (t - n.t) / win, a = S.hov === n ? 1 : Math.max(0.05, Math.min(1, age * 9 + 0.15, (1 - age) * 7)), up = O.pos && O.pos.ban && O.pos.ban[1] > 0.6, y = p.y + (up ? max - 1 - i : i) * rh * p.k; ctx.font = F_(800, 14); const tw = ctx.measureText(n.ti).width; ctx.font = F_(500, 11.5); const sw_ = ctx.measureText(n.su || '').width; let hw = 0; if (n.hit) { ctx.font = F_(800, 17); hw = Math.max(ctx.measureText(n.hit).width, 34) + 20; } const W_ = Math.min(w, Math.max(210, Math.max(tw, sw_) + 62 + hw + (n.x != null ? 16 : 6))), x = p.x + (w - W_) / 2 * p.k; ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - Math.min(1, age * 9 + 0.15)) * -10);
+      SLOT.forEach((n, i) => { if (!n) return; const age = (t - n.t) / win; if (age < 0.12 || age > 0.84) S._leb = true; const a = S.hov === n ? 1 : Math.max(0.05, Math.min(1, age * 9 + 0.15, (1 - age) * 7)), up = O.pos && O.pos.ban && O.pos.ban[1] > 0.6, y = p.y + (up ? max - 1 - i : i) * rh * p.k; ctx.font = F_(800, 14); const tw = ctx.measureText(n.ti).width; ctx.font = F_(500, 11.5); const sw_ = ctx.measureText(n.su || '').width; let hw = 0; if (n.hit) { ctx.font = F_(800, 17); hw = Math.max(ctx.measureText(n.hit).width, 34) + 20; } const W_ = Math.min(w, Math.max(210, Math.max(tw, sw_) + 62 + hw + (n.x != null ? 16 : 6))), x = p.x + (w - W_) / 2 * p.k; ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - Math.min(1, age * 9 + 0.15)) * -10);
         pane('ban' + i, [n.t, n.ti, n.su, n.hit, S.hov === n].join('|'), W_, rh - 6, p.k, x, y, () => { const h = rh - 6, c = n.a === 0 || n.a === 1 ? COL[n.a] : { c: '#a16207', d: '#451a03', l: '#fde68a' }; card(W_, h, 11); ctx.save(); rrect(ctx, 1, 1, W_ - 2, h - 2, 10); ctx.clip(); const g = ctx.createLinearGradient(0, 0, W_, 0); g.addColorStop(0, c.c + 'd0'); g.addColorStop(0.55, c.d + '90'); g.addColorStop(1, c.d + '20'); ctx.fillStyle = g; ctx.fillRect(0, 0, W_, h); ctx.restore(); rrect(ctx, 0.8, 0.8, W_ - 1.6, h - 1.6, 11); ctx.strokeStyle = S.hov === n ? '#fff' : n.ty === 'sk' ? (SKG[n.sk] || SKG[0])[2] : c.l + 'a0'; ctx.lineWidth = S.hov === n ? 2 : 1.4; ctx.stroke();
           if (n.ty === 'sk') medal0(n.sk, 25, h / 2, 16, n.a); else { ctx.fillStyle = 'rgba(5,8,15,.6)'; ctx.beginPath(); ctx.arc(25, h / 2, 15, 0, Math.PI * 2); ctx.fill(); if (n.ty === 'ral' || n.gi === 'ral') { triPath(25, h / 2 + 1, 9); ctx.fillStyle = (RCOL[n.a] || RCOL[0]).c; ctx.fill(); ctx.strokeStyle = LILA; ctx.lineWidth = 2.4; ctx.stroke(); } else gly(n.gi || 'flag', 25, h / 2, 18, n.ty === 'afk' ? '#fbbf24' : n.ty === 'home' ? '#fdba74' : n.ty === 'gar' ? '#fca5a5' : '#fff'); }
           const mw = W_ - 54 - hw - (n.x != null ? 16 : 6); txt(fitT(n.ti, F_(800, 14), mw), 48, n.su ? 15.5 : h / 2 + 0.5, F_(800, 14), '#fff'); if (n.su) txt(fitT(n.su, F_(500, 11.5), mw), 48, 31, F_(500, 11.5), '#dbe4f0');
@@ -2041,12 +2106,12 @@
     const garTime = (t) => { const M_ = new Map(); R.gd.forEach((G, bi) => { for (let k = 0; k < G.length; k++) { const a = G[k][0], b = Math.min(t, k + 1 < G.length ? G[k + 1][0] : dur); if (b <= a) continue; for (const x of G[k][1]) { let q = M_.get(x[0]); if (!q) { q = { s: 0, b: new Set(), tr: 0 }; M_.set(x[0], q); } q.s += b - a; q.b.add(bi); q.tr += x[3] * (b - a); } } }); return [...M_.entries()].sort((x, y) => y[1].s - x[1].s); };
     const pinTime = (t) => { const L_ = R.pl.map((p, i) => [i, 0, 0, 0]); for (const m of R.m) { if (!m.pn || m.s > t || !L_[m.p]) continue; const x = L_[m.p]; for (let k = 0; k + 2 < m.pn.length; k += 3) { if (m.pn[k] > t) break; const d = Math.min(t, m.pn[k + 1]) - m.pn[k] + 10; x[1] += d; if (m.pn[k + 2] >= 5) x[2] += d; if (m.pn[k + 2] > x[3]) x[3] = m.pn[k + 2]; } } return L_.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); };
     function ovTop(t, alive, dt) {
-      S._pan = []; S._hit = []; const sf = SF(); FL = sf ? { t: sf[0], l: sf[1], r: sf[2], b: sf[3] } : { t: 8, l: 8, r: 8, b: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
+      S._pan = []; S._hit = []; S._leb = false; const sf = SF(); FL = sf ? { t: sf[0], l: sf[1], r: sf[2], b: sf[3] } : { t: 8, l: 8, r: 8, b: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
       if (O.ob || S.film || S.rec) ovScore(t); if (O.enb) ovEnergy(t); if (O.sbar) ovSbar(t); if (O.bl) ovBuild(t);
       const bt = FL.t, sd = { l: FL.l, r: FL.r }; FL.l = FL.r = cw < 760 ? bt + (O.ban || O.skb ? 50 * (O.osz || 1) : 0) : cw < 960 * (O.osz || 1) && bt > 8 ? bt : 8;   // schmal: Platz für ein Banner lassen
       if (sf) { FL.l = Math.max(FL.l, sf[1]); FL.r = Math.max(FL.r, sf[2]); }
       if (atO() === 'l' || atO() === 'r') FL[atO()] = sd[atO()];   // die Seitenspalte beginnt unter dem Spielstand
-      if (O.race) ovRace(t, dt); if (O.arkb) ovArkB(t); if (O.gth) ovGath(t); if (O.ryl) ovRal(t); if (O.kf) ovFeed(t); ovMini(t, alive); if (O.skb || O.ban) ovBanner(t); if (S.edit) drawEdit();
+      if (O.race) ovRace(t, dt); if (O.arkb) ovArkB(t); if (O.gth) ovGath(t); if (O.ryl) ovRal(t); if (O.kf) ovFeed(t); if (OV) { if (O.cmp) ovCmp(t, alive); if (O.src) ovSrc(t); if (O.vlf) ovVlf(t); if (O.lane) ovLane(t, alive); if (O.fgt) ovFgt(t); if (O.pls) ovPls(t); if (O.tick) ovTick(t); } ovMini(t, alive); if (O.skb || O.ban) ovBanner(t); if (S.edit) drawEdit();
       ctx.restore();
       if (S.film && S.film.card > 0) { const f = S.film, g = f.segs[f.i], a = Math.min(1, f.card * 2.2, (f.len - f.card) * 5 + 0.35); ctx.save(); ctx.fillStyle = `rgba(7,9,15,${(0.82 * a).toFixed(3)})`; ctx.fillRect(0, 0, cw, chh); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a'; ctx.font = `700 ${Math.max(12, cw / 60)}px system-ui`; ctx.fillText(`${f.i + 1} / ${f.segs.length}  ·  ${mmss((clockEnd - g.t) / 10)}`, cw / 2, chh / 2 - Math.max(18, cw / 34)); ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(17, cw / 32)}px system-ui`; ctx.fillText(`${g.ic} ${cut(g.tx, 48)}`, cw / 2, chh / 2 + 10, cw - 30); ctx.restore(); }
       if (!OV && t >= dur - 1 && (S.kino || S.film || O.ob)) ovEnd();
@@ -2685,7 +2750,7 @@
     NOTES = buildNotes(); if (OV) fit(); else { press(); stats(); setTimeout(() => { fit(); draw(0); }, 0); }
     setTimeout(() => { if (!OV && !host.isConnected && !O.idle) return; calcIdle(); NOTES = buildNotes(); }, 700);
     if (OV) return { R, dur, clockEnd, panes: () => S._pan || [], free: () => ro.disconnect(), edit: (on) => { S.edit = !!on; cv.style.touchAction = on ? 'none' : ''; draw(0); },
-      set: (t, spd) => { S.t = Math.max(0, Math.min(dur, t)); S.spd = spd || 1; }, draw: drawOv, opts: (o) => { Object.assign(O, o); PANE.clear(); draw(0); }, clock: (t) => mmss((clockEnd - t) / 10) };
+      set: (t, spd) => { S.t = Math.max(0, Math.min(dur, t)); S.spd = spd || 1; }, draw: drawOv, lebhaft: () => !!S._leb, opts: (o) => { Object.assign(O, o); PANE.clear(); draw(0); }, clock: (t) => mmss((clockEnd - t) / 10) };
     return { id: CTX.id || '', sec: () => Math.round(S.t / 10), clock: () => mmss((clockEnd - S.t) / 10), secOf: (c) => { const q = /^(\d{1,2}):(\d{2})$/.exec(c); return q ? Math.round(clockEnd / 10) - (+q[1] * 60 + +q[2]) : null; }, title: () => `${(R.al[0] || {}).tag || '?'} vs ${(R.al[1] || {}).tag || '?'}`, glideTo: (x, y) => glide(x, y), center: () => [Math.round(WX_(cw / 2)), Math.round(WY_(chh / 2))], el: host, stop: () => { if (S.off) S.off(); if (S.film) S.film = null; stopRec(); hush(); S.play = false; if (S.kino) kino(false); press(); }, focusPlayer: (n) => { const i = nameIdx.has(n) ? nameIdx.get(n) : R.pl.findIndex((p) => norm(p[1]) && norm(p[1]) === norm(n)); if (i < 0) return false; S.pl = i; S.cardP = i; O.focus = true; S.tabStat = 'card'; statKey = ''; press(); stats(); draw(0); return true; }, redraw: () => { fit(); draw(0); }, seekSec: (s) => { seek(Math.max(0, Math.min(dur, s * 10))); }, setMarks: (m) => { S.marks = Object.assign({ tp: {} }, m || {}); ticker(true); draw(0); } };
   }
 

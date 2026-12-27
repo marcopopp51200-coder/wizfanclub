@@ -27,16 +27,18 @@ UI.page('ovl', (body) => {
 
   /* Ark: Felder an ihren echten Plätzen */
   const at = { ob: 'top:4%;left:33%;width:34%;height:14%', enb: 'top:20%;left:33%;width:34%;height:6%', sbar: 'top:28%;left:33%;width:34%;height:8%', ban: 'top:39%;left:39%;width:22%;height:9%',
-    arkb: 'top:4%;left:2%;width:15%;height:7%', ryl: 'top:13%;left:2%;width:18%;height:20%', gth: 'top:36%;left:2%;width:15%;height:14%', race: 'top:4%;left:2%;width:17%;height:30%', kf: 'top:4%;right:2%;width:17%;height:33%', mini: 'bottom:5%;right:2%;width:13%;height:26%', bl: 'bottom:4%;left:36%;width:28%;height:9%' };
-  const LAY = { all: ['ob', 'enb', 'sbar', 'ban', 'bl', 'ryl', 'arkb', 'kf', 'mini'], cast: ['ob', 'enb', 'ban', 'kf', 'race', 'mini'], tact: ['ob', 'sbar', 'bl', 'ryl', 'arkb', 'gth', 'mini'], comp: ['ob', 'enb', 'kf'], score: ['ob'] };
+    arkb: 'top:4%;left:2%;width:15%;height:7%', ryl: 'top:13%;left:2%;width:18%;height:20%', gth: 'top:36%;left:2%;width:15%;height:14%', race: 'top:4%;left:2%;width:17%;height:30%', kf: 'top:4%;right:2%;width:17%;height:33%', mini: 'bottom:5%;right:2%;width:13%;height:26%', bl: 'bottom:4%;left:36%;width:28%;height:9%',
+    cmp: 'top:36%;left:2%;width:17%;height:34%', src: 'top:73%;left:2%;width:17%;height:11%', vlf: 'top:86%;left:2%;width:17%;height:11%', pls: 'top:38%;right:2%;width:20%;height:27%', tick: 'top:67%;right:2%;width:20%;height:20%' };
+  const LAY = { all: ['ob', 'enb', 'sbar', 'ban', 'bl', 'ryl', 'arkb', 'kf', 'cmp', 'pls', 'tick', 'src'], data: ['ob', 'enb', 'cmp', 'src', 'vlf', 'pls', 'tick'], cast: ['ob', 'enb', 'ban', 'kf', 'race', 'mini'], tact: ['ob', 'sbar', 'bl', 'ryl', 'arkb', 'gth', 'mini'], comp: ['ob', 'enb', 'kf'], score: ['ob'] };
   const place = (e, s) => { for (const p of s.split(';')) { const [k, v] = p.split(':'); e.style[k] = v; } return e; };
   const pArk = (k) => scr('p-ark', ...LAY[k].map((x) => place(i('k-' + x), at[x])));
   const ark = choose(T('al_lay'), 'alay', Object.keys(LAY).map((k) => [k, pArk(k), h('b', {}, T('al_l_' + k)), h('small', {}, T('al_li_' + k))]), 'tpl');
-  const PAN = ['ob', 'enb', 'sbar', 'ban', 'skb', 'kf', 'ryl', 'arkb', 'bl', 'mini', 'race', 'gth'];
+  const PAN = ['ob', 'enb', 'sbar', 'ban', 'skb', 'kf', 'ryl', 'arkb', 'bl', 'mini', 'cmp', 'pls', 'tick', 'fgt', 'src', 'vlf', 'lane', 'race', 'gth'];
   const pan = PAN.map((k) => h('button', { type: 'button', class: 'opt slim', role: 'checkbox', onclick: () => send('ovs', { k: 'ap', v: { k, v: !(UI.get('ovs', 'apan') || {})[k] } }) }, h('b', {}, T('arkp_' + k))));
   bind('ovs', 'apan', (o) => pan.forEach((e, n) => attr(e, 'aria-checked', !!(o || {})[PAN[n]])));
-  const rs = btn(T('al_reset'), null, () => set('areset', 1)), ed = btn(T('ark_edit'), 'edit', () => set('aedit', 1)), eds = h('small', { class: 'hint' }, T('al_edit_s'));
-  bind('ovs', 'apos', (v) => show(rs, v)); bind('ovs', 'arun', (v) => { show(ed, v); show(eds, !v); });
+  const rs = btn(T('al_reset'), null, () => set('areset', 1)), ed = btn(T('ark_edit'), 'edit', () => set('aedit', 1)), vs = btn(T('avs_btn'), 'ov', () => set('avs', 1)), vst = h('p', { class: 'hint' });
+  bind('ovs', 'avs', (v) => { text(vst, v || ''); show(vst, !!v); });
+  bind('ovs', 'apos', (v) => show(rs, v)); 
 
   /* Events */
   const EV = [['MGE', T('cw_in_d', { n: 3 })], ['Hammer', T('cw_in_d', { n: 9 })], ['Egg Event', T('cw_in_w', { n: 2 })]];
@@ -56,7 +58,7 @@ UI.page('ovl', (body) => {
   body.append(need,
     panel(T('ovl_main'), main, pills(T('ovl_box'), 'box', ['card', 'flat', 'none'], (v) => T('bx_' + v)), pills(T('ovl_size'), 'size', [9, 10, 11, 12, 14, 16, 18]), pills(T('ovl_alpha'), 'alpha', [0.4, 0.55, 0.7, 0.85, 1], pct),
       h('div', { class: 'row' }, btn(T('ovl_vals'), 'ov', () => UI.go('ov')))),
-    panel(T('ovl_ark'), sw(T('ark_use'), null, 'ovs', 'aon', 'ovs', (v) => ({ k: 'aon', v })), ark, pills(T('al_at'), 'aat', ['t', 'b', 'l', 'r'], (v) => T('al_at_' + v)), pills(T('ark_nb'), 'ark_nb', [1, 2, 3, 4, 5]), pills(T('ark_nf'), 'ark_nf', [3, 4, 6, 8, 10]),
-      pills(T('ark_nr'), 'ark_nr', [2, 3, 5, 7]), pills(T('al_sz'), 'asz', [0.8, 1, 1.2, 1.4], pct), group(T('al_pan'), pan), h('div', { class: 'row' }, ed, rs, eds)),
+    panel(T('ovl_ark'), sw(T('ark_use'), null, 'ovs', 'aon', 'ovs', (v) => ({ k: 'aon', v })), vst, ark, pills(T('al_at'), 'aat', ['t', 'b', 'l', 'r'], (v) => T('al_at_' + v)), pills(T('ark_nb'), 'ark_nb', [1, 2, 3, 4, 5]), pills(T('ark_nf'), 'ark_nf', [3, 4, 6, 8, 10]),
+      pills(T('ark_nr'), 'ark_nr', [2, 3, 5, 7]), pills(T('ark_np'), 'ark_np', [5, 8, 12, 16]), pills(T('ark_ne'), 'ark_ne', [5, 8, 12]), pills(T('al_sz'), 'asz', [0.8, 1, 1.2, 1.4], pct), group(T('al_pan'), pan), h('div', { class: 'row' }, vs, ed, rs)),
     panel(T('ovl_cal'), sw(T('ovl_cal_on'), null, 'home', 'cov', 'cal_ov'), cal, pills(T('ovl_cn'), 'cn', [1, 2, 3, 4, 5, 6, 8, 10, 12]), group(T('cw_kinds'), kinds), pills(T('ovl_size'), 'csz', [9, 10, 11, 12, 14, 16])));
 });

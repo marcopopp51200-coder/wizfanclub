@@ -59,5 +59,9 @@ UI.page('home', (body, extra) => {
   bind('home', 'sound', (s) => attr(vol, 'data-off', !s));
   const pSnd = panel(T('ui_sound'), sw(T('ui_sound_all'), null, 'home', 'sound', 'sound'), vol);
 
-  body.append(non, pMode, h('div', { class: 'cols' }, pAcc, h('div', {}, pOv, pSnd)));
+  // Ark-Replay im Spiel: was die App gerade sieht, mit direktem Weg zu Match und Zeit
+  const aN = h('b'), aT = h('small'), arkZ = h('div', { class: 'alert ark' }, icon('aoo'), h('div', {}, aN, aT), btn(T('ui_ark_btn'), null, () => UI.go('aoo')));
+  bind('home', 'ark', (x) => { show(arkZ, !!x); if (!x) return; arkZ.classList.toggle('good', x[0] === 'ok'); show(aN, !!x[1]); text(aN, x[1]); text(aT, x[2]); });
+
+  body.append(non, arkZ, pMode, h('div', { class: 'cols' }, pAcc, h('div', {}, pOv, pSnd)));
 });
