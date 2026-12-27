@@ -5,12 +5,12 @@
   --bg: #07090f; --side: #0b0e16; --ink-900: #0c1019; --card: #111725; --card2: #161e2f; --line: #212b40; --line2: #2e3a55;
   --gold: #f5c542; --gold0: #fde68a; --gold2: #e0a91b; --gold3: #b7830f; --on-gold: #161002;
   --text: #e2e8f0; --muted: #a3b1c6; --dim: #7c8aa3; --good: #4ade80; --bad: #f87171; --warn: #fb923c; --pi: #c4b5fd; --shadow: rgba(0, 0, 0, .55);
-  --ev-egg: #37bcd9; --ev-hammer: #ee8a3e; --ev-mtg: #f0608f; --ev-mge: #a983f5; --ev-house: #35c587; --ev-craft: var(--gold); --ev-rem: var(--muted); --ev-own: var(--gold);
+  --ev-egg: #37bcd9; --ev-hammer: #ee8a3e; --ev-mtg: #f0608f; --ev-mge: #a983f5; --ev-house: #35c587; --ev-baul: #f26a80; --ev-craft: var(--gold); --ev-rem: var(--muted); --ev-own: var(--gold);
   --fs: 14.7px; --ba: .85; --r: 16px; --sp: 7px;
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { background: transparent; }
+html, body { background: transparent; overflow: hidden; }
 body { width: max-content; color: var(--text); font: 500 var(--fs)/1.3 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; -webkit-user-select: none; user-select: none; cursor: default; }
 #m { width: max-content; padding: 16px; opacity: 0; transform: scale(.985); transform-origin: 16px 16px; transition: opacity .18s ease-out, transform .18s ease-out; }
 .da #m { opacity: 1; transform: none; }
@@ -43,10 +43,10 @@ b, .n { font-weight: 700; font-variant-numeric: tabular-nums; }
 .tm i { position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; border-radius: 2px; background: currentColor; transform-origin: 0 50%; opacity: .75; }
 .tm.fin { animation: puls 1s steps(2, jump-none) infinite; }
 .goal { font-size: max(9.5px, calc(var(--fs) * .76)); margin-bottom: 9px; }
-.goal div { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; }
+.goal > div:first-child { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; }
 .goal span { color: var(--muted); }
 .bar { height: 6px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--line2) 75%, transparent); overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.bar i { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--c); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
 
 /* Meldungen brechen um und machen das Overlay nie breiter */
 .al { width: 0; min-width: 100%; margin-bottom: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 17%, var(--side)); animation: rein .22s ease-out; }

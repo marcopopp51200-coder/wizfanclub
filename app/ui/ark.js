@@ -8,7 +8,9 @@ const DPR = devicePixelRatio || 1; let gr = null;                               
 let V = null, W = null, OVS = null, asked = '', pct = 0, t = null, last = 0, vis = true, loaded = 0;
 /* freier Platz für die Anzeigen des Spiels (an einem echten 4K-Bild ausgemessen, Anteile der Bildhöhe): Punkte, Namen und Skill-Meldung oben, Zeiten links, Karte rechts, Replay-Leiste unten, Relikte unten rechts */
 const PLATZ = [0.142, 0.283, 0.176, 0.152, 0.236];
-const conf = (a) => Object.assign({ sf: PLATZ, pos: a.p || {}, osz: a.sz || 1, oal: a.al || 0.84, at: a.at_, nf: a.nf, nb: a.nb, nr: a.nr, np: a.np, ne: a.ne, umg: a.umg || [] }, a.o);
+/* Anzeigen des Spiels (an echten Bildern ausgemessen, Einheit: Bildhöhe = 900, Rand links, Mitte oder rechts): Punkte und Namen, Skill-Meldung, Schalter, Zeiten, Karte, Liste, Relikte links und rechts, Replay-Leiste, Verlassen, Knopf unten rechts. Die Felder suchen sich einen Platz daneben. */
+const SPIEL = [[420, 0, 1180, 72, 0], [560, 72, 1040, 124, 0], [0, 0, 170, 66, -1], [0, 78, 80, 252, -1], [1415, 4, 1590, 150, 1], [1365, 68, 1412, 110, 1], [5, 692, 392, 775, -1], [1205, 692, 1600, 775, 1], [466, 786, 1135, 890, 0], [10, 832, 72, 895, -1], [1535, 835, 1600, 895, 1]];
+const conf = (a) => Object.assign({ sf: PLATZ, pos: a.p || {}, osz: a.sz || 1, oal: a.al || 0.84, at: a.at_, nf: a.nf, nb: a.nb, nr: a.nr, np: a.np, ne: a.ne, zo: SPIEL, umg: a.umg || [], fz: a.fz || null, fe: a.fe || null }, a.o);
 const weg = () => !vis || !!(S.ark && S.ark.h);                        // Spiel verdeckt, Uhr noch nicht bekannt oder Replay gerade nicht im Bild: fertig gebaut, aber unsichtbar
 const goal = (a) => a.t + (a.v ? (Date.now() - a.at) / 100 * a.v : 0);
 
@@ -37,19 +39,22 @@ function waiting() {
 }
 /* Nur zeichnen, wenn es etwas zu sehen gibt: 4 Bilder je Sekunde, beim Ein- und Ausblenden 16. Vorher waren es ständig 30 über den ganzen Bildschirm, das kostet im Spiel Leistung. */
 function takt() {
-  const a = S.ark; setTimeout(takt, !a || weg() ? 350 : a.edit ? 30 : !V ? 200 : V.lebhaft() ? (BILD ? 120 : 60) : BILD ? 300 : 250);
+  const a = S.ark; setTimeout(takt, !a || weg() ? 350 : a.edit ? (!BILD ? 30 : zieht === 'sz' ? 40 : 250) : !V ? 200 : V.lebhaft() ? (BILD ? 120 : 60) : BILD ? 300 : 250);
   if (!BILD) { requestAnimationFrame(frame); return; }
-  if (!gr) return; EXTRA = []; frame(performance.now()); if (a && a.edit && V && !weg()) leiste(); senden();
+  if (!gr || zieht === 'mv') return;                                  // beim Verschieben zieht Windows das fertige Bild, hier ist nichts zu tun
+  EXTRA = []; frame(performance.now()); if (a && a.edit && V && !weg()) { zonen(); leiste(); } senden();
 }
 /* ---- Bilder je Feld ---- */
-let EXTRA = [], LB = null, letzte = ''; const ALT = new Map();       // LB = Knopf „Fertig“, ALT = Feld → [Prüfsumme, Breite, Höhe]
+let EXTRA = [], LB = null, letzte = '', zieht = '', zug = ''; const ALT = new Map();       // LB = Knopf „Fertig“, ALT = Feld → [Prüfsumme, Breite, Höhe]
 const b64 = (u) => { if (u.toBase64) return u.toBase64(); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
 function senden() {
   const q = devicePixelRatio || 1, L = [], da = new Set(); let neu = false;
   if (!weg()) for (const p of (V ? V.panes() : []).concat(EXTRA)) {
-    const x = Math.max(0, Math.floor(p.x * q) - 2), y = Math.max(0, Math.floor(p.y * q) - 2), w = Math.min(cv.width, Math.ceil((p.x + p.w) * q) + 2) - x, hh = Math.min(cv.height, Math.ceil((p.y + p.h) * q) + 2) - y;
+    const rd = S.ark && S.ark.edit && p.id[0] !== '_' ? Math.ceil(17 * q) : 2;                    // Anordnen: Name, ✕ und Größen-Ecke stehen über den Rand hinaus
+    const x = Math.max(0, Math.floor(p.x * q) - rd), y = Math.max(0, Math.floor(p.y * q) - rd), w = Math.min(cv.width, Math.ceil((p.x + p.w) * q) + rd) - x, hh = Math.min(cv.height, Math.ceil((p.y + p.h) * q) + rd) - y;
     if (w < 3 || hh < 3 || da.has(p.id)) continue; da.add(p.id);
-    const im = c2.getImageData(x, y, w, hh), v = new Uint32Array(im.data.buffer); let z = 2166136261;
+    if (zieht === 'sz' && p.id !== zug && ALT.has(p.id)) { const o = ALT.get(p.id); L.push([p.id, x, y, o[1], o[2], 0]); continue; }      // beim Vergrößern nur das eine Feld neu schicken
+    const im = p.bild ? p.bild.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, hh) : c2.getImageData(x, y, w, hh), v = new Uint32Array(im.data.buffer); let z = 2166136261;
     for (let i = 0; i < v.length; i++) z = Math.imul(z ^ v[i], 16777619);
     const o = ALT.get(p.id); if (o && o[0] === z && o[1] === w && o[2] === hh) { L.push([p.id, x, y, w, hh, 0]); continue; }
     for (let i = 0; i < v.length; i++) {                             // RGBA → BGRA, Farbe mal Deckkraft (so will es Windows)
@@ -61,6 +66,20 @@ function senden() {
   for (const k of [...ALT.keys()]) if (!da.has(k)) ALT.delete(k);
   const j = L.map((e) => e.slice(0, 5)).join(';'); if (neu || j !== letzte) { letzte = j; tell({ k: 'bild', l: L }); }
 }
+/* Anordnen: zeigen, wo das Spiel seine eigenen Anzeigen hat */
+const ZB = new Map();
+function zonen() {
+  const q = devicePixelRatio || 1, g = cv.clientHeight / 900, rand = cv.clientWidth - 1600 * g;
+  SPIEL.forEach(([x0, y0, x1, y1, a], i) => {
+    const x = Math.round((x0 * g + (a ? (a > 0 ? rand : 0) : rand / 2)) * q) / q, y = Math.round(y0 * g * q) / q, w = Math.round((x1 - x0) * g * q) / q, hh = Math.round((y1 - y0) * g * q) / q, k = i + '|' + w + '|' + hh; let b = ZB.get(k);
+    if (!b) {
+      b = document.createElement('canvas'); b.width = Math.round(w * q) + 6; b.height = Math.round(hh * q) + 6; const c = b.getContext('2d', { willReadFrequently: true }); c.setTransform(q, 0, 0, q, 2, 2);
+      c.fillStyle = 'rgba(248,113,113,.13)'; c.fillRect(0, 0, w, hh); c.setLineDash([7, 5]); c.lineWidth = 1.5; c.strokeStyle = 'rgba(252,165,165,.85)'; c.strokeRect(1, 1, w - 2, hh - 2);
+      c.font = '600 11px "Segoe UI", system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fecaca'; c.shadowColor = '#000'; c.shadowBlur = 4; if (w > 90) c.fillText(T('ovn_spiel'), w / 2, hh / 2, w - 8); ZB.set(k, b);
+    }
+    EXTRA.push({ id: '_s' + i, x, y, w, h: hh, bild: b });
+  });
+}
 /* Anordnen: Hinweis und Knopf „Fertig“ mit aufs Bild zeichnen (die Leiste der Seite selbst ist hier nicht zu sehen) */
 function leiste() {
   const q = devicePixelRatio || 1, g = c2, s = T('ovn_edit'), k = T('ovn_done'); g.setTransform(q, 0, 0, q, 0, 0); g.globalAlpha = 1; g.textBaseline = 'middle'; g.font = '700 15px "Segoe UI", system-ui';
@@ -71,8 +90,11 @@ function leiste() {
 }
 function maus(art, X, Y) {                                           // Klick auf ein Bild → dieselbe Bedienung wie auf der Website
   const q = devicePixelRatio || 1, x = X / q, y = Y / q; if (!V || !S.ark.edit) return;
+  if (art === 'down') { const g = LB && x >= LB[0] && y >= LB[1] && x <= LB[0] + LB[2] && y <= LB[1] + LB[3] ? null : V.griff(x, y); zieht = g && g[1] !== 'x' ? g[1] : ''; zug = g ? g[0] : ''; tell({ k: 'griff', id: zug, z: zieht }); }
   if (art === 'down' && LB && x >= LB[0] && y >= LB[1] && x <= LB[0] + LB[2] && y <= LB[1] + LB[3]) { cmd('ark_pos', { done: true }); return; }
+  if (art === 'up') zieht = '';
   cv.dispatchEvent(new PointerEvent('pointer' + art, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true }));
+  if (art === 'up' && gr) { EXTRA = []; frame(performance.now()); if (S.ark.edit && V && !weg()) { zonen(); leiste(); } senden(); }      // sofort an der neuen Stelle zeigen
 }
 function frame(n) {
   const dt = last ? Math.min(0.5, (n - last) / 1000) : 0; last = n;
@@ -92,7 +114,7 @@ onState = (n) => {
   if (n.all && n.all.lang) { try { localStorage.setItem('lang', n.all.lang); } catch (e) { /* egal */ } }
   const a = S.ark, d = n.ark; if (!a || !d) return;
   if ('id' in d && V && d.id !== undefined) { if (W && asked && asked.split(',')[0] !== a.id) { V.free(); V = null; t = null; pct = 0; asked = ''; } }
-  if (V && ['o', 'p', 'sz', 'al', 'at_', 'nf', 'nb', 'nr', 'np', 'ne', 'umg'].some((k) => k in d)) V.opts(conf(a));
+  if (V && ['o', 'p', 'sz', 'al', 'at_', 'nf', 'nb', 'nr', 'np', 'ne', 'umg', 'fz', 'fe'].some((k) => k in d)) V.opts(conf(a));
   if ('edit' in d) { root.classList.toggle('edit', a.edit); bar.hidden = !a.edit || BILD; bar.firstChild.textContent = T('ovn_edit'); bar.lastChild.textContent = T('ovn_done'); if (V) V.edit(a.edit); }
   if ('h' in d) root.classList.toggle('da', !weg());
   if (!ready) { ready = true; root.classList.toggle('da', !weg()); tell({ k: 'ready' }); fetch('/api/ready', { method: 'POST', headers: { 'X-Key': KEY }, body: JSON.stringify({ ms: Math.round(performance.now()), gpu: 'Ark' }) }).catch(() => {}); }

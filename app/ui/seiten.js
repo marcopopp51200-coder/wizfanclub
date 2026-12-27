@@ -43,7 +43,8 @@ const SEITEN = (() => {
 
   function patch(alt, d) {
     let el = alt;
-    if (!el || el._k !== d.k || (el._t && el._t !== K[d.k].tag)) { el = K[d.k].neu(d); el._k = d.k; }
+    const k = d.k === 'js' ? 'js:' + d.t : d.k;
+    if (!el || el._k !== k || (el._t && el._t !== K[d.k].tag)) { el = K[d.k].neu(d); el._k = k; }
     const j = JSON.stringify(d);
     if (el._j !== j) {
       el._j = j; el._n = d.n; el._css = '';
@@ -64,7 +65,21 @@ const SEITEN = (() => {
     if (el._st !== s) { el._st = s; el.style.cssText = s; }
     if (el._nach) el._nach();
   }
+  /* Erklärungen (hi) hängen sich als „!“ an das, was darüber steht. Steht nichts darüber, bekommt sie die Überschrift der Karte (kopf). */
+  function sammeln(L, kopf) {
+    if (!L.some((it) => it.d.hi)) return L;
+    const out = [];
+    for (const it of L) {
+      if (!it.d.hi) { out.push(it); continue; }
+      const v = out[out.length - 1];
+      if (!v) { if (kopf) kopf.push(it.d.x); else out.push({ d: { k: 'mit', t: it.d.x }, a: 's', m: it.m }); continue; }
+      if (v.d.k === 'mit') { v.d = Object.assign({}, v.d, { t: v.d.t + '\n\n' + it.d.x }); continue; }
+      out[out.length - 1] = Object.assign({}, v, { d: { k: 'mit', d: v.d, t: it.d.x, br: v.a === 'f' && /^(h|g|sl|v|f)$/.test(v.d.k) ? 1 : 0 } });
+    }
+    return out;
+  }
   function kinder(box, L, art) {
+    if (art === 'v') L = sammeln(L);
     const alt = box.children;
     L.forEach((it, i) => { const a = alt[i], n = patch(a, it.d); if (n !== a) { if (a) a.replaceWith(n); else box.append(n); } platz(n, it, art); });
     while (alt.length > L.length) box.lastChild.remove();
@@ -86,13 +101,29 @@ const SEITEN = (() => {
   def('hr', mk('div', 'strich'), (e, d) => { e._css = d.b && d.b !== 'line' ? 'background:' + col(d.b) + ';' : ''; });
   def('box', mk('div'), (e, d) => { e._css = 'width:' + (d.w ? d.w + 'px' : 'auto') + ';height:' + (d.h ? d.h + 'px' : 'auto') + ';border-radius:3px;background:' + (col(d.b) || 'none') + ';'; });
   def('card', () => { const t = h('h2'), b = h('div', { class: 'v' }), e = h('section', { class: 'panel' }, t, b); e.t = t; e.b = b; t.addEventListener('click', () => { if (e._f != null) send(e, 'fold'); }); return e; }, (e, d) => {
-    UI.show(e.t, !!d.t); rich(e.t, d.t || '');
+    const hin = [], c = d.fo === 0 ? d.c : sammeln(d.c, d.t ? hin : null);
+    UI.show(e.t, !!d.t); rich(e.t, d.t || ''); ruf(e, hin.join('\n\n'));
     e._f = d.fo;
     if (d.fo != null) attr(e.t, 'data-auf', d.fo); else e.t.removeAttribute('data-auf');
     e._css = (d.bo ? 'border-color:' + col(d.bo) + ';' : '') + (d.b && d.b !== 'card' ? 'background:' + col(d.b) + ';' : '');
     e.t.style.color = d.to && d.to !== 'gold' && d.to !== 'text' ? col(d.to) : '';
-    UI.show(e.b, d.fo !== 0); kinder(e.b, d.c, 'v');
+    UI.show(e.b, d.fo !== 0); kinder(e.b, c, 'v');
   });
+
+  /* „!“ mit Erklärung: ruf(Karte, Text) hängt es an die Überschrift */
+  const rufzeichen = (t) => { const b = h('button', { class: 'inf', type: 'button', 'aria-label': UI.T('ui_info') }, '!'); b._x = t; b.addEventListener('click', (e) => { e.stopPropagation(); tipp(b, b._t || '', b._x); }); return b; };
+  function ruf(e, t) {
+    if (!t) { if (e.ru) { e.ru.remove(); e.ru = null; } return; }
+    if (!e.ru) e.ru = rufzeichen(t);
+    e.ru._x = t; e.ru._t = e.t.textContent.trim(); if (e.ru.parentNode !== e.t) e.t.append(e.ru);
+  }
+  def('mit', () => h('div', { class: 'mit' }), (e, d) => {
+    if (!e.ru) { e.ru = rufzeichen(d.t); e.append(e.ru); }
+    const alt = e.ru.previousElementSibling;
+    if (d.d) { const n = patch(alt, d.d); if (n !== alt) { if (alt) alt.replaceWith(n); else e.prepend(n); } platz(n, {}, 'h2'); n.style.flex = d.br ? '1 1 auto' : ''; n.style.minWidth = d.br ? '0' : ''; } else if (alt) alt.remove();
+    attr(e, 'data-allein', !d.d); e.ru._x = d.t; e.ru._t = d.d && d.d.x && d.d.x.length < 60 ? d.d.x.replace(EM, '').trim() : '';
+  });
+  def('js', (d) => UI.teil(d.t), () => {});
 
   /* ---------- Text ---------- */
   def('t', () => h('div', { class: 't' }), (e, d) => {
@@ -260,7 +291,7 @@ const SEITEN = (() => {
   const tippZu = () => { if (tp) { tp.remove(); tp = null; tpv = null; } };
   function tipp(b, t, x) {
     const gleich = tpv === b; tippZu(); if (gleich) return;
-    const r = b.getBoundingClientRect(); tp = h('div', { class: 'tipp', role: 'tooltip' }, h('b', {}, t), h('p', {}, x)); tpv = b;
+    const r = b.getBoundingClientRect(); tp = h('div', { class: 'tipp', role: 'tooltip' }, t && h('b', {}, t), h('p', {}, x)); tpv = b;
     (b.closest('dialog') || document.body).append(tp); schweben(tp, r.left - 12, r.bottom);
   }
 
@@ -278,5 +309,5 @@ const SEITEN = (() => {
     fenster(t ? t.w || [] : [], g);
     if (t && t.f) { const z = [...e.querySelectorAll('input')].find((x) => x._n === t.f); if (z) { z.focus(); z.select(); } }
   }
-  return { mount, zeig, rich, tippZu };
+  return { mount, zeig, rich, tippZu, tipp, rufzeichen };
 })();

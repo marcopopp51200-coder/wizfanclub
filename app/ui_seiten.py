@@ -11,6 +11,7 @@ ueber die Grafikkarte zeichnet (app/ui/seiten.js). Die Logik der Seiten bleibt d
 """
 import itertools
 import os
+import re
 import time
 import tkinter as _tk
 
@@ -440,6 +441,8 @@ class Label(V):
             d["b"] = bg
         if o.get("wraplength") or "\n" in d["x"]:
             d["w"] = 1
+        if o.get("wraplength") and fg in ("dim", "muted") and ist_hinweis(d["x"]):
+            d["hi"] = 1
         if o.get("width") and str(o.get("justify", o.get("anchor", ""))) != "":
             d["mw"] = int(_num(o["width"]))
         if str(o.get("anchor", "")) == "e" or o.get("justify") == "right":
@@ -451,6 +454,28 @@ class Label(V):
             d["i"] = self.r.bild(im)
         if _num(o.get("highlightthickness")) > 0:
             d["bo"] = farbe(o.get("highlightbackground")) or "line"
+
+
+# v2.5: Erklaerungen stehen nicht mehr als kleiner Text auf der Seite, sondern hinter einem „!“. Erkannt werden sie am Namen im Woerterbuch (…_info), Meldungen und Zustaende bleiben stehen
+_HINW = re.compile(r"(_info\d?|_how|^ov_hint|^upload_hint|^vals_explain|^perf_tips|^rp_hand_s)$")
+_HINW_NICHT = {"pilot_top_info", "aoo_nohead_info", "ovn_info", "ui_pilot_info"}
+_HIN = {}
+
+
+def ist_hinweis(t):
+    lang = R.CORE.cfg.get("lang", "de") if getattr(R, "CORE", None) else "de"
+    if lang not in _HIN:
+        X = R.TXT.get(lang) or R.TXT["de"]
+        _HIN[lang] = {taste_txt(str(v)).strip() for k, v in X.items() if _HINW.search(k) and k not in _HINW_NICHT and isinstance(v, str) and len(v) > 24}
+    return t.strip() in _HIN[lang]
+
+
+class Teil(V):
+    """v2.5: Platz fuer einen Teil, den die Oberflaeche selbst zeichnet (UI.teil in app/ui), z. B. die Bilder zum Aussuchen des Overlay-Stils"""
+    kind = "js"
+
+    def data(self, d):
+        d["t"] = self.o.get("name", "")
 
 
 class Info(V):
