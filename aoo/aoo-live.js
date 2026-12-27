@@ -986,8 +986,9 @@
     const de = !EN();
     R.rs = R.rs || []; R.gat = R.gat || []; R.gr = R.gr || []; R.dmg = R.dmg || []; R.scs = R.scs || []; R.scout = R.scout || []; R.sko = R.sko || []; R.kl = R.kl || []; R.ry = R.ry || []; R.kf = R.kf || []; R.prof = R.prof || {}; R.bm = R.bm || []; R.skd = R.skd || []; R.gd = R.gd || [];
     const dur = R.dur, clockEnd = (R.end - R.t0) / 100;
-    const O = loadOpt(); let OX = loadFs();   // O = gerade aktive Auswahl, OX = die der anderen Ansicht (Vollbild ↔ normal)
-    const saveO = () => { if (S.kino) { try { localStorage.setItem(OPTF_KEY, JSON.stringify(O)); } catch (e) { /* egal */ } } else saveOpt(O); };
+    const OV = CTX.ov || null;   // Overlay der App: nur die Anzeigen, durchsichtig, ohne Karte (CTX.ov = { canvas, o, part, save })
+    const O = OV ? Object.assign({}, OPT0, { bfc: false }, OV.o) : loadOpt(); let OX = loadFs();   // O = gerade aktive Auswahl, OX = die der anderen Ansicht (Vollbild ↔ normal)
+    const saveO = () => { if (OV) { if (OV.save) OV.save(O); return; } if (S.kino) { try { localStorage.setItem(OPTF_KEY, JSON.stringify(O)); } catch (e) { /* egal */ } } else saveOpt(O); };
     const DZ = de ? ',' : '.'; let hudAt = 0;
     const S = { t: 0, play: false, spd: 4, sel: null, team: -1, pl: -1, cat: 'all', view: { k: 1, x: 0, y: 0 }, flash: null, sort: [2, -1], lastEvN: -1, lastSel: '', tabStat: 'end', rec: null, marks: Object.assign({ tp: {} }, CTX.marks || {}), lastT: null, lastNow: 0 };
     if (!S.marks.tp) S.marks.tp = {};
@@ -1165,7 +1166,7 @@
       </div>
       <div data-alv-stats></div>`;
     const $ = (s) => host.querySelector(s);
-    const cv = $('[data-alv-map]'); let ctx = cv.getContext('2d'); const sp = $('[data-alv-spark]'), sctx = sp.getContext('2d');
+    const cv = OV ? OV.canvas : $('[data-alv-map]'); let ctx = cv.getContext('2d'); const sp = $('[data-alv-spark]'), sctx = sp.getContext('2d');
     const CATS = [['all', de ? 'Alle' : 'All', null], ['tp', 'Teleports', ['tp', 'tph']], ['ral', 'Rallys', ['ry', 'ryr']], ['bld', de ? 'Gebäude' : 'Buildings', ['fb', 'occ', 'chg']], ['ark', de ? 'Arche' : 'Ark', ['ark1', 'ark2', 'flag1']], ['fight', de ? 'Kämpfe' : 'Fights', ['fight']], ['sk', de ? 'Skills & Bosse' : 'Skills & bosses', ['sk', 'boss', 'bossk']]];
     $('[data-alv-cats]').innerHTML = CATS.map(([k, l]) => `<button type="button" data-alv-cat="${k}" class="alv-chip px-2 py-0.5 rounded-md border border-ink-600">${l}</button>`).join('');
 
@@ -1339,7 +1340,12 @@
     }
     const nowMs = () => performance.now();
     let gatNow = [];
+    function drawOv(dt) {   // nur die Anzeigen, Rest bleibt durchsichtig
+      const t = S.t; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, chh); if (OV.off) { S._pan = []; return; }
+      const alive = []; for (const m of R.m) { if (m.s > t) break; if (m.e >= t) { m._p = sPos(m, t); m._pt = t; alive.push(m); } } S._alive = alive; ovTop(t, alive, dt || 0);
+    }
     function draw(realDt) {
+      if (OV) { drawOv(realDt); return; }
       if (!host.isConnected) return;
       const t = S.t; S.lastT = t;
       if (S.dir) camera(t, realDt); else if (S.follow) { let tp = null; if (S.follow === 'ark') { const a = ark.find((x) => x[0] <= t && t <= x[1] && x[5]); tp = a ? sPos(a[5], Math.min(t, a[5].e)) : arkLie(t); } else { const m = S.follow.m; if (t >= m.s && t <= m.e) tp = sPos(m, t); }
@@ -1711,7 +1717,7 @@
       return C.sort((a, b) => a.t - b.t);
     })();
     // Hochrechnung: Stand + Restzeit × Durchschnitt des ganzen Matches (früh zur Hälfte gemischt mit dem Besetzungs-Tempo der letzten 10 Min.)
-    const tEndM = Math.min(dur, clockEnd);
+    const tEndM = OV && OV.part ? clockEnd : Math.min(dur, clockEnd);   // Overlay: Match lädt noch, dann zählt die Uhr
     const realRate = (t, w) => { const b = Math.max(0, t - (w || 600)), n = (t - b) / 600, x = scoreAt(t), y = scoreAt(b); return n > 0.2 ? [(x[0] - y[0]) / n, (x[1] - y[1]) / n] : [0, 0]; };
     const forecast = (t) => { if (t < 9000 || !R.scs.length) return null; const s = scoreAt(t), a = srcAt(t), b = srcAt(t - 6000), m = Math.max(0, tEndM - t) / 600, g = Math.min(1, 0.5 + (t - 9000) / 18000); const cy = carryAt(t); return [0, 1].map((i) => Math.round((s[i] + cy[i][1] * Math.max(0, 1 - m / 12) + ((a[i][1] - b[i][1]) / 10 * (1 - g) + s[i] / ((t - 3000) / 600) * g) * m) / 100) * 100); };
     const rrect = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
@@ -1793,11 +1799,15 @@
       ctx.drawImage(c.cv, x, y, W / dpr, H / dpr);
     }
     const PNL = { ob: de ? 'Anzeigetafel' : 'Scoreboard', enb: de ? 'Energie' : 'Energy', sbar: de ? 'Skill-Leiste' : 'Skill bar', bl: de ? 'Gebäude' : 'Buildings', ban: de ? 'Skill- und Ereignis-Banner' : 'Skill and event banners', race: de ? 'Kill-Rennen' : 'Kill race', arkb: de ? 'Arche-Status' : 'Ark status', ryl: de ? 'Laufende Rallys' : 'Running rallies', kf: de ? 'Kill-Feed' : 'Kill feed', mini: de ? 'Mini-Karte' : 'Mini map', gth: de ? 'Sammeln: Welle & Proviant' : 'Gathering: wave & provisions' };
-    let FL = { t: 8, l: 8, r: 8 };
+    let FL = { t: 8, l: 8, r: 8, b: 8 };
+    const atO = () => (OV && O.at && O.at !== 't' ? O.at : '');   // App-Overlay: Spielstand unten, links oder rechts statt oben
     // Platz einer Anzeige: gemerkte Stelle (Anteil der freien Fläche, dazu eigene Größe) oder der nächste freie Platz im Stapel
     function put(id, w, h, side, key, paint) {
       const p = (O.pos || {})[id]; let k = (O.osz || 1) * (p ? p[2] || 1 : 1); k = Math.min(k, (cw - 12) / w, Math.max(0.4, (chh - 12) / h)); const W = w * k, H = h * k; let x, y;
       if (p) { x = 5 + p[0] * Math.max(0, cw - 10 - W); y = 5 + p[1] * Math.max(0, chh - 10 - H); if (side === 't' && y < FL.t + 14) FL.t = Math.max(FL.t, y + H + 5); }
+      else if (side === 't' && id !== 'ban' && atO() === 'b') { x = (cw - W) / 2; y = chh - FL.b - H; FL.b += H + 5; }
+      else if (side === 't' && id !== 'ban' && atO()) { const q = atO(); x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; }
+      else if (side === 'u' && atO() === 'b') { x = (cw - W) / 2; y = FL.t; FL.t += H + 5; }
       else if (side === 't') { x = (cw - W) / 2; y = FL.t; FL.t += H + 5; }
       else if (side === 'b') { x = cw - W - 8; y = chh - H - 24; } else if (side === 'u') { x = (cw - W) / 2; y = chh - H - 8; }
       else { const q = O.flip ? (side === 'l' ? 'r' : 'l') : side; x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; }
@@ -1807,7 +1817,7 @@
     const ghost = (id, w, h, side) => { if (S.edit) put(id, w, h, side, 'ghost', () => { card(w, h, 9); txt(PNL[id], w / 2, h / 2, F_(600, 12), MUT, 'center', w - 16); }); };
     const hitBox = (x, y, w, h, f, tip_) => S._hit.push({ x, y, w, h, f, tip: tip_ });
     const nBld = (t) => { const n = [0, 0]; R.bd.forEach((b, i) => { const o = ownerAt(i, t), v = BLD[b[0]] ? BLD[b[0]][2] : 0; if ((o === 0 || o === 1) && v) n[o]++; }); return [n, ptsRate(t)]; };
-    const barW = () => (cw / (O.osz || 1) < 560 ? 376 : 540);
+    const barW = () => (cw / (O.osz || 1) < 560 || (atO() && atO() !== 'b') ? (OV ? 420 : 376) : 540);
     // ---- Anzeigetafel
     function ovScore(t) {
       const w = barW(), nar = w < 500, h = 68, sc = scoreAt(t), kl = killsAt(t), [nb, rt] = nBld(t), fc = t < tEndM - 300 ? forecast(t) : null, clk = mmss((clockEnd - t) / 10), ph = t < ph1 ? (de ? 'VORBEREITUNG' : 'PREPARATION') : ph2 && t >= ph2 ? 'PHASE 2' : 'PHASE 1', bo = [boostAt(0, t), boostAt(1, t)], cy = carryAt(t), d = sc[0] - sc[1];
@@ -1819,7 +1829,7 @@
         [0, 1].forEach((a) => { const q = a ? -1 : 1, bx = a ? w - 13 : 13, al = a ? 'right' : 'left'; txt((R.al[a] || {}).tag || '?', bx, 14, F_(800, 13), COL[a].l, al, 90); txt(fmtN(sc[a]), bx, 34, F_(800, 23), '#fff', al);
           if ((a ? -d : d) > 0) { ctx.font = F_(800, 23); const sw_ = ctx.measureText(fmtN(sc[a])).width; ctx.font = F_(700, 10.5); const s_ = '+' + fmtN(Math.abs(d)), cw_ = ctx.measureText(s_).width + 10, x_ = a ? bx - sw_ - 7 - cw_ : bx + sw_ + 7; if (sw_ + cw_ < w / 2 - 92) { ctx.fillStyle = 'rgba(34,197,94,.22)'; rrect(ctx, x_, 27, cw_, 15, 7); ctx.fill(); txt(s_, x_ + cw_ / 2, 35, F_(700, 10.5), '#86efac', 'center'); } }
           let x = bx; const part = (g_, s_, c_) => { gly(g_, x + q * 5.5, 53, 11, c_ || MUT); x += q * 14; txt(s_, x, 53.5, F_(600, 10.5), INK, al); x += q * (ctx.measureText(s_).width + 9); }; part('bld', String(nb[a])); part('kill', fmtS(kl[a])); if (!nar || !bo[a]) part('flag', `+${rt[a]}/m`); if (bo[a]) part('bolt', `+${Math.round(bo[a] * 100)} %`, '#facc15'); if (!nar && cy[a][1] >= 50) part('leaf', '+' + fmtN(cy[a][1]), '#86efac'); });
-        txt(clk, w / 2, 24, F_(800, 25), GOLD, 'center'); txt(ph, w / 2, 42, F_(700, 9), MUT, 'center'); if (fc) txt(`${de ? 'Prognose' : 'Forecast'} ${fmtS(fc[0])} : ${fmtS(fc[1])}`, w / 2, 54, F_(500, 9.5), MUT, 'center', 112);
+        txt(clk, w / 2, 24, F_(800, 25), GOLD, 'center'); txt(ph, w / 2, 42, F_(700, 9), MUT, 'center'); if (fc) txt(`${OV && nar ? '≈' : de ? 'Prognose' : 'Forecast'} ${fmtS(fc[0])} : ${fmtS(fc[1])}`, w / 2, 54, F_(500, 9.5), MUT, 'center', OV && nar ? 92 : 112);
       });
     }
     // ---- Energie beider Teams
@@ -1875,7 +1885,7 @@
     }
     const rallyNow = (t) => { const L_ = []; for (const r of R.ry) { if (r[0] > t) break; if (t > r[7]) continue; L_.push(r); } return L_; };
     function ovRal(t) {
-      const L_ = rallyNow(t).slice(0, cw < 520 ? 4 : 7), nar = cw < 520, w = nar ? 196 : 252, rh = 26, h = 26 + L_.length * rh; if (!L_.length) { ghost('ryl', w, 80, 'l'); return; }
+      const L_ = rallyNow(t).slice(0, OV && O.nr ? O.nr : cw < 520 ? 4 : 7), nar = cw < 520, w = nar ? 196 : 252, rh = 26, h = 26 + L_.length * rh; if (!L_.length) { ghost('ryl', w, 80, 'l'); return; }
       const Q = L_.map((r) => { const m = r[5] >= 0 ? R.m[r[5]] : null, wt = r[1] < 0 || t < r[1]; return [r, wt, wt ? Math.max(0, Math.ceil((r[0] + 600 - t) / 10)) : (m && m.mem ? m.mem.length : 1), m]; });
       const p = put('ryl', w, h, 'l', Q.map((q) => R.ry.indexOf(q[0]) + ':' + q[1] + ':' + q[2]).join(), () => { card(w, h, 10); triPath(14, 13.5, 6); ctx.fillStyle = '#1e293b'; ctx.fill(); ctx.strokeStyle = LILA; ctx.lineWidth = 1.8; ctx.stroke(); txt('Rallys', 25, 13.5, F_(700, 11.5), GOLD);
         Q.forEach(([r, wt, n], i) => { const y = 24 + i * rh, c = RCOL[r[3]] || RCOL[0]; ctx.fillStyle = c.c; rrect(ctx, 6, y, w - 12, rh - 3, 5); ctx.fill(); ctx.strokeStyle = LILA; ctx.lineWidth = 1.1; ctx.stroke(); txt(fitT(plName(r[2]), F_(700, 11), w * 0.4), 13, y + 8, F_(700, 10.5), '#fff'); txt(fitT('→ ' + ryGoal(r), F_(500, 9.5), w - 66), 13, y + 17.5, F_(500, 9), '#cbd5e1');
@@ -1884,7 +1894,7 @@
     }
     // ---- Kill-Feed
     function ovFeed(t) {
-      const win = 90 * Math.max(1, S.spd / 2), i1 = lastIdx(R.kf, t), nar = cw < 520, max = nar ? 3 : 6, L_ = [], w = nar ? 190 : 268, rh = 24;
+      const win = 90 * Math.max(1, S.spd / 2) * (OV && O.nf > 6 ? O.nf / 6 : 1), i1 = lastIdx(R.kf, t), nar = cw < 520, max = OV && O.nf ? O.nf : nar ? 3 : 6, L_ = [], w = nar ? 190 : 268, rh = 24;
       for (let i = i1; i >= 0 && L_.length < max; i--) { const k = R.kf[i]; if (k[0] < t - win) break; if (!allOn() && !(isOn(plTeam(k[1]), k[1]) || k[4].some((p) => isOn(plTeam(p), p)))) continue; L_.push(k); }
       if (!L_.length) { ghost('kf', w, 100, 'r'); return; } const h = L_.length * rh; let A_ = false; { const p = (O.pos || {}).kf; A_ = p ? p[0] < 0.5 : !!O.flip; }
       const p = put('kf', w, h, 'r', A_ + '|' + S.pl + '|' + L_.map((k) => k[0] + ':' + k[1] + ':' + Math.round(Math.min(4, (1 - (t - k[0]) / win) * 8))).join(), () => { L_.forEach((k, i) => { const age = (t - k[0]) / win, a = S.pl >= 0 && k[4].includes(S.pl) ? S.pl : k[4][0], more = k[4].length > 1 ? ' +' + (k[4].length - 1) : '', mw = nar ? 66 : 96, s1 = fitT(plName(a), F_(700, 11), mw), s2 = fitT(plName(k[1]), F_(600, 11), mw); ctx.font = F_(700, 11); const w1 = ctx.measureText(s1).width; ctx.font = F_(700, 9.5); const wm = more ? ctx.measureText(more).width : 0; ctx.font = F_(600, 11); const w2 = ctx.measureText(s2).width, W_ = w1 + wm + w2 + 40, x = A_ ? 0 : w - W_, y = i * rh; ctx.save(); ctx.globalAlpha = age > 0.75 ? Math.max(0.05, (1 - age) * 4) : 1; ctx.translate(x, y); card(W_, rh - 3, 6); const me = S.pl >= 0 && (a === S.pl || k[1] === S.pl); if (me) { ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.5; ctx.stroke(); }
@@ -1893,9 +1903,10 @@
     }
     // ---- Mini-Karte
     function ovMini(t, alive) {
-      S._mini = null; if (!O.mini || cw < 420 || (S.view.k < 1.35 && !S.edit)) return; const w = 156, h = w * H0 / W0, mx = (gx) => (gx - x0) / W0 * w, my = (gy) => (y1 - gy) / H0 * h;
+      S._mini = null; if (!O.mini || cw < 420 || (S.view.k < 1.35 && !S.edit && !OV)) return; const w = 156, h = w * H0 / W0, mx = (gx) => (gx - x0) / W0 * w, my = (gy) => (y1 - gy) / H0 * h;
       const q = put('mini', w, h, 'b', null, () => { ctx.save(); rrect(ctx, 0, 0, w, h, 8); ctx.fillStyle = '#d6c29b'; ctx.fill(); ctx.clip(); ctx.fillStyle = '#9a7748'; for (const P of ROCKS) { ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(mx(p[0]), my(p[1])) : ctx.moveTo(mx(p[0]), my(p[1])))); ctx.closePath(); ctx.fill(); }
         for (const m of alive) { if (!m._p || m.rb) continue; ctx.fillStyle = col(m.a).c; ctx.fillRect(mx(m._p[0]) - 1, my(m._p[1]) - 1, 2, 2); } R.bd.forEach((b, i) => { ctx.fillStyle = col(ownerAt(i, t)).c; ctx.strokeStyle = '#0c0a09'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(mx(b[1]), my(b[2]), 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+        if (OV) { ctx.restore(); rrect(ctx, 0, 0, w, h, 8); ctx.strokeStyle = 'rgba(8,11,19,.9)'; ctx.lineWidth = 2; ctx.stroke(); return; }   // kein Ausschnitt-Rahmen: im Spiel gibt es eine eigene Kamera
         const ax = mx(WX_(0)), ay = my(WY_(0)), bx = mx(WX_(cw)), by = my(WY_(chh)); ctx.fillStyle = 'rgba(5,8,15,.28)'; ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(ax, ay, bx - ax, by - ay); ctx.fill('evenodd'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(ax, ay, bx - ax, by - ay); ctx.restore(); rrect(ctx, 0, 0, w, h, 8); ctx.strokeStyle = 'rgba(8,11,19,.9)'; ctx.lineWidth = 2; ctx.stroke(); });
       S._mini = [q.x, q.y, q.w, q.h];
     }
@@ -1930,7 +1941,7 @@
     const noteOn = (n) => { if (n.ty === 'sk') return O.skb && !(n.sk === 53 && !O.b_53) && (S.team < 0 || n.a === S.team); if (!O.ban || O['b_' + n.ty] === false) return false; if (S.team >= 0 && n.a >= 0 && n.a !== S.team) return false; if (n.ty === 'afk' || n.ty === 'home') { if (S.pl >= 0) return n.pl === S.pl; return !(O.b_own && ourAi >= 0 && n.a !== ourAi); } return true; };
     let SLOT = [];
     function ovBanner(t) {
-      const max = cw < 760 || chh < 420 ? 2 : 3, w = Math.min(430, (cw - 16) / (O.osz || 1)), rh = 50, win = nWin();
+      const max = OV && O.nb ? O.nb : cw < 760 || chh < 420 ? 2 : 3, w = Math.min(430, (cw - 16) / (O.osz || 1)), rh = 50, win = nWin();
       SLOT = SLOT.slice(0, max); for (let i = 0; i < SLOT.length; i++) { const s = SLOT[i]; if (s && ((s.t > t || t - s.t >= win) && S.hov !== s || !noteOn(s) || s.t > t + 1 || t - s.t > win + 600)) SLOT[i] = null; }
       for (let i = lastIdx(NOTES, t, 't'); i >= 0 && t - NOTES[i].t < win; i--) { const n = NOTES[i]; if (SLOT.includes(n) || !noteOn(n)) continue; let k = -1; for (let j = 0; j < max; j++) if (!SLOT[j]) { k = j; break; } if (k < 0) { for (let j = 0; j < max; j++) if (SLOT[j] !== S.hov && n.w > SLOT[j].w + 8 && (k < 0 || SLOT[j].w < SLOT[k].w)) k = j; } if (k >= 0) { SLOT[k] = n; } }
       const any = SLOT.some(Boolean); if (!any) { if (S.edit) { ghost('ban', w, rh - 6, 't'); } return; }
@@ -2022,13 +2033,14 @@
     const garTime = (t) => { const M_ = new Map(); R.gd.forEach((G, bi) => { for (let k = 0; k < G.length; k++) { const a = G[k][0], b = Math.min(t, k + 1 < G.length ? G[k + 1][0] : dur); if (b <= a) continue; for (const x of G[k][1]) { let q = M_.get(x[0]); if (!q) { q = { s: 0, b: new Set(), tr: 0 }; M_.set(x[0], q); } q.s += b - a; q.b.add(bi); q.tr += x[3] * (b - a); } } }); return [...M_.entries()].sort((x, y) => y[1].s - x[1].s); };
     const pinTime = (t) => { const L_ = R.pl.map((p, i) => [i, 0, 0, 0]); for (const m of R.m) { if (!m.pn || m.s > t || !L_[m.p]) continue; const x = L_[m.p]; for (let k = 0; k + 2 < m.pn.length; k += 3) { if (m.pn[k] > t) break; const d = Math.min(t, m.pn[k + 1]) - m.pn[k] + 10; x[1] += d; if (m.pn[k + 2] >= 5) x[2] += d; if (m.pn[k + 2] > x[3]) x[3] = m.pn[k + 2]; } } return L_.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); };
     function ovTop(t, alive, dt) {
-      S._pan = []; S._hit = []; FL = { t: 8, l: 8, r: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
+      S._pan = []; S._hit = []; FL = { t: 8, l: 8, r: 8, b: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
       if (O.ob || S.film || S.rec) ovScore(t); if (O.enb) ovEnergy(t); if (O.sbar) ovSbar(t); if (O.bl) ovBuild(t);
-      const bt = FL.t; FL.l = FL.r = cw < 760 ? bt + (O.ban || O.skb ? 50 * (O.osz || 1) : 0) : cw < 960 * (O.osz || 1) && bt > 8 ? bt : 8;   // schmal: Platz für ein Banner lassen
+      const bt = FL.t, sd = { l: FL.l, r: FL.r }; FL.l = FL.r = cw < 760 ? bt + (O.ban || O.skb ? 50 * (O.osz || 1) : 0) : cw < 960 * (O.osz || 1) && bt > 8 ? bt : 8;   // schmal: Platz für ein Banner lassen
+      if (atO() === 'l' || atO() === 'r') FL[atO()] = sd[atO()];   // die Seitenspalte beginnt unter dem Spielstand
       if (O.race) ovRace(t, dt); if (O.arkb) ovArkB(t); if (O.gth) ovGath(t); if (O.ryl) ovRal(t); if (O.kf) ovFeed(t); ovMini(t, alive); if (O.skb || O.ban) ovBanner(t); if (S.edit) drawEdit();
       ctx.restore();
       if (S.film && S.film.card > 0) { const f = S.film, g = f.segs[f.i], a = Math.min(1, f.card * 2.2, (f.len - f.card) * 5 + 0.35); ctx.save(); ctx.fillStyle = `rgba(7,9,15,${(0.82 * a).toFixed(3)})`; ctx.fillRect(0, 0, cw, chh); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a'; ctx.font = `700 ${Math.max(12, cw / 60)}px system-ui`; ctx.fillText(`${f.i + 1} / ${f.segs.length}  ·  ${mmss((clockEnd - g.t) / 10)}`, cw / 2, chh / 2 - Math.max(18, cw / 34)); ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(17, cw / 32)}px system-ui`; ctx.fillText(`${g.ic} ${cut(g.tx, 48)}`, cw / 2, chh / 2 + 10, cw - 30); ctx.restore(); }
-      if (t >= dur - 1 && (S.kino || S.film || O.ob)) ovEnd();
+      if (!OV && t >= dur - 1 && (S.kino || S.film || O.ob)) ovEnd();
     }
     // ---- Regie: Kamera sucht sich selbst die spannendste Stelle
     let dirT = null, dirSince = 0;
@@ -2657,12 +2669,14 @@
       tip2.innerHTML = `${m ? `${m.ic} <b>${esc(m.tx)}</b><br>` : ''}<b>${mmss((clockEnd - (m ? m.t : tt)) / 10)}</b> · <span style="color:${COL[0].l}">${esc((R.al[0] || {}).tag)} ${fmtN(s[0])}</span> · <span style="color:${COL[1].l}">${esc((R.al[1] || {}).tag)} ${fmtN(s[1])}</span>${d ? `<br><span style="color:#94a3b8">${de ? 'Vorsprung' : 'Lead'} ${esc((R.al[d > 0 ? 0 : 1] || {}).tag)} +${fmtN(Math.abs(d))}</span>` : ''}`; tip2.classList.remove('hidden'); tip2.style.left = (px > r.width - 250 ? Math.max(0, px - 230) : px + 12) + 'px'; tip2.style.top = '20px'; });
     sp.addEventListener('pointerleave', () => { tip2.classList.add('hidden'); S.hx = null; drawSpark(); });
 
-    const ro = new ResizeObserver(() => { fit(); draw(0); }); ro.observe(cv); ro.observe(sp);
-    document.addEventListener('fullscreenchange', () => { if (S.kino && !document.fullscreenElement && S.fsOn) { endFilm(); kino(false); } S.fsOn = document.fullscreenElement === host; setTimeout(() => { fit(); draw(0); }, 60); });
+    const ro = new ResizeObserver(() => { fit(); draw(0); }); ro.observe(cv); if (!OV) ro.observe(sp);
+    if (!OV) document.addEventListener('fullscreenchange', () => { if (S.kino && !document.fullscreenElement && S.fsOn) { endFilm(); kino(false); } S.fsOn = document.fullscreenElement === host; setTimeout(() => { fit(); draw(0); }, 60); });
     // Start
     S.t = Math.max(0, Math.min(dur, (R.m.length ? R.m[0].s : 0) - 50));
-    NOTES = buildNotes(); press(); stats(); setTimeout(() => { fit(); draw(0); }, 0);
-    setTimeout(() => { if (!host.isConnected && !O.idle) return; calcIdle(); NOTES = buildNotes(); }, 700);
+    NOTES = buildNotes(); if (OV) fit(); else { press(); stats(); setTimeout(() => { fit(); draw(0); }, 0); }
+    setTimeout(() => { if (!OV && !host.isConnected && !O.idle) return; calcIdle(); NOTES = buildNotes(); }, 700);
+    if (OV) return { R, dur, clockEnd, panes: () => S._pan || [], free: () => ro.disconnect(), edit: (on) => { S.edit = !!on; cv.style.touchAction = on ? 'none' : ''; draw(0); },
+      set: (t, spd) => { S.t = Math.max(0, Math.min(dur, t)); S.spd = spd || 1; }, draw: drawOv, opts: (o) => { Object.assign(O, o); PANE.clear(); draw(0); }, clock: (t) => mmss((clockEnd - t) / 10) };
     return { id: CTX.id || '', sec: () => Math.round(S.t / 10), clock: () => mmss((clockEnd - S.t) / 10), secOf: (c) => { const q = /^(\d{1,2}):(\d{2})$/.exec(c); return q ? Math.round(clockEnd / 10) - (+q[1] * 60 + +q[2]) : null; }, title: () => `${(R.al[0] || {}).tag || '?'} vs ${(R.al[1] || {}).tag || '?'}`, glideTo: (x, y) => glide(x, y), center: () => [Math.round(WX_(cw / 2)), Math.round(WY_(chh / 2))], el: host, stop: () => { if (S.off) S.off(); if (S.film) S.film = null; stopRec(); hush(); S.play = false; if (S.kino) kino(false); press(); }, focusPlayer: (n) => { const i = nameIdx.has(n) ? nameIdx.get(n) : R.pl.findIndex((p) => norm(p[1]) && norm(p[1]) === norm(n)); if (i < 0) return false; S.pl = i; S.cardP = i; O.focus = true; S.tabStat = 'card'; statKey = ''; press(); stats(); draw(0); return true; }, redraw: () => { fit(); draw(0); }, seekSec: (s) => { seek(Math.max(0, Math.min(dur, s * 10))); }, setMarks: (m) => { S.marks = Object.assign({ tp: {} }, m || {}); ticker(true); draw(0); } };
   }
 
