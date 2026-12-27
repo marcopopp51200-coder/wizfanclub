@@ -236,7 +236,7 @@ window.RokMods.crafting = (R) => {
       EQ.state = 'ok';
       await loadCostDb();
     } catch (e) { console.warn('gear-data.json nicht geladen', e); EQ.state = 'error'; }
-    rebuildGearCat(); renderGear();
+    rebuildGearCat(); renderGear(); appSyncReady();
   }
   // Kosten aus der Eingabemaske: Supabase-Tabelle public.gear_costs (item_id, costs) – überschreibt gear-data.json je Item
   const COST_FIELDS = ['leather', 'iron', 'ebony', 'bone', 'gold', 'blueprint', 'iconic_crystal'];
@@ -615,8 +615,22 @@ window.RokMods.crafting = (R) => {
   // ================= App-Sync (WizFanClubApp) =================
   // Kurzfassung für die Desktop-App: Gear-Sets (Stufe, Refine %, gecrittet), Blaupausen und Kalender-Termine.
   // Landet über R.LS (Key rok_scanner_app_sync) automatisch in public.user_state – die App liest sie über /api/uploader?action=appsync.
-  let appSyncT = null, appSyncLast = '';
+  let appSyncT = null, appSyncLast = '', appSyncOk = false;
+  function appSyncReady() { appSyncOk = EQ.state === 'ok'; if (appSyncOk) appSyncPublish(); }   // erst wenn die Kosten da sind – sonst stand in der App „? %“ und 0 Blaupausen
+  // Nächste Schritte aus deiner Prio-Liste mit dem Tag, ab dem du sie bezahlen kannst (gleiche Rechnung wie im Mats-Kalender)
+  function appSyncPlan() {
+    const fc = matForecast(); if (!fc) return null;
+    const proj = projectList(splitRefine(prioListAll()), fc, calChoice()), S = proj.rows.filter(r => !r.x.ms), r2 = (v) => Math.round((v || 0) * 100) / 100, need = gZero();
+    S.forEach(r => gAdd(need, r.x.cost));
+    return { has: !!fc.hasScan, end: proj.end, n: S.length, kvk: R.kvkStartDate?.() || '',
+      stock: Object.fromEntries([...MATK(), 'choice'].map(k => [k, r2(fc.days[0]?.[k])])), day: Object.fromEntries([...MATK(), 'choice'].map(k => [k, r2(fc.perDay[k])])),
+      need: Object.fromEntries(Object.entries(need).map(([k, v]) => [k, r2(v)])),
+      steps: S.slice(0, 40).map(r => { const it = gItem(r.x.r.z.item), m = r.x.meta || {};
+        return { set: r.x.set.id, s: r.x.r.sl.k, n: it?.name || '', ic: it?.icon || '', rar: it?.rarity || r.x.r.z.rarity || '', k: m.k || '', t: m.t || 0, a: m.from || 0, p: m.p || 0, last: !!r.x.last,
+          day: r.day == null ? null : r.day, unk: !!r.unknown, bpw: !!r.bpWait, c: r.x.cost ? Object.fromEntries(Object.entries(r.x.cost).filter(([, v]) => v > 1e-4).map(([k, v]) => [k, r2(v)])) : null }; }) };
+  }
   function appSyncPublish() {
+    if (!appSyncOk) return;
     clearTimeout(appSyncT);
     appSyncT = setTimeout(() => { try {
       const st = gearStock();
@@ -626,7 +640,7 @@ window.RokMods.crafting = (R) => {
         const slots = GEAR_SLOTS.map(sl => { const v = s.ist[sl.k] || {}, z = s.ziel[sl.k] || {}, it = gItem(v.item);
           let bp = null; try { const bi = z.item || v.item; if (bi) { bp = Math.round(bpInv(bi) * 10) / 10; if (z.item) bpHave += bp; } } catch {}
           return { s: sl.k, id: v.item || '', n: it?.name || '', ic: it?.icon || '', t: +v.tier || 0, r: +v.refine || 0, rar: it?.rarity || v.rarity || '',
-            crit: (+v.refine || 0) >= 100, bp, x: sl.x, y: sl.y }; });
+            crit: (+v.refine || 0) >= 100, bp, x: sl.x, y: sl.y, ...(z.item ? { zid: z.item, zn: gItem(z.item)?.name || '', zic: gItem(z.item)?.icon || '', zt: +z.tier || 0, zr: +z.refine || 0 } : {}) }; });
         return { id: s.id, name: s.name, char: s.char || '', main: !!s.main, upd: +s.updated || 0, pct: pct == null ? null : Math.round(pct * 1000) / 10,
           crit: slots.filter(x => x.crit && x.n).length, slots, bp_need: Math.round(bpNeed * 10) / 10, bp_have: Math.round(bpHave * 10) / 10 };
       });
@@ -635,13 +649,15 @@ window.RokMods.crafting = (R) => {
       const groups = (gear.groups || []).map(g => ({ id: g.id, name: g.name, members: (g.members || []).filter(id => gear.sets.some(x => x.id === id)) })).filter(g => g.members.length);
       // v1.8.7: Item-Liste fuer das Anlernen der Blaupausen in der App (id, Name, Slot, Seltenheit)
       let bpitems = []; try { bpitems = (R.gearCat || []).filter(i => i && i.id && (i.rarity === 'legendary' || i.rarity === 'epic') && !String(i.id).startsWith('c_')).map(i => [String(i.id), String(i.name || ''), i.cat || '', i.rarity || '']).slice(0, 400); } catch {}
-      const out = { v: 2, sets, groups, cal, bpev, bpitems };
+      let plan = null; try { plan = appSyncPlan(); } catch (e) { console.warn('App-Sync: Plan', e); }
+      let gems = null; try { gems = R.gemPlanForApp?.(60) || null; } catch {}
+      const out = { v: 2, sets, groups, cal, bpev, bpitems, plan, gems };
       const j = JSON.stringify(out);
       if (j !== appSyncLast) { appSyncLast = j; R.LS.set('rok_scanner_app_sync', JSON.stringify({ ...out, t: Date.now() })); }
     } catch (e) { console.warn('App-Sync', e); } }, 1500);
   }
   R.appSyncPublish = appSyncPublish;
-  setTimeout(() => { try { appSyncPublish(); } catch {} }, 8000);   // auch ohne den Gear-Reiter zu öffnen
+  setTimeout(() => { try { if (EQ.state === 'idle') loadEq(); if (R.gearDbState === 'idle') loadGearDb(); appSyncReady(); } catch {} }, 8000);   // auch ohne den Gear-Reiter zu öffnen (Kosten vorher laden)
   function renderGearMain() {
     const set = activeSet();
     appSyncPublish();

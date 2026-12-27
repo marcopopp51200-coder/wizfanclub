@@ -438,6 +438,13 @@ window.RokApp = () => {
   }
   // v1.8.9: Scans aus der WizFanClub-App (Tabelle rok_scans, Feld data.raw = KI-Antwort je Modus) genauso verarbeiten
   // wie ein hier hochgeladenes Bild: gleicher Weg (showResult) → Verlauf, Dashboards, Rangliste. Jeder App-Scan nur einmal.
+  const appScanRaw = (v) => {   // Scans aus App-Versionen vor 1.8.9 haben kein „raw“ – aus den Einzelwerten nachbauen, sonst kommen sie nie im Dashboard an
+    const o = {}, R4 = ['food', 'wood', 'stone', 'gold'], S5 = { building: 'spd_build', research: 'spd_research', training: 'spd_train', healing: 'spd_heal', universal: 'spd_uni' }, A4 = [50, 100, 500, 1000]; if (!v || typeof v !== 'object') return null;
+    if (R4.every(k => v['city_' + k] != null)) o.resources = { type: 'resources', confidence: 'App', resources: Object.fromEntries(R4.map(k => [k, { rucksack: v['item_' + k] ?? null, aufHand: v['city_' + k], gesamt: (+v['item_' + k] || 0) + (+v['city_' + k] || 0) }])) };
+    if (Object.values(S5).some(k => v[k] != null)) o.speedups = { type: 'speedups', confidence: 'App', speedups: Object.fromEntries(Object.entries(S5).map(([k, a]) => [k, v[a] ?? null])) };
+    if (A4.some(n => v['ap_' + n] != null)) o.ap = { type: 'ap', confidence: 'App', ap: Object.fromEntries(A4.map(n => ['ap_' + n, v['ap_' + n] ?? null])) };
+    if (v.gems != null || v.gem_items != null) o.gems = { type: 'gems', confidence: 'App', gems: (+v.gems || 0) + (+v.gem_items || 0), gems_hand: v.gems ?? null, gems_bag: v.gem_items ?? null };
+    return Object.keys(o).length ? o : null; };
   async function importAppScans() {
     if (importAppScans.busy) return; importAppScans.busy = true;
     const keep = R.mode; let n = 0;
@@ -446,17 +453,24 @@ window.RokApp = () => {
       const done = +(LS.get('rok_scanner_appscan_done', '0') || 0);
       let pid = ''; try { pid = String((window.RokAuth?.ownMeta?.() || {}).governor_id || '').replace(/\D/g, ''); } catch {}
       if (!pid) return;                                   // Profil noch nicht geladen → in 1 Min. nochmal
-      const { data, error } = await db.from('rok_scans').select('id,governor_id,data,created_at').gt('id', done).order('id', { ascending: true }).limit(30);
-      if (error || !data || !data.length) return;
+      let { data, error } = await db.from('rok_scans').select('id,governor_id,data,created_at').gt('id', done).order('id', { ascending: true }).limit(30);
+      if (error) return; data = data || [];
+      if (done && LS.get('rok_scanner_appscan_alt', '') !== '1') {   // einmalig: ältere App-Scans ohne „raw“ nachholen
+        const alt = await db.from('rok_scans').select('id,governor_id,data,created_at').lte('id', done).order('id', { ascending: false }).limit(60); if (alt.error) return;
+        data = (alt.data || []).filter(x => x.data && !x.data.raw).reverse().concat(data); LS.set('rok_scanner_appscan_alt', '1');
+      }
+      if (!data.length) return;
       let last = done;
       for (const row of data) {
         last = Math.max(last, +row.id);
         if (row.governor_id && String(row.governor_id) !== pid) continue;       // nur der eigene Main (keine Piloten/Farmen)
-        const raw = row.data && row.data.raw; if (!raw || typeof raw !== 'object') continue;
+        const raw = row.data && (row.data.raw && typeof row.data.raw === 'object' ? row.data.raw : appScanRaw(row.data.v)); if (!raw) continue;
+        const at = Math.min(Date.now(), Date.parse(row.created_at) || Date.now());
         for (const mode of ['resources', 'speedups', 'ap', 'gems', 'vip']) {
           const js = raw[mode]; if (!js || typeof js !== 'object') continue;
+          if (R.history.some(e => e.type === mode && e.ts >= at)) continue;   // schon ein neuerer Scan da
           try {
-            R.mode = mode;
+            R.mode = mode; appScanTs = at;
             if (mode === 'vip') {
               const cur = js.vip && js.vip.current_points;
               if (cur != null) { setVipInput(cur); LS.set(CUR, String(Math.round(+cur))); vipCurrent = Math.round(+cur); }
@@ -473,7 +487,7 @@ window.RokApp = () => {
       }
       LS.set('rok_scanner_appscan_done', String(last));
     } catch (e) { console.warn('App-Scans', e); }
-    finally { R.mode = keep; try { applyMode(); } catch {} importAppScans.busy = false; if (n) { try { RokAuth.saveNow?.(); } catch {} try { R.toast?.(`📲 ${n} Scan(s) aus der App übernommen`); } catch {} } }
+    finally { appScanTs = 0; R.mode = keep; try { applyMode(); } catch {} importAppScans.busy = false; if (n) { try { RokAuth.saveNow?.(); } catch {} try { R.toast?.(`📲 ${n} Scan(s) aus der App übernommen`); } catch {} } }
   }
   R.importAppScans = importAppScans;
   setTimeout(() => { importAppScans(); }, 6000);
@@ -759,8 +773,10 @@ window.RokApp = () => {
   let histTab = 'resources', chartType = 'line', chart = null;
   R.onHistoryChange = null;   // wird vom Game Profil gesetzt (Live-Aktualisierung)
   const saveHistory = () => { if (!LS.set(HIST, JSON.stringify(R.history))) showError('Verlauf konnte nicht gespeichert werden (LocalStorage blockiert oder voll).'); if (R.onHistoryChange) R.onHistoryChange(); }; R.saveHistory = saveHistory;
+  var appScanTs = 0;   // beim Übernehmen eines App-Scans: Zeit des Scans statt „jetzt“ (sonst fehlt alles, was zwischen Scan und Öffnen der Seite dazukam)
   function addHistory(entry) {
-    R.history.push(sanitize(entry)); saveHistory();
+    if (appScanTs) entry = { ...entry, ts: appScanTs };
+    R.history.push(sanitize(entry)); if (appScanTs) R.history.sort((a, b) => a.ts - b.ts); saveHistory();
     histTab = entry.type; syncTabs(); renderHistory();
   }
   function updateHistory(id, patch) {
@@ -2716,10 +2732,16 @@ window.RokApp = () => {
   R.eggGemsForSpins = (n, k = 'egg') => { const ev = evByK(k); return ev && ev.type === 'spin' ? spinCost(n, ev) : 0; };
   // App (WizFanClubApp): alle Kalender-Termine der nächsten Tage (Egg, Hammer, MTG …) – für den Kalender in der App
   R.calAllEvents = (days = 60) => { try { const plan = allPlan();
-    return GEM_EV.flatMap(ev => calOcc(ev.k, dayPlus(0), dayPlus(days)).map(o => { const p = plan.find(x => x.k === ev.k && x.date === o.date);
-      return { k: ev.k, name: ev.name, date: o.date, days: ev.days || 1, rot: o.rot || '', planned: p ? (typeof p.val === 'number' ? p.val : +p.val || 0) : null }; }))
+    return GEM_EV.filter(ev => GEM_CAL[ev.k]).flatMap(ev => calOcc(ev.k, dayPlus(0), dayPlus(days)).map(o => { const p = plan.find(x => x.k === ev.k && x.date === o.date);   // nur Events mit festem Rhythmus (das Wheel hat keinen)
+      return { k: ev.k, name: ev.name, date: o.date, days: GEM_CAL[ev.k].days, rot: o.rot || '', planned: p ? (typeof p.val === 'number' ? p.val : +p.val || 0) : null, cost: p ? Math.round(entryCost(p)) : 0 }; }))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   } catch (e) { console.warn('Kalender für die App nicht lesbar', e); return []; } };
+  // App: dein Gems-Plan – Bestand, Zuwachs pro Tag und was nach jedem geplanten Termin übrig bleibt
+  R.gemPlanForApp = (days = 60) => { try { if (typeof pmReady === 'undefined' || !pmReady) return null;
+    const L = allPlan().map(p => ({ p, d: dOff(p.date) })).filter(x => x.d != null && x.d >= 0 && x.d <= days).sort((a, b) => a.d - b.d);
+    return { now: gemsNow(), day: Math.round(pmDayTotal('gems').gems || 0), end: Math.round(gemsAt(days, true)),
+      list: L.map(({ p, d }) => { const last = Math.max(0, ...entryParts(p).map(x => x.o)); return { k: p.k, name: entryName(p), rot: p.rot || '', date: p.date, cost: Math.round(entryCost(p)), left: Math.round(gemsAt(d + last, true)) }; }).filter(x => x.cost > 0).slice(0, 40) };
+  } catch (e) { console.warn('Gems-Plan für die App nicht lesbar', e); return null; } };
   R.gemCalEvents = (k, days = 366) => { try { const plan = allPlan();
     return calOcc(k, dayPlus(0), dayPlus(days)).map(o => { const p = plan.find(x => x.k === k && x.date === o.date); return { date: o.date, rot: o.rot || '', planned: p ? (typeof p.val === 'number' ? p.val : +p.val || 0) : null }; });
   } catch (e) { console.warn('Gems-Kalender nicht lesbar', e); return []; } };
@@ -3867,20 +3889,34 @@ window.RokApp = () => {
 
   // ---------- 📲 Automatisch aus My Data (App-Uploads): Loot von Barbaren + Sammeln → Zuwachs pro Tag, „hättest jetzt“, Hochrechnung ----------
   const AG = { t: 0, id: '', loot: [], rss: [], busy: false, err: '' };
-  const AG_ITEM = { '2_26': ['gems', 'gems', 10], '2_34': ['speedups', 'universal', 1], '2_71': ['speedups', 'training', 1], '2_72': ['speedups', 'training', 5], '2_92': ['speedups', 'healing', 5],
-    '2_141': ['resources', 'food', 1000], '2_142': ['resources', 'wood', 1000], '2_143': ['resources', 'stone', 750], '2_144': ['resources', 'gold', 500] };
+  // Item → [Bereich, Feld, Wert je Stück]. 26.12.2026: alle Pakete, die in den Berichten vorkommen (vorher nur 9, dadurch fehlte viel)
+  const AG_ITEM = (() => { const o = {}, put = (id, m, k, v) => { o['2_' + id] = [m, k, v]; };
+    [[26, 10], [27, 50], [28, 100], [29, 200], [30, 500], [31, 1000]].forEach(([i, v]) => put(i, 'gems', 'gems', v));
+    [[34, 1], [58, 5], [59, 10], [60, 30], [36, 60], [37, 180], [38, 480], [39, 900], [40, 1440], [41, 4320]].forEach(([i, v]) => put(i, 'speedups', 'universal', v));
+    [[61, 'building'], [71, 'training'], [81, 'research'], [91, 'healing']].forEach(([a, k]) => [1, 5, 10, 15, 30, 60, 180, 480, 900, 1440].forEach((v, i) => put(a + i, 'speedups', k, v)));
+    [[141, 'food', 1000], [142, 'wood', 1000], [143, 'stone', 750], [144, 'gold', 500]].forEach(([i, k, v]) => put(i, 'resources', k, v));
+    [[1, 'food', 1], [7, 'wood', 1], [13, 'stone', 0.75]].forEach(([a, k, f]) => [1e4, 5e4, 15e4, 5e5, 15e5, 5e6].forEach((v, i) => put(a + i, 'resources', k, v * f)));
+    [3e3, 15e3, 5e4, 2e5, 6e5, 2e6].forEach((v, i) => put(19 + i, 'resources', 'gold', v)); return o; })();
+  // Supabase gibt höchstens 1000 Zeilen auf einmal heraus → seitenweise holen (vorher fehlte bei vielen Berichten der größte Teil)
+  async function agAll(q) { const out = []; for (let a = 0; a < 60000; a += 1000) { const { data, error } = await q().range(a, a + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; }
   const AG_RSS = { 1: 'food', 2: 'wood', 3: 'stone', 4: 'gold' };
   const agGov = () => { try { return String((window.RokAuth?.ownMeta?.() || {}).governor_id || '').replace(/\D/g, ''); } catch { return ''; } };
   async function agLoad() {
     const id = agGov(); if (!id || AG.busy || (AG.id === id && Date.now() - AG.t < 10 * 6e4)) return; AG.busy = true;
     try { const db = RokAuth.db?.(); if (!db) throw new Error('offline'); const since = new Date(Date.now() - 30 * 864e5).toISOString();
-      const L = await db.from('rok_loot').select('item_type,item_id,amount,got_at,source').eq('player_id', id).gte('got_at', since).limit(20000);
-      const M = await db.from('rok_mails').select('sent_at,content').eq('player_id', id).eq('mail_type', 'Rss').gte('sent_at', since).limit(20000);
-      const D = await db.from('rok_res_daily').select('day,res_type,total').eq('player_id', id).gte('day', since.slice(0, 10)).limit(5000);
-      AG.loot = (L.data || []).map(r => ({ t: Date.parse(r.got_at), k: r.item_type + '_' + r.item_id, n: +r.amount || 0 }));
-      const rs = (M.data || []).map(r => { let c = r.content; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } } c = (c && (c.content || c)) || {}; return { t: Date.parse(r.sent_at), type: +c.ResType || 0, v: +c.ResValue || 0 }; });
+      const ids = Object.keys(AG_ITEM).map(k => +k.slice(2));
+      const [L, M, D, B] = await Promise.all([
+        agAll(() => db.from('rok_loot').select('mail_id,idx,item_type,item_id,amount,got_at,source').eq('player_id', id).eq('item_type', 2).in('item_id', ids).gte('got_at', since).order('got_at').order('mail_id').order('idx')),
+        agAll(() => db.from('rok_mails').select('mail_id,sent_at,content').eq('player_id', id).eq('mail_type', 'Rss').gte('sent_at', since).order('sent_at').order('mail_id')),
+        agAll(() => db.from('rok_res_daily').select('day,res_type,total').eq('player_id', id).gte('day', since.slice(0, 10)).order('day').order('res_type')),
+        agAll(() => db.from('rok_barb_daily').select('day,src,loot').eq('player_id', id).eq('march', '*').not('loot', 'is', null).gte('day', since.slice(0, 10)).order('day').order('src')).catch(() => [])]);   // Barbaren-Beute steht als Tagessumme hier – fehlte bisher ganz
+      const einmal = (f) => { const S = new Set(); return (r) => { const k = f(r); return !S.has(k) && S.add(k); }; };   // dieselbe Mail liegt nach einer Umbenennung unter zwei Account-Namen → nur einmal zählen
+      AG.loot = L.filter(einmal(r => r.mail_id + '|' + r.idx)).map(r => ({ t: Date.parse(r.got_at), k: r.item_type + '_' + r.item_id, n: +r.amount || 0 }));
+      const up = new Set(B.filter(d => d.src !== 'app').map(d => d.day));   // Tag schon vom Uploader → App-Summe nicht nochmal
+      B.forEach(d => { if (d.src === 'app' && up.has(d.day)) return; Object.entries(d.loot || {}).forEach(([k, v]) => { const n = (+(v || [])[0] || 0) + (+(v || [])[2] || 0); if (n && AG_ITEM[k]) AG.loot.push({ t: Date.parse(d.day + 'T12:00:00Z'), k, n }); }); });
+      const rs = M.filter(einmal(r => r.mail_id)).map(r => { let c = r.content; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } } c = (c && (c.content || c)) || {}; return { t: Date.parse(r.sent_at), type: +c.ResType || 0, v: +c.ResValue || 0 }; });
       const mailDays = new Set(rs.map(x => new Date(x.t).toISOString().slice(0, 10)));
-      (D.data || []).forEach(a => { if (!mailDays.has(a.day)) rs.push({ t: Date.parse(a.day + 'T12:00:00Z'), type: +a.res_type || 0, v: +a.total || 0 }); });   // ältere Tage aus der Tagessumme
+      D.forEach(a => { if (!mailDays.has(a.day)) rs.push({ t: Date.parse(a.day + 'T12:00:00Z'), type: +a.res_type || 0, v: +a.total || 0 }); });   // ältere Tage aus der Tagessumme
       AG.rss = rs; AG.id = id; AG.t = Date.now(); AG.err = '';
     } catch (e) { AG.err = e?.message || String(e); AG.t = Date.now(); }
     AG.busy = false; renderAutoGain(R.mode);
@@ -3904,7 +3940,7 @@ window.RokApp = () => {
     const any = rows.some(r => r.md || r.man || r.sg != null || r.have != null);
     const th = 'py-1.5 px-2 text-right font-medium whitespace-nowrap', td = 'py-1.5 px-2 text-right tabular-nums';
     box.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">📲 Zuwachs &amp; Hochrechnung</h2><span class="ml-auto text-[11px] text-slate-500">${AG.busy ? 'lädt …' : AG.t ? 'My Data: ' + new Date(AG.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>
-      <p class="text-xs text-slate-400 mb-3">Aus der App (Barbaren-Loot${m !== 'speedups' ? ' + Sammeln' : ''}, nur Main-Account) und deinen Scans. „Hättest jetzt“ = letzter Scan + was seitdem aus My Data dazukam. Ein neuer Scan setzt den Stand neu.</p>
+      <p class="text-xs text-slate-400 mb-3">${m !== 'speedups' ? 'Aus der App (Beute und Sammeln, nur Main-Account) und deinen Scans. „Hättest jetzt“ = letzter Scan + alles, was seitdem dazukam. Ein neuer Scan setzt den Stand neu.' : 'Aus der App (Beute, nur Main-Account) und deinen Scans. „Hättest jetzt“ = letzter Scan + alles, was seitdem dazukam. Ein neuer Scan setzt den Stand neu.'}</p>
       ${AG.err ? `<div class="text-[11px] text-red-300 mb-2">My Data: ${esc(AG.err)}</div>` : ''}
       ${any ? `<div class="overflow-x-auto rounded-lg border border-ink-700"><table class="w-full text-xs"><thead class="text-[10px] uppercase tracking-wider text-slate-400"><tr class="border-b border-ink-700"><th class="py-1.5 px-2 text-left font-medium"></th><th class="${th}">📲 / Tag</th><th class="${th}">✍️ Passive / Tag</th><th class="${th}">📷 Scans / Tag</th><th class="${th}">Hättest jetzt</th>${H.map(h => `<th class="${th}">${h.label}</th>`).join('')}</tr></thead>
         <tbody>${rows.map(r => `<tr class="border-b border-ink-800 last:border-b-0"><td class="py-1.5 px-2 text-slate-300 whitespace-nowrap">${ico(r.f, 'w-4 h-4')} ${r.f.label}</td>
