@@ -5,7 +5,7 @@ name: App bauen
 on:
   push:
     branches: [test, main]
-    paths: ['app/**', 'rok_kampf_upload.py', '.github/workflows/build-app.yml']
+    paths: ['app/**', 'aoo/aoo-live.js', 'rok_kampf_upload.py', '.github/workflows/build-app.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Werkzeuge installieren
-        run: pip install pyinstaller pillow
+        run: pip install pyinstaller pillow pywebview==6.2.1      # pywebview = Fenster der neuen Oberflaeche (WebView2)
       - name: Icon erzeugen
         run: python app/make_icon.py app/icon.ico
       - name: Kommandanten-Bilder (aus icons/comander der Website)
@@ -35,27 +35,58 @@ jobs:
       - name: Titel-Schrift (Cinzel, wie auf der Website) laden
         shell: bash
         run: curl -sSL -o app/Cinzel.ttf "https://github.com/google/fonts/raw/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf" || true
+      - name: Branch merken (Update-Knopf bleibt auf derselben Spur, test oder main)
+        shell: bash
+        run: printf '%s' "${{ github.ref_name }}" > app/branch.txt
       - name: EXE bauen
         shell: bash
         run: |
           EXTRA=""
           if [ -s app/Cinzel.ttf ]; then EXTRA='--add-data app/Cinzel.ttf;.'; fi
           if [ -d app/sounds ] && [ -n "$(ls -A app/sounds 2>/dev/null)" ]; then EXTRA="$EXTRA --add-data app/sounds;sounds"; fi
-          pyinstaller --onefile --noconsole --name WizFanClubApp --icon app/icon.ico --add-data "app/icon.ico;." --add-data "app/heroicons;heroicons" $EXTRA --paths app --hidden-import rok_kampf_upload app/rok_app.py
+          pyinstaller --onefile --noconsole --name WizFanClubApp --icon app/icon.ico --add-data "app/icon.ico;." --add-data "app/heroicons;heroicons" --add-data "app/ui;ui" --add-data "app/branch.txt;." --add-data "icons/gear;icons/gear" --add-data "icons/mats;icons/mats" --add-data "icons/ressourcen;icons/ressourcen" --add-data "icons/aoo;icons/aoo" --add-data "aoo/aoo-live.js;aoo" $EXTRA --paths app --hidden-import rok_kampf_upload --hidden-import ui_bridge --hidden-import ov_bridge app/rok_app.py
+      - name: Neue Oberflaeche testen (Fenster startet einmal mit Beispieldaten)
+        # Klappt das nicht, gibt es nur eine Warnung: die App nimmt dann von selbst die alte Oberflaeche.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "ui_test.txt"
+          $p = Start-Process -FilePath dist\WizFanClubApp.exe -ArgumentList "--ui-test=$out" -PassThru
+          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force }
+          $t = if (Test-Path $out) { Get-Content $out -Raw -Encoding utf8 } else { "FEHLER: keine Antwort" }
+          Write-Host $t
+          $kurz = (($t -split "`n") | Select-Object -First 4) -join " | "
+          Add-Content -Path test_ergebnis.txt -Value ("Neue Oberflaeche: " + $kurz) -Encoding utf8
+          if ($t.StartsWith("OK")) { Write-Host "::notice title=Neue Oberflaeche::$kurz" } else { Write-Host "::warning title=Neue Oberflaeche::$kurz" }
+      - name: Neues Overlay testen (durchsichtig? geht der Klick durch?)
+        # Klappt das nicht, gibt es nur eine Warnung: die App nimmt dann von selbst das bisherige Overlay.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "ov_test.txt"
+          $p = Start-Process -FilePath dist\WizFanClubApp.exe -ArgumentList "--ov-test=$out" -PassThru
+          if (-not $p.WaitForExit(200000)) { Stop-Process -Id $p.Id -Force }
+          $t = if (Test-Path $out) { Get-Content $out -Raw -Encoding utf8 } else { "FEHLER: keine Antwort" }
+          Write-Host $t
+          $kurz = (($t -split "`n") | Select-Object -First 6) -join " | "
+          Add-Content -Path test_ergebnis.txt -Value ("Neues Overlay: " + $kurz) -Encoding utf8
+          if ($t.StartsWith("OK")) { Write-Host "::notice title=Neues Overlay::$kurz" } else { Write-Host "::warning title=Neues Overlay::$kurz" }
       - name: Release aktualisieren
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="app-${{ github.ref_name }}"
+          NOTES="Automatisch gebaut aus Commit ${{ github.sha }}"
+          if [ -f test_ergebnis.txt ]; then NOTES="$NOTES"$'\n\n'"$(tr -d '\r\357\273\277' < test_ergebnis.txt | cut -c1-900)"; fi      # Ergebnis der Selbsttests zum Nachlesen
           # Release nur aktualisieren statt loeschen -> der Download-Link funktioniert auch waehrend des Bauens
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/WizFanClubApp.exe --clobber
-            gh release edit "$TAG" --draft=false --notes "Automatisch gebaut aus Commit ${{ github.sha }}"
+            gh release edit "$TAG" --draft=false --notes "$NOTES"
           else
             gh release create "$TAG" dist/WizFanClubApp.exe --target "${{ github.sha }}" \
               --title "Wiz fan Club App (${{ github.ref_name }})" \
-              --notes "Automatisch gebaut aus Commit ${{ github.sha }}" \
+              --notes "$NOTES" \
               --prerelease=${{ github.ref_name != 'main' }}
           fi
           # Sicherheitsnetz: Release darf nie als Entwurf (unsichtbar) haengen bleiben

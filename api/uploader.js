@@ -18,6 +18,7 @@
 //    POST heat    {points}            -> feste Heatmap-Punkte (Tabelle rok_heat_points)
 //    POST loot    {loot, barb}        -> Beute (rok_loot) + Barbaren-Tagessummen (rok_barb_daily, Marsch *, src app)
 //    POST gather  {rows, days}        -> Gesammeltes: Sammel-Mails der letzten 7 Tage (rok_mails, Typ Rss) + ältere Tagessummen (rok_res_daily)
+//    POST gather_sum {players, before} -> {days:[[Spieler, Tag, Art, Summe, Anzahl]]} Tagessummen für den einmaligen Abgleich in der App
 //    GET  lead_me                     -> {ok} darf diese ID Leadership-Nachrichten senden? (Tabelle lead_access)
 //    POST lead_send {text, sub, secs, test}  -> Nachricht mit Countdown an alle Apps (test = nur an mich)
 //    GET  appsync                     -> Gear-Sets, Blaupausen, Kalender (von der Website, user_state.app_sync)
@@ -375,6 +376,16 @@ module.exports = async (req, res) => {
         .map((r) => ({ player_id: +r.player_id, account: String(mine.get(String(+r.player_id)) || +r.player_id).slice(0, 60), day: r.day, res_type: +r.type, total: int(r.total, 1e13), cnt: Math.max(1, int(r.cnt, 1e5)), talent: 0, crystal: 0 }));
       if (days.length) await rest('POST', 'rok_res_daily?on_conflict=player_id,day,res_type', days, 'resolution=ignore-duplicates,return=minimal');   // Tag schon da → bleibt, wie er ist
       return res.json({ ok: true, rows: rows.length, days: days.length, skip });
+    }
+    // 🌾 Tagessummen „Gesammelt“ zurück an die App: v1.9.5 gleicht damit einmalig ihre alten, zu hohen Summen ab (nur Summen, keine Namen)
+    if (action === 'gather_sum') {
+      const P = [...new Set((Array.isArray(body.players) ? body.players : []).map(Number).filter((v) => Number.isInteger(v) && v > 0 && v < 1e12))].slice(0, 60);
+      const before = /^\d{4}-\d{2}-\d{2}$/.test(String(body.before)) ? String(body.before) : new Date(Date.now() - 9 * 864e5).toISOString().slice(0, 10), days = [];
+      if (P.length) for (let f = 0; f < 60000; f += 1000) {
+        const L = (await rest('GET', `rok_res_daily?select=player_id,day,res_type,total,cnt&player_id=in.(${P.join(',')})&day=lt.${before}&order=player_id,day,res_type&limit=1000&offset=${f}`)) || [];
+        L.forEach((r) => days.push([r.player_id, r.day, r.res_type, r.total, r.cnt])); if (L.length < 1000) break;
+      }
+      return res.json({ ok: true, days });
     }
     // ---------- 📣 Discord: Name im Marker ----------
     const plain = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
