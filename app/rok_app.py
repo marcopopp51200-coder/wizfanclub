@@ -23,10 +23,10 @@ import copy, shutil, calendar
 import urllib.request, urllib.error, urllib.parse
 from datetime import datetime, date, timedelta
 import tkinter as tk
-from tkinter import messagebox, filedialog
+from tkinter import messagebox, filedialog, simpledialog
 import tkinter.font as tkfont
 
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -421,6 +421,9 @@ def load_cfg():
             rl[2] = {"name": "Garnison", "words": "garrison, garni, gar, def, verteidig", "sound": "glocke"}
     except Exception:
         pass
+    if cfg.get("ov_neu_v") != APP_VERSION:              # v2.1: Overlay ueber die Grafikkarte ist Standard; ging es nicht, versucht es jede neue Version einmal wieder
+        cfg["overlay"]["ov_neu"], cfg["ov_neu_v"] = True, APP_VERSION
+        cfg.pop("ov_neu_msg", None)
     if not cfg["game_folders"]:                         # alte config.json des Uploaders uebernehmen
         try:
             with open(os.path.join(HERE, "config.json"), encoding="utf-8") as f:
@@ -3851,8 +3854,8 @@ TXT["de"].update({"sc_win": "Fenster", "sc_win_own": "eigener Fenstername (optio
 TXT["en"].update({"sc_win": "Window", "sc_win_own": "own window name (optional, e.g. MuMu instance):"})
 TXT["de"].update({"m_ap_diff_w": "AP-Differenz · Woche", "m_ap_diff_d": "AP-Differenz · heute", "m_ap_diff_m": "AP-Differenz · Monat", "m_forts_main": "Forts · Main (Woche)", "m_forts_farms": "Forts · Farmen (Woche)", "m_forts_tot": "Forts · gesamt (Woche)", "ff_title": "Forts diese Woche", "ff_info": "Forts, die du am Handy machst, kommen nie als Mail auf den PC. Trag hier den Wert aus dem Spiel ein (z. B. Fort-Destroyer-Rangliste: 118) – die App zählt die Differenz als „vom Handy“ für diese Woche dazu. Ab dem Reset-Tag (Ziele → Woche) fängt es automatisch neu an. Gilt für Forts-Werte, Ziele und AP.", "ff_noacc": "Erst einen Account binden.", "ff_line": "{n}: laut Mails {a} · gezählt {g}", "ff_game": "Spielwert diese Woche", "ff_apply": "Übernehmen", "ff_clear": "Zurücksetzen", "ff_saved": "Forts-Korrektur gespeichert", "ff_phone": "{d} vom Handy (nur diese Woche)", "ff_detail": "Im Overlay bei „Forts · Farmen“ jede Farm einzeln zeigen", "ff_goal": "Forts-Ziel zählt Main + Farmen", "ff_lv_title": "AP je Fort nach Level", "ff_lv_info": "Die AP-Belohnung der Forts steht in keiner Mail (geprüft: Kampf- und Belohnungs-Mails). Trag ein, wie viele AP ein Fort je Level bringt – leer = Standardwert „AP je Fort“ oben. Daraus kommen „AP gewonnen“, „AP-Differenz“ und „Dein AP“."})
 TXT["en"].update({"m_ap_diff_w": "AP difference · week", "m_ap_diff_d": "AP difference · today", "m_ap_diff_m": "AP difference · month", "m_forts_main": "Forts · main (week)", "m_forts_farms": "Forts · farms (week)", "m_forts_tot": "Forts · total (week)", "ff_title": "Forts this week", "ff_info": "Forts you do on your phone never reach the PC as a mail. Enter the in-game value here (e.g. Fort Destroyer ranking: 118) – the app adds the difference as “from phone” for this week. It starts over on the reset day (Goals → week). Used for fort values, goals and AP.", "ff_noacc": "Bind an account first.", "ff_line": "{n}: from mails {a} · counted {g}", "ff_game": "In-game value this week", "ff_apply": "Apply", "ff_clear": "Reset", "ff_saved": "Fort correction saved", "ff_phone": "{d} from phone (this week only)", "ff_detail": "Show every farm in “Forts · farms” in the overlay", "ff_goal": "Fort goal counts main + farms", "ff_lv_title": "AP per fort by level", "ff_lv_info": "The forts' AP reward is in no mail (checked: battle and reward mails). Enter how many AP a fort gives per level – empty = the default “AP per fort” above. Used for “AP gained”, “AP difference” and “Your AP”."})
-TXT["de"].update({"aoo_count": "{n} Matches · {d} komplett · {s} auf der Website", "aoo_watching": "Wird gerade angeschaut", "aoo_eta": "noch ca. {t} Min.", "aoo_watch_hint": "Das Spiel lädt beim Anschauen das ganze Replay im Hintergrund (ca. 2–3 Min.). Erst hochladen, wenn es ✅ komplett ist.", "aoo_nohead_wait": "Kopf (Teil 0) noch nicht geladen", "aoo_nohead_info": "Ohne Kopf fehlen Allianz-Namen und Zeiten. Das Spiel lädt Teil 0 erst, wenn man das Replay von Anfang an anschaut – einmal öffnen und kurz laufen lassen. Fehlen auch die ersten Minuten (z. B. 0:00–5:30), wurde ab später angeschaut."})
-TXT["en"].update({"aoo_count": "{n} matches · {d} complete · {s} on the website", "aoo_watching": "Being watched right now", "aoo_eta": "about {t} min left", "aoo_watch_hint": "While you watch, the game downloads the whole replay in the background (about 2–3 min). Upload only when it is ✅ complete.", "aoo_nohead_wait": "Header (part 0) not loaded yet", "aoo_nohead_info": "Without the header, alliance names and times are missing. The game loads part 0 only when the replay is watched from the start – open it once and let it run briefly. If the first minutes are missing too (e.g. 0:00–5:30), it was watched from later on."})
+TXT["de"].update({"aoo_sum_l": "{n} Matches · {d} komplett · {s} auf der Website", "aoo_watching": "Wird gerade angeschaut", "aoo_eta": "noch ca. {t} Min.", "aoo_watch_hint": "Das Spiel lädt beim Anschauen das ganze Replay im Hintergrund (ca. 2–3 Min.). Erst hochladen, wenn es ✅ komplett ist.", "aoo_nohead_wait": "Kopf (Teil 0) noch nicht geladen", "aoo_nohead_info": "Ohne Kopf fehlen Allianz-Namen und Zeiten. Das Spiel lädt Teil 0 erst, wenn man das Replay von Anfang an anschaut – einmal öffnen und kurz laufen lassen. Fehlen auch die ersten Minuten (z. B. 0:00–5:30), wurde ab später angeschaut."})
+TXT["en"].update({"aoo_sum_l": "{n} matches · {d} complete · {s} on the website", "aoo_watching": "Being watched right now", "aoo_eta": "about {t} min left", "aoo_watch_hint": "While you watch, the game downloads the whole replay in the background (about 2–3 min). Upload only when it is ✅ complete.", "aoo_nohead_wait": "Header (part 0) not loaded yet", "aoo_nohead_info": "Without the header, alliance names and times are missing. The game loads part 0 only when the replay is watched from the start – open it once and let it run briefly. If the first minutes are missing too (e.g. 0:00–5:30), it was watched from later on."})
 TXT["de"].update({"mode_ark": "Ark", "r_ark": "Aktuelles Ark-Match", "ark_over": "Ark-Match vorbei", "ark_sum": "⚔ {kp} KP · 💀 {d} Tote · ✚ {s} Schwerverw. · ⚖ {t} · {n} Kämpfe", "ark_auto": "Ark-Match automatisch erkennen (Overlay → Ark, danach zurück)", "ark_info": "Ark of Osiris hat ein eigenes Overlay (Werte, Fenster, Märsche, Feed). Die App erkennt Ark-Berichte (eigene Ark-Karte) und schaltet um; 10 Min. nach dem letzten Ark-Bericht kommt eine Zusammenfassung und es geht zurück in den vorherigen Modus."})
 TXT["en"].update({"mode_ark": "Ark", "r_ark": "Current ark match", "ark_over": "Ark match over", "ark_sum": "⚔ {kp} KP · 💀 {d} dead · ✚ {s} severe · ⚖ {t} · {n} fights", "ark_auto": "Detect ark matches automatically (overlay → Ark, then back)", "ark_info": "Ark of Osiris has its own overlay (values, windows, marches, feed). The app detects ark reports (own ark map) and switches; 10 min after the last ark report you get a summary and it goes back to the previous mode."})
 TXT["de"].update({"ai_snip_title": "Ausschnitt wählen", "ai_snip_info": "Rechteck um den Bereich ziehen, den die KI lesen soll (z. B. nur die Gegenstände). Wird für diese Ansicht gemerkt.", "ai_snip_need": "Bitte erst ein Rechteck ziehen", "ai_snip_ok": "Übernehmen", "ai_snip_full": "Ganzes Fenster", "ai_snip_keep": "Ausschnitt merken", "ai_snip_cancel": "Abgebrochen", "ai_v_items": "Lager / Gegenstände", "ai_v_speedups": "Speed-ups", "ai_v_res": "Ressourcen", "ai_v_ap": "AP", "ai_v_vip": "VIP", "ai_v_gems": "Edelsteine", "ai_v_gear": "Ausrüstung", "ai_login": "Für den KI-Scan muss die App mit der Website verbunden sein", "ai_busy": "KI liest den Ausschnitt …", "ai_bad": "KI-Antwort nicht lesbar – bitte nochmal", "ai_ok": "{n} Werte/Items erkannt", "ai_unknown": "unbekannt", "ai_title": "Scannen mit KI (empfohlen)", "ai_info": "Ansicht im Spiel öffnen und Knopf drücken: Beim ersten Mal ziehst du einen Rahmen um den Bereich (wie beim Snipping-Tool) – danach merkt die App ihn. Die Overlays verschwinden kurz. Der Ausschnitt geht an die Website, die KI liest Namen + Anzahl (nur Namen aus der Website-Liste, sonst „unbekannt“), das Bild wird nirgends gespeichert. Tageslimit je Account.", "ai_resnip": "Ausschnitt neu wählen", "sc_local_title": "Ohne KI (kostenlos, lokal)", "sc_c_build": "Speed-up Bauen", "sc_c_research": "Speed-up Forschung", "ge_edit": "Bearbeiten", "ge_send": "An Website senden", "ge_undo": "Verwerfen", "ge_pending": "Noch nicht gesendet – das Overlay zeigt es schon.", "ge_wait": "Gesendet – wartet, bis die Website es übernimmt (beim nächsten Öffnen von ⚒️ Craft)", "ge_info": "Neuere Änderung gewinnt: Änderst du danach auf der Website, gilt die Website.", "ge_sent": "An die Website geschickt", "ge_scan_title": "Ausrüstung scannen (KI)", "ge_scan_info": "Im Spiel die Ausrüstung eines Kommandanten öffnen (Rauten-Ansicht) und scannen. Die KI erkennt Item (aus der Website-Liste), Stufe I–V, Seltenheit und das rote Refine-Symbol (komplett rot = gecrittet). Danach ein Set wählen und übernehmen.", "ge_scan_btn": "Ausrüstung scannen", "ge_scan_to": "In welches Set übernehmen?", "ge_scan_apply": "In Set übernehmen (Website)", "ge_scan_none": "Kein Item sicher erkannt – nichts zu übernehmen", "ge_scan_sent": "Gesendet – die Website übernimmt es beim nächsten Öffnen von ⚒️ Craft"})
@@ -3863,8 +3866,8 @@ TXT["de"].update({"sc_k_gemshand": "Edelsteine (auf der Hand)", "sc_k_gemstot": 
 TXT["en"].update({"sc_k_gemshand": "Gems (on hand)", "sc_k_gemstot": "Gems total", "sc_k_ap50": "AP 50 (count)", "sc_k_ap100": "AP 100 (count)", "sc_k_ap500": "AP 500 (count)", "sc_k_ap1000": "AP 1,000 (count)", "sc_min_hint": "in minutes (click to change)", "sc_k_vipcur": "Current VIP points", "sc_k_vipafter": "After using items", "sc_res_city": "City", "sc_res_bag": "Backpack", "sc_res_tot": "Total", "sc_r_food": "Food", "sc_r_wood": "Wood", "sc_r_stone": "Stone", "sc_r_gold": "Gold", "sc_edit_info": "The website calculates the same way. If a number is wrong: click it, fix it, Enter.", "sc_send_info": "Goes into the website scanner (history, dashboards, ranking) – like an image upload.", "sc_empty": "Nothing scanned yet. Open the view in game and press the matching button above. Several pages work: scroll down and scan again – the app merges everything."})
 TXT["de"].update({"al_title": "Match-Overlay (Replay)", "al_info": "Ein Match mit 📺 wählen (oder einfach im Spiel anschauen – die App erkennt es). Dann zeigt ein eigenes Overlay Punkte, +Punkte/Min, Gebäude, Märsche, verlorene Märsche, Kills, Teleports, Hochrechnung und die letzten Ereignisse.", "al_loading": "Replay wird gelesen …", "al_fail": "Replay konnte nicht gelesen werden", "al_ph0": "Vorbereitung", "al_ph1": "Phase 1", "al_ph2": "Phase 2", "al_bld": "Gebäude", "al_march": "Märsche auf dem Feld", "al_lost": "Märsche verloren", "al_kills": "Kills (live)", "al_tp": "Teleports", "al_proj": "Hochrechnung", "al_m_end": "Endstand – Uhr in der App eingeben", "al_m_sync": "läuft mit", "al_m_ocr": "Uhr wird gelesen", "al_m_pause": "Pause", "al_pause": "Pause / weiter", "al_end": "Endstand", "al_close": "Overlay schließen", "al_clock": "Replay-Uhr jetzt (oben im Spiel, z. B. 48:25):", "al_clock_bad": "Bitte als mm:ss eingeben, z. B. 48:25", "al_sync": "Ab hier mitlaufen", "al_fin": "Endstand {a} · MVP {m}", "al_o_win": "Overlay anzeigen", "al_o_auto": "Angeschautes Match automatisch nehmen", "al_o_ocr": "Replay-Uhr automatisch lesen (Bildschirm)", "al_ocr_info": "Uhr lesen: Die App liest alle ~4 s die Uhr oben im Replay (oder unten „14:49 / 1:00:02“) und läuft damit genau mit – auch bei 2×/4× und Pause. Ohne: Uhrzeit einmal eintragen + Tempo wählen.", "al_e_fb": "{a} erobert zuerst {b}", "al_e_occ": "{a} besetzt {b}", "al_e_chg": "{a} übernimmt {b}", "al_e_ark1": "🏺 {n} {a} hat die Arche", "al_e_ark2": "🏺 {a} bringt die Arche ein", "al_e_boss": "Boss erscheint", "al_e_bossk": "{a} besiegt den Boss (Welle {w})", "al_e_tp": "teleportiert"})
 TXT["en"].update({"al_title": "Match overlay (replay)", "al_info": "Pick a match with 📺 (or just watch it in game – the app detects it). Its own overlay then shows points, +points/min, buildings, marches, lost marches, kills, teleports, projection and the latest events.", "al_loading": "Reading replay …", "al_fail": "Replay could not be read", "al_ph0": "Preparation", "al_ph1": "Phase 1", "al_ph2": "Phase 2", "al_bld": "Buildings", "al_march": "Marches on the field", "al_lost": "Marches lost", "al_kills": "Kills (live)", "al_tp": "Teleports", "al_proj": "Projection", "al_m_end": "Final – enter the clock in the app", "al_m_sync": "running", "al_m_ocr": "reading clock", "al_m_pause": "Paused", "al_pause": "Pause / resume", "al_end": "Final", "al_close": "Close overlay", "al_clock": "Replay clock now (top of the game, e.g. 48:25):", "al_clock_bad": "Please enter mm:ss, e.g. 48:25", "al_sync": "Run from here", "al_fin": "Final {a} · MVP {m}", "al_o_win": "Show overlay", "al_o_auto": "Take the watched match automatically", "al_o_ocr": "Read the replay clock automatically (screen)", "al_ocr_info": "Reading the clock: every ~4 s the app reads the clock at the top of the replay (or “14:49 / 1:00:02” at the bottom) and follows it exactly – also at 2×/4× and pause. Without: enter the time once + pick the speed.", "al_e_fb": "{a} first captures {b}", "al_e_occ": "{a} occupies {b}", "al_e_chg": "{a} takes over {b}", "al_e_ark1": "🏺 {n} {a} has the ark", "al_e_ark2": "🏺 {a} delivers the ark", "al_e_boss": "Boss appears", "al_e_bossk": "{a} defeats the boss (wave {w})", "al_e_tp": "teleports"})
-TXT["de"].update({"al_title": "Match-Overlay + Live-Feed (Replay)", "al_info": "Ein Match mit 📺 wählen (oder einfach im Spiel anschauen – die App erkennt es). Match-Overlay: Punkte, +Punkte/Min, Gebäude, Märsche, Kills, Teleports, Hochrechnung. Live-Feed: wie viele Märsche unterwegs sind, kämpfen, stehen oder sammeln, wohin sie laufen, wo gekämpft wird und was zuletzt passiert ist.", "al_m_end": "Endstand", "al_o_win": "Match-Overlay", "af_o_win": "Live-Feed", "af_o_tp": "Teleports im Feed", "al_size": "Größe Match-Overlay", "af_size": "Größe Live-Feed", "af_n": "Meldungen im Feed", "al_ocr_info": "Uhr lesen: Die App sucht die Replay-Uhr selbst im Spielfenster (oben oder unten, auch „14:49 / 1:00:02“) und läuft dann mit – auch bei 2×/4×, Pause und Vorspulen. Ist die Uhr nicht lesbar, nimmt sie den Punktestand. Findet sie nichts: „✂ Uhr-Bereich wählen“ und die Uhr im Spielbild markieren. Es wird nur das RoK-Fenster gelesen, nichts wird hochgeladen.", "al_e_fb": "{a} greift zuerst an: {b}", "al_e_occ": "{a} hat besetzt: {b}", "al_e_chg": "{a} nimmt ein: {b}", "al_e_fight": "Großer Kampf: {b} {n} : {m}", "al_e_flag0": "Arche erscheint gleich", "al_e_flag1": "Arche ist da", "al_e_ph": "Phase {n} beginnt", "af_title": "Live-Feed", "af_go": "unterwegs", "af_fight": "im Kampf", "af_stand": "stehen / halten", "af_back": "auf dem Rückzug", "af_gat": "sammeln", "af_tr": "Truppen auf dem Feld", "af_dest": "Wohin sie laufen", "af_fz": "Kämpfe jetzt", "af_nofight": "gerade kein Kampf", "af_ev": "Zuletzt", "af_side": "Seite {a}", "af_home": "zurück zur Basis", "af_field": "freies Feld", "af_ark": "Arche", "af_hide": "Live-Feed ausblenden", "ck_off": "Uhr wird nicht automatisch gelesen", "ck_lock": "Uhr gefunden: {c} (vor {s} s gelesen)", "ck_score": "Uhr nicht lesbar – läuft nach dem Punktestand mit: {c} (vor {s} s)", "ck_scan_nowin": "RoK-Fenster nicht gefunden (minimiert?) – die App sucht weiter", "ck_scan_covered": "RoK-Fenster ist verdeckt – die App sucht weiter", "ck_noocr": "Windows hat keine Texterkennung installiert (Einstellungen → Zeit und Sprache → Sprache → Optionen → Texterkennung)", "ck_stop": "Keine Uhr gefunden. „🔎 Nochmal suchen“ oder „✂ Uhr-Bereich wählen“ und die Uhr im Spielbild markieren.", "ck_wait": "Uhr gerade nicht lesbar – die App versucht es weiter", "ck_search": "Suche die Uhr im Spielbild … (Versuch {n})", "ck_again": "Nochmal suchen", "ck_pick": "Uhr-Bereich wählen", "ck_unpick": "Bereich vergessen"})
-TXT["en"].update({"al_title": "Match overlay + live feed (replay)", "al_info": "Pick a match with 📺 (or just watch it in game – the app detects it). Match overlay: points, +points/min, buildings, marches, kills, teleports, projection. Live feed: how many marches are moving, fighting, holding or gathering, where they are heading, where fights happen and what happened last.", "al_m_end": "Final", "al_o_win": "Match overlay", "af_o_win": "Live feed", "af_o_tp": "Teleports in feed", "al_size": "Match overlay size", "af_size": "Live feed size", "af_n": "Messages in feed", "al_ocr_info": "Reading the clock: the app finds the replay clock in the game window by itself (top or bottom, also “14:49 / 1:00:02”) and then follows it – also at 2×/4×, pause and seeking. If the clock can't be read it uses the score. If nothing is found: “✂ Pick clock area” and mark the clock in the game picture. Only the RoK window is read, nothing is uploaded.", "al_e_fb": "{a} attacks first: {b}", "al_e_occ": "{a} has occupied {b}", "al_e_chg": "{a} is taking {b}", "al_e_fight": "Big fight: {b} {n} : {m}", "al_e_flag0": "Ark appears soon", "al_e_flag1": "Ark has appeared", "al_e_ph": "Phase {n} starts", "af_title": "Live feed", "af_go": "moving", "af_fight": "fighting", "af_stand": "holding", "af_back": "retreating", "af_gat": "gathering", "af_tr": "Troops on the field", "af_dest": "Where they are heading", "af_fz": "Fights now", "af_nofight": "no fight right now", "af_ev": "Latest", "af_side": "{a} side", "af_home": "back to base", "af_field": "open field", "af_ark": "Ark", "af_hide": "Hide live feed", "ck_off": "Clock is not read automatically", "ck_lock": "Clock found: {c} (read {s} s ago)", "ck_score": "Clock not readable – following the score: {c} ({s} s ago)", "ck_scan_nowin": "RoK window not found (minimized?) – still looking", "ck_scan_covered": "RoK window is covered – still looking", "ck_noocr": "Windows has no text recognition installed (Settings → Time & language → Language → Options → OCR)", "ck_stop": "No clock found. “🔎 Search again” or “✂ Pick clock area” and mark the clock in the game picture.", "ck_wait": "Clock not readable right now – still trying", "ck_search": "Looking for the clock in the game picture … (try {n})", "ck_again": "Search again", "ck_pick": "Pick clock area", "ck_unpick": "Forget area"})
+TXT["de"].update({"al_title": "Match-Overlay + Live-Feed (Replay)", "al_info": "Ein Match mit 📺 wählen (oder einfach im Spiel anschauen – die App erkennt es). Match-Overlay: Punkte, +Punkte/Min, Gebäude, Märsche, Kills, Teleports, Hochrechnung. Live-Feed: wie viele Märsche unterwegs sind, kämpfen, stehen oder sammeln, wohin sie laufen, wo gekämpft wird und was zuletzt passiert ist.", "al_m_end": "Endstand", "al_o_win": "Match-Overlay", "af_o_win": "Live-Feed", "af_o_tp": "Teleports im Feed", "al_size": "Größe Match-Overlay", "af_size": "Größe Live-Feed", "af_n": "Meldungen im Feed", "al_ocr_info": "So erkennt die App das Match: Sie schaut im RoK-Fenster oben auf die zwei Kürzel und die Restzeit und unten auf „03:35/59:59“. Das klappt auch bei Replays, die du schon einmal geladen hattest, und bei 2×/4×, Pause und Vorspulen. Findet sie die Uhr nicht: „✂ Uhr-Bereich wählen“ und die Uhr im Spielbild markieren. Es wird nur das RoK-Fenster gelesen, nichts wird hochgeladen.", "al_e_fb": "{a} greift zuerst an: {b}", "al_e_occ": "{a} hat besetzt: {b}", "al_e_chg": "{a} nimmt ein: {b}", "al_e_fight": "Großer Kampf: {b} {n} : {m}", "al_e_flag0": "Arche erscheint gleich", "al_e_flag1": "Arche ist da", "al_e_ph": "Phase {n} beginnt", "af_title": "Live-Feed", "af_go": "unterwegs", "af_fight": "im Kampf", "af_stand": "stehen / halten", "af_back": "auf dem Rückzug", "af_gat": "sammeln", "af_tr": "Truppen auf dem Feld", "af_dest": "Wohin sie laufen", "af_fz": "Kämpfe jetzt", "af_nofight": "gerade kein Kampf", "af_ev": "Zuletzt", "af_side": "Seite {a}", "af_home": "zurück zur Basis", "af_field": "freies Feld", "af_ark": "Arche", "af_hide": "Live-Feed ausblenden", "ck_off": "Uhr wird nicht automatisch gelesen", "ck_lock": "Uhr gefunden: {c} (vor {s} s gelesen)", "ck_score": "Uhr nicht lesbar – läuft nach dem Punktestand mit: {c} (vor {s} s)", "ck_scan_nowin": "RoK-Fenster nicht gefunden (minimiert?) – die App sucht weiter", "ck_scan_covered": "RoK-Fenster ist verdeckt – die App sucht weiter", "ck_noocr": "Windows hat keine Texterkennung installiert (Einstellungen → Zeit und Sprache → Sprache → Optionen → Texterkennung)", "ck_stop": "Keine Uhr gefunden. „🔎 Nochmal suchen“ oder „✂ Uhr-Bereich wählen“ und die Uhr im Spielbild markieren.", "ck_wait": "Uhr gerade nicht lesbar – die App versucht es weiter", "ck_search": "Suche die Uhr im Spielbild … (Versuch {n})", "ck_again": "Nochmal suchen", "ck_pick": "Uhr-Bereich wählen", "ck_unpick": "Bereich vergessen"})
+TXT["en"].update({"al_title": "Match overlay + live feed (replay)", "al_info": "Pick a match with 📺 (or just watch it in game – the app detects it). Match overlay: points, +points/min, buildings, marches, kills, teleports, projection. Live feed: how many marches are moving, fighting, holding or gathering, where they are heading, where fights happen and what happened last.", "al_m_end": "Final", "al_o_win": "Match overlay", "af_o_win": "Live feed", "af_o_tp": "Teleports in feed", "al_size": "Match overlay size", "af_size": "Live feed size", "af_n": "Messages in feed", "al_ocr_info": "How the app recognises the match: it looks at the two tags and the remaining time at the top of the RoK window and at “03:35/59:59” at the bottom. This also works for replays you had already loaded before, and at 2×/4×, when paused or skipping. If it can't find the clock: “✂ Pick clock area” and mark the clock in the game picture. Only the RoK window is read, nothing is uploaded.", "al_e_fb": "{a} attacks first: {b}", "al_e_occ": "{a} has occupied {b}", "al_e_chg": "{a} is taking {b}", "al_e_fight": "Big fight: {b} {n} : {m}", "al_e_flag0": "Ark appears soon", "al_e_flag1": "Ark has appeared", "al_e_ph": "Phase {n} starts", "af_title": "Live feed", "af_go": "moving", "af_fight": "fighting", "af_stand": "holding", "af_back": "retreating", "af_gat": "gathering", "af_tr": "Troops on the field", "af_dest": "Where they are heading", "af_fz": "Fights now", "af_nofight": "no fight right now", "af_ev": "Latest", "af_side": "{a} side", "af_home": "back to base", "af_field": "open field", "af_ark": "Ark", "af_hide": "Hide live feed", "ck_off": "Clock is not read automatically", "ck_lock": "Clock found: {c} (read {s} s ago)", "ck_score": "Clock not readable – following the score: {c} ({s} s ago)", "ck_scan_nowin": "RoK window not found (minimized?) – still looking", "ck_scan_covered": "RoK window is covered – still looking", "ck_noocr": "Windows has no text recognition installed (Settings → Time & language → Language → Options → OCR)", "ck_stop": "No clock found. “🔎 Search again” or “✂ Pick clock area” and mark the clock in the game picture.", "ck_wait": "Clock not readable right now – still trying", "ck_search": "Looking for the clock in the game picture … (try {n})", "ck_again": "Search again", "ck_pick": "Pick clock area", "ck_unpick": "Forget area"})
 TXT["de"].update({"upd_s_find": "Nach Update suchen", "upd_s_new": "Update auf v{v}", "upd_s_check": "Suche Update …", "upd_s_load": "Lade Update … {p} %", "upd_s_start": "Startet neu …", "upd_s_ok": "Du hast die neueste Version", "upd_s_err": "Update hat nicht geklappt", "upd_now": "Jetzt aktualisieren", "upd_web": "Lieber im Browser laden", "upd_nofrozen": "Geht nur in der fertigen .exe"})
 TXT["en"].update({"upd_s_find": "Check for update", "upd_s_new": "Update to v{v}", "upd_s_check": "Checking …", "upd_s_load": "Downloading … {p} %", "upd_s_start": "Restarting …", "upd_s_ok": "You have the latest version", "upd_s_err": "Update failed", "upd_now": "Update now", "upd_web": "Download in browser instead", "upd_nofrozen": "Only works in the built .exe"})
 #@@V184_TXT_END
@@ -3951,10 +3954,12 @@ TXT["en"].update({
 
 
 # v2.0: Seite „Overlay-Stil“
-TXT["de"].update({"ovl_tab": "Overlay-Stil", "ovl_sub": "Such dir aus, wie die Overlays über dem Spiel aussehen. Jede Änderung siehst du sofort.", "ovl_main": "Haupt-Overlay", "ovl_ark": "Overlay im Ark-Match", "ovl_cal": "Events (Kalender)", "ovl_need": "Diese Stile gehören zum neuen Overlay. Schalte es hier ein:", "st_big": "Groß", "st_mini": "Mini", "ss_tiles": "Jeder Wert in einem Feld", "ss_list": "Name links, Zahl rechts", "ss_big": "Erster Wert riesig, Rest klein", "ss_mini": "Nur Symbol und Zahl", "ss_bar": "Alles in einer Zeile", "ovl_box": "Rahmen", "bx_card": "Karte", "bx_flat": "Schlicht", "bx_none": "Nur Text", "ovl_size": "Schriftgröße", "ovl_alpha": "Deckkraft", "ovl_vals": "Werte wählen", "ovl_new": "nur neues Overlay", "cw_kinds": "Welche Events", "cs_full": "Ausführlich", "cs_slim": "Eine Zeile", "cs_next": "Nächstes groß", "csi_full": "Mit Teilen, Gems und Datum", "csi_slim": "Schmal, für viele Events", "csi_next": "Das nächste riesig, Rest klein", "ovl_cn": "Wie viele Events", "ovl_cal_on": "Events anzeigen", "cal_k_own": "Eigene Events", "al_lay": "Vorlage", "al_l_all": "Alles", "al_l_cast": "Übertragung", "al_l_tact": "Taktik", "al_l_comp": "Kompakt", "al_l_score": "Nur Spielstand", "al_l_own": "Eigene Auswahl", "al_li_all": "Alle Anzeigen auf einmal", "al_li_cast": "Spielstand, Ereignisse, Kills", "al_li_tact": "Gebäude, Rallys, Skills, Arche", "al_li_comp": "Spielstand, Energie, Kill-Feed", "al_li_score": "Freie Sicht aufs Spiel", "al_at": "Spielstand sitzt", "al_at_t": "oben", "al_at_b": "unten", "al_at_l": "links", "al_at_r": "rechts", "ark_nf": "Kill-Feed-Zeilen", "ark_nb": "Ereignisse zugleich", "ark_nr": "Rallys höchstens", "al_sz": "Größe", "al_pan": "Einzeln an/aus", "al_reset": "Plätze zurücksetzen", "al_edit_s": "Geht, sobald ein Match läuft: Felder mit der Maus ziehen.", "u_mio": "Mio.", "u_tsd": "Tsd."})
-TXT["en"].update({"ovl_tab": "Overlay style", "ovl_sub": "Choose how the overlays look on top of the game. You see every change right away.", "ovl_main": "Main overlay", "ovl_ark": "Overlay in the Ark match", "ovl_cal": "Events (calendar)", "ovl_need": "These styles belong to the new overlay. Turn it on here:", "st_big": "Big", "st_mini": "Mini", "ss_tiles": "Each value in its own box", "ss_list": "Name left, number right", "ss_big": "First value huge, rest small", "ss_mini": "Just icon and number", "ss_bar": "Everything in one line", "ovl_box": "Frame", "bx_card": "Card", "bx_flat": "Plain", "bx_none": "Text only", "ovl_size": "Font size", "ovl_alpha": "Opacity", "ovl_vals": "Choose values", "ovl_new": "new overlay only", "cw_kinds": "Which events", "cs_full": "Detailed", "cs_slim": "One line", "cs_next": "Next one big", "csi_full": "With pieces, gems and date", "csi_slim": "Narrow, for many events", "csi_next": "The next one huge, rest small", "ovl_cn": "How many events", "ovl_cal_on": "Show events", "cal_k_own": "Own events", "al_lay": "Preset", "al_l_all": "Everything", "al_l_cast": "Broadcast", "al_l_tact": "Tactics", "al_l_comp": "Compact", "al_l_score": "Score only", "al_l_own": "Own selection", "al_li_all": "All panels at once", "al_li_cast": "Score, events, kills", "al_li_tact": "Buildings, rallies, skills, ark", "al_li_comp": "Score, energy, kill feed", "al_li_score": "Free view of the game", "al_at": "Score position", "al_at_t": "top", "al_at_b": "bottom", "al_at_l": "left", "al_at_r": "right", "ark_nf": "Kill feed lines", "ark_nb": "Events at once", "ark_nr": "Rallies at most", "al_sz": "Size", "al_pan": "One by one", "al_reset": "Reset positions", "al_edit_s": "Works as soon as a match is running: drag the panels with the mouse.", "u_mio": "M", "u_tsd": "K"})
+TXT["de"].update({"ovl_tab": "Overlay-Stil", "ovl_sub": "Such dir aus, wie die Overlays über dem Spiel aussehen. Jede Änderung siehst du sofort.", "ovl_main": "Haupt-Overlay", "ovl_ark": "Overlay im Ark-Match", "ovl_cal": "Events (Kalender)", "ovl_need": "Die Stile gibt es nur mit dem Overlay über die Grafikkarte. Das ging auf diesem PC bisher nicht, deshalb läuft die einfache Ansicht.", "st_big": "Groß", "st_mini": "Mini", "ss_tiles": "Jeder Wert in einem Feld", "ss_list": "Name links, Zahl rechts", "ss_big": "Erster Wert riesig, Rest klein", "ss_mini": "Nur Symbol und Zahl", "ss_bar": "Alles in einer Zeile", "ovl_box": "Rahmen", "bx_card": "Karte", "bx_flat": "Schlicht", "bx_none": "Nur Text", "ovl_size": "Schriftgröße", "ovl_alpha": "Deckkraft", "ovl_vals": "Werte wählen", "ovl_new": "nur neues Overlay", "cw_kinds": "Welche Events", "cs_full": "Ausführlich", "cs_slim": "Eine Zeile", "cs_next": "Nächstes groß", "csi_full": "Mit Teilen, Gems und Datum", "csi_slim": "Schmal, für viele Events", "csi_next": "Das nächste riesig, Rest klein", "ovl_cn": "Wie viele Events", "ovl_cal_on": "Events anzeigen", "cal_k_own": "Eigene Events", "al_lay": "Vorlage", "al_l_all": "Alles", "al_l_cast": "Übertragung", "al_l_tact": "Taktik", "al_l_comp": "Kompakt", "al_l_score": "Nur Spielstand", "al_l_own": "Eigene Auswahl", "al_li_all": "Alle Anzeigen auf einmal", "al_li_cast": "Spielstand, Ereignisse, Kills", "al_li_tact": "Gebäude, Rallys, Skills, Arche", "al_li_comp": "Spielstand, Energie, Kill-Feed", "al_li_score": "Freie Sicht aufs Spiel", "al_at": "Spielstand sitzt", "al_at_t": "oben", "al_at_b": "unten", "al_at_l": "links", "al_at_r": "rechts", "ark_nf": "Kill-Feed-Zeilen", "ark_nb": "Ereignisse zugleich", "ark_nr": "Rallys höchstens", "al_sz": "Größe", "al_pan": "Einzeln an/aus", "al_reset": "Plätze zurücksetzen", "al_edit_s": "Geht, sobald ein Match läuft: Felder mit der Maus ziehen.", "u_mio": "Mio.", "u_tsd": "Tsd."})
+TXT["en"].update({"ovl_tab": "Overlay style", "ovl_sub": "Choose how the overlays look on top of the game. You see every change right away.", "ovl_main": "Main overlay", "ovl_ark": "Overlay in the Ark match", "ovl_cal": "Events (calendar)", "ovl_need": "The styles need the overlay on the graphics card. That did not work on this PC so far, so the simple view is running.", "st_big": "Big", "st_mini": "Mini", "ss_tiles": "Each value in its own box", "ss_list": "Name left, number right", "ss_big": "First value huge, rest small", "ss_mini": "Just icon and number", "ss_bar": "Everything in one line", "ovl_box": "Frame", "bx_card": "Card", "bx_flat": "Plain", "bx_none": "Text only", "ovl_size": "Font size", "ovl_alpha": "Opacity", "ovl_vals": "Choose values", "ovl_new": "new overlay only", "cw_kinds": "Which events", "cs_full": "Detailed", "cs_slim": "One line", "cs_next": "Next one big", "csi_full": "With pieces, gems and date", "csi_slim": "Narrow, for many events", "csi_next": "The next one huge, rest small", "ovl_cn": "How many events", "ovl_cal_on": "Show events", "cal_k_own": "Own events", "al_lay": "Preset", "al_l_all": "Everything", "al_l_cast": "Broadcast", "al_l_tact": "Tactics", "al_l_comp": "Compact", "al_l_score": "Score only", "al_l_own": "Own selection", "al_li_all": "All panels at once", "al_li_cast": "Score, events, kills", "al_li_tact": "Buildings, rallies, skills, ark", "al_li_comp": "Score, energy, kill feed", "al_li_score": "Free view of the game", "al_at": "Score position", "al_at_t": "top", "al_at_b": "bottom", "al_at_l": "left", "al_at_r": "right", "ark_nf": "Kill feed lines", "ark_nb": "Events at once", "ark_nr": "Rallies at most", "al_sz": "Size", "al_pan": "One by one", "al_reset": "Reset positions", "al_edit_s": "Works as soon as a match is running: drag the panels with the mouse.", "u_mio": "M", "u_tsd": "K"})
 
 
+TXT["de"].update({"rp_miss": "Im Spiel läuft gerade das Replay {t}. Es liegt noch nicht auf diesem PC. Sobald das Spiel es geladen hat, geht das Overlay von selbst an."})
+TXT["en"].update({"rp_miss": "The game is showing the replay {t}. It is not on this PC yet. As soon as the game has loaded it, the overlay starts by itself."})
 TXT["de"].update({"upd_old_t": "Du nutzt eine alte Version", "upd_old_m": "Du hast v{old}. Neu ist v{new}.", "upd_old_n": "Deine Einstellungen bleiben erhalten, die App startet danach kurz neu. Machst du es später, bleibt der goldene Update-Knopf sichtbar.", "upd_old_s": "Du nutzt v{old}", "upd_later": "Später", "upd_err_n": "Versuch es nochmal oder lade die neue Version im Browser. Deine jetzige Version läuft weiter."})
 TXT["en"].update({"upd_old_t": "You are using an old version", "upd_old_m": "You have v{old}. The new one is v{new}.", "upd_old_n": "Your settings are kept, the app restarts briefly afterwards. If you do it later, the golden update button stays visible.", "upd_old_s": "You are using v{old}", "upd_later": "Later", "upd_err_n": "Try again or download the new version in the browser. Your current version keeps running."})
 
@@ -5583,10 +5588,34 @@ class Float:
     def neu(self):
         return getattr(self.win, "neu", False)
 
+    malen = False                                            # True: gezeichnetes Bild (Canvas) wird 1:1 uebertragen
+
+    def alpha(self):
+        ov = self.app.cfg["overlay"]
+        return round(float(ov.get("alpha_" + getattr(self, "akey", self.key), ov.get("alpha", 0.9))), 2)
+
+    def grund(self, **k):
+        """Was jedes neue Overlay-Fenster braucht: Deckkraft, Rahmen-Stil, gesperrt?"""
+        return dict(k, ba=self.alpha(), box=self.app.cfg["overlay"].get("ov_box", "card"), lock=self.app.is_locked(getattr(self, "akey", self.key)))
+
+    def model(self):                                         # nur fuer malen = True
+        return self.grund(k="blatt", **(self.cv.liste() if self.cv is not None else {"w": 0, "h": 0, "it": []}))
+
+    def neu_fertig(self, force):
+        """Neue Technik: es gibt nichts zu zeichnen, die Werte holt sich der Overlay-Prozess ueber model()."""
+        if not self.neu() or self.malen:
+            return False
+        if force:
+            self.app.ovn.push()
+        return True
+
     def build(self):
-        if hasattr(self, "model") and self.app.ovn is not None and self.app.ovn.want():      # v2.0: neue Technik
+        if (self.malen or type(self).model is not Float.model) and UIS is not None and self.app.ovn is not None and self.app.ovn.want():      # v2.0: neue Technik
             x, y = self.app.overlay._on_screen(*self.pos())
             self.hwnd = self.cv = None
+            self._drawn = None
+            if self.malen:
+                self.cv = UIS.Blatt(self.app.ui)
             self.app.ovn.models[self.key] = self.model
             self.win = OVB.NeuWin(self.app.ovn, self.key, x, y, lock=self.app.is_locked(getattr(self, "akey", self.key)))
             return
@@ -5675,10 +5704,55 @@ class Float:
         rrect(cv, 0, 0, W, H, px(r), fill="#090c13", outline="#4a3a10")
 
 
+def held_url(app, h, one=False):
+    """[[Bild, Buchstabe], …] fuer die neuen Overlays: Haupt- und Zweit-Kommandant"""
+    out = []
+    for x in list(h or [])[:1 if one else 2]:
+        if x or not out:
+            nm = app.hero_name(x) if x else "?"
+            out.append([app.ui.held(x) if x and app.ui is not None else "", (nm[:1] if not nm.startswith("#") else "?").upper()])
+    return out
+
+
 class FeedWin(Float):
     """Kampf-Feed: die letzten Kaempfe als kleine Karten (wie in deinem Bild 1)."""
+
+    def model(self):
+        """v2.1: dieselben Angaben wie in draw(), als fertige Texte."""
+        app, T, ov, lang = self.app, self.app.t, self.app.cfg["overlay"], self.app.cfg["lang"]
+        one, more, ff = ov.get("hero_one", False), ov.get("feed_more", True), set(ov.get("feed_fields") or ["trade", "sum_kp", "sum_trade"])
+        ton = lambda tr: "muted" if tr is None else "good" if tr >= 1 else "bad"
+        L = []
+        for c in getattr(app, "_feed", []):
+            q = {"c": "bad" if c.get("dead_march") else "good", "x": T("defeat") if c.get("dead_march") else T("victory"), "n": c.get("marches", 1), "a": app.ago(c["t"]), "h": held_url(app, c["h"], one)}
+            have, need = c.get("parts", (1, 0))
+            if need and have < need:
+                q["m"] = "%d/%d" % (have, need)
+            if not c["pvp"]:
+                lv, nk = c.get("clvl") or c["lvl"] or 0, "npc_" + str(c.get("bt"))
+                q["s"] = "%s %s%s" % (NPC_ICON.get(c.get("bt"), "🏯"), T(nk) if T(nk) != nk else c["enemy"], (" Lv %d" % lv) if lv else "")
+                if c.get("chain"):
+                    q["k"] = str(c["chain"])
+            else:
+                q["s"] = "%s +%s" % (T("kill_count"), fmt_num(c["kp"], lang))
+                tr = ["%s %s" % (T("trade"), fmt_trade(c["trade"])), ton(c["trade"])]
+                if more:
+                    if "trade" in ff:
+                        q["t"] = tr
+                    if "acc" in ff:
+                        q["ac"] = ["★ +" + fmt_num(c.get("acc", 0), lang), mcol(app.cfg, "m_acclaim", "")]
+                    if c.get("tkp") is not None:
+                        q["r"] = [x for x in (["Σ " + fmt_num(c["tkp"], lang), mcol(app.cfg, "m_kp", "gold")] if "sum_kp" in ff else None,
+                                              ["Σ " + fmt_trade(c.get("ttr")), ton(c.get("ttr"))] if "sum_trade" in ff else None,
+                                              ["Σ ★ " + fmt_num(c.get("tacc", 0), lang), mcol(app.cfg, "m_acclaim", "acc")] if "sum_acc" in ff else None) if x]
+                else:
+                    q["t"] = tr
+                q["e"] = (c["enemy"] or "")[:16]
+            L.append(q)
+        return self.grund(r=L, i=int(ov.get("feed_icon_px", ov.get("icon_px", 32))), g=int(ov.get("feed_gap", 6)), no=T("feed_empty"))
+
     def draw(self, force=False):
-        if not self.win:
+        if not self.win or self.neu_fertig(force):
             return
         app, T = self.app, self.app.t
         cards = getattr(app, "_feed", [])
@@ -5822,8 +5896,22 @@ class GearWin(Float):
     def sets(self):
         return self.app.gear_win_sets()
 
+    def model(self):
+        app, ov = self.app, self.app.cfg["overlay"]
+        sh = self.SHORT.get(app.cfg["lang"], self.SHORT["en"])
+        kl, L = bool(ov.get("gear_compact", False)), []
+        for st in self.sets():
+            sl = {x.get("s"): x for x in st.get("slots") or []}
+            L.append({"n": (st.get("name") or "Set")[:18], "m": 1 if st.get("main") else 0, "c": "%d/%d" % (st.get("crit", 0), len([1 for x in sl.values() if x.get("n")])),
+                      "p": round(st["pct"]) if st.get("pct") is not None else None,
+                      "s": [[k, sh.get(k, k), str((sl.get(k) or {}).get("ic") or ""), str((sl.get(k) or {}).get("n") or "")[:14], str((sl.get(k) or {}).get("rar") or "").lower(),
+                             app.ROMAN.get(int((sl.get(k) or {}).get("t") or 0), "").replace("–", ""), int((sl.get(k) or {}).get("r") or 0)] for k in self.POS],
+                      "bp": ["%s %s" % (sh.get(x.get("s"), x.get("s")), fmt_dec(x.get("bp"), app.cfg["lang"]).rstrip("0").rstrip(",.") or "0") for x in st.get("slots") or [] if x.get("n") and x.get("bp")]
+                      if ov.get("gear_bp", True) and not kl else []})
+        return self.grund(r=L, px=int(ov.get("gear_px", 40)), kl=kl, no=app.t("gear_win_none"))
+
     def draw(self, force=False):
-        if not self.win:
+        if not self.win or self.neu_fertig(force):
             return
         app, ov = self.app, self.app.cfg["overlay"]
         sets = self.sets()
@@ -5931,8 +6019,20 @@ class GearWin(Float):
 
 class NotesWin(Float):
     """v1.8.5: eigenes Notizen-Fenster fuer alle Notizen mit Anzeige „Eigenes Fenster“."""
+
+    def model(self):
+        app, ov, L = self.app, self.app.cfg["overlay"], []
+        mx = int(ov.get("notes_max", 8))
+        for n in app.notes():
+            if app.note_show(n) != "win":
+                continue
+            its = n.get("items") or []
+            o = [i for i in its if not i.get("done")]
+            L.append({"t": n.get("title") or "", "z": "%d/%d" % (len(its) - len(o), len(its)), "r": [[its.index(i) + 1, i.get("t", "")] for i in o[:mx]], "m": max(0, len(o) - mx)})
+        return self.grund(r=L, fs=int(ov.get("notes_size", 9)), w=int(ov.get("notes_width", 240)), no=app.t("notes_win_none"), ok=app.t("note_all_done"))
+
     def draw(self, force=False):
-        if not self.win:
+        if not self.win or self.neu_fertig(force):
             return
         app, ov = self.app, self.app.cfg["overlay"]
         notes = [n for n in app.notes() if app.note_show(n) == "win"]
@@ -6120,6 +6220,8 @@ class AooLiveWin(Float):
     """v1.9.0: Match-Overlay fuer ein AoO-Replay (Punkte, Gebaeude, Maersche, Kills, Teleports, Ticker)."""
     COL = ("#60a5fa", "#f87171")
 
+    malen = True
+
     def draw(self, force=False):
         if not self.win:
             return
@@ -6197,6 +6299,8 @@ class AooLiveWin(Float):
 
 class AooFeedWin(Float):
     """v1.9.1: Live-Feed zum Replay – was machen die Maersche gerade, wohin sind sie unterwegs, wo wird gekaempft, was ist zuletzt passiert."""
+
+    malen = True
 
     def pos(self):
         p = self.app.cfg["overlay"].get("pos_" + self.key)
@@ -6307,8 +6411,15 @@ class TimerWin(Float):
         i = keys.index(self.only) if self.only in keys else 0
         return bx, by + i * px(40)                          # neue Einzel-Fenster untereinander
 
+    def model(self):
+        app, ov, now = self.app, self.app.cfg["overlay"], time.time()
+        L = [x for x in app.timer_lines(full=True) if self.only is None or x[5] == self.only]
+        return self.grund(st=ov.get("tm_style", "both"), fs=int(ov.get("tm_size", 10)), w=int(ov.get("tm_width", 220)), no=app.t("tm_none"),
+                          tm=[[i, n, int(round(now + left) * 1000), bool(fin), 0 if fin else int(round(left / max(p, 1e-6)))] for i, n, _t2, fin, p, _pp, left in L],
+                          tmc=[bool(ov.get("tm_colors", True)), int(ov.get("tm_orange", 60)), int(ov.get("tm_red", 10))])
+
     def draw(self, force=False):
-        if not self.win:
+        if not self.win or self.neu_fertig(force):
             return
         app, T, ov = self.app, self.app.t, self.app.cfg["overlay"]
         now = time.time()
@@ -6365,8 +6476,40 @@ class MarchWin(Float):
             "dead": ("💀", "text"), "n": ("#", "muted")}
     PVE_VALS = ["lvl", "avg", "last", "today", "gems", "ap", "run", "waste"]     # Offseason: frei waehlbar (Overlay → Märsche)
 
+    def model(self):
+        """v2.1: Zeilen sitzen im selben Abstand wie die Marsch-Liste im Spiel."""
+        app, T, ov, lang = self.app, self.app.t, self.app.cfg["overlay"], self.app.cfg["lang"]
+        rows = getattr(app, "_marches", [])
+        if not any(x["k"] for x in rows):
+            rows = []
+        vals = [v for v in (ov.get("march_vals") or ["kp", "trade"]) if v in self.VALS][:4]
+        pvals = [v for v in (ov.get("march_pve_vals") or ["lvl", "avg", "today", "waste"]) if v in self.PVE_VALS][:5]
+        ic, L = ov.get("icons", True), []
+        for q in rows:
+            z = {"n": str(q["slot"]), "h": held_url(app, q["k"], ov.get("hero_one", False)) if q["k"] and ov.get("march_icons", True) else [], "v": []}
+            if q["k"] and q.get("pve"):
+                for v in pvals:
+                    _i, tx, col = self.pve_line(q, v, lang)
+                    z["v"].append([tx if ic else tx.split(" ", 1)[-1], col])
+            elif q["k"]:
+                tr = trade_of(q)
+                for v in vals:
+                    ico_, ck = self.VALS[v]
+                    if v == "trade":
+                        tx, col = fmt_trade(tr), "dim" if tr is None else "good" if tr >= 1 else "bad"
+                    elif v == "n":
+                        tx, col = "%d %s" % (q.get("n", 0), T("mt_n")), "muted"
+                    else:
+                        tx, col = fmt_num(q.get(v, 0), lang), mcol(app.cfg, {"kp": "m_kp", "kp_all": "m_kp_all", "acc": "m_acclaim", "acc_all": "m_acc_all", "dead": "m_dead"}.get(v, ""), ck)
+                    z["v"].append([("%s %s" % (ico_, tx)) if ic else tx, col])
+            L.append(z)
+        ch = None
+        if any(q.get("pve") and q.get("k") for q in rows):
+            ch = "%s %s" % (T("chain_avg"), ("%.1f" % getattr(app, "_chain_avg", 0)).replace(".", "," if lang == "de" else "."))
+        return self.grund(r=L, i=int(ov.get("march_icon_px", ov.get("icon_px", 32))), g=int(ov.get("march_gap", 96)), ch=ch, no=T("march_empty"))
+
     def draw(self, force=False):
-        if not self.win:
+        if not self.win or self.neu_fertig(force):
             return
         app, T, ov = self.app, self.app.t, self.app.cfg["overlay"]
         rows = getattr(app, "_marches", [])
@@ -6571,6 +6714,8 @@ class Toast:
             return
         self._shown = time.time()
         self._cur_dur = self.dur(kind)
+        if app.ovn is not None and app.ovn.want():
+            return self.pop_neu(line1, line2, col, hero, icon, kind)
         if self.win:
             try:
                 self.win.destroy()
@@ -6628,6 +6773,39 @@ class Toast:
         anim()
 
 
+    # v2.1: Pop-up ueber die Grafikkarte
+    _neu = None
+
+    def model(self):
+        return dict(self._neu or {"id": 0}, k="aus", ba=round(float(self.app.cfg["overlay"].get("alpha_toast", self.app.cfg["overlay"].get("alpha", 0.9))), 2))
+
+    def pop_neu(self, line1, line2, col, hero, icon, kind):
+        app, N = self.app, self.app.ovn
+        pos = self.pos_of(kind) or app.cfg["overlay"].get("pos_toast")
+        W, rand = 620, px(16)                                # rand = durchsichtiger Rand um die Karte
+        x, y = (int(pos[0]) - rand, int(pos[1]) - rand) if pos else (int((app.root.winfo_screenwidth() - px(W)) / 2), px(70) - rand)
+        self._nr = getattr(self, "_nr", 0) + 1
+        nr = self._nr
+        self._neu = {"id": nr, "a": line1, "b": line2, "c": str(col), "h": held_url(app, [hero], True) if hero else [], "i": icon or "", "d": int(self._cur_dur * 1000), "w": 0 if pos else W}
+        if self.win and not getattr(self.win, "neu", False):
+            try:
+                self.win.destroy()
+            except tk.TclError:
+                pass
+        N.models["pop"] = self.model
+        if "pop" in N.pan:
+            N.change("pop", x=x, y=y); N.push()
+        else:
+            OVB.NeuWin(N, "pop", x, y, lock=True, click=True)
+        self.win = type("Pop", (), {"neu": True, "destroy": lambda s: None})()
+
+        def fertig():
+            if self._nr == nr:
+                self.win, self._neu = None, None
+        app.root.after(int(self._cur_dur * 1000) + 600, fertig)
+        app.root.after(int(self._cur_dur * 1000) + 90000, lambda: self._nr == nr and N.close("pop"))      # laenger nichts -> Fenster freigeben
+
+
 class Banner:
     """Warnung am oberen Bildschirmrand (z. B. Lazarett 85 %): breiter Balken, blinkt, verschwindet nach ein paar Sekunden."""
     def __init__(self, app):
@@ -6637,6 +6815,14 @@ class Banner:
         app = self.app
         self.hide()
         if not app.ov_on():
+            return
+        if app.ovn is not None and app.ovn.want():           # v2.1: ueber die Grafikkarte
+            N, sw = app.ovn, app.root.winfo_screenwidth()
+            W = min(900, int(sw / SCALE) - 40)
+            d = {"t": text, "c": col, "w": W, "k": "aus"}
+            N.models["ban"] = lambda: d
+            w = self.win = OVB.NeuWin(N, "ban", (sw - px(W)) // 2, 0, lock=True, click=True)
+            app.root.after(int(secs * 1000), lambda: self.win is w and self.hide())
             return
         w = self.win = tk.Toplevel(app.root)
         w.overrideredirect(True); w.attributes("-topmost", True)
@@ -6681,6 +6867,22 @@ class LeadBanner:
         app = self.app
         self.hide()
         if not app.ov_on():
+            return
+        if app.ovn is not None and app.ovn.want():           # v2.1: ueber die Grafikkarte; Klick = weg
+            N, sw = app.ovn, app.root.winfo_screenwidth()
+            W = min(760, int(sw / SCALE) - 40)
+            d = {"t": title, "s": sub, "e": int((end_ts or 0) * 1000), "w": W, "k": "aus"}
+            N.models["lead"] = lambda: d
+            w = self.win = OVB.NeuWin(N, "lead", (sw - px(W)) // 2, px(46), lock=True, click=False)
+            vis = max(3, int(app.cfg.get("lead_secs", 10) or 10))
+            weg = min(vis, max(0.5, end_ts - time.time())) if end_ts else vis
+
+            def ende():
+                if self.win is w:
+                    self.hide()
+                    if end_ts and end_ts - time.time() <= 0.6 and not getattr(app, "_lead_in_timer", False):
+                        app.edge_alarm("lead"); app.alert_sound("lead")
+            app.root.after(int(weg * 1000), ende)
             return
         w = self.win = tk.Toplevel(app.root)
         w.overrideredirect(True); w.attributes("-topmost", True)
@@ -6903,23 +7105,23 @@ NAV_HIDDEN = {"conn"}             # Verbinden erreicht man ueber die Startseite
 TXT["de"].update({
     "al_dismiss": "Meldung schließen", "sw_cal": "Kalender", "cw_title": "Kalender", "cw_none": "Keine Events eingetragen. Trag sie auf der Website unter Kalender ein.", "cw_n": "Wie viele zeigen", "cw_run": "läuft noch {t}", "cw_in_h": "in {t} h",
     "cw_tom": "morgen", "cw_in_d": "in {n} Tagen", "cw_in_w": "in {n} Wochen", "cw_need": "für dich",
-    "ovn_title": "Neues Overlay (Test)", "ovn_info": "Haupt-Overlay und Kalender laufen in einem eigenen Prozess über die Grafikkarte. Zahlen und Timer laufen weiter, auch wenn die App gerade rechnet. Nur der Hintergrund ist durchsichtig, die Schrift bleibt klar. Platz und Werte bleiben gleich. RoK muss im Fenster oder randlos laufen.",
-    "ovn_test": "Neues Overlay testen", "ovn_off": "Aus: das bisherige Overlay läuft.", "ovn_wait": "Startet …", "ovn_ok": "Läuft über die Grafikkarte.", "ovn_solid": "Läuft. Auf diesem PC geht die Durchsichtigkeit nicht, deshalb hat das Overlay einen festen Hintergrund. Das Ark-Overlay braucht sie und bleibt aus.",
-    "ovn_nowin": "Geht nur unter Windows.", "ovn_msg": "Ging auf diesem PC nicht ({m}). Das bisherige Overlay läuft. Du kannst es jederzeit nochmal versuchen.", "ovn_back": "Neues Overlay ging nicht, das bisherige läuft weiter", "ovn_fail": "Fenster startet nicht",
+    "ovn_title": "Overlay läuft in einfacher Ansicht", "ovn_info": "Das Overlay läuft sonst in einem eigenen Prozess über die Grafikkarte. Das ging auf diesem PC nicht, deshalb siehst du die einfache Ansicht. Platz und Werte sind gleich. RoK muss im Fenster oder randlos laufen.",
+    "ovn_test": "Nochmal versuchen", "ovn_off": "Aus.", "ovn_wait": "Startet …", "ovn_ok": "Läuft über die Grafikkarte.", "ovn_solid": "Läuft. Auf diesem PC geht die Durchsichtigkeit nicht, deshalb hat das Overlay einen festen Hintergrund. Das Ark-Overlay braucht sie und bleibt aus.",
+    "ovn_nowin": "Geht nur unter Windows.", "ovn_msg": "Grund: {m}", "ovn_back": "Schnelles Overlay ging nicht, die einfache Ansicht läuft", "ovn_fail": "Fenster startet nicht",
     "ovn_close": "Menü schließen", "ovn_ago": "vor {n} Min.", "ovn_new": "neu", "ovn_edit": "Ziehen = verschieben · Ecke unten rechts = Größe · ✕ = ausblenden", "ovn_done": "Fertig", "ovn_prep": "Overlay wird vorbereitet",
     "ark_title": "Overlay aus dem Website-Replay", "ark_info2": "Anzeigetafel, Energie, Skills, Gebäude, Rallys und Kill-Feed liegen direkt über dem Spiel, während du das Replay schaust. Die App liest schon mit, solange das Match noch lädt. Die Zeit kommt aus der Uhr im Spiel.",
-    "ark_need": "Dafür muss das neue Overlay an sein.", "ark_use": "Über das Spiel legen", "ark_rec": "Auch in Aufnahmen und Discord zeigen", "ark_edit": "Anordnen", "ark_rdy": "Vorbereitet bis Spielminute {t}", "ark_rdy_all": "Ganzes Match ist vorbereitet",
+    "ark_need": "Dafür braucht es das Overlay über die Grafikkarte. Das ging auf diesem PC bisher nicht.", "ark_use": "Über das Spiel legen", "ark_rec": "Auch in Aufnahmen und Discord zeigen", "ark_edit": "Anordnen", "ark_rdy": "Vorbereitet bis Spielminute {t}", "ark_rdy_all": "Ganzes Match ist vorbereitet",
     "arkp_ob": "Anzeigetafel", "arkp_enb": "Energie", "arkp_sbar": "Skill-Leiste", "arkp_ban": "Ereignisse", "arkp_skb": "Skill-Banner", "arkp_bl": "Gebäude", "arkp_ryl": "Rallys", "arkp_arkb": "Arche", "arkp_kf": "Kill-Feed", "arkp_race": "Kill-Rennen", "arkp_gth": "Sammeln", "arkp_mini": "Mini-Karte",
 })
 TXT["en"].update({
     "al_dismiss": "Dismiss message", "sw_cal": "Calendar", "cw_title": "Calendar", "cw_none": "No events yet. Add them on the website under Calendar.", "cw_n": "How many to show", "cw_run": "running, {t} left", "cw_in_h": "in {t} h",
     "cw_tom": "tomorrow", "cw_in_d": "in {n} days", "cw_in_w": "in {n} weeks", "cw_need": "for you",
-    "ovn_title": "New overlay (test)", "ovn_info": "Main overlay and calendar run in their own process on the graphics card. Numbers and timers keep running while the app is busy. Only the background is see-through, the text stays clear. Position and values stay the same. RoK must run windowed or borderless.",
-    "ovn_test": "Try the new overlay", "ovn_off": "Off: the previous overlay is running.", "ovn_wait": "Starting …", "ovn_ok": "Running on the graphics card.", "ovn_solid": "Running. See-through does not work on this PC, so the overlay has a solid background. The Ark overlay needs it and stays off.",
-    "ovn_nowin": "Windows only.", "ovn_msg": "Did not work on this PC ({m}). The previous overlay is running. You can try again any time.", "ovn_back": "New overlay did not start, the previous one keeps running", "ovn_fail": "window does not start",
+    "ovn_title": "Overlay runs in the simple view", "ovn_info": "Normally the overlay runs in its own process on the graphics card. That did not work on this PC, so you see the simple view. Position and values are the same. RoK must run windowed or borderless.",
+    "ovn_test": "Try again", "ovn_off": "Off.", "ovn_wait": "Starting …", "ovn_ok": "Running on the graphics card.", "ovn_solid": "Running. See-through does not work on this PC, so the overlay has a solid background. The Ark overlay needs it and stays off.",
+    "ovn_nowin": "Windows only.", "ovn_msg": "Reason: {m}", "ovn_back": "Fast overlay did not start, the simple view is running", "ovn_fail": "window does not start",
     "ovn_close": "Close menu", "ovn_ago": "{n} min ago", "ovn_new": "new", "ovn_edit": "Drag = move · corner bottom right = size · ✕ = hide", "ovn_done": "Done", "ovn_prep": "Preparing overlay",
     "ark_title": "Overlay from the website replay", "ark_info2": "Scoreboard, energy, skills, buildings, rallies and kill feed sit right on top of the game while you watch the replay. The app already reads along while the match is still loading. The time comes from the clock in the game.",
-    "ark_need": "This needs the new overlay to be on.", "ark_use": "Show on top of the game", "ark_rec": "Also show in recordings and Discord", "ark_edit": "Arrange", "ark_rdy": "Prepared up to minute {t}", "ark_rdy_all": "Whole match is prepared",
+    "ark_need": "This needs the overlay on the graphics card, which did not work on this PC so far.", "ark_use": "Show on top of the game", "ark_rec": "Also show in recordings and Discord", "ark_edit": "Arrange", "ark_rdy": "Prepared up to minute {t}", "ark_rdy_all": "Whole match is prepared",
     "arkp_ob": "Scoreboard", "arkp_enb": "Energy", "arkp_sbar": "Skill bar", "arkp_ban": "Events", "arkp_skb": "Skill banners", "arkp_bl": "Buildings", "arkp_ryl": "Rallies", "arkp_arkb": "Ark", "arkp_kf": "Kill feed", "arkp_race": "Kill race", "arkp_gth": "Gathering", "arkp_mini": "Mini map",
 })
 if UIB is not None:
@@ -8232,7 +8434,7 @@ def scan_sig(cell):
 
 def scan_dist(a, b):
     na = SCAN_SIG * SCAN_SIG * 3
-    if len(a) != len(b):
+    if len(a) != len(b) or len(a) < na:
         return 999.0
     s = n = 0.0
     for i, w in enumerate(_SC_WM):
@@ -8865,16 +9067,147 @@ def clock_read(ocr, im, boxes, bw=False, target_w=0):
     return hits, nums, txts, ok
 
 
+# ---------- v2.1: Ark-Replay am Bild erkennen: oben [KUERZEL]Name gegen [KUERZEL]Name mit Restzeit, unten „03:35/59:59“ ----------
+CLK_BAR = re.compile(r"(?<!\d)([\dOoIl|]{1,2})\s?[:;.,]\s?([\dOoIl|]{2})\s*[/|1lI]\s*([\dOoIl|]{1,2}\s?[:;.,]\s?)?([\dOoIl|]{2})\s?[:;.,]\s?([\dOoIl|]{2})(?!\d)")
+_RT = str.maketrans("OQILZSBG|!€", "00112586111")
+
+
+def replay_boxes(W, H):
+    """Feste Plaetze der Anzeige (sie haengt oben und unten in der Mitte, Groesse richtet sich nach der Hoehe) -> Rahmen 0..1."""
+    u, c = min(H, W / 1.5), W / 2.0
+    top = lambda x0, y0, x1, y1: (max(0.0, (c + x0 * u) / W), y0 * u / H, min(1.0, (c + x1 * u) / W), y1 * u / H)
+    return {"l": top(-0.43, 0.045, -0.125, 0.077), "r": top(0.125, 0.045, 0.43, 0.077), "c": top(-0.075, 0.043, 0.075, 0.073),
+            "b": ((c - 0.13 * u) / W, 1 - 0.052 * u / H, (c + 0.13 * u) / W, 1 - 0.011 * u / H)}
+
+
+def replay_hint(im):
+    """Schnelle Farbprobe, bevor Text gelesen wird: gruene Zeit unten oder blau/rote Punkte-Leiste oben? Kostet nur wenige ms."""
+    from PIL import Image
+    W, H = im.size
+    px_ = lambda b: im.crop((int(b[0] * W), int(b[1] * H), max(int(b[0] * W) + 2, int(b[2] * W)), max(int(b[1] * H) + 2, int(b[3] * H))))
+    B = replay_boxes(W, H)
+    q = px_(B["b"]); q = q.resize((min(q.width, 260), min(q.height, 40)), Image.NEAREST)
+    d = list(q.getdata())
+    if sum(1 for r_, g, b in d if g > 150 and r_ < 120 and b < 130 and g > r_ + 60) > len(d) * 0.012:
+        return True
+    u, c = min(H, W / 1.5), W / 2.0
+    m = []
+    for x0, x1 in ((-0.13, -0.035), (0.035, 0.13)):
+        m.append(px_(((c + x0 * u) / W, 0.006 * u / H, (c + x1 * u) / W, 0.034 * u / H)).resize((1, 1), Image.BOX).getpixel((0, 0)))
+    (r1, g1, b1), (r2, g2, b2) = m
+    return b1 > r1 + 40 and r2 > b2 + 40 and r2 > g2 + 40
+
+
+def replay_read(ocr, im):
+    """Leisten lesen -> {"el": Sekunden seit Start | None, "left": Restzeit | None, "tx": [links, rechts], "box": Rahmen der Uhr, "sure": beide Uhren passen zusammen}"""
+    W, H = im.size
+    B = replay_boxes(W, H)
+    ks = ("l", "r", "c", "b")
+    out = {"el": None, "left": None, "tx": ["", ""], "box": None, "sure": False, "ok": False}
+    for bw in (False, True):
+        ims = [clock_crop(im, B[k], 1100 if k in "lr" else 520, bw) for k in ks]
+        if bw:                                               # gruene Schrift: der Gruen-Kanal ist der deutlichste
+            g = clock_crop(im, B["b"], 520).split()[1]
+            ims[3] = g.point(lambda v: 0 if v > 150 else 255).convert("RGB")
+        res = ocr.read(ims)
+        for k, t in zip(ks, res):
+            if t is None:
+                continue
+            out["ok"] = True
+            tx = " ".join(x[0] for x in sorted(t, key=lambda x: x[1])).strip()
+            if k in "lr":
+                i = 0 if k == "l" else 1
+                if len(re.sub(r"\W", "", tx)) > len(re.sub(r"\W", "", out["tx"][i])):
+                    out["tx"][i] = tx
+            elif k == "c" and out["left"] is None:
+                h = [x for x in clk_find(tx) if x[1] == "c"]
+                if h:
+                    out["left"] = h[0][0]
+            elif k == "b" and out["el"] is None:
+                m = CLK_BAR.search(tx)
+                if m:
+                    a, b, t1, t2 = (int(re.sub(r"\D", "", (x or "0").translate(_CT)) or 0) for x in (m.group(1), m.group(2), m.group(4), m.group(5)))
+                    ges = t1 * 60 + t2 + 3600 * int(re.sub(r"\D", "", (m.group(3) or "0").translate(_CT)) or 0)
+                    if a < 60 and b < 60 and 3000 <= ges <= 3700:      # Gesamtlaenge rund eine Stunde: das ist die Leiste eines Ark-Replays
+                        out["el"] = a * 60 + b
+        if out["el"] is not None and out["left"] is not None and abs(out["el"] + out["left"] - 3600) <= 2:
+            out["sure"] = True
+        if out["sure"] and all(out["tx"]):
+            break
+    if out["el"] is not None and out["left"] is not None and not out["sure"]:      # widersprechen sich -> diesmal nichts glauben
+        out["el"] = out["left"] = None
+    out["box"] = B["b"] if out["el"] is not None else B["c"] if out["left"] is not None else None
+    return out
+
+
+def _tag_norm(t):
+    return re.sub(r"[^0-9A-Z\u0080-\uffff]", "", str(t or "").upper()).translate(_RT)
+
+
+def replay_which(tx, matches):
+    """Welches Match steht im Bild? tx = [links, rechts] laut Texterkennung -> [match-id], das wahrscheinlichste zuerst (gleiche Paarung: neuestes zuerst)."""
+    from difflib import SequenceMatcher
+    L = []
+    for t in tx:
+        m = re.match(r"^\W*[\[({|Il1]?\s*([^\])}|]{2,6}?)\s*[\])}|]\s*(.*)$", t.strip())
+        L.append((_tag_norm(m.group(1)) if m else "", _tag_norm(m.group(2)) if m else "", _tag_norm(t)))
+
+    def punkte(al, q):
+        tag, name = _tag_norm(al.get("tag")), _tag_norm(al.get("name"))
+        ta, na, alles = q
+        if not alles:
+            return 0.0
+        p = 0.0
+        if tag and ta == tag:
+            p = 2.0
+        elif tag and tag in alles[:len(tag) + 3]:
+            p = 1.7
+        elif tag and ta and SequenceMatcher(None, ta, tag).ratio() >= 0.74:
+            p = 1.0
+        if name and len(name) >= 3:
+            v = SequenceMatcher(None, na or alles, name).ratio()
+            p += 1.5 if v > 0.86 else 1.0 if v > 0.68 else 0
+        return p
+    res, halb = [], []
+    for m in matches:
+        al = m.get("al") or []
+        if len(al) < 2:
+            continue
+        p1 = min(punkte(al[0], L[0]), punkte(al[1], L[1])), punkte(al[0], L[0]) + punkte(al[1], L[1])
+        p2 = min(punkte(al[1], L[0]), punkte(al[0], L[1])), punkte(al[1], L[0]) + punkte(al[0], L[1])
+        mn, su = max(p1, p2, key=lambda x: x[1])
+        if mn >= 1.0 and su >= 2.7:                          # beide Seiten passen
+            res.append((round(su, 1), m.get("t0") or (m.get("mt") or 0) * 1000, m["id"]))
+        elif su >= 3.4 and any(not q[0] and len(q[2]) < 4 for q in L):      # eine Seite ganz sicher, die andere unlesbar (z. B. fremde Schrift)
+            halb.append((round(su, 1), m.get("t0") or (m.get("mt") or 0) * 1000, m["id"], tuple(sorted(_tag_norm(x.get("tag")) for x in al[:2]))))
+    if not res and len({x[3] for x in halb}) == 1:           # … dann nur, wenn es bloss eine moegliche Paarung gibt
+        res = [x[:3] for x in halb]
+    if not res:
+        return []
+    top = max(x[0] for x in res)
+    return [i for p, _t, i in sorted(res, key=lambda x: (-x[0], -x[1])) if p >= top - 0.6]
+
+
+CORE = None                 # die laufende App (fuer ui_seiten)
+try:                        # v2.1: dieselben Seiten zeichnet das neue Fenster (ui_seiten.py)
+    import ui_seiten as UIS
+    UIS.einbauen(globals(), sys.modules[__name__])
+except Exception as _e:
+    UIS = None
+    log("Seiten: %s" % _e)
+
+
 class App:
     def __init__(self):
-        global FONT, MONO, TITLE, SCALE
+        global FONT, MONO, TITLE, SCALE, CORE
+        CORE = self
         self.cfg = load_cfg()
         TRADE_FMT["lang"] = self.cfg.get("lang", "de")
         accent_from(self.cfg)                       # v1.9.5: eigene Farbe auch fuer Overlay und alte Seiten
         self.session_start = time.time()
         enable_dpi(); load_private_fonts()
         self.root = tk.Tk()
-        new_ui = UIB is not None and bool(self.cfg.get("ui_new"))
+        new_ui = UIB is not None and UIS is not None and os.environ.get("WFC_ALT") != "1"      # v2.1: es gibt nur noch die neue Oberflaeche (alt = Notfall ohne WebView2)
         if new_ui:                                           # v1.9.4: neue Oberflaeche -> das alte Fenster bleibt unsichtbar
             self.root.withdraw()
         SCALE = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
@@ -8933,6 +9266,7 @@ class App:
         self.aool = None                                     # v1.9.0: AoO-Match-Overlay
         self.aoolwin = AooLiveWin(self, "aoolive")
         self.aoofwin = AooFeedWin(self, "aoofeed")           # v1.9.1: Live-Feed zum Replay
+        self._rp = {}                                        # v2.1: am Bild erkanntes Ark-Replay
         self._ov_rects, self._clk = [], {"state": "off", "txt": "", "t": 0, "tries": 0, "lock": None}
         threading.Thread(target=self.aool_ocr_loop, daemon=True).start()
         self.aoorec = AooRec(self)                           # v1.8.6: AoO-Replays (save\\abrecords)
@@ -9357,7 +9691,7 @@ class App:
 
     def render(self):
         if self.ui is not None and self.ui.on:
-            self.ui.touch()                                  # neue Oberflaeche: geaenderte Werte schicken …
+            self.ui.neu_bauen(); self.ui.touch()             # neue Oberflaeche: Seite neu beschreiben, geaenderte Werte schicken …
             if self.ui.hidden():                             # … und unsichtbare alte Seiten gar nicht erst bauen
                 return
         t0 = time.time()
@@ -10507,6 +10841,16 @@ class App:
         if self.page == "ov" and getattr(self, "ov_sub", "") == "march":
             self.render()
 
+    def extra(self, page):
+        """Eigenes Fensterchen (z. B. Marsch-Details): liegt in der neuen Oberflaeche ueber der passenden Seite."""
+        if self.ui_on() and self.ui.bereit():
+            if self.page != page or self.ui.seite is None:
+                self.go(page)
+            self.ui.show(); self.ui.seite_pruefen()
+            if self.ui.seite is not None:
+                return UIS.Fenster()
+        return tk.Toplevel(self.root)
+
     def march_details(self, k):
         """Alle Berichte eines Marsches: Zeit, Gegner, KP, PvP?, und welches Gefecht. Zum Vergleichen mit dem Spiel."""
         T, ov, lang = self.t, self.cfg["overlay"], self.cfg["lang"]
@@ -10533,7 +10877,7 @@ class App:
         tot_g = sum(r[3] for r in rows if r[1] == last_g)
         tot_day = sum(r[3] for r in rows if r[0]["t"] >= day)
         tot_all = sum(r[3] for r in rows)
-        w = tk.Toplevel(self.root); w.title("Wiz fan Club – " + self.pair_name(k)); w.configure(bg=C["bg"])
+        w = self.extra("marches"); w.title(T("md_title") if UIS is not None and isinstance(w, UIS.V) else "Wiz fan Club – " + self.pair_name(k)); w.configure(bg=C["bg"])
         w.geometry("%dx%d" % (px(900), px(580)))
         hd = tk.Frame(w, bg=C["bg"]); hd.pack(fill="x", padx=px(18), pady=(px(14), px(8)))
         tk.Label(hd, text="🔍 " + self.pair_name(k), bg=C["bg"], fg=C["text"], font=(FONT, 14, "bold")).pack(anchor="w")
@@ -13406,7 +13750,6 @@ class App:
         m.tk_popup(w.winfo_rootx(), w.winfo_rooty() + w.winfo_height())
 
     def ask_since(self, pid):
-        from tkinter import simpledialog
         v = simpledialog.askstring("Wiz fan Club", self.t("since_ask"), parent=self.root,
                                    initialvalue=datetime.now().strftime("%d.%m.%Y %H:%M"))
         if not v:
@@ -13467,6 +13810,8 @@ class App:
 
     def info_dot(self, parent, title, text):
         """v2.0: kleines „!“ – Anklicken zeigt eine kurze Erklaerung, nochmal klicken oder woanders hin schliesst sie."""
+        if UIS is not None and isinstance(parent, UIS.V):
+            return UIS.Info(parent, title=title, text=text)
         bg = parent.cget("bg")
         d = tk.Label(parent, text="!", bg=bg, fg=C["gold"], font=(FONT, 8, "bold"), width=2, cursor="hand2", highlightthickness=1, highlightbackground=C["gold2"])
 
@@ -13509,7 +13854,7 @@ class App:
         bg = bg or C["card"]
         cf = fnt(FONT, 9, "bold")
         allk = [(k, lab) for bl in blocks for k, lab in bl[1]]
-        cw = max([measure(cf, lab) for _k, lab in allk] + [px(120)]) + px(30)
+        cw = 0 if UIS is not None and isinstance(parent, UIS.V) else max([measure(cf, lab) for _k, lab in allk] + [px(120)]) + px(30)
         fl = Flow(parent, bg, gap=8, vgap=8); fl.pack(fill="x", pady=(px(4), 0))
         chips = {}
         for title, items, *inf in blocks:
@@ -13963,6 +14308,17 @@ class App:
             else:
                 tk.Label(c, text=parts or "–", bg=C["card"], fg=C["muted"], font=(FONT, 9), wraplength=px(680), justify="left").pack(anchor="w", pady=(px(6), 0))
         tk.Label(body, text=T("gear_info"), bg=C["bg"], fg=C["dim"], font=(FONT, 8), wraplength=px(680), justify="left").pack(anchor="w", pady=(px(4), 0))
+
+    def page_gear_teil(self, body):
+        """v2.1: unter der neuen Gear-Seite: Set scannen und die gerade geoeffneten Sets bearbeiten."""
+        sets = (self.sync_data() or {}).get("sets") or []
+        ed = self.__dict__.setdefault("_gear_open", set())
+        for s in sets:
+            if s.get("id") in ed:
+                o, c = card(body, "✏ " + str(s.get("name") or "Set")); o.pack(fill="x", pady=(0, px(12)))
+                self.gear_editor(c, s)
+        if self.cfg.get("token"):
+            self.gear_scan_card(body, sets)
 
     CAL_ICONS = {"egg": "🥚", "hammer": "🔨", "mtg": "💎", "mge": "🏆", "house": "🏠"}
 
@@ -14977,7 +15333,7 @@ class App:
         T = self.t
         ses = self.scan_sess()
         todo = [p for p in ses["cells"] if p.get("st") in ("new", "cov", "amb")]
-        top = tk.Toplevel(self.root); top.title("🧠 " + T("sc_teach")); top.configure(bg=C["bg"]); top.geometry("%dx%d" % (px(820), px(620)))
+        top = self.extra("scan"); top.title("🧠 " + T("sc_teach")); top.configure(bg=C["bg"]); top.geometry("%dx%d" % (px(820), px(620)))
         try:
             top.transient(self.root)
         except tk.TclError:
@@ -15075,7 +15431,7 @@ class App:
             im, err = scan_capture()
             if im is None:
                 self.flash("⚠ " + T(err)); return
-        top = tk.Toplevel(self.root); top.title("✏ " + T("sc_regions")); top.configure(bg=C["bg"])
+        top = self.extra("scan"); top.title("✏ " + T("sc_regions")); top.configure(bg=C["bg"])
         W, H = im.size
         k = min(px(900) / W, px(560) / H, 1.0)
         sw, sh = int(W * k), int(H * k)
@@ -15315,9 +15671,11 @@ class App:
             ov["pos_" + i] = [x, y]
         save_cfg(self.cfg)
 
-    def ovn_menu(self, i):
+    def ovn_menu(self, i, y=0):
         """Dasselbe Rechtsklick-Menue wie im alten Overlay, als Liste."""
-        w, M, box = self.overlay if i == "ov" else self.win_of(i), tk.Menu, []
+        if i in ("pop", "ban", "lead"):
+            return []
+        w, M, box = self.overlay if i == "ov" else next((x for x in self.floats() if x.key == i), None) or self.win_of(i), tk.Menu, []
 
         class Rec(OVB.MenuRec):
             def __init__(self, *a, **k):
@@ -15325,11 +15683,15 @@ class App:
                 box.append(self)
         tk.Menu = Rec                                        # nur waehrend dieses Aufrufs; alles laeuft im selben Faden
         try:
-            ev = type("Ev", (), {"x_root": 0, "y_root": 0})()
+            ev = type("Ev", (), {"x_root": 0, "y_root": 0, "x": 0, "y": int(y)})()
             (w._menu if i == "ov" else w.menu)(ev)
         finally:
             tk.Menu = M
         return box[0].it if box else []
+
+    def ovn_klick(self, i):
+        if i == "lead":
+            self.leadbar.hide()
 
     def ovn_copy(self, i):
         if i == "ov":
@@ -15343,10 +15705,14 @@ class App:
         elif self.ui is not None:
             self.ui.touch()
 
+    def floats(self):
+        """alle Overlay-Fenster ausser dem Haupt-Overlay"""
+        return [self.feed, self.march, self.gearwin, self.noteswin, self.calwin, self.aoolwin, self.aoofwin] + self.tm_windows()
+
     def ovn_failed(self, msg):
         self.cfg["overlay"]["ov_neu"] = False; self.cfg["ov_neu_msg"] = msg; save_cfg(self.cfg)
         log("neues Overlay aus: " + msg)
-        for w in (self.overlay, self.calwin):
+        for w in [self.overlay] + self.floats():
             if getattr(w.win, "neu", False):
                 w.win = None
         self._ark = None
@@ -15357,7 +15723,7 @@ class App:
     def set_ovn(self, on):
         """Schalter „Neues Overlay testen“: Fenster zu, Technik wechseln, Fenster wieder auf (Platz und Werte bleiben)."""
         self.overlay._save_pos()
-        for w in (self.overlay, self.calwin):
+        for w in [self.overlay] + self.floats():
             w.show(False)
         if self.ovn is not None:
             self.ovn.dead, self.ovn.trans = False, None
@@ -15381,10 +15747,11 @@ class App:
 
     def ovn_card(self, body):
         T = self.t
+        if self.cfg["overlay"].get("ov_neu") or self.ovn is None:
+            return
         o, c = card(body, "✨ " + T("ovn_title")); o.pack(fill="x", pady=(px(10), 0))
         tk.Label(c, text=T("ovn_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
-        v = tk.BooleanVar(value=bool(self.cfg["overlay"].get("ov_neu")))
-        Toggle(c, T("ovn_test"), v, lambda: self.set_ovn(v.get())).pack(anchor="w")
+        Btn(c, "↻ " + T("ovn_test"), lambda: (self.set_ovn(True), self.render()), small=True).pack(anchor="w")
         tx, col = self.ovn_status()
         tk.Label(c, text=tx, bg=C["card"], fg=col, font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(4), 0))
 
@@ -15532,13 +15899,19 @@ class App:
         if not ov.get("ov_neu"):
             tk.Label(c, text=T("ark_need"), bg=C["card"], fg="#fbbf24", font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
             if self.ovn is not None:
-                Btn(c, "✨ " + T("ovn_test"), lambda: (self.set_ovn(True), setattr(self, "_aoo_struct", None), self.render()), "gold", small=True).pack(anchor="w", pady=(px(6), 0))
+                Btn(c, "↻ " + T("ovn_test"), lambda: (self.set_ovn(True), setattr(self, "_aoo_struct", None), self.render()), "gold", small=True).pack(anchor="w", pady=(px(6), 0))
             return
         r = Flow(c, C["card"], gap=10, vgap=4); r.pack(fill="x")
         v = tk.BooleanVar(value=ov.get("ark_ov", True)); r.add(Toggle(r, T("ark_use"), v, lambda: (self.set_opt("ark_ov", v.get()), self.aool_wins())))
         v2 = tk.BooleanVar(value=ov.get("ark_rec", False)); r.add(Toggle(r, T("ark_rec"), v2, lambda: (self.set_opt("ark_rec", v2.get()), self.ark_show())))
         if self.ark_on():
             r.add(Btn(r, "✥ " + T("ark_edit"), lambda: self.ark_show(edit=True), "gold", small=True))
+        rd = getattr(self, "_ark_ready", None)
+        if self.ui_on():                                     # v2.1: Vorlage, Groesse, Felder … stehen gesammelt unter „Overlay-Stil“
+            r.add(Btn(r, "🎨 " + T("ovl_tab"), lambda: self.go("ovl"), "ghost", small=True))
+            if rd and self.aool and rd[0] == str(self.aool["id"]):
+                tk.Label(c, text="✔ " + (T("ark_rdy_all") if rd[2] else T("ark_rdy", t="%d:%02d" % (rd[1] // 60, rd[1] % 60))), bg=C["card"], fg=C["good"], font=(FONT, 9)).pack(anchor="w", pady=(px(4), 0))
+            return
         def row(lab, items, cur, k_):
             r_ = Flow(c, C["card"], gap=6, vgap=4); r_.pack(fill="x", pady=(px(6), 0))
             r_.add(tk.Label(r_, text=lab, bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w"))
@@ -15616,7 +15989,7 @@ class App:
                 us = L["us"] = UhrSync(int(L.get("speed", 1)))
             ex, sp, pau, w = us.feed(int(3600 - secs_left), tc)
             L["ocr"], L["speed"], L["paused"], L["genau"] = now, sp, pau, w
-            L["sync"] = (tc, (ex - 0.5) * 10 + AOO_CLOCK_OFF)
+            L["sync"] = (tc, ex * 10 + AOO_CLOCK_OFF)        # v2.1: im Spiel gesehen: 03:35 vergangen + 56:25 Rest = 60:00 -> „vergangen“ ist abgerundet, Rest aufgerundet
         else:
             L["paused"] = False
             L["sync"], L["us"], L["genau"] = (tc, t), None, 1.0
@@ -15691,6 +16064,8 @@ class App:
     def clk_watched(self):
         """Wird das geladene Match gerade (seit hoechstens 75 Min.) angeschaut? „Nochmal suchen“ gilt immer als ja."""
         if self._clk.get("force"):
+            return True
+        if self.aool and self._rp.get("id") == self.aool["id"] and time.time() - self._rp.get("t", 0) < 600:      # v2.1: am Bild erkannt
             return True
         m = next((x for x in self.aoorec.matches if self.aool and x["id"] == self.aool["id"]), None)
         return bool(m and time.time() - max(m.get("smt") or 0, m.get("mt") or 0) < 4500)
@@ -15813,6 +16188,8 @@ class App:
                 self.clk_got(secs, bool(lk.get("el")), tc, "lock")
                 return 1.1 if (L.get("genau") or 1.0) > 0.35 else 2.3        # v2.0: am Anfang oefter ablesen, bis die Zeit genau ist
             K["miss"] = K.get("miss", 0) + 1
+            if K["miss"] >= 2 and self._rp.get("id") and self._rp.get("due", 0) > time.time() + 0.5:
+                self._rp["due"] = 0                          # Uhr weg? Gleich nachsehen, ob das Replay noch laeuft
             if K["miss"] >= (4 if lk.get("new") else 10) and not lk.get("fix"):
                 K["lock"], K["miss"], K["state"], K["tries"] = None, 0, "search", 0
                 return 1.0
@@ -15870,13 +16247,17 @@ class App:
         f = {mp[(a, b)] for a in ns for b in ns if a != b and (a, b) in mp}
         return f.pop() if len(f) == 1 else None
 
-    def clk_got(self, secs, el, tc, how):
+    def clk_got(self, secs, el, tc, how, sicher=False):
         """Uhrzeit gelesen -> pruefen (Spruenge erst beim zweiten Mal glauben) und Overlay stellen."""
         L, K = self.aool, self._clk
         left = 3600 - secs if el else secs
         t = (3600 - left) * 10 + AOO_CLOCK_OFF
         if L and L.get("ocr") and L.get("sync") and time.time() - L["ocr"] < 20:
-            if abs(t - self.aool_t()) > 40 + 60 * float(L.get("speed", 1)):
+            weit = abs(t - self.aool_t()) > 40 + 60 * float(L.get("speed", 1))
+            if weit and sicher:                              # v2.1: beide Uhren im Bild sagen dasselbe -> vorgespult, sofort uebernehmen
+                L["us"] = None
+            elif weit:
+                self._rp["due"] = 0                          # gleich noch einmal beide Uhren ansehen
                 pd, K["pend"] = K.get("pend"), (tc, t)
                 if not pd or not -0.05 <= (t - pd[1]) / max(1.0, (tc - pd[0]) * 10) <= 10:
                     return
@@ -15884,12 +16265,84 @@ class App:
         K["state"], K["t"], K["txt"] = how, time.time(), "%02d:%02d" % (int(left) // 60, int(left) % 60)
         self.root.after(0, lambda: self.aool_sync(left, "ocr", tc))
 
+    def replay_step(self, ocr):
+        """v2.1: Laeuft im RoK-Fenster gerade ein Ark-Replay, und welches? Schaut nur auf die Leisten oben und unten.
+        Damit klappt es auch, wenn das Spiel das Match schon frueher geladen hatte und keine Datei mehr schreibt. Rueckgabe: Sekunden bis zum naechsten Blick."""
+        ov, Q = self.cfg["overlay"], self._rp
+        if getattr(self, "aoorec", None) is None:            # App startet noch
+            return 2.0
+        ms = list(self.aoorec.matches)
+        if not ov.get("aool_auto", True) or not ov.get("aool_ocr", True) or not self.cfg.get("aoo_on", True) or getattr(self, "_scan_busy", False) or ocr.noocr:
+            return 5.0
+        L, K, now = self.aool, self._clk, time.time()
+        fest = bool(L) and L.get("id") == Q.get("id") and K.get("state") == "lock" and now - (K.get("t") or 0) < 8
+        if fest and now - Q.get("t", 0) < 25 and Q.get("due", 0) > 0:                # Uhr laeuft mit -> nur ab und zu pruefen, ob es noch dasselbe Match ist
+            return 5.0
+        SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
+        im, tc, _why = clock_capture(self._ov_rects)
+        if im is None:
+            Q["miss"] = Q.get("miss", 0) + (1 if _why == "scan_nowin" else 0)
+            return 6.0
+        d = replay_read(ocr, im) if replay_hint(im) else None
+        zeit = d and (d["el"] is not None or d["left"] is not None)
+        ids = replay_which(d["tx"], ms) if zeit else []
+        if not zeit:
+            Q["miss"] = Q.get("miss", 0) + 1
+            if Q["miss"] >= 3 and Q.get("id") and L and L.get("id") == Q["id"] and now - (L.get("ocr") or 0) > 6:      # Replay verlassen -> Overlay weg
+                log("ark: Replay nicht mehr im Bild")
+                Q["id"] = None
+                self.root.after(0, self.aool_close)
+            return 2.0 if Q.get("id") else 6.0
+        Q["miss"] = 0
+        if not ids:                                          # Replay ja, aber dieses Match liegt (noch) nicht auf dem PC
+            tx = " / ".join(d["tx"])[:80]
+            if tx != Q.get("tx"):
+                Q["tx"] = tx
+                if self.page == "aoo":
+                    self.root.after(0, lambda: (setattr(self, "_aoo_struct", None), self.render()))
+                log("ark: Replay im Bild, aber kein passendes Match: %s" % tx)
+            if now - Q.get("such", 0) > 20:
+                Q["such"] = now
+                self.aoorec.scan()
+            return 4.0
+        mid = ids[0]
+        if L and L.get("id") in ids:                         # gleiche Paarung mehrmals gespielt: das offene behalten, solange der Punktestand passt
+            mid = L["id"]
+        if len(ids) > 1 and d["left"] is not None and L and L.get("id") == mid and self.replay_falsch(ocr, im, L["R"], 3600 - d["left"]):
+            Q["nein"] = (Q.get("nein") or []) + [mid]
+            mid = next((i for i in ids if i not in Q["nein"]), mid)
+        if Q.get("id") != mid:
+            m = next(x for x in ms if x["id"] == mid)
+            log("ark: Replay erkannt: %s (%s), Uhr %s" % (" gegen ".join("[%s]" % a.get("tag") for a in m["al"][:2]), mid, "%02d:%02d" % divmod(d["el"] if d["el"] is not None else 3600 - d["left"], 60)))
+        Q.update(id=mid, t=now, tx=None)
+        if not L or L.get("id") != mid:
+            if not getattr(self, "_aool_busy", False):
+                self.root.after(0, lambda: self.aool_load(mid, quiet=True))
+            return 0.8
+        secs, el = (d["el"], True) if d["el"] is not None else (d["left"], False)
+        if not fest:                                         # Platz der Uhr ist damit bekannt -> die Uhr-Erkennung laeuft ab hier genau dort mit
+            K["lock"] = {"box": [round(v, 4) for v in d["box"]], "el": el, "h": [(tc, secs)], "rp": True}
+            K["miss"], K["tries"] = 0, 0
+        self.clk_got(secs, el, tc, "lock", d["sure"])
+        return 5.0
+
+    def replay_falsch(self, ocr, im, R, t):
+        """Passt der Punktestand im Bild NICHT zu diesem Match? (nur wichtig, wenn dieselben Gegner mehrmals gespielt haben)"""
+        W, H = im.size
+        u = min(H, W / 1.5)
+        _h, nums, _x, _ok = clock_read(ocr, im, [((W / 2 - 0.13 * u) / W, 0.0, (W / 2 + 0.13 * u) / W, 0.045 * u / H)])
+        S = aoo_live_at(R, t * 10 + AOO_CLOCK_OFF)["score"]
+        return len(nums) >= 2 and max(S) >= 300 and not any(abs(n - v) <= max(60, v * 0.04) for n in nums for v in S)
+
     def aool_ocr_loop(self):
         """v1.9.1: Replay-Uhr selbst finden und mitlaufen (nur Bild vom RoK-Fenster, Texterkennung von Windows, nichts wird gespeichert oder gesendet)."""
         ocr, last = ClockOcr(), ""
         while True:
             try:
-                w = self.clk_step(ocr)
+                if time.time() >= self._rp.get("due", 0):
+                    w = self.replay_step(ocr)
+                    self._rp["due"] = time.time() + w
+                w = min(self.clk_step(ocr), max(0.4, self._rp["due"] - time.time()))
             except Exception as ex:
                 w = 6.0
                 log("aool uhr: %s %s" % (type(ex).__name__, ex))
@@ -15908,6 +16361,10 @@ class App:
         w = [m for m in self.aoorec.matches if m.get("live") or m.get("watch")]
         if not w:
             return
+        if time.time() - self._rp.get("t", 0) < 60 and self._rp.get("id"):      # v2.1: was wirklich im Bild ist, zaehlt mehr als Dateien, die nebenbei laden
+            w = [m for m in w if m["id"] == self._rp["id"]]
+            if not w:
+                return
         m = max(w, key=lambda x: x.get("smt") or x.get("mt") or 0)
         L = self.aool
         if L and L.get("id") == m["id"]:
@@ -15947,6 +16404,8 @@ class App:
         L = self.aool
         self._aool_lbl = None
         o, c = card(body, "📺 " + T("al_title")); o.pack(fill="x", pady=(0, px(10)))
+        if not L and self._rp.get("tx") and time.time() - self._rp.get("such", 0) < 60:
+            tk.Label(c, text=T("rp_miss", t=self._rp["tx"]), bg=C["card"], fg="#fbbf24", font=(FONT, 10), wraplength=px(600), justify="left").pack(anchor="w", pady=(0, px(6)))
         if not L:
             tk.Label(c, text=T("al_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(600), justify="left").pack(anchor="w")
         else:
@@ -16012,7 +16471,7 @@ class App:
         top.add(Btn(top, "⚙ " + T("aoo_opts"), lambda: (setattr(self, "_aoo_opts", not getattr(self, "_aoo_opts", False)), self.render()),
                     "gold" if getattr(self, "_aoo_opts", False) else "ghost", small=True))
         n_ok = sum(1 for m in ms if m.get("done"))
-        top.add(tk.Label(top, text=T("aoo_count", n=len(ms), d=n_ok, s=len(ms) - len(new)), bg=C["bg"], fg=C["dim"], font=(FONT, 9)))
+        top.add(tk.Label(top, text=T("aoo_sum_l", n=len(ms), d=n_ok, s=len(ms) - len(new)), bg=C["bg"], fg=C["dim"], font=(FONT, 9)))
 
     def aoo_status(self, m):
         tot = m["exp"] * AOO_PART_S // 60
@@ -17087,14 +17546,14 @@ class App:
             if sig_changed or (self._ticks % 5 == 0 and getattr(recent_cards, "pending", False)) or self._ticks % 30 == 0:
                 self.update_modules(ids, since, sig_changed)          # neu, wenn Berichte fertig werden – sonst alle 30 s
             self.overlay.update(self._vals)
-            if self.ovn is not None:
-                self.ovn.tick()                                       # v2.0: Werte an die neuen Overlays (nur Aenderungen)
             self.feed.draw(); self.march.draw()
             self.aoolwin.draw(); self.aoofwin.draw()
             if self.aool:
                 self.aool_card_upd()
             if self._ticks % 3 == 0:
                 self.gearwin.draw(); self.noteswin.draw(); self.calwin.draw()
+            if self.ovn is not None:
+                self.ovn.tick()                                       # v2.0: Werte an die neuen Overlays (nur Aenderungen)
             if self._ticks % 2 == 0:
                 self.feed.keep_top(); self.march.keep_top(); self.gearwin.keep_top(); self.noteswin.keep_top(); self.calwin.keep_top(); self.aoolwin.keep_top(); self.aoofwin.keep_top()
                 for w_ in self.tm_windows():
@@ -17138,7 +17597,56 @@ FONT, MONO, TITLE = "Segoe UI", "Consolas", "Georgia"
 
 START_LINK = next((a for a in sys.argv[1:] if a.lower().startswith(PROTO + ":")), "")
 
+def seiten_test(out):
+    """--seiten-test=<Datei>: startet die ganze App (laeuft beim Bauen auf GitHub unter Windows), oeffnet jede Seite im echten Fenster und schreibt Fehler in die Datei."""
+    bad, t0, st = [], time.time(), {"n": 0}
+    alt = log
+
+    def merk(m):
+        alt(m)
+        if any(x in str(m) for x in ("Traceback", "Error", "FEHLER")) and "update check" not in str(m) and "HTTP" not in str(m) and "URLError" not in str(m) and "refused" not in str(m):
+            bad.append(str(m)[:400])
+    globals()["log"] = merk
+    a = App()
+    a.ui.log = merk
+    if a.ovn is not None:
+        a.ovn.log = merk
+    a.cfg["setup_done"] = 1
+    ks = [p[0] for p in PAGES] + ["look", "plan", "ovl"]
+    ov = [(t, sk) for t, _l, subs in a.OV_TREE_L for sk, *_r in subs]
+
+    def ende(ok, txt):
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(("OK" if ok and not bad else "FEHLER") + " · " + txt + "\n" + "\n".join(bad[:12]) + "\n")
+        try:
+            a.ui.on = False; a.ui.stop()
+            if a.ovn is not None:
+                a.ovn.pan.clear(); a.ovn.stop()
+        finally:
+            os._exit(0 if ok and not bad else 1)
+
+    def weiter():
+        if not a.ui.ready:
+            if time.time() - t0 > 80:
+                return ende(False, "Fenster nicht bereit")
+            return a.root.after(500, weiter)
+        i = st["n"]; st["n"] += 1
+        if i < len(ks):
+            a.go(ks[i])
+        elif i < len(ks) + len(ov):
+            a.search_go(("ov",) + ov[i - len(ks)])
+        else:
+            return ende(True, "%d Seiten geoeffnet, Overlay-Fenster: %s" % (i, ", ".join(sorted(a.ovn.pan)) if a.ovn is not None else "-"))
+        a.root.after(350, weiter)
+    a.cfg["overlay"].update(show=True, feed=True, march=True, tm_win=True, cal_win=True, gear_win=True)
+    a.root.after(4000, lambda: (a.apply_windows(), weiter()))
+    a.root.mainloop()
+
+
 if __name__ == "__main__":
+    _st = next((x for x in sys.argv[1:] if x.startswith("--seiten-test=")), None)
+    if _st:
+        seiten_test(_st.partition("=")[2])
     if FROZEN and upd_finish(sys.argv[1:]):      # Update: neue Version liegt jetzt am richtigen Platz und ist gestartet
         sys.exit(0)
     if hand_over(START_LINK):        # App laeuft schon -> Link dorthin, diese Kopie endet

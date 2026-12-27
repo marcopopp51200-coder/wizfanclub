@@ -705,7 +705,7 @@ class OvUi(B.Host):
                 self.a.ovn_moved(i, x, y)
             return
         if name == "ov_menu":
-            tree = self.a.ovn_menu(i)
+            tree = self.a.ovn_menu(i, g.get("y") or 0)
             self._menu = {}
             return self._tree(tree)
         if name == "ov_menu_do":
@@ -714,6 +714,8 @@ class OvUi(B.Host):
                 fn()
                 self.push()
             return
+        if name == "ov_klick":
+            return self.a.ovn_klick(i)
         if name == "ov_copy":
             return self.a.ovn_copy(i)
         if name == "ark_pos":

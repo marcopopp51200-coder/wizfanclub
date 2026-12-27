@@ -156,8 +156,10 @@ const UI = (() => {
     };
     return s;
   }
+  const reich = (e, t) => { if (typeof SEITEN !== 'undefined') SEITEN.rich(e, t || ''); else e.textContent = t || ''; };      // Emojis im Text werden zu Symbolen
   function toast(t, bad) {
-    const e = h('div', { class: 'toast' + (bad ? ' bad' : '') }, t);
+    const e = h('div', { class: 'toast' + (bad ? ' bad' : '') });
+    reich(e, t);
     toasts.append(e);
     while (toasts.children.length > 3) toasts.firstChild.remove();
     setTimeout(() => e.remove(), bad ? 7000 : 4500);
@@ -174,24 +176,41 @@ const UI = (() => {
     const e = h('div', { class: 'page', hidden: true }, h('header', { class: 'head' }, h('div', {}, h('h1', {}, T(n.lab)), h('p', {}, T(n.sub))), extra));
     main.append(e);
     built[k] = e;
-    pages[k](e, extra);
+    if (pages[k]) pages[k](e, extra);
+    e.bau = SEITEN.mount(e);                                    // Platz für Teile, die der Kern beschreibt (ganze Seite oder Anhang)
     return e;
   }
+  /* Kern schickt eine beschriebene Seite (pg = {k: Seite, g: Nummer, t: Inhalt}) */
+  let pend = '', pendT = 0;
+  const seite = (k, g, t) => {
+    if (!k || !init.nav.some((n) => n.k === k)) return;
+    const e = build(k);
+    SEITEN.zeig(e.bau, g, t);
+    if (k === 'home') attr(e, 'data-nur-bau', !!t);             // Einrichtung beim ersten Start ersetzt die Startseite
+    e.voll = true;
+    if (pend === k) { clearTimeout(pendT); pend = ''; if (cur !== k) zeigen(k); } else if (!pend && cur && cur !== k) zeigen(k);
+  };
   function go(k) {
-    if (!pages[k]) {                                            // gibt es hier noch nicht -> altes Fenster auf dieser Seite öffnen
-      send('old_page', { p: k });
-      const n = init.nav.find((x) => x.k === k);
-      toast(T('ui_opened_old', { p: n ? T(n.lab) : k }));
-      return;
-    }
-    const t0 = performance.now(), e = build(k), old = cur && built[cur];
+    if (!init.nav.some((n) => n.k === k)) return;
+    const e = build(k);
+    SEITEN.tippZu();
+    pend = k; clearTimeout(pendT);
+    if (cur !== k && document.activeElement && document.activeElement.matches('main input')) document.activeElement.blur();      // Eingabe vor dem Wechsel sichern
+    send('page', { p: k }).then(() => setTimeout(() => { if (pend === k) { clearTimeout(pendT); pend = ''; if (cur !== k) zeigen(k); } }, 120));      // Kern war schon auf der Seite -> es kommt nichts Neues
+    if (pages[k] || e.voll) zeigen(k);
+    else pendT = setTimeout(() => { if (pend === k) zeigen(k); }, 350);      // erster Besuch: erst zeigen, wenn der Inhalt da ist (wenige ms)
+  }
+  let t0 = 0;
+  document.addEventListener('pointerdown', () => { t0 = performance.now(); }, true);
+  function zeigen(k) {
+    const st = performance.now() - t0 < 1500 ? t0 : performance.now(), e = build(k), old = cur && built[cur];
     if (old && old !== e) old.hidden = true;
     e.hidden = false;
     if (navBtn[cur]) navBtn[cur].removeAttribute('aria-current');
     cur = k;
-    if (navBtn[k]) navBtn[k].setAttribute('aria-current', 'page');
+    if (navBtn[k]) { navBtn[k].setAttribute('aria-current', 'page'); const g = navBtn[k].closest('.sub'); if (g && g.hidden && document.documentElement.dataset.skin !== 'banner') g.previousElementSibling.click(); }
     try { sessionStorage.setItem('page', k); } catch (x) { /* egal */ }
-    painted(() => perf.sw.push([k, performance.now() - t0]));
+    painted(() => perf.sw.push([k, performance.now() - st]));
   }
   const painted = (fn) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = fn; c.port2.postMessage(0); });
 
@@ -207,7 +226,7 @@ const UI = (() => {
     const closeSubs = (but) => { if (document.documentElement.dataset.skin === 'banner') for (const [hd, bx] of subs2) if (bx !== but) { bx.hidden = true; attr(hd, 'aria-expanded', false); } };
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.grp')) closeSubs(); });
     const item = (n) => {
-      const b = h('button', { type: 'button', onclick: () => { go(n.k); closeSubs(); }, title: T(n.lab) + (pages[n.k] ? '' : ' – ' + T('ui_old_page')) }, icon(n.k), h('span', {}, T(n.lab)), !pages[n.k] && icon('ext', 'ext'));
+      const b = h('button', { type: 'button', onclick: () => { go(n.k); closeSubs(); }, title: T(n.lab) }, icon(n.k), h('span', {}, T(n.lab)));
       navBtn[n.k] = b;
       return b;
     };
@@ -228,13 +247,12 @@ const UI = (() => {
     const acc = pick(T('ui_account'), (v) => send('focus', { v }, { 'side.focus': v }));
     bind('side', 'conn user gid', (c, u, g) => { attr(dot, 'data-on', !!c); text(nm, c ? u : T('ui_notconn_t')); text(id, c && g ? T('ui_id', { n: g }) : ''); });
     bind('side', 'pilot', (p) => { text(pi, p ? T('pilot_piloting') + ': ' + p : ''); show(pi, !!p); });
-    bind('side', 'status alarm', (s, a) => { text(st, s); attr(st, 'data-alarm', !!a); st.title = s || ''; });
+    bind('side', 'status alarm', (s, a) => { if (st._r !== s) { st._r = s; reich(st, s); } attr(st, 'data-alarm', !!a); st.title = s || ''; });
     bind('side', 'accs focus', (a, f) => acc.fill(a, f));
     return h('aside', { class: 'side' },
       h('div', { class: 'brand' }, h('div', { class: 'logo' }, 'W'), h('div', {}, h('b', {}, 'Wiz fan Club'), h('small', {}, 'Battle App v' + init.ver))),
       up, search(), nav,
-      h('div', { class: 'me' }, h('button', { class: 'who', type: 'button', onclick: () => go('acc') }, dot, nm, id), pi, st, acc),
-      h('button', { class: 'back', type: 'button', title: T('ui_old_tip'), onclick: () => send('old_ui') }, icon('old'), h('span', {}, T('ui_old'))));
+      h('div', { class: 'me' }, h('button', { class: 'who', type: 'button', onclick: () => go('acc') }, dot, nm, id), pi, st, acc));
   }
 
   /* Suche: Liste einmal vom Kern holen, danach sucht das Fenster selbst (sofort) */
@@ -244,7 +262,7 @@ const UI = (() => {
     const inp = h('input', { type: 'text', placeholder: T('ui_search'), 'aria-label': T('ui_search') });
     inp.spellcheck = false;
     const close = () => { box.hidden = true; };
-    const open = (x) => { if (!x) return; close(); inp.value = ''; inp.blur(); if (pages[x[2]] && !x[3]) go(x[2]); else { send('search_go', { i: x[4] }); toast(T('ui_opened_old', { p: x[0] })); } };
+    const open = (x) => { if (!x) return; close(); inp.value = ''; inp.blur(); pend = ''; send('search_go', { i: x[4] }); };
     const draw = () => {
       const q = inp.value.trim().toLowerCase();
       if (q.length < 2 || !idx) return close();
@@ -277,9 +295,10 @@ const UI = (() => {
 
   /* Rückfragen vom Kern (z. B. „Mit dieser Website verbinden?“) */
   function dialogs() {
-    const p = h('p'), row = h('div', { class: 'row' }), d = h('dialog', {}, p, row);
+    const p = h('p'), inp = h('input', { class: 'in', type: 'text', hidden: true }), row = h('div', { class: 'row' }), d = h('dialog', {}, p, inp, row);
     let id = 0;
-    const ans = (ok) => { const i = id; id = 0; d.close(); send('answer', { id: i, ok }); };
+    const ans = (ok) => { const i = id; id = 0; d.close(); send('answer', inp.hidden ? { id: i, ok } : { id: i, ok, v: inp.value }); };
+    d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); ans(true); } });
     document.body.append(d);
     d.addEventListener('cancel', (e) => { e.preventDefault(); ans(false); });
     bind('app', 'dialog', (x) => {
@@ -287,7 +306,8 @@ const UI = (() => {
       if (x.id === id) return;
       id = x.id;
       text(p, x.text);
-      row.replaceChildren(...(x.ask ? [btn(T('ui_no'), null, () => ans(false)), btn(T('ui_yes'), null, () => ans(true), 'main')] : [btn(T('ui_ok'), null, () => ans(true), 'main')]));
+      show(inp, x.inp != null); inp.value = x.inp || '';
+      row.replaceChildren(...(x.inp != null ? [btn(T('ui_cancel'), null, () => ans(false)), btn(T('ui_ok'), null, () => ans(true), 'main')] : x.ask ? [btn(T('ui_no'), null, () => ans(false)), btn(T('ui_yes'), null, () => ans(true), 'main')] : [btn(T('ui_ok'), null, () => ans(true), 'main')]));
       if (!d.open) d.showModal();
     });
   }
@@ -338,10 +358,11 @@ const UI = (() => {
     document.getElementById('app').replaceChildren(sidebar(), main);
     document.body.append(toasts, lost);
     dialogs(); updDialog();
+    bind('pg', 'k g t', seite);
     text(lost, T('ui_lost'));
     let k = 'home';
     try { k = sessionStorage.getItem('page') || k; } catch (e) { /* egal */ }
-    go(pages[k] ? k : 'home');
+    go(init.nav.some((n) => n.k === k) ? k : 'home');
     let seen = 0;
     bind('app', 'flash', (f) => { if (f && f[0] !== seen) { seen = f[0]; toast(f[1], f[1].startsWith('⚠')); } });
     bind('app', 'lang', (l) => { if (l && l !== init.lang) location.reload(); });      // andere Sprache -> einmal frisch laden
@@ -375,5 +396,5 @@ const UI = (() => {
     }
   }
   document.addEventListener('DOMContentLoaded', () => start(window.WFC_DEMO));      // dann sind alle Seiten-Dateien geladen und angemeldet
-  return { T, h, icon, text, attr, show, get, bind, send, panel, btn, sw, pick, toast, page, go, perf, fmt, pic, lang: () => init.lang, dialog };
+  return { setz: (k) => built[k], T, h, icon, text, attr, show, get, bind, send, panel, btn, sw, pick, toast, page, go, perf, fmt, pic, lang: () => init.lang, dialog };
 })();

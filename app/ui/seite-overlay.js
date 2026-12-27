@@ -52,7 +52,7 @@ UI.page('ovl', (body) => {
   const group = (label, L) => line(label, h('div', { class: 'chips', role: 'group', 'aria-label': label }, L));
   const pct = (v) => Math.round(v * 100) + ' %';
 
-  const need = panel(null, h('p', { class: 'hint' }, T('ovl_need')), sw(T('ovn_test'), '', 'home', 'ovn', 'ovn')); bind('ovs', 'neu', (v) => show(need, !v));
+  const need = panel(null, h('p', { class: 'hint' }, T('ovl_need')), h('div', { class: 'row' }, btn(T('ovn_test'), 'update', () => UI.send('ovn', { v: true })))); bind('ovs', 'neu', (v) => show(need, !v));
   body.append(need,
     panel(T('ovl_main'), main, pills(T('ovl_box'), 'box', ['card', 'flat', 'none'], (v) => T('bx_' + v)), pills(T('ovl_size'), 'size', [9, 10, 11, 12, 14, 16, 18]), pills(T('ovl_alpha'), 'alpha', [0.4, 0.55, 0.7, 0.85, 1], pct),
       h('div', { class: 'row' }, btn(T('ovl_vals'), 'ov', () => UI.go('ov')))),

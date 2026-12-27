@@ -29,11 +29,10 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' 
 
 TEXTS = {
     "de": {
-        "ui_try": "Neue Oberfläche testen", "ui_old": "Alte Oberfläche", "ui_old_tip": "Zurück zur alten Oberfläche wechseln",
-        "ui_old_page": "Öffnet noch in der alten Oberfläche", "ui_opened_old": "In der alten Oberfläche geöffnet: {p}",
-        "ui_start": "Neue Oberfläche startet …",
-        "ui_noweb": "Die neue Oberfläche braucht „Microsoft Edge WebView2“. Das fehlt auf diesem PC, darum bleibt die alte Oberfläche an.",
-        "ui_fail": "Die neue Oberfläche ist nicht gestartet. Die alte bleibt an, Details stehen in app_log.txt.",
+        "ui_try": "Normale Oberfläche starten",
+        "ui_start": "Oberfläche startet …",
+        "ui_noweb": "Die App braucht „Microsoft Edge WebView2“ für ihr Fenster. Das fehlt auf diesem PC. Bis es da ist, läuft eine einfache Ansicht.\n\nSoll ich die kostenlose Installation von Microsoft öffnen? Danach die App neu starten.",
+        "ui_fail": "Das Fenster der App ist nicht gestartet. Bis zum nächsten Start läuft eine einfache Ansicht, Details stehen in app_log.txt.",
         "ui_lost": "Keine Verbindung zur App. Neuer Versuch läuft …", "ui_retry": "Das hat nicht geklappt. Bitte nochmal versuchen.",
         "ui_account": "Account", "ui_pilot": "Ich pilotiere", "ui_pilot_info": "Zählt für den gewählten Account. Dein eigener Name bleibt oben stehen.",
         "ui_mode": "Modus", "ui_mode_fight_s": "Kill Points, Acclaim, Trade", "ui_mode_off_s": "Barbaren, Forts, Ketten",
@@ -46,7 +45,7 @@ TEXTS = {
         "ui_st_up": "Hochladen", "ui_st_mail": "Mails", "ui_st_loot": "Beute", "ui_st_heat": "Heatmap", "ui_st_act": "Gerade aktiv", "ui_st_err": "Upload-Fehler",
         "ui_st_up_v": "{t}, {n} Zeilen", "ui_st_loot_v": "{r} Zeilen, {d} Barbaren-Tage", "ui_st_left": "noch {n} Mails", "ui_st_none": "noch nichts",
         "ui_st_off": "aus (Einstellungen)", "ui_sound_muted": "Ton ist aus", "ui_setup": "Einrichtung starten",
-        "ui_cancel": "Abbrechen", "ui_save": "Speichern", "ui_close": "Schließen",
+        "ui_info": "Erklärung", "ui_cancel": "Abbrechen", "ui_save": "Speichern", "ui_close": "Schließen",
         "u_dh": "{d} T {h} Std", "u_hm": "{h} Std {m} Min", "u_m": "{m} Min", "u_now": "heute", "u_tomorrow": "morgen", "u_in": "in {n} Tagen",
         "look_tab": "Aussehen", "look_sub": "Farbe, Hintergrund und Aufbau der App, so wie du es magst.",
         "look_sets": "Fertige Vorlagen", "look_color": "Farbe", "look_own": "Eigene Farbe", "look_bg": "Hintergrund", "look_skin": "Aufbau", "look_size": "Größe",
@@ -55,7 +54,7 @@ TEXTS = {
         "look_si_hof": "Wie die Website: Karten und Leiste links.", "look_si_klar": "Ohne Kästen, ruhig, mit großen Überschriften.",
         "look_si_schmal": "Nur Symbole links. Gut für ein kleines Fenster neben dem Spiel.", "look_si_banner": "Leiste oben, der Kopf in deiner Farbe.",
         "look_b_nacht": "Nachtblau", "look_b_schwarz": "Schwarz", "look_b_farbe": "Passend zur Farbe", "look_b_hell": "Hell",
-        "look_old": "Farbe auch für Overlay und alte Seiten", "look_old_s": "Gilt nach dem nächsten Start der App.",
+        "look_old": "Farbe auch fürs Overlay", "look_old_s": "Gilt nach dem nächsten Start der App.",
         "pl_at": "Stand {t}", "pl_sync": "Neu holen", "pl_none_t": "Noch keine Daten von der Website",
         "pl_none": "Kalender und Plan kommen von der Website. Öffne sie einmal, warte etwa 15 Sekunden und klick hier auf „Neu holen“.",
         "cal_runs": "läuft gerade", "cal_clock": "{t} Uhr", "cal_cost": "{n} Gems", "cal_till_start": "bis zum Start", "cal_till_end": "bis zum Ende",
@@ -68,7 +67,7 @@ TEXTS = {
         "sl_helm": "Helm", "sl_chest": "Brust", "sl_weapon": "Waffe", "sl_gloves": "Handschuhe", "sl_legs": "Beine", "sl_acc1": "Accessoire 1", "sl_acc2": "Accessoire 2", "sl_boots": "Stiefel",
         "mat_leather": "Leder", "mat_iron": "Eisenerz", "mat_ebony": "Ebenholz", "mat_bone": "Tierknochen", "mat_choice": "Wahlkisten", "mat_gold": "Gold", "mat_bp": "Blaupausen", "mat_crystal": "Iconic-Kristalle",
         "st_craft": "Neu schmieden", "st_tier": "Stufe {t}", "st_ref": "Refine {a} → {p} %", "st_now": "Jetzt möglich", "st_far": "Nicht in 12 Monaten", "st_unknown": "Kosten unbekannt", "st_bpw": "wartet auf Blaupause",
-        "gear_edit_old": "Scannen und ändern", "gear_none_t": "Noch keine Gear-Sets", "gear_none2": "Deine Sets kommen von der Website. Leg dort unter Craft ein Set an, warte etwa 15 Sekunden und klick hier auf „Neu holen“.", "gear_empty": "Leer", "gear_t0": "ohne Stufe", "gear_crit": "voll refined", "gear_ref": "Refine {n} %", "gear_bp": "{n} Blaupausen im Bestand",
+        "gear_ed": "Ändern", "gear_ed_tip": "Stufe, Refine und Blaupausen unten ändern", "gear_none_t": "Noch keine Gear-Sets", "gear_none2": "Deine Sets kommen von der Website. Leg dort unter Craft ein Set an, warte etwa 15 Sekunden und klick hier auf „Neu holen“.", "gear_empty": "Leer", "gear_t0": "ohne Stufe", "gear_crit": "voll refined", "gear_ref": "Refine {n} %", "gear_bp": "{n} Blaupausen im Bestand",
         "gear_goal": "Ziel: {n}", "gear_ok": "Ziel erreicht, hier ist nichts mehr zu tun.", "gear_nogoal": "Kein Ziel gesetzt. Das Ziel legst du auf der Website unter Craft fest.",
         "gear_sum": "{n} Schritte bis alle Ziele erreicht sind", "gear_sum_1": "Noch ein Schritt bis alle Ziele erreicht sind", "gear_sum_0": "Alle Ziele erreicht", "gear_sum_now": "Davon kannst du jetzt schon {n} bezahlen. Insgesamt brauchst du:", "gear_sum_none": "Im Moment reicht das Material für keinen davon. Insgesamt brauchst du:",
         "gear_new": "neues Teil", "gear_c": "Voll", "gear_done": "fertig", "gear_crits": "{a} von {b} voll refined", "gear_pct": "{n} % des Materials da", "gear_pct_none": "Kosten noch nicht geladen",
@@ -80,11 +79,10 @@ TEXTS = {
         "plan_steps": "Reihenfolge", "plan_more": "Alle {n} zeigen", "plan_less": "Weniger zeigen",
     },
     "en": {
-        "ui_try": "Try the new interface", "ui_old": "Old interface", "ui_old_tip": "Switch back to the old interface",
-        "ui_old_page": "Still opens in the old interface", "ui_opened_old": "Opened in the old interface: {p}",
-        "ui_start": "Starting the new interface …",
-        "ui_noweb": "The new interface needs “Microsoft Edge WebView2”. It is missing on this PC, so the old interface stays on.",
-        "ui_fail": "The new interface did not start. The old one stays on, see app_log.txt for details.",
+        "ui_try": "Start the normal interface",
+        "ui_start": "Starting the interface …",
+        "ui_noweb": "The app needs “Microsoft Edge WebView2” for its window. It is missing on this PC. Until it is there, a simple view is running.\n\nShall I open the free installer from Microsoft? Restart the app afterwards.",
+        "ui_fail": "The app window did not start. A simple view runs until the next start, see app_log.txt for details.",
         "ui_lost": "No connection to the app. Trying again …", "ui_retry": "That did not work. Please try again.",
         "ui_account": "Account", "ui_pilot": "I am piloting", "ui_pilot_info": "Counts for the chosen account. Your own name stays at the top.",
         "ui_mode": "Mode", "ui_mode_fight_s": "Kill points, acclaim, trade", "ui_mode_off_s": "Barbarians, forts, chains",
@@ -97,7 +95,7 @@ TEXTS = {
         "ui_st_up": "Upload", "ui_st_mail": "Mails", "ui_st_loot": "Loot", "ui_st_heat": "Heatmap", "ui_st_act": "Active now", "ui_st_err": "Upload error",
         "ui_st_up_v": "{t}, {n} rows", "ui_st_loot_v": "{r} rows, {d} barbarian days", "ui_st_left": "{n} mails left", "ui_st_none": "nothing yet",
         "ui_st_off": "off (settings)", "ui_sound_muted": "Sound is off", "ui_setup": "Start setup",
-        "ui_cancel": "Cancel", "ui_save": "Save", "ui_close": "Close",
+        "ui_info": "Explanation", "ui_cancel": "Cancel", "ui_save": "Save", "ui_close": "Close",
         "u_dh": "{d}d {h}h", "u_hm": "{h}h {m}m", "u_m": "{m} min", "u_now": "today", "u_tomorrow": "tomorrow", "u_in": "in {n} days",
         "look_tab": "Appearance", "look_sub": "Colour, background and layout of the app, the way you like it.",
         "look_sets": "Ready-made looks", "look_color": "Colour", "look_own": "Own colour", "look_bg": "Background", "look_skin": "Layout", "look_size": "Size",
@@ -106,7 +104,7 @@ TEXTS = {
         "look_si_hof": "Like the website: cards and a bar on the left.", "look_si_klar": "No boxes, calm, with large headings.",
         "look_si_schmal": "Icons only on the left. Good for a small window next to the game.", "look_si_banner": "Bar at the top, header in your colour.",
         "look_b_nacht": "Night blue", "look_b_schwarz": "Black", "look_b_farbe": "Matching the colour", "look_b_hell": "Light",
-        "look_old": "Use the colour for the overlay and old pages too", "look_old_s": "Takes effect the next time the app starts.",
+        "look_old": "Use the colour for the overlay too", "look_old_s": "Takes effect the next time the app starts.",
         "pl_at": "As of {t}", "pl_sync": "Fetch again", "pl_none_t": "No data from the website yet",
         "pl_none": "Calendar and plan come from the website. Open it once, wait about 15 seconds and click “Fetch again” here.",
         "cal_runs": "is running", "cal_clock": "{t}", "cal_cost": "{n} gems", "cal_till_start": "until it starts", "cal_till_end": "until it ends",
@@ -119,7 +117,7 @@ TEXTS = {
         "sl_helm": "Helmet", "sl_chest": "Chest", "sl_weapon": "Weapon", "sl_gloves": "Gloves", "sl_legs": "Legs", "sl_acc1": "Accessory 1", "sl_acc2": "Accessory 2", "sl_boots": "Boots",
         "mat_leather": "Leather", "mat_iron": "Iron ore", "mat_ebony": "Ebony", "mat_bone": "Animal bone", "mat_choice": "Choice chests", "mat_gold": "Gold", "mat_bp": "Blueprints", "mat_crystal": "Iconic crystals",
         "st_craft": "Craft", "st_tier": "Tier {t}", "st_ref": "Refine {a} → {p}%", "st_now": "Possible now", "st_far": "Not within 12 months", "st_unknown": "Costs unknown", "st_bpw": "waiting for a blueprint",
-        "gear_edit_old": "Scan and edit", "gear_none_t": "No gear sets yet", "gear_none2": "Your sets come from the website. Create one there under Craft, wait about 15 seconds and click “Fetch again” here.", "gear_empty": "Empty", "gear_t0": "no tier", "gear_crit": "fully refined", "gear_ref": "refine {n}%", "gear_bp": "{n} blueprints in stock",
+        "gear_ed": "Edit", "gear_ed_tip": "Change tier, refine and blueprints below", "gear_none_t": "No gear sets yet", "gear_none2": "Your sets come from the website. Create one there under Craft, wait about 15 seconds and click “Fetch again” here.", "gear_empty": "Empty", "gear_t0": "no tier", "gear_crit": "fully refined", "gear_ref": "refine {n}%", "gear_bp": "{n} blueprints in stock",
         "gear_goal": "Goal: {n}", "gear_ok": "Goal reached, nothing left to do here.", "gear_nogoal": "No goal set. You set the goal on the website under Craft.",
         "gear_sum": "{n} steps until every goal is reached", "gear_sum_1": "One step left until every goal is reached", "gear_sum_0": "All goals reached", "gear_sum_now": "You can already pay for {n} of them. In total you need:", "gear_sum_none": "Right now the materials are not enough for any of them. In total you need:",
         "gear_new": "new piece", "gear_c": "Full", "gear_done": "done", "gear_crits": "{a} of {b} fully refined", "gear_pct": "{n}% of the materials ready", "gear_pct_none": "Costs not loaded yet",
@@ -377,6 +375,12 @@ class Host:
                         if n.lower().endswith((".webp", ".png")):
                             out["/icons/%s/%s" % (sub, n)] = os.path.join(base, n)
                     break
+        for base in (os.path.join(RES, "heroicons"), os.path.join(HERE, "heroicons"), os.path.join(self.data or HERE, "heroicons")):      # Kommandanten-Bilder
+            if os.path.isdir(base):
+                for n in os.listdir(base):
+                    if n.endswith(".png"):
+                        out["/hero/" + n] = os.path.join(base, n)
+                break
         for d in (RES, HERE):
             f = os.path.join(d, "Cinzel.ttf")
             if os.path.isfile(f):
@@ -493,6 +497,13 @@ class Host:
             self.hwnd = int(d["hwnd"])
 
 
+WEBVIEW2 = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"      # kostenlose Installation von Microsoft
+
+
+def CTX_AN(S):
+    return bool(S.CTX["on"])
+
+
 class AppUi(Host):
     """Verbindet die App (rok_app.App) mit dem neuen Fenster."""
 
@@ -504,6 +515,10 @@ class AppUi(Host):
         self.old_open = True               # altes Fenster ist gerade offen
         self._due = False
         self._dlg, self._dlg_n, self._sidx, self._crash = None, 0, [], []
+        self.seite, self._soll, self._stamp, self._stamp_t, self._pg, self._nav_n = None, True, None, 0, {"k": "", "g": 0, "t": None}, 0
+        self._menu, self._menu_n, self._menu_f, self._pics = None, 0, [], {}
+        if R.UIS is not None:
+            R.UIS.CTX["ui"] = self
 
     # ---- alt / neu umschalten
     def hidden(self):
@@ -517,7 +532,6 @@ class AppUi(Host):
             self.back(self.a.t("ui_fail"))
             return
         self.on = True
-        self.a.cfg["ui_new"] = True
         self.R.save_cfg(self.a.cfg)
         self.push()
         if not wait:
@@ -556,10 +570,9 @@ class AppUi(Host):
             self.old_open = False
             self.root.withdraw()
 
-    def back(self, msg=None, page=None, ask=False):
-        """Zur alten Oberflaeche."""
+    def back(self, msg=None, page=None, ask=False, web=False):
+        """Notfall: das Fenster startet nicht (z. B. WebView2 fehlt) -> einfache Ansicht bis zum naechsten Start."""
         self.on = False
-        self.a.cfg["ui_new"] = False
         self.R.save_cfg(self.a.cfg)
         self.show_old(page)
         self.root.update_idletasks()
@@ -568,7 +581,12 @@ class AppUi(Host):
             self.log("neue Oberflaeche: " + msg)
             self.a.flash("⚠ " + msg)
             if ask:
-                self.R.messagebox.showinfo("Wiz fan Club", msg)
+                if web:
+                    if self.R.messagebox.askyesno("Wiz fan Club", msg):
+                        import webbrowser
+                        webbrowser.open(WEBVIEW2)
+                else:
+                    self.R.messagebox.showinfo("Wiz fan Club", msg)
 
     def show_old(self, page=None, go=None):
         """Altes Fenster zeigen (ganz oder nur fuer eine Seite, die es in der neuen Oberflaeche noch nicht gibt)."""
@@ -613,7 +631,7 @@ class AppUi(Host):
             if self.ready and len(self._crash) <= 2:
                 self._spawn()
             else:
-                self.back(self.a.t("ui_noweb" if code == EXIT_NOWEB else "ui_fail"), ask=True)
+                self.back(self.a.t("ui_noweb" if code == EXIT_NOWEB else "ui_fail"), ask=True, web=code == EXIT_NOWEB)
         try:
             self.later(f)
         except Exception:                                  # App wird gerade beendet
@@ -660,10 +678,221 @@ class AppUi(Host):
             self.push()
 
     def push(self):
+        self.seite_pruefen()
         try:
             self.publish(self.build())
         except Exception:
             self.log("neue Oberflaeche, Zustand: " + traceback.format_exc()[-900:])
+
+    # ---- Seiten aus dem Baukasten (ui_seiten.py)
+    EIGEN = ("home", "cal", "gear", "look", "plan", "ovl")          # diese Seiten haben eine eigene Datei in app/ui
+
+    def neu_bauen(self):
+        self._soll = True
+
+    def bereit(self):
+        return self.on and self.ready and self.alive()
+
+    def _braucht(self):
+        a = self.a
+        if a.page == "home":                                       # Einrichtung beim ersten Start
+            return None if a.cfg.get("setup_done") or (a.cfg.get("token") and a.cfg.get("links")) else a.page_setup
+        if a.page == "gear":                                       # Anhang unter der neuen Gear-Seite: scannen und aendern
+            return a.page_gear_teil
+        return None if a.page in self.EIGEN else getattr(a, "page_" + a.page, None)
+
+    def seite_pruefen(self):
+        """Seite neu beschreiben, wenn sich etwas geaendert hat."""
+        a, S = self.a, self.R.UIS
+        if S is None or not self.on:
+            return
+        if not self._soll and self.seite is not None and a.page in a.DYN_PAGES and time.time() - self._stamp_t > 3:
+            self._stamp_t = time.time()                             # neue Berichte -> Zahlen auf der offenen Seite mitziehen
+            if a.page_stamp(a.page) != self._stamp and not CTX_AN(S):
+                self._soll = True
+        if self._soll and not CTX_AN(S):
+            self._soll = False
+            alt, bau = self.seite, self._braucht()
+            t0 = time.time()
+            if alt is not None:
+                alt.tot = dict(alt.w)
+                offen = [w for w in alt.wins] if alt.key == a.page else []
+                for k in list(alt.kids):
+                    if k not in offen:
+                        k.destroy()
+                self._alt = alt
+            self.seite = None
+            if bau:
+                s = self.seite = S.Seite(self, a.page)
+                if alt is not None and alt.wins and alt.key == a.page:         # offenes Fensterchen bleibt ueber der neu gebauten Seite stehen
+                    for w in alt.wins:
+                        self._umzug(w, alt, s)
+                try:
+                    top = getattr(a, "pagetop_" + a.page, None)
+                    if top and a.page != "home":
+                        tb = S.Frame(s, bg=self.R.C["bg"]); tb.pack(fill="x", pady=(0, self.R.px(8)))
+                        top(tb)
+                    body = S.Frame(s, bg=self.R.C["bg"]); body.pack(fill="both", expand=True)
+                    bau(body)
+                except Exception:
+                    self.log("Seite %s: %s" % (a.page, traceback.format_exc()[-1500:]))
+                a._owners_keys = tuple(sorted(a.scanner.owners))
+                self._stamp, self._stamp_t = a.page_stamp(a.page) if a.page in a.DYN_PAGES else None, time.time()
+            self.R.slow_log("Seite %s (neu)" % a.page, t0)
+            self._pg = {"k": a.page, "g": self.seite.gen if self.seite else 0, "t": self.seite.baum() if self.seite else None}
+        elif self.seite is not None and self.seite.dirty:
+            self._pg = dict(self._pg, t=self.seite.baum())
+
+    def _umzug(self, w, alt, neu):
+        """offenes Fensterchen an die neue Seite haengen"""
+        def geh(x):
+            x.r = neu
+            x.n = neu.neu(x)
+            for k in x.kids:
+                geh(k)
+        w.master = neu
+        neu.kids.append(w); neu.wins.append(w)
+        geh(w)
+
+    def held(self, hid):
+        f = self.a.icons.file_for(hid) if hid else None
+        return "/hero/" + os.path.basename(f) if f else ""
+
+    def bild(self, im):
+        """Bild aus der App (Tk) -> Adresse fuer das Fenster"""
+        if not im:
+            return ""
+        k = str(im)
+        x = self._pics.get(k)
+        if x is None or x[0] is not im:
+            try:
+                import base64
+                d = im.tk.call(k, "data", "-format", "png")
+                b = d if isinstance(d, bytes) else str(d).encode("latin-1")
+                x = (im, "data:image/png;base64," + base64.b64encode(b).decode("ascii"))
+            except Exception as e:
+                self.log("Bild: %s" % e)
+                x = (im, "")
+            if len(self._pics) > 60:
+                self._pics.clear()
+            self._pics[k] = x
+        return x[1]
+
+    def do_page(self, g):
+        p = str(g.get("p"))
+        if p in {x[0] for x in self.R.PAGES} or p in self.EIGEN:
+            if p != self.a.page or g.get("neu"):
+                self.a.go(p)
+
+    def do_w(self, g):
+        """Klick, Eingabe … auf ein Element einer Baukasten-Seite. Laeuft gleich danach, damit Rueckfragen („Wirklich loeschen?“) warten duerfen."""
+        self.root.after(0, lambda: self._w(g))
+
+    def _w(self, g):
+        S = self.R.UIS
+        s, n = self.seite, int(g.get("n") or 0)
+        if g.get("g") != (s.gen if s else 0):
+            s = getattr(self, "_alt", None)
+            if s is None or s.gen != g.get("g"):
+                return
+            w = s.tot.get(n)
+        else:
+            w = s.w.get(n)
+        if w is None:
+            return
+        self.a._user_act = time.time()
+        vor, S.CTX["on"] = S.CTX["on"], True
+        try:
+            w.event(str(g.get("e")), g)
+        except self.R.tk.TclError as e:
+            self.log("Klick: %s" % e)
+        except Exception as e:
+            self.log("Klick auf %s: %s" % (self.a.page, traceback.format_exc()[-1500:]))
+            self.a.flash("⚠ " + str(e)[:120])
+        finally:
+            S.CTX["on"] = vor
+        if self.seite is not None:
+            self.seite.dirty = True                                 # Schalter und Felder koennen sich geaendert haben
+        self.push()
+
+    # ---- Rueckfragen, die auf eine Antwort warten (wie messagebox)
+    def _warten(self, **d):
+        v = self.R.UIS._tk.StringVar(self.root, value="")
+        box = {}
+        S = self.R.UIS
+        vor, S.CTX["on"] = S.CTX["on"], False                       # waehrend der Frage laeuft die App normal weiter
+
+        def fertig(x):
+            box["x"] = x
+            v.set("1")
+        self._dlg_n += 1
+        self._dlg_cb = (fertig, fertig)
+        self._dlg = dict(d, id=self._dlg_n)
+        self.show()
+        self.push()
+        try:
+            self.root.wait_variable(v)
+        except self.R.tk.TclError:
+            pass
+        finally:
+            S.CTX["on"] = vor
+        return box.get("x")
+
+    def frage(self, _n, titel="", text="", **k):
+        return bool(self._warten(text=str(text), ask=True))
+
+    def meldung(self, _n, titel="", text="", **k):
+        self._warten(text=str(text), ask=False)
+        return "ok"
+
+    def eingabe(self, _n, titel="", text="", **k):
+        x = self._warten(text=str(text), ask=True, inp=str(k.get("initialvalue") or ""))
+        return str(x.get("v", "")) if isinstance(x, dict) else None
+
+    def datei(self, n, **k):
+        """Ordner / Datei waehlen: das macht das Fenster selbst, dann liegt die Auswahl sicher vorne."""
+        v = self.R.UIS._tk.StringVar(self.root, value="")
+        self._pick_n = getattr(self, "_pick_n", 0) + 1
+        nr, box = self._pick_n, {}
+
+        def fertig(p):
+            box["p"] = p
+            v.set("1")
+        self._pick_cb = (nr, fertig)
+        if not self.win("pick", id=nr, art=n, start=str(k.get("initialdir") or ""), name=str(k.get("initialfile") or ""), typ=[[str(a), " ".join(b) if isinstance(b, (tuple, list)) else str(b)] for a, b in k.get("filetypes") or []]):
+            return getattr(self.R.filedialog._alt, n)(**k)
+        S = self.R.UIS
+        vor, S.CTX["on"] = S.CTX["on"], False
+        try:
+            self.root.wait_variable(v)
+        finally:
+            S.CTX["on"] = vor
+        return str(box.get("p") or "")
+
+    def menue(self, m):
+        self._menu_f = []
+        self._menu_n += 1
+        self._menu = {"id": self._menu_n, "l": m.liste(self._menu_f)}
+
+    def do_menu(self, g):
+        i, m = int(g.get("i", -1)), self._menu
+        self._menu = None
+        if m and m["id"] == g.get("id") and 0 <= i < len(self._menu_f):
+            self.root.after(0, lambda f=self._menu_f[i]: self._mausf(f))
+
+    def _mausf(self, f):
+        S = self.R.UIS
+        vor, S.CTX["on"] = S.CTX["on"], True
+        try:
+            f()
+        except Exception as e:
+            self.log("Menue: " + traceback.format_exc()[-900:])
+            self.a.flash("⚠ " + str(e)[:120])
+        finally:
+            S.CTX["on"] = vor
+        if self.seite is not None:
+            self.seite.dirty = True
+        self.push()
 
     KIND = {"⭐": "main", "🌾": "farm", "🎮": "pilot", "👤": "other", "⚡": "auto", "👥": "all"}
 
@@ -711,7 +940,8 @@ class AppUi(Host):
             rows.append(["err", "bad", T("ui_st_err"), str(a.up_err)[:120]])
         pilots = [x for x in accs if x[0].isdigit() and x[0] != mg]
         return {
-            "app": {"lang": cfg.get("lang", "de"), "lead": bool(a.lead_ok()), "dialog": self._dlg,
+            "pg": self._pg,
+            "app": {"lang": cfg.get("lang", "de"), "lead": bool(a.lead_ok()), "dialog": self._dlg, "menu": self._menu,
                     "flash": [round(ts, 2), str(msg)] if fresh else None},
             "side": {"conn": bool(cfg.get("token")), "user": cfg.get("user_name") or "?", "gid": mg, "pilot": a.pilot_name() or "",
                      "status": ("%s %s" % (T("mention_title"), getattr(a, "_mention_text", "")[:60])) if ment else (str(msg) if fresh else (sc.status or "")),
@@ -723,7 +953,7 @@ class AppUi(Host):
             "home": {"setup": bool(cfg.get("setup_done") or (cfg.get("token") and cfg.get("links"))), "mode": a.mode(), "mode_auto": bool(cfg.get("mode_auto")),
                      "ark_auto": bool(cfg.get("ark_auto", True)), "sound": bool(al.get("sound_on", True)), "vol": int(al.get("master_vol", 100)),
                      "ov_on": bool(ov.get("all_on", True)), "click": bool(ov.get("clickthrough", False)), "rows": rows,
-                     "ovn": bool(ov.get("ov_neu")), "ovn_s": a.ovn_status()[0], "cov": bool(ov.get("cal_win")),
+                     "ovn": bool(ov.get("ov_neu")) or a.ovn is None, "ovn_s": a.ovn_status()[0], "cov": bool(ov.get("cal_win")),
                      "pilot_on": bool(cfg.get("pilot_on") and cfg.get("pilot_gid")), "pilot_gid": str(cfg.get("pilot_gid") or ""), "pilots": pilots},
             "look": {"v": {k: v for k, v in (cfg.get("ui_look") or {}).items() if k in ("skin", "bg", "c", "size")}, "old": bool(cfg.get("ui_look_old", True))},
             "sync": self.planner(),
@@ -741,7 +971,7 @@ class AppUi(Host):
         rem = [{"id": str(r.get("id")), "n": str(r.get("n") or ""), "wd": [int(x) for x in r.get("wd") or []], "date": r.get("date") or "", "time": r.get("time") or "00:00",
                 "pre": int(r.get("pre") or 0), "on": bool(r.get("on", True)), "ov": bool(r.get("ov", True)), "next": int(a.rem_next(r) or 0)} for r in a.reminders()]
         run = {x.get("p") for x in a.timers_run()}
-        return {"t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []),
+        return {"t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
                 "cd": ["%s|%s" % (e.get("k"), e.get("date")) for e in sd.get("cal") or [] if a.cal_pk(e) in run], "rem": rem}
 
     def init_data(self):
@@ -865,6 +1095,11 @@ class AppUi(Host):
                 self.a.cal_cd_toggle(e)
                 return
 
+    def do_gear_ed(self, g):
+        ed, sid = self.a.__dict__.setdefault("_gear_open", set()), str(g.get("id"))
+        (ed.add if g.get("v") else ed.discard)(sid)
+        self.neu_bauen()
+
     def do_gear_ov(self, g):
         sid = str(g.get("id"))
         if sid in {str(s.get("id")) for s in (self.a.sync_data() or {}).get("sets") or []}:
@@ -896,14 +1131,6 @@ class AppUi(Host):
         self.a.cfg["reminders"] = [x for x in self.a.reminders() if str(x.get("id")) != str(g.get("id"))]
         self.R.save_cfg(self.a.cfg)
 
-    def do_old_page(self, g):
-        p = str(g.get("p"))
-        if p in {x[0] for x in self.R.PAGES}:
-            self.show_old(p)
-
-    def do_old_ui(self, g):
-        self.root.after(50, self.back)
-
     def do_search_index(self, g):
         ix = self.a.search_index()
         self._sidx = [d for _l, _w, d in ix]
@@ -912,7 +1139,8 @@ class AppUi(Host):
     def do_search_go(self, g):
         i = int(g.get("i", -1))
         if 0 <= i < len(self._sidx):
-            self.show_old(go=lambda: self.a.search_go(self._sidx[i]))
+            self.a._user_act = time.time()
+            self.a.search_go(self._sidx[i])
 
     def do_answer(self, g):
         if not self._dlg or g.get("id") != self._dlg["id"]:
@@ -920,11 +1148,17 @@ class AppUi(Host):
         self._dlg = None
         yes, no = self._dlg_cb
         f = yes if g.get("ok") else no
-        if f:
+        if f and f is no and yes is no:                          # wartende Frage: bekommt die Antwort selbst
+            f({"v": str(g["v"])} if g.get("ok") and "v" in g else bool(g.get("ok")))
+        elif f:
             f()
 
     def _wininfo(self, d):
         super()._wininfo(d)
+        pk = d.get("pick")
+        if isinstance(pk, list) and len(pk) == 2 and getattr(self, "_pick_cb", (None,))[0] == pk[0]:
+            f, self._pick_cb = self._pick_cb[1], (None, None)
+            self.later(lambda: f(str(pk[1] or "")))
         g = d.get("geo")
         if isinstance(g, dict):
             o = self.a.cfg.get("ui_win") or {}
@@ -1044,6 +1278,25 @@ def window_main():
     w.events.restored += rest
     w.events.resized += resized
 
+    def pick(d):
+        """Ordner oder Datei waehlen lassen"""
+        p = ""
+        try:
+            FD = webview.FileDialog
+            art = {"askdirectory": FD.FOLDER, "asksaveasfilename": FD.SAVE}.get(d.get("art"), FD.OPEN)
+            k = {}
+            if d.get("start") and os.path.isdir(d["start"]):
+                k["directory"] = d["start"]
+            if art is FD.SAVE:
+                k["save_filename"] = d.get("name") or ""
+            if art is not FD.FOLDER:
+                k["file_types"] = tuple("%s (%s)" % (re.sub(r"[^\w ]", "", a).strip() or "Dateien", ";".join(b.split())) for a, b in d.get("typ") or [])
+            r = w.create_file_dialog(art, **k)
+            p = r if isinstance(r, str) else str(r[0]) if r else ""
+        except Exception:
+            cl.post("/api/log", {"m": "Auswahl: " + traceback.format_exc()[-900:]})
+        cl.post("/api/wininfo", {"pick": [d.get("id"), p]})
+
     def listen():
         """Befehle vom Kern. Ist der Kern weg, schliesst sich das Fenster."""
         w.events.shown.wait(30)
@@ -1075,6 +1328,8 @@ def window_main():
                         w.on_top = False
                     elif cmd == "hide":
                         w.hide()
+                    elif cmd == "pick":
+                        threading.Thread(target=pick, args=(ln_d,), daemon=True).start()
                     elif cmd == "look" and WIN:
                         _dark_title(int(w.native.Handle.ToInt64()), ln_d.get("look"))
                     elif cmd == "reload":
@@ -1095,6 +1350,18 @@ def window_main():
 
 
 # ================================================================ Selbsttest (laeuft beim Bauen auf GitHub unter Windows)
+PROBE = {"w": [], "f": 0, "c": [{"d": d, "a": "f"} for d in (
+    {"k": "card", "t": "⚔ Karte", "fo": 1, "n": 1, "c": [{"d": {"k": "t", "x": "Text mit 🗑 Symbol", "s": 9, "o": "muted", "w": 1}, "a": "s"}, {"d": {"k": "hr"}, "a": "f"}, {"d": {"k": "h", "c": [
+        {"d": {"k": "b", "n": 2, "x": "💾 Knopf", "a": "gold"}, "a": "c"}, {"d": {"k": "sp"}, "g": 3}, {"d": {"k": "ch", "n": 3, "x": "Pille", "v": 1}, "a": "c"}]}, "a": "f"}]},
+    {"k": "fl", "c": [{"d": {"k": "seg", "n": 4, "o": ["A", "B"], "v": 0}}, {"d": {"k": "sw", "n": 5, "x": "Schalter", "v": 1}}, {"d": {"k": "in", "n": 6, "v": "Feld", "w": 8}},
+                      {"d": {"k": "dd", "n": 7, "x": "Wahl", "o": [["Gruppe", 1], ["Eins"], ["Zwei"]], "v": 1}}, {"d": {"k": "sl", "n": 8, "v": 50, "a": [0, 100], "x": "50 %"}},
+                      {"d": {"k": "dots", "n": 9, "o": ["", "#f87171"], "v": 0}}, {"d": {"k": "info", "t": "Info", "x": "Text"}}]},
+    {"k": "g", "w": [1, 1], "c": [{"d": {"k": "kpi", "t": "⚔ KP", "x": "1", "m": "2", "o": "gold", "mo": "dim"}, "r": 0, "o": 0}, {"d": {"k": "f", "b": "card2", "c": []}, "r": 0, "o": 1}]},
+    {"k": "mt", "n": 10, "h": ["Marsch", ["n", "Kämpfe"], ["kp", "KP"]], "v": "kp", "r": [[["A", "B"], ["", ""], [["1", ""], ["2", "gold"]], 0.5]], "bk": "kp", "x": "-"},
+    {"k": "ml", "n": 11, "r": [{"k": "a", "p": "X 1 · Y 2", "b": 1, "r": "Ball", "a": "jetzt", "f": 1, "x": "Text", "m": ""}], "x": "-", "cp": "Kopieren"},
+    {"k": "cv", "h": 40, "n": 12, "e": "w", "it": [["rr", [8, 1, 90, 1, 98, 1, 98, 8, 98, 30, 98, 38, 90, 38, 8, 38, 1, 38, 1, 30, 1, 8, 1, 1], "card2", "line", 1], ["t", [50, 20], "text", "Zeichnung", 9, 1, "center"]]})]}
+
+
 def ui_test(out):
     """--ui-test=<Datei>: startet das Fenster als zweiten Prozess mit Beispieldaten, wartet auf „bereit“ und schreibt das Ergebnis in die Datei."""
     import tempfile
@@ -1104,7 +1371,7 @@ def ui_test(out):
     class T(Host):
         def init_data(self):
             return {"ver": "Test", "lang": "de", "txt": TEXTS["de"], "grp": [], "test": True,
-                    "nav": [{"k": k, "lab": t, "sub": t, "grp": None, "hide": False} for k, t in (("home", "ui_menu"), ("cal", "cal_list"), ("gear", "plan_mats"), ("plan", "plan_tab"), ("look", "look_tab"), ("ovl", "ui_overlay"))]}
+                    "nav": [{"k": k, "lab": t, "sub": t, "grp": None, "hide": False} for k, t in (("home", "ui_menu"), ("mk", "ui_info"), ("cal", "cal_list"), ("gear", "plan_mats"), ("plan", "plan_tab"), ("look", "look_tab"), ("ovl", "ui_overlay"))]}
 
         def command(self, name, g):
             return name
@@ -1131,6 +1398,8 @@ def ui_test(out):
     try:
         h.spawn(w=1060, h=720)
         done.wait(60)
+        time.sleep(2)
+        h.publish(dict(h.snap, pg={"k": "mk", "g": 1, "t": PROBE}))      # eine Baukasten-Seite mit jedem Element
         time.sleep(4)                                      # solange baut das Fenster alle Seiten einmal auf, Fehler landen in lines
         h.stop()
         closed = not h.alive()

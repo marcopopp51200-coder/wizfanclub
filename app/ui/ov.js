@@ -62,7 +62,7 @@ function values(d) {
   }
 }
 function drawBar(d) {
-  if (!card.classList.contains('leiste')) { card.replaceChildren(); parts.clear(); ticks.clear(); card.className = 'leiste'; }
+  if (!card.classList.contains('leiste')) { card.replaceChildren(); parts.clear(); ticks.clear(); card.className = 'leiste'; card.dataset.j = ''; }
   const P = [];
   for (const a of d.al) P.push([a.i, a.t, a.c]);
   if (d.mk) for (const m of d.mk.r.slice(0, 5)) { const s = (Date.now() - m[2]) / 1000; P.push(['●', m[0], m[3] || (s < 60 ? 'var(--good)' : s < 120 ? 'var(--warn)' : 'var(--bad)')]); }
@@ -116,9 +116,9 @@ function look() {
   const t = LOOK.norm(S.all && S.all.look), k = LOOK.paint(root, t);
   root.dataset.skin = t.skin; root.style.colorScheme = k.light ? 'light' : 'dark';
 }
-const DRAW = { ov: drawOv, cal: drawCal };
+const DRAW = Object.assign({ ov: drawOv, cal: drawCal }, DRAWX), ZEICHNE = DRAW[ID] || DRAW[ID.split('_')[0]];
 let due = false;
-function draw() { due = false; if (S[ID]) DRAW[ID](S[ID]); root.classList.toggle('blink', !!(S.all && S.all.blink === ID)); if (!ready && S[ID]) { ready = true; tick(); size(); root.classList.add('da'); tell({ k: 'ready' }); fetch('/api/ready', { method: 'POST', headers: { 'X-Key': KEY }, body: JSON.stringify({ ms: Math.round(performance.now()), gpu: 'Overlay' }) }).catch(() => {}); } }
+function draw() { due = false; if (S[ID]) ZEICHNE(S[ID]); root.classList.toggle('blink', !!(S.all && S.all.blink === ID)); if (!ready && S[ID]) { ready = true; tick(); size(); root.classList.add('da'); tell({ k: 'ready' }); fetch('/api/ready', { method: 'POST', headers: { 'X-Key': KEY }, body: JSON.stringify({ ms: Math.round(performance.now()), gpu: 'Overlay' }) }).catch(() => {}); } }
 onState = (n) => {
   if (n.all && 'look' in n.all) look();
   if (!due) { due = true; queueMicrotask(draw); }
@@ -144,7 +144,8 @@ function items(L) {
 }
 addEventListener('contextmenu', async (e) => {
   e.preventDefault(); if (menu.contains(e.target)) return; if (!menu.hidden) return closeMenu();
-  const L = await cmd('ov_menu'); menu.replaceChildren(...items(L || []), h('hr'), h('button', { type: 'button', onclick: closeMenu }, T('ovn_close'))); menu.hidden = false; keep();
+  if (S[ID] && S[ID].k === 'aus') return;
+  const L = await cmd('ov_menu', { y: (e.clientY - card.getBoundingClientRect().top) * (devicePixelRatio || 1) }); menu.replaceChildren(...items(L || []), h('hr'), h('button', { type: 'button', onclick: closeMenu }, T('ovn_close'))); menu.hidden = false; keep();
 });
 const keep = () => { clearTimeout(mt); mt = setTimeout(closeMenu, 15000); };
 menu.addEventListener('pointermove', keep);

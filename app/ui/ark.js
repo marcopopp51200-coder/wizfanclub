@@ -3,7 +3,9 @@
 'use strict';
 const cv = document.getElementById('cv'), bar = document.getElementById('edit');
 let V = null, W = null, OVS = null, asked = '', pct = 0, t = null, last = 0, vis = true, loaded = 0;
-const conf = (a) => Object.assign({ pos: a.p || {}, osz: a.sz || 1, oal: a.al || 0.84, at: a.at_, nf: a.nf, nb: a.nb, nr: a.nr }, a.o);
+/* freier Platz für die Anzeigen des Spiels (an einem echten 4K-Bild ausgemessen, Anteile der Bildhöhe): Punkte und Namen oben, Zeiten links, Karte rechts, Replay-Leiste unten, Relikte unten rechts */
+const PLATZ = [0.087, 0.283, 0.176, 0.152, 0.236];
+const conf = (a) => Object.assign({ sf: PLATZ, pos: a.p || {}, osz: a.sz || 1, oal: a.al || 0.84, at: a.at_, nf: a.nf, nb: a.nb, nr: a.nr }, a.o);
 const goal = (a) => a.t + (a.v ? (Date.now() - a.at) / 100 * a.v : 0);
 
 function build() {                                                   // dem Rechner im Hintergrund sagen, was da ist

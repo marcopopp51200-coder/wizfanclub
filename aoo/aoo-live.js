@@ -1800,17 +1800,19 @@
     }
     const PNL = { ob: de ? 'Anzeigetafel' : 'Scoreboard', enb: de ? 'Energie' : 'Energy', sbar: de ? 'Skill-Leiste' : 'Skill bar', bl: de ? 'Gebäude' : 'Buildings', ban: de ? 'Skill- und Ereignis-Banner' : 'Skill and event banners', race: de ? 'Kill-Rennen' : 'Kill race', arkb: de ? 'Arche-Status' : 'Ark status', ryl: de ? 'Laufende Rallys' : 'Running rallies', kf: de ? 'Kill-Feed' : 'Kill feed', mini: de ? 'Mini-Karte' : 'Mini map', gth: de ? 'Sammeln: Welle & Proviant' : 'Gathering: wave & provisions' };
     let FL = { t: 8, l: 8, r: 8, b: 8 };
+    // App-Overlay: Platz für die Anzeigen des Spiels frei lassen (Anteile der Bildhöhe: oben Mitte, links, rechts, unten Mitte, Ecke unten rechts)
+    const SF = () => (OV && O.sf ? O.sf.map((v) => v * chh) : null);
     const atO = () => (OV && O.at && O.at !== 't' ? O.at : '');   // App-Overlay: Spielstand unten, links oder rechts statt oben
     // Platz einer Anzeige: gemerkte Stelle (Anteil der freien Fläche, dazu eigene Größe) oder der nächste freie Platz im Stapel
     function put(id, w, h, side, key, paint) {
       const p = (O.pos || {})[id]; let k = (O.osz || 1) * (p ? p[2] || 1 : 1); k = Math.min(k, (cw - 12) / w, Math.max(0.4, (chh - 12) / h)); const W = w * k, H = h * k; let x, y;
       if (p) { x = 5 + p[0] * Math.max(0, cw - 10 - W); y = 5 + p[1] * Math.max(0, chh - 10 - H); if (side === 't' && y < FL.t + 14) FL.t = Math.max(FL.t, y + H + 5); }
       else if (side === 't' && id !== 'ban' && atO() === 'b') { x = (cw - W) / 2; y = chh - FL.b - H; FL.b += H + 5; }
-      else if (side === 't' && id !== 'ban' && atO()) { const q = atO(); x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; }
+      else if (side === 't' && id !== 'ban' && atO()) { const q = atO(); x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
       else if (side === 'u' && atO() === 'b') { x = (cw - W) / 2; y = FL.t; FL.t += H + 5; }
       else if (side === 't') { x = (cw - W) / 2; y = FL.t; FL.t += H + 5; }
-      else if (side === 'b') { x = cw - W - 8; y = chh - H - 24; } else if (side === 'u') { x = (cw - W) / 2; y = chh - H - 8; }
-      else { const q = O.flip ? (side === 'l' ? 'r' : 'l') : side; x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; }
+      else if (side === 'b') { x = cw - W - 8; y = chh - H - (SF() ? SF()[4] : 24); if (SF() && y < FL.r) x -= (FL.rw || 0) + 6; } else if (side === 'u') { x = (cw - W) / 2; y = chh - H - (SF() ? SF()[3] : 8); }
+      else { const q = O.flip ? (side === 'l' ? 'r' : 'l') : side; x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
       if (paint) { if (key == null) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.textBaseline = 'middle'; paint(); ctx.restore(); } else pane(id, key, w, h, k, x, y, paint); }
       S._pan.push({ id, x, y, w: W, h: H, k }); return { x, y, k, w: W, h: H, left: p ? p[0] < 0.5 : (side === 'l') !== !!O.flip };
     }
@@ -2033,9 +2035,10 @@
     const garTime = (t) => { const M_ = new Map(); R.gd.forEach((G, bi) => { for (let k = 0; k < G.length; k++) { const a = G[k][0], b = Math.min(t, k + 1 < G.length ? G[k + 1][0] : dur); if (b <= a) continue; for (const x of G[k][1]) { let q = M_.get(x[0]); if (!q) { q = { s: 0, b: new Set(), tr: 0 }; M_.set(x[0], q); } q.s += b - a; q.b.add(bi); q.tr += x[3] * (b - a); } } }); return [...M_.entries()].sort((x, y) => y[1].s - x[1].s); };
     const pinTime = (t) => { const L_ = R.pl.map((p, i) => [i, 0, 0, 0]); for (const m of R.m) { if (!m.pn || m.s > t || !L_[m.p]) continue; const x = L_[m.p]; for (let k = 0; k + 2 < m.pn.length; k += 3) { if (m.pn[k] > t) break; const d = Math.min(t, m.pn[k + 1]) - m.pn[k] + 10; x[1] += d; if (m.pn[k + 2] >= 5) x[2] += d; if (m.pn[k + 2] > x[3]) x[3] = m.pn[k + 2]; } } return L_.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); };
     function ovTop(t, alive, dt) {
-      S._pan = []; S._hit = []; FL = { t: 8, l: 8, r: 8, b: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
+      S._pan = []; S._hit = []; const sf = SF(); FL = sf ? { t: sf[0], l: sf[1], r: sf[2], b: sf[3] } : { t: 8, l: 8, r: 8, b: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
       if (O.ob || S.film || S.rec) ovScore(t); if (O.enb) ovEnergy(t); if (O.sbar) ovSbar(t); if (O.bl) ovBuild(t);
       const bt = FL.t, sd = { l: FL.l, r: FL.r }; FL.l = FL.r = cw < 760 ? bt + (O.ban || O.skb ? 50 * (O.osz || 1) : 0) : cw < 960 * (O.osz || 1) && bt > 8 ? bt : 8;   // schmal: Platz für ein Banner lassen
+      if (sf) { FL.l = Math.max(FL.l, sf[1]); FL.r = Math.max(FL.r, sf[2]); }
       if (atO() === 'l' || atO() === 'r') FL[atO()] = sd[atO()];   // die Seitenspalte beginnt unter dem Spielstand
       if (O.race) ovRace(t, dt); if (O.arkb) ovArkB(t); if (O.gth) ovGath(t); if (O.ryl) ovRal(t); if (O.kf) ovFeed(t); ovMini(t, alive); if (O.skb || O.ban) ovBanner(t); if (S.edit) drawEdit();
       ctx.restore();

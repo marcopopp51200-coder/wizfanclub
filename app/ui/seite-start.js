@@ -8,10 +8,7 @@ UI.page('home', (body, extra) => {
   const non = panel(T('ui_notconn_t'), h('p', { class: 'note' }, T('ui_notconn')),
     h('div', { class: 'row' }, btn(T('ui_site'), 'globe', () => send('site'), 'main'), btn(T('ui_code'), 'conn', () => UI.go('conn'))));
   non.classList.add('gold');
-  const setup = btn(T('ui_setup'), 'set', () => send('old_page', { p: 'home' }));
-  non.lastChild.append(setup);
   bind('side', 'conn', (c) => show(non, !c));
-  bind('home', 'setup', (s) => show(setup, !s));
 
   // Modus
   const M = [['fight', T('mode_fight'), T('ui_mode_fight_s')], ['off', T('mode_off'), T('ui_mode_off_s')], ['ark', T('mode_ark'), T('ui_mode_ark_s')]];
@@ -47,8 +44,8 @@ UI.page('home', (body, extra) => {
   // Overlay
   const ov = sw(T('ui_ov_all'), '', 'home', 'ov_on', 'overlay');
   bind('home', 'ov_on', (v) => ov.sub(T(v ? 'ui_ov_on_s' : 'ui_ov_off_s')));
-  const neu = sw(T('ovn_test'), '', 'home', 'ovn', 'ovn');                                    // Test: Overlay über die Grafikkarte
-  bind('home', 'ovn_s', (t) => neu.sub(t));
+  const neuT = h('p', { class: 'note' }), neu = h('div', { class: 'alert' }, icon('warn'), h('div', {}, h('b', {}, T('ovn_title')), neuT, h('div', { class: 'row' }, btn(T('ovn_test'), 'update', () => send('ovn', { v: true })))));      // nur wenn die schnelle Technik auf diesem PC nicht ging
+  bind('home', 'ovn ovn_s', (v, t) => { show(neu, !v); text(neuT, t); });
   const pOv = panel(T('ui_overlay'), ov, sw(T('ui_click'), T('ui_click_s'), 'home', 'click', 'click'), neu, sw(T('ui_cal_ov'), T('ui_cal_ov_s'), 'home', 'cov', 'cal_ov'), h('div', { class: 'row wrap' }, btn(T('ovl_tab'), 'ovl', () => UI.go('ovl'), 'main'), btn(T('ov_settings'), 'ov', () => UI.go('ov'))));
 
   // Ton
