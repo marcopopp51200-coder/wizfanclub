@@ -1216,7 +1216,7 @@
     // ---- Zeichnen
     let cw = 0, chh = 0, scl = 1, ox = 0, oy = 0, dpr = 1;
     function fit() {
-      const r = cv.getBoundingClientRect(); dpr = Math.min(O.q === 'lo' ? 0.8 : O.q === 'hi' ? 2 : [1.5, 1, 0.75][S.ql || 0], window.devicePixelRatio || 1); SPR.clear();
+      const r = cv.getBoundingClientRect(); dpr = OV ? window.devicePixelRatio || 1 : Math.min(O.q === 'lo' ? 0.8 : O.q === 'hi' ? 2 : [1.5, 1, 0.75][S.ql || 0], window.devicePixelRatio || 1); SPR.clear();
       cw = Math.max(50, r.width); chh = Math.max(50, r.height);
       cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
       fitView();

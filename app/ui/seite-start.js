@@ -46,7 +46,7 @@ UI.page('home', (body, extra) => {
   bind('home', 'ov_on', (v) => ov.sub(T(v ? 'ui_ov_on_s' : 'ui_ov_off_s')));
   const neuT = h('p', { class: 'note' }), neu = h('div', { class: 'alert' }, icon('warn'), h('div', {}, h('b', {}, T('ovn_title')), neuT, h('div', { class: 'row' }, btn(T('ovn_test'), 'update', () => send('ovn', { v: true })))));      // nur wenn die schnelle Technik auf diesem PC nicht ging
   bind('home', 'ovn ovn_s', (v, t) => { show(neu, !v); text(neuT, t); });
-  const pOv = panel(T('ui_overlay'), ov, sw(T('ui_click'), T('ui_click_s'), 'home', 'click', 'click'), neu, sw(T('ui_cal_ov'), T('ui_cal_ov_s'), 'home', 'cov', 'cal_ov'), h('div', { class: 'row wrap' }, btn(T('ovl_tab'), 'ovl', () => UI.go('ovl'), 'main'), btn(T('ov_settings'), 'ov', () => UI.go('ov'))));
+  const pOv = panel(T('ui_overlay'), ov, sw(T('ui_click'), T('ui_click_s'), 'home', 'click', 'click'), neu, h('div', { class: 'row wrap' }, btn(T('ovl_tab'), 'ovl', () => UI.go('ovl'), 'main'), btn(T('ov_settings'), 'ov', () => UI.go('ov'))));
 
   // Ton
   const out = h('output'), rg = h('input', { type: 'range', min: 0, max: 100, step: 1, 'aria-label': T('ui_vol') });
@@ -63,5 +63,5 @@ UI.page('home', (body, extra) => {
   const aN = h('b'), aT = h('small'), arkZ = h('div', { class: 'alert ark' }, icon('aoo'), h('div', {}, aN, aT), btn(T('ui_ark_btn'), null, () => UI.go('aoo')));
   bind('home', 'ark', (x) => { show(arkZ, !!x); if (!x) return; arkZ.classList.toggle('good', x[0] === 'ok'); show(aN, !!x[1]); text(aN, x[1]); text(aT, x[2]); });
 
-  body.append(non, arkZ, pMode, h('div', { class: 'cols' }, pAcc, h('div', {}, pOv, pSnd)));
+  body.append(non, arkZ, pMode, h('div', { class: 'cols gleich' }, pAcc, h('div', { class: 'bund' }, pOv, pSnd)));
 });

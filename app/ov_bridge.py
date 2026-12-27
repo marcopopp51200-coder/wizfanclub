@@ -11,7 +11,7 @@ Klappt die Durchsichtigkeit auf einem PC nicht, werden die Fenster fest (dunkler
 
 Nichts davon fasst das Spiel an: es sind nur eigene Fenster, die oben drueber liegen.
 """
-import json, os, queue, re, sys, threading, time, traceback
+import base64, json, os, queue, re, sys, threading, time, traceback
 
 import ui_bridge as B
 from ui_bridge import EXIT_ERR, EXIT_NOWEB, EXIT_OK, FROZEN, HERE, RES, WIN, Client
@@ -34,7 +34,10 @@ class Feld:
         self.vis = True
         self.rect = None
         self.thru = False                                # Maus geht durchs ganze Fenster
-        self.rg = False                                  # Maus geht ueberall durch, wo kein Feld liegt
+        self.weich = False                               # Maus soll durch, das geht auf diesem PC aber nicht -> Fenster weicht der Maus aus
+        self.fort = False                                # gerade ausgewichen
+        self.B = None                                    # Ark-Overlay: die Felder als Bilder (Bilder)
+        self.chk = [0, 0.0]                              # Ark-Overlay: Pruefungen am Bildschirm, naechste Zeit
 
 
 def schirm_bild(x0, y0, x1, y1, alles=False):
@@ -77,6 +80,150 @@ def schirm_bild(x0, y0, x1, y1, alles=False):
         u.ReleaseDC(None, hdc)
 
 
+class Bilder:
+    """v2.3.1: Die Felder des Ark-Overlays als fertige Bilder ueber dem Spiel – je Feld ein kleines Fenster, das Windows direkt ein Bild mit Durchsichtigkeit bekommt (UpdateLayeredWindow).
+    Das grosse WebView-Fenster ueber dem ganzen Spiel zeigte Windows auf manchen PCs gar nicht an. Diese Technik ist alt und geht ueberall, die Maus geht immer durch, und das Spiel bleibt sonst frei."""
+
+    def __init__(self, cls, hinst):
+        import ctypes as ct
+        from ctypes import wintypes as W
+        self.ct, self.W, self.cls, self.hinst = ct, W, cls, hinst
+        u = self.u = ct.WinDLL("user32", use_last_error=True)
+        g = self.g = ct.WinDLL("gdi32", use_last_error=True)
+
+        class SIZE(ct.Structure):
+            _fields_ = [("cx", W.LONG), ("cy", W.LONG)]
+
+        class BLEND(ct.Structure):
+            _fields_ = [("op", ct.c_ubyte), ("fl", ct.c_ubyte), ("al", ct.c_ubyte), ("fmt", ct.c_ubyte)]
+
+        class BIH(ct.Structure):
+            _fields_ = [("biSize", W.DWORD), ("biWidth", W.LONG), ("biHeight", W.LONG), ("biPlanes", W.WORD), ("biBitCount", W.WORD), ("biCompression", W.DWORD),
+                        ("biSizeImage", W.DWORD), ("biX", W.LONG), ("biY", W.LONG), ("biUsed", W.DWORD), ("biImp", W.DWORD)]
+        self.SIZE, self.BLEND, self.BIH = SIZE, BLEND, BIH
+
+        def f(lib, name, res, *a):
+            fn = getattr(lib, name)
+            fn.restype, fn.argtypes = res, list(a)
+        P, I = ct.POINTER, ct.c_int
+        f(u, "CreateWindowExW", W.HWND, W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, I, I, I, I, W.HWND, W.HMENU, W.HINSTANCE, W.LPVOID)
+        f(u, "DestroyWindow", W.BOOL, W.HWND)
+        f(u, "ShowWindow", W.BOOL, W.HWND, I)
+        f(u, "SetWindowPos", W.BOOL, W.HWND, W.HWND, I, I, I, I, W.UINT)
+        f(u, "GetWindowLongW", W.LONG, W.HWND, I)
+        f(u, "SetWindowLongW", W.LONG, W.HWND, I, W.LONG)
+        f(u, "UpdateLayeredWindow", W.BOOL, W.HWND, W.HDC, P(W.POINT), P(SIZE), W.HDC, P(W.POINT), W.DWORD, P(BLEND), W.DWORD)
+        f(g, "CreateCompatibleDC", W.HDC, W.HDC)
+        f(g, "CreateDIBSection", W.HBITMAP, W.HDC, W.LPVOID, W.UINT, P(ct.c_void_p), W.HANDLE, W.DWORD)
+        f(g, "SelectObject", W.HANDLE, W.HDC, W.HANDLE)
+        f(g, "DeleteObject", W.BOOL, W.HANDLE)
+        f(g, "DeleteDC", W.BOOL, W.HDC)
+        self.dc = g.CreateCompatibleDC(None)
+        self.l = {}                                      # Feld -> {h, x, y, w, hh, da, raw}
+        self.org, self.maus, self.an = (0, 0), False, True
+
+    def _neu(self):
+        ex = 0x80000 | 0x8 | 0x80 | 0x08000000 | (0 if self.maus else 0x20)      # mit Bild, immer oben, nicht in der Taskleiste, ohne Fokus; 0x20 = Maus geht durch
+        h = self.u.CreateWindowExW(ex, self.cls, "Wiz fan Club Overlay", 0x80000000, 0, 0, 1, 1, None, None, self.hinst, None)
+        if not h:
+            raise self.ct.WinError(self.ct.get_last_error())
+        return h
+
+    def bild(self, i, x, y, w, hh, raw):
+        """raw = Bildpunkte BGRA, Farbe schon mit der Deckkraft malgenommen"""
+        ct, W, g = self.ct, self.W, self.g
+        if w < 1 or hh < 1 or len(raw) != w * hh * 4:
+            raise ValueError("Bild %s: %dx%d, %d Bytes" % (i, w, hh, len(raw)))
+        e = self.l.get(i)
+        if e is None:
+            e = self.l[i] = {"h": self._neu(), "da": False}
+        bi = self.BIH(ct.sizeof(self.BIH), w, -hh, 1, 32, 0, 0, 0, 0, 0, 0)
+        bits = ct.c_void_p()
+        bmp = g.CreateDIBSection(None, ct.byref(bi), 0, ct.byref(bits), None, 0)
+        if not bmp:
+            raise ct.WinError(ct.get_last_error())
+        ct.memmove(bits, raw, len(raw))
+        old = g.SelectObject(self.dc, bmp)
+        ok = self.u.UpdateLayeredWindow(e["h"], None, ct.byref(W.POINT(self.org[0] + x, self.org[1] + y)), ct.byref(self.SIZE(w, hh)), self.dc, ct.byref(W.POINT(0, 0)), 0,
+                                        ct.byref(self.BLEND(0, 0, 255, 1)), 2)
+        err = ct.get_last_error()
+        g.SelectObject(self.dc, old)
+        g.DeleteObject(bmp)
+        if not ok:
+            raise ct.WinError(err)
+        e.update(x=x, y=y, w=w, hh=hh, raw=raw)
+        self._da(e, self.an)
+
+    def _da(self, e, an):
+        if an != e["da"]:
+            e["da"] = an
+            self.u.ShowWindow(e["h"], 8 if an else 0)
+            if an:
+                self.u.SetWindowPos(e["h"], self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
+
+    def platz(self, i, x, y):
+        e = self.l.get(i)
+        if e and (e["x"], e["y"]) != (x, y):
+            e["x"], e["y"] = x, y
+            self.u.SetWindowPos(e["h"], None, self.org[0] + x, self.org[1] + y, 0, 0, 0x0001 | 0x0004 | 0x0010 | 0x0200)
+
+    def nur(self, ids):
+        """Felder, die es gerade nicht mehr gibt, wegnehmen."""
+        for i in [i for i in self.l if i not in ids]:
+            self.u.DestroyWindow(self.l.pop(i)["h"])
+
+    def ursprung(self, x, y):
+        if (x, y) != self.org:
+            self.org = (x, y)
+            for e in self.l.values():
+                self.u.SetWindowPos(e["h"], None, x + e["x"], y + e["y"], 0, 0, 0x0001 | 0x0004 | 0x0010 | 0x0200)
+
+    def zeigen(self, an):
+        self.an = an
+        for e in self.l.values():
+            self._da(e, an)
+
+    def anfassen(self, maus):
+        """Anordnen: die Felder nehmen die Maus an, sonst geht sie durch."""
+        if maus != self.maus:
+            self.maus = maus
+            for e in self.l.values():
+                ex = self.u.GetWindowLongW(e["h"], -20)
+                self.u.SetWindowLongW(e["h"], -20, (ex & ~0x20) if maus else (ex | 0x20))
+
+    def oben(self):
+        for e in self.l.values():
+            if e["da"]:
+                self.u.SetWindowPos(e["h"], self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
+
+    def pruefen(self):
+        """Stehen die Felder wirklich auf dem Bildschirm? -> True / False / None (kein Vergleich moeglich).
+        Je Punkt muss die Farbe zwischen „Feld ueber Schwarz“ und „Feld ueber Weiss“ liegen; helle Punkte (Schrift) sagen am meisten."""
+        L = [e for e in self.l.values() if e["da"]]
+        if not L:
+            return None
+        e = max(L, key=lambda q: sum(1 for b in q["raw"][3::28] if b >= 200))      # nicht das groesste, sondern das mit den meisten deckenden Punkten (Meldungen blenden aus)
+        w, hh, raw = e["w"], e["hh"], e["raw"]
+        P = [k for k in range(w * 2 + 1, w * (hh - 2)) if raw[k * 4 + 3] >= 200]
+        hell = [k for k in P if max(raw[k * 4:k * 4 + 3]) > 110]
+        Q = hell if len(hell) >= 12 else P
+        if len(Q) < 12:
+            return None
+        Q = Q[:: max(1, len(Q) // 200)]
+        x, y = self.org[0] + e["x"], self.org[1] + e["y"]
+        im = schirm_bild(x, y, x + w, y + hh, True)
+        if im is None:
+            return None
+        n = 0
+        for k in Q:
+            p, rest = im.getpixel((k % w, k // w)), 255 - raw[k * 4 + 3]
+            n += all(raw[k * 4 + 2 - c] - 24 <= p[c] <= raw[k * 4 + 2 - c] + rest + 24 for c in (0, 1, 2))
+        return n >= len(Q) * (0.6 if Q[0] in hell or len(hell) >= 12 else 0.95)
+
+    def zu(self):
+        self.nur(())
+
+
 class Fenster:
     """Fensterteil: legt je Overlay ein durchsichtiges Fenster an, verschiebt es und haelt es oben. Rechnet nichts."""
     CLS = "WfcOverlay"
@@ -92,10 +239,10 @@ class Fenster:
         self.solid = inf.get("art") == "solid"
         self.probe = None if self.solid else {"n": 0, "t": 0.0}
         self.last_top = 0.0
-        self.warte = None                                # Ark-Overlay, das erst nach der Durchsichtigkeits-Probe aufgeht
-        self.klar = False
         self.ebene = None                                # v2.3: sind durchklickbare Fenster hier wirklich zu sehen? (None = noch nicht geprueft)
         self.nlog = 0
+        self.bb = {}                                     # Fenster-Nummer eines Bild-Felds -> Feld (fuers Anordnen)
+        self.zug = None                                  # Anordnen: Feld, das gerade gezogen wird
 
     def log(self, m):
         self.cl.post("/api/log", {"m": "Overlay: " + str(m)[:1400]})
@@ -172,6 +319,9 @@ class Fenster:
         f(u, "SetLayeredWindowAttributes", W.BOOL, W.HWND, W.DWORD, ct.c_ubyte, W.DWORD)
         f(u, "GetLayeredWindowAttributes", W.BOOL, W.HWND, P(W.DWORD), P(ct.c_ubyte), P(W.DWORD))
         f(u, "SetWindowRgn", ct.c_int, W.HWND, W.HANDLE, W.BOOL)
+        f(u, "SetWindowLongW", W.LONG, W.HWND, ct.c_int, W.LONG)
+        f(u, "SetCapture", W.HWND, W.HWND)
+        f(u, "ReleaseCapture", W.BOOL)
         f(u, "PostMessageW", W.BOOL, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
         f(u, "PostQuitMessage", None, ct.c_int)
         f(u, "GetMessageW", ct.c_int, P(W.MSG), W.HWND, W.UINT, W.UINT)
@@ -194,9 +344,6 @@ class Fenster:
         f(u, "GetDC", W.HDC, W.HWND)
         f(u, "ReleaseDC", ct.c_int, W.HWND, W.HDC)
         f(g, "GetPixel", W.DWORD, W.HDC, ct.c_int, ct.c_int)
-        f(g, "CreateRectRgn", W.HANDLE, ct.c_int, ct.c_int, ct.c_int, ct.c_int)
-        f(g, "CombineRgn", ct.c_int, W.HANDLE, W.HANDLE, W.HANDLE, ct.c_int)
-        f(g, "DeleteObject", W.BOOL, W.HANDLE)
         f(g, "CreateRoundRectRgn", W.HANDLE, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int)
         try:
             f(u, "SetWindowDisplayAffinity", W.BOOL, W.HWND, W.DWORD)
@@ -266,6 +413,9 @@ class Fenster:
             if m == 0x0113:                                        # Uhr
                 self._timer(int(w))
                 return 0
+            if m in (0x0200, 0x0201, 0x0202) and h in self.bb:
+                self._maus(h, m)
+                return 0
             if m == 0x0021:                                        # Klick aufs Overlay darf dem Spiel nicht den Fokus nehmen
                 return 3
             if m == 0x0014:
@@ -297,8 +447,6 @@ class Fenster:
     def _do(self, d):
         c, i = d.get("c"), d.get("id")
         f = self.f.get(i)
-        if c == "zu" and self.warte and self.warte.get("id") == i:
-            self.warte = None
         if c == "close":
             self.bye = True
             for q in list(self.f.values()):
@@ -306,17 +454,23 @@ class Fenster:
             self.u.PostQuitMessage(0)
         elif c == "feld":
             if f:
-                same = all(f.d.get(k) == d.get(k) for k in ("click", "url", "rec", "edit"))
+                same = all(f.d.get(k) == d.get(k) for k in (("url",) if f.B is not None else ("click", "url", "rec", "edit")))
                 f.d = d
                 f.shut = 0.0
                 if same:
+                    if f.B is not None:
+                        f.B.anfassen(bool(d.get("edit")))
                     if f.vis:
                         self._tell(f, "da")
+                        if f.B is not None:
+                            f.B.zeigen(True)
                     self._place(f, d.get("x"), d.get("y"))
                     return
                 self._kill(f)
             self._make(d)
         elif c == "zu" and f:
+            if f.B is not None:
+                f.B.zeigen(False)
             self._tell(f, "zu")                                    # weich ausblenden, danach ganz schliessen (gibt den Speicher frei)
             f.shut = time.time() + 0.35
         elif c == "pos" and f:
@@ -343,38 +497,24 @@ class Fenster:
     def _make(self, d):
         from System import Int64, IntPtr
         from System.Drawing import Color, Rectangle
-        if d.get("full"):                                          # liegt ueber dem ganzen Spiel -> nur, wenn die Durchsichtigkeit wirklich klappt
-            if self.solid:
-                return
-            if self.ebene is None and not d.get("edit"):
-                r, p, g = self.W.RECT(), self.W.POINT(0, 0), self.W.HWND(int(d.get("game") or 0))
-                self.u.GetClientRect(g, self.ct.byref(r))
-                self.u.ClientToScreen(g, self.ct.byref(p))
-                self._sichtprobe(p.x + int(r.right * .3), p.y + int(r.bottom * .4))
-                if self.ebene and self.klar:                       # dabei ist auch die Durchsichtigkeit geprueft
-                    self.probe = None
-                    threading.Thread(target=self.cl.post, args=("/api/wininfo", {"trans": True}), daemon=True).start()
-            if self.probe is not None:
-                self.warte = d
-                if not any(not q.d.get("full") for q in self.f.values()):      # sonst nichts offen -> kleines unsichtbares Probe-Fenster im Spiel
-                    r, p, g = self.W.RECT(), self.W.POINT(0, 0), self.W.HWND(int(d.get("game") or 0))
-                    self.u.GetClientRect(g, self.ct.byref(r))
-                    self.u.ClientToScreen(g, self.ct.byref(p))
-                    self._make({"id": "probe", "url": "/ov.html", "x": p.x + int(r.right * .3), "y": p.y + int(r.bottom * .4), "click": True})
-                return
         u, f = self.u, Feld(d)
-        thru = bool(d.get("click")) or bool(d.get("full"))
-        if d.get("edit"):
-            thru = False
+        voll = bool(d.get("full"))                                 # Ark-Overlay: diese Seite rechnet und zeichnet nur (winziges Fenster), zu sehen sind die Bilder je Feld
+        thru = bool(d.get("click")) and not voll
         if thru and not self.solid and not d.get("still"):
             if self.ebene is None:
                 self._sichtprobe(int(d.get("x") or 0), int(d.get("y") or 0))
+            f.weich = not self.ebene
             thru = bool(self.ebene)
-        f.thru, f.rg = thru, bool(d.get("full")) and not thru
+        if d.get("weich"):                                         # Pop-ups und Warnbalken: sicher zu sehen, gehen der Maus aus dem Weg
+            thru, f.weich = False, True
+        f.thru = thru
+        if voll:
+            f.B = Bilder(self.CLS, self.hinst)
+            f.B.anfassen(bool(d.get("edit")))
         ex = 0x8 | 0x80 | 0x08000000                               # immer oben, kein Taskleisten-Eintrag, nimmt keinen Fokus
         if not self.solid:
             ex |= 0x00200000                                       # NOREDIRECTIONBITMAP: Hintergrund je Bildpunkt durchsichtig
-        if thru:
+        if thru and not (self.ebene == 2 or d.get("still") == 2):
             ex |= 0x80000 | 0x20                                   # Maus geht ins Spiel
         f.before = self._pix(f.x, f.y) if self.probe is not None and not d.get("full") and not d.get("still") else None
         f.h = u.CreateWindowExW(ex, self.CLS, "Wiz fan Club Overlay", 0x80000000, f.x, f.y, f.w, f.hh, None, None, self.hinst, None)
@@ -384,16 +524,13 @@ class Fenster:
         self.byh[f.h] = f
         self._ebene(f)
         f.hid = 0
-        if d.get("full") and not d.get("rec"):                     # Bild-Abgleich der Uhr: das Overlay darf im Foto vom Spiel nicht vorkommen
-            try:
-                f.hid = int(bool(u.SetWindowDisplayAffinity(f.h, 0x11)))
-            except Exception:
-                pass
-        if d.get("full"):
+        if voll:
             self._follow(f, True)
-        self._region(f, [])
         u.ShowWindow(f.h, 8)                                       # zeigen, ohne aktiv zu werden
         self._ebene(f)                                             # beim Zeigen geht sie verloren
+        if thru and (self.ebene == 2 or d.get("still") == 2):
+            u.SetWindowLongW(f.h, -20, ex | 0x80000 | 0x20)
+            self._ebene(f)
         try:
             ctl = self._wait(self.env.CreateCoreWebView2ControllerAsync(IntPtr.op_Explicit(Int64(int(f.h)))), 40)
         except Exception as e:
@@ -416,28 +553,13 @@ class Fenster:
         f.wv.WebMessageReceived += lambda _s, a, f=f: self._msg(f, a)
         f.wv.ProcessFailed += lambda _s, a, f=f: self._failed(f, a)
         ctl.IsVisible = True
-        f.wv.Navigate("http://127.0.0.1:%d%s#k=%s&w=%s%s" % (self.cl.port, d["url"], self.cl.key, f.id, "&fest" if self.solid else ""))
+        f.wv.Navigate("http://127.0.0.1:%d%s#k=%s&w=%s%s" % (self.cl.port, d["url"], self.cl.key, f.id, "&bild" if voll else "&fest" if self.solid else ""))
         self.cl.post("/api/wininfo", {"id": f.id, "hwnd": int(f.h), "hid": f.hid, "solid": self.solid})
 
     def _ebene(self, f):
-        """v2.3: Ein durchklickbares Fenster (WS_EX_LAYERED) zeigt Windows erst, wenn es eine Deckkraft bekommen hat. Das fehlte, deshalb war das Ark-Overlay nie zu sehen."""
+        """v2.3: Ein durchklickbares Fenster (WS_EX_LAYERED) zeigt Windows erst, wenn es eine Deckkraft bekommen hat."""
         if f.thru and f.h:
             self.u.SetLayeredWindowAttributes(f.h, 0, 255, 2)
-
-    def _region(self, f, r):
-        """Fenster, das die Maus nicht im Ganzen durchlaesst (Anordnen oder Ersatzweg): nur die Felder selbst gehoeren zum Fenster, ueberall sonst trifft die Maus das Spiel. r=None: alles (waehrend ein Feld gezogen wird)."""
-        if not f.rg or not f.h:
-            return
-        if r is None:
-            self.u.SetWindowRgn(f.h, None, True)
-            return
-        g = self.g
-        a = g.CreateRectRgn(0, 0, 1, 1)
-        for q in r[:60]:
-            b = g.CreateRectRgn(int(q[0]) - 4, int(q[1]) - 4, int(q[2]) + 4, int(q[3]) + 4)
-            g.CombineRgn(a, a, b, 2)
-            g.DeleteObject(b)
-        self.u.SetWindowRgn(f.h, a, True)                          # gehoert danach Windows
 
     def _pump(self, sec):
         """Kurz warten, ohne die eigenen Fenster anzuhalten."""
@@ -453,48 +575,45 @@ class Fenster:
                 u.MsgWaitForMultipleObjects(0, None, False, 10, 0x04FF)
 
     def _sichtprobe(self, x, y):
-        """Einmal je Start: ein winziges durchklickbares Fenster kurz gruen faerben und am Bildschirm nachsehen, ob es wirklich da ist und danach durchsichtig wird."""
+        """Einmal je Start, nur fuer „Durchklicken“ bei den kleinen Fenstern: ein winziges Fenster kurz gruen faerben und am Bildschirm nachsehen, ob es wirklich da ist.
+        Zwei Wege (1 = von Anfang an durchklickbar, 2 = erst nach dem Zeigen) und eine Kontrolle mit einem normalen Fenster. Klappt keiner -> 0, die Fenster weichen der Maus aus."""
+        self.ebene, out = 0, []
+        for art in (1, 2, 0):
+            sicht = self._sicht1(x, y, art)
+            out.append("%s %s" % (("Kontrolle", "Weg 1", "Weg 2")[art], "ja" if sicht else "nein"))
+            if sicht and art:
+                self.ebene = art
+                break
+        self.log("durchklickbare Fenster zu sehen: %s%s" % (", ".join(out), "" if self.ebene else " -> Fenster weichen der Maus aus"))
+
+    def _sicht1(self, x, y, art):
         from System.Drawing import Color, Rectangle
-        self.ebene, sicht, klar, f = True, None, None, None
+        f, sicht = None, False
+        gruen = lambda p: abs(p[0] - 3) < 16 and abs(p[1] - 201) < 16 and abs(p[2] - 77) < 16
         try:
-            self._make({"id": "sicht", "url": "/ov.html", "x": x, "y": y, "click": True, "still": True})
+            self._make({"id": "sicht", "url": "/ov.html", "x": x, "y": y, "click": bool(art), "still": art or 3})
             f = self.f["sicht"]
             self.u.SetWindowPos(f.h, self.W.HWND(-1), x, y, 24, 24, 0x0010 | 0x0200)
             f.ctl.Bounds = Rectangle(0, 0, 24, 24)
-
-            def bild():
-                im = schirm_bild(x + 8, y + 8, x + 16, y + 16, True)
-                return [im.getpixel((a, b)) for a in (0, 3, 7) for b in (0, 3, 7)] if im else []
-            gruen = lambda p: abs(p[0] - 3) < 14 and abs(p[1] - 201) < 14 and abs(p[2] - 77) < 14
             f.ctl.DefaultBackgroundColor = Color.FromArgb(255, 3, 201, 77)
-            for _ in range(10):
+            for _ in range(8):
                 self._pump(0.15)
-                a = bild()
-                sicht = bool(a) and all(gruen(p) for p in a)
-                if sicht:
+                im = schirm_bild(x + 8, y + 8, x + 16, y + 16, True)
+                if im and all(gruen(im.getpixel((a, b))) for a in (0, 3, 7) for b in (0, 3, 7)):
+                    sicht = True
                     break
-            f.ctl.DefaultBackgroundColor = Color.Transparent
-            for _ in range(6):
-                self._pump(0.15)
-                a = bild()
-                if a and not any(gruen(p) for p in a):
-                    break
-            self.u.SetWindowPos(f.h, self.W.HWND(-1), -20000, -20000, 0, 0, 0x0001 | 0x0010 | 0x0200)
-            self._pump(0.1)
-            b = bild()
-            eins = len(set(a)) == 1 and a[0] in ((0, 0, 0), (255, 255, 255))
-            klar = bool(a) and not any(gruen(p) for p in a) and not (eins and a != b)
-            self.klar = bool(klar)
-            self.ebene = bool(sicht and klar) if a and b else True      # Bildschirm nicht lesbar -> nichts bewiesen, normaler Weg
         except Exception:
             self.log("Sichtprobe: " + traceback.format_exc()[-600:])
         finally:
             if f is not None:
                 self._kill(f)
-        self.log("durchklickbare Fenster: sichtbar %s, durchsichtig %s%s" % ("ja" if sicht else "nein", "ja" if klar else "nein", "" if self.ebene else " -> Ersatzweg"))
+        return sicht
 
     def _kill(self, f):
         self.f.pop(f.id, None) if self.f.get(f.id) is f else None
+        if f.B is not None:
+            f.B.zu()
+            self.bb.clear()
         self.byh.pop(f.h, None)
         try:
             if f.ctl is not None:
@@ -528,9 +647,9 @@ class Fenster:
         k = d.get("k")
         if f.d.get("still"):
             return
-        if k == "rgn":
-            self._region(f, d.get("r"))
-        elif k == "size":
+        if k == "bild":
+            self._bild(f, d)
+        elif k == "size" and f.B is None:
             f.m = int(d.get("m") or 0)
             f.w, f.hh = max(2, min(6000, int(d["w"]))), max(2, min(6000, int(d["h"])))
             self._place(f)
@@ -542,11 +661,67 @@ class Fenster:
             self.drag = (f, p.x - f.x, p.y - f.y)
             self.u.SetTimer(self.msgw, 1, 8, None)
         elif k == "ready":
+            if f.B is not None and f.rect:
+                self._tell(f, "mass:%d:%d" % f.rect[2:])
             if not f.vis:                                          # Spiel war beim Laden der Seite nicht vorne
                 self._tell(f, "zu")
         elif k == "weg":
             if f.shut:
                 self._kill(f)
+
+    def _bild(self, f, d):
+        """Neue Felder vom Ark-Overlay: [id, x, y, breite, hoehe, bild | 0]; 0 = Inhalt unveraendert, hoechstens verschoben."""
+        if f.B is None or f.shut:
+            return
+        L = d.get("l") or []
+        try:
+            for i, x, y, w, h, b in L:
+                if b:
+                    f.B.bild(i, int(x), int(y), int(w), int(h), base64.b64decode(b))
+                elif i in f.B.l:
+                    f.B.platz(i, int(x), int(y))
+                else:                                              # Bild fehlt hier -> die Seite schickt alles nochmal
+                    self._tell(f, "alles")
+        except Exception:
+            if self.nlog < 40:
+                self.nlog += 1
+                self.log("Ark-Bild: " + traceback.format_exc()[-500:])
+        f.B.nur({q[0] for q in L})
+        self.bb = {e["h"]: f for e in f.B.l.values()}
+        if L and f.chk[0] < 6 and not f.chk[1]:
+            f.chk[1] = time.time() + 0.6
+
+    def _pruefen(self, f):
+        """Ist das Ark-Overlay wirklich auf dem Bildschirm? Erst dann blendet der Kern die kleinen Fenster aus."""
+        f.chk[0] += 1
+        f.chk[1] = 0.0
+        r = f.B.pruefen()
+        if r is None and f.chk[0] < 6:
+            f.chk[1] = time.time() + 1.5
+            return
+        if r is False and f.chk[0] < 6:
+            f.chk[1] = time.time() + 1.0
+        else:
+            f.chk[0] = 99
+        self.log("Ark-Felder auf dem Bildschirm zu sehen: %s (%d Felder)" % ({True: "ja", False: "nein"}.get(r, "nicht pruefbar"), len(f.B.l)))
+        threading.Thread(target=self.cl.post, args=("/api/wininfo", {"ark_da": r is not False}), daemon=True).start()
+
+    def _maus(self, h, m):
+        """Anordnen: Klicks auf ein Bild-Feld an die Seite weitergeben, dort sitzt das Verschieben, Vergroessern und Ausblenden."""
+        f = self.bb.get(h)
+        if f is None or not f.d.get("edit") or not f.rect:
+            return
+        if m == 0x0201:
+            self.zug = f
+            self.u.SetCapture(h)
+        elif self.zug is not f:
+            return
+        p = self.W.POINT()
+        self.u.GetCursorPos(self.ct.byref(p))
+        self._tell(f, "maus:%s:%d:%d" % ({0x0201: "down", 0x0200: "move", 0x0202: "up"}[m], p.x - f.rect[0], p.y - f.rect[1]))
+        if m == 0x0202:
+            self.zug = None
+            self.u.ReleaseCapture()
 
     def _place(self, f, x=None, y=None):
         from System.Drawing import Rectangle
@@ -559,7 +734,7 @@ class Fenster:
             return
         grow = f.rect is None or r[2:] != f.rect[2:]
         f.rect = r
-        self.u.SetWindowPos(f.h, self.W.HWND(-1), r[0], r[1], r[2], r[3], 0x0010 | 0x0200)
+        self.u.SetWindowPos(f.h, self.W.HWND(-1), *((-20000, -20000) if f.fort else r[:2]), r[2], r[3], 0x0010 | 0x0200)
         if grow:
             if f.ctl is not None:
                 f.ctl.Bounds = Rectangle(0, 0, r[2], r[3])
@@ -573,30 +748,31 @@ class Fenster:
         f.due = True
 
     def _follow(self, f, first=False):
-        """Ark-Overlay: genau so gross wie das Spielfenster, und nur sichtbar, wenn das Spiel vorne ist."""
-        from System.Drawing import Rectangle
+        """Ark-Overlay: genau ueber dem Spielfenster, und nur sichtbar, wenn das Spiel vorne ist."""
         ct, u, W = self.ct, self.u, self.W
         g = W.HWND(int(f.d.get("game") or 0))
         r, p, ok, n = W.RECT(), W.POINT(0, 0), False, 0
         if g and u.IsWindow(g) and u.IsWindowVisible(g) and not u.IsIconic(g) and u.GetClientRect(g, ct.byref(r)) and u.ClientToScreen(g, ct.byref(p)) and r.right > 200:
             top = lambda q: u.GetAncestor(u.WindowFromPoint(W.POINT(p.x + int(r.right * q[0]), p.y + int(r.bottom * q[1]))), 2)
             pts = ((.5, .056), (.2, .2), (.5, .2), (.8, .2), (.25, .45), (.5, .5), (.75, .45), (.25, .75), (.75, .75))      # v2.1.1: die App oder ein kleines Fenster mitten im Spiel blendet es nicht mehr aus
-            n = sum(1 for h in (top(q) for q in pts) if h == g.value or h in self.byh)
+            n = sum(1 for h in (top(q) for q in pts) if h == g.value or h in self.byh or h in self.bb)
             ok = bool(f.d.get("edit") or f.d.get("demo")) or n >= (2 if f.vis else 3)
         if ok:
             rc = (p.x, p.y, r.right, r.bottom)
             if rc != f.rect:
-                f.rect = rc
-                u.SetWindowPos(f.h, W.HWND(-1), rc[0], rc[1], rc[2], rc[3], 0x0010 | 0x0200)
-                if f.ctl is not None:
-                    f.ctl.Bounds = Rectangle(0, 0, rc[2], rc[3])
+                neu, f.rect = f.rect is None or rc[2:] != f.rect[2:], rc
+                u.SetWindowPos(f.h, W.HWND(-1), rc[0], rc[1], 2, 2, 0x0010 | 0x0200)      # die Seite selbst bleibt ein 2x2 Punkte kleines, durchsichtiges Fenster in der Ecke
+                f.B.ursprung(rc[0], rc[1])
+                if neu:
+                    self._tell(f, "mass:%d:%d" % rc[2:])
         elif first:
             u.SetWindowPos(f.h, W.HWND(-1), 0, 0, 2, 2, 0x0010 | 0x0200)
         if (ok != f.vis or first) and self.nlog < 40:
             self.nlog += 1
-            self.log("Ark-Fenster %s (%d x %d, Spiel an %d von 9 Stellen zu sehen, Maus: %s)" % ("sichtbar" if ok else "versteckt", r.right, r.bottom, n, "geht durch" if f.thru else "nur auf den Feldern"))
+            self.log("Ark-Overlay %s (Spiel %d x %d, an %d von 9 Stellen zu sehen)" % ("an" if ok else "versteckt", r.right, r.bottom, n))
         if ok != f.vis:
             f.vis = ok
+            f.B.zeigen(ok)
             self._tell(f, "da" if ok else "zu")
 
     # ---- Takte
@@ -625,8 +801,16 @@ class Fenster:
             if f.shut and now > f.shut:
                 self._kill(f)
                 continue
-            if f.d.get("full"):
+            if f.B is not None:
                 self._follow(f)
+                if f.chk[1] and now > f.chk[1] and f.vis:
+                    self._pruefen(f)
+                if top:
+                    f.B.oben()
+            if f.weich and f.rect:
+                self._ausweichen(f)
+            if f.fort:
+                continue
             if top:
                 u.SetWindowPos(f.h, self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
                 if f.thru and not u.GetLayeredWindowAttributes(f.h, self.W.DWORD(0), self.ct.c_ubyte(0), self.W.DWORD(0)):
@@ -638,6 +822,15 @@ class Fenster:
             threading.Thread(target=self.cl.post, args=("/api/wininfo", {"rects": info}), daemon=True).start()
         if self.probe is not None and self.probe["t"] and now > self.probe["t"]:
             self._probe()
+
+    def _ausweichen(self, f):
+        """„Durchklicken“ ohne die Hilfe von Windows: Kommt die Maus aufs Fenster, geht es zur Seite, bis sie wieder weg ist."""
+        p, r = self.W.POINT(), f.rect
+        self.u.GetCursorPos(self.ct.byref(p))
+        drin = r[0] + f.m - 4 <= p.x < r[0] + r[2] - f.m + 4 and r[1] + f.m - 4 <= p.y < r[1] + r[3] - f.m + 4
+        if drin != f.fort:
+            f.fort = drin
+            self.u.SetWindowPos(f.h, self.W.HWND(-1), *((-20000, -20000) if drin else r[:2]), 0, 0, 0x0001 | 0x0010 | 0x0200)
 
     def _pix(self, x, y):
         """Farben an vier Stellen im Rand des Overlays (dort zeichnet es nichts)."""
@@ -663,19 +856,13 @@ class Fenster:
             u.SetWindowPos(f.h, self.W.HWND(-1), x, y, 0, 0, 0x0001 | 0x0010 | 0x0200)
             if b == a:                                             # Bildschirm ist dort gerade selbst schwarz -> spaeter nochmal
                 P["n"] += 1
-                P["t"] = time.time() + (2 if self.warte else 12)
+                P["t"] = time.time() + 12
                 if P["n"] < 4:
                     return
             else:
                 res = False
         self.probe = None
         threading.Thread(target=self.cl.post, args=("/api/wininfo", {"trans": res}), daemon=True).start()
-        if self.f.get("probe"):
-            self._kill(self.f["probe"])
-        if res and self.warte:
-            self.q.put(dict(self.warte, c="feld"))
-            u.PostMessageW(self.msgw, 0x8000, 0, 0)
-        self.warte = None
         if not res:
             self.log("Hintergrund ist auf diesem PC nicht durchsichtig -> fester Kasten")
             self.q.put({"c": "art", "solid": True})
@@ -730,6 +917,7 @@ class OvUi(B.Host):
         self.box = {}                       # id -> [x, y, breite, hoehe] der Karte
         self.hid = {}                       # id -> 1, wenn Windows das Fenster aus Bildschirmfotos heraushaelt
         self.trans = None                   # True/False: Hintergrund durchsichtig?
+        self.arkok = False                  # Ark-Overlay wirklich auf dem Bildschirm? Erst dann gehen die kleinen Match-Fenster weg
         self.models = {}                    # id -> Funktion, die die fertigen Werte liefert
         self.dead, self._crash, self._idle, self._menu = False, [], 0, {}
         self.src = None                     # Ark: (match-id, ordner)
@@ -783,6 +971,7 @@ class OvUi(B.Host):
         if self.alive() or not self.pan:
             return
         try:
+            self.arkok = False
             self.spawn(art=self.a.cfg["overlay"].get("ov_art") or "auto")
         except Exception as e:
             self.fail("Start: %s" % e)
@@ -919,6 +1108,9 @@ class OvUi(B.Host):
             self.trans = bool(d["trans"])
             self.log("neues Overlay: Hintergrund durchsichtig: %s" % ("ja" if self.trans else "nein -> fester Kasten"))
             self.later(lambda: self.a.ovn_state())
+        if "ark_da" in d:                                          # v2.3.1: am Bildschirm nachgesehen
+            self.arkok = bool(d["ark_da"])
+            self.later(lambda: self.a.ark_gesehen())
         for i, r in (d.get("rects") or {}).items():
             self.box[i] = r
         if d.get("id"):
@@ -1100,11 +1292,13 @@ def ov_test(out):
             res["Rand durchsichtig"] = near(pix(b[0] - 14, b[1] - 14))
             res["Klick geht durch" if click else "Klick trifft das Overlay"] = (pid(cx, cy) == os.getpid()) == click
         res["Groesse"] = h.box.get("ov")
-        try:                                                       # v2.3, nur zur Info: grosses Fenster laesst die Maus durch, kleiner Bildschirm-Ausschnitt lesbar
+        try:                                                       # nur zur Info: Ark-Felder als Bilder, kleiner Bildschirm-Ausschnitt lesbar
             u.GetAncestor.restype, u.GetAncestor.argtypes = W.HWND, [W.HWND, W.UINT]
-            h.win("feld", id="gross", url="/ov.html", full=True, game=int(u.GetAncestor(bg.winfo_id(), 2) or 0), edit=False, rec=True, click=True, x=0, y=0)
-            sleep(4)
-            lines.append("grosses Fenster: Maus kommt durch: %s" % [pid(x, y) == os.getpid() for x, y in ((20, 20), (350, 300), (600, 500))])
+            q = Bilder("Static", None)
+            q.bild("t", 400, 300, 120, 60, bytes((40, 220, 0, 255)) * (60 * 60) + bytes((0, 0, 0, 128)) * (60 * 60))
+            sleep(1)
+            lines.append("Ark-Feld als Bild: zu sehen %s, Maus kommt durch %s, halb durchsichtig %s" % (q.pruefen(), pid(410, 310) == os.getpid(), schirm_bild(410, 355, 411, 356, True).getpixel((0, 0))))
+            q.zu()
             t = time.time()
             im = schirm_bild(600, 500, 640, 530)
             lines.append("Ausschnitt (lila erwartet): %s %s in %.1f ms" % (im and im.size, im and im.getpixel((20, 15)), (time.time() - t) * 1000))

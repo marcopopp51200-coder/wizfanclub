@@ -20,7 +20,7 @@ UI.page('gear', (body, extra) => {
     return d;
   }
   function draw() {
-    const S = get('sync', 'sets') || [], pl = get('sync', 'plan'), ov = new Set(get('sync', 'ov') || []), eds = new Set(get('sync', 'ed') || []);
+    const S = get('sync', 'sets') || [], pl = get('sync', 'plan'), eds = new Set(get('sync', 'ed') || []);
     show(pNo, !S.length); show(pSum, !!pl && S.length > 0);
     if (pl) {
       const now = pl.steps.filter((s) => s.day === 0).length;
@@ -39,11 +39,10 @@ UI.page('gear', (body, extra) => {
       }));
       const mark = () => { [...row.children].forEach((b, i) => attr(b, 'aria-pressed', s.slots[i].s === open[s.id])); const x = s.slots.find((y) => y.s === open[s.id]); hold.replaceChildren(...(x ? [detail(s, x)] : [])); };
       mark();
-      const sw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(ov.has(s.id)), onclick: () => { const o = new Set(get('sync', 'ov') || []); o.has(s.id) ? o.delete(s.id) : o.add(s.id); send('gear_ov', { id: s.id, v: o.has(s.id) }, { 'sync.ov': [...o] }); } }, h('i'), h('span', {}, h('b', {}, T('gear_ov'))));
       const auf = eds.has(String(s.id)), ed = btn(T('gear_ed'), 'edit', async () => { await send('gear_ed', { id: s.id, v: !auf }); if (!auf) setTimeout(() => { const b = UI.setz('gear').bau; if (b.firstChild) b.firstChild.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); }, auf ? 'main' : ''); ed.title = T('gear_ed_tip');
-      const e = panel(null, h('div', { class: 'shead' }, h('h2', {}, s.name, h('small', {}, T('gear_crits', { a: s.crit, b: n }))), h('div', { class: 'row' }, ed, sw), h('div', { class: 'prog' }, tr, h('span', {}, s.pct == null ? T('gear_pct_none') : T('gear_pct', { n: fmt.num(Math.floor(pc)) })))), row, hold);
+      const e = panel(null, h('div', { class: 'shead' }, h('h2', {}, s.name, h('small', {}, T('gear_crits', { a: s.crit, b: n }))), h('div', { class: 'row' }, ed), h('div', { class: 'prog' }, tr, h('span', {}, s.pct == null ? T('gear_pct_none') : T('gear_pct', { n: fmt.num(Math.floor(pc)) })))), row, hold);
       e.classList.add('set'); return e;
     }));
   }
-  bind('sync', 'sets plan ov ed', draw);
+  bind('sync', 'sets plan ed', draw);
 });

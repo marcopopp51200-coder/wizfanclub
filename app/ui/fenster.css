@@ -98,6 +98,7 @@ h1 { width: fit-content; font: 700 27px/1.2 var(--title); background: linear-gra
 .panel.gold { border-color: var(--g50); }
 .cols > .panel { margin-top: 0; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.cols.gleich { align-items: stretch; } .bund { display: flex; flex-direction: column; } .bund > .panel:last-child { flex: 1; }      /* Startseite: linke und rechte Spalte enden auf derselben Höhe */
 @container (max-width: 640px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; padding: 0 14px; border-radius: var(--r3); font-weight: 600; white-space: nowrap; border: 1px solid var(--line2); background: var(--ink-900); color: var(--text); }
