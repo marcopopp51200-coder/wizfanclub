@@ -1,0 +1,967 @@
+# -*- coding: utf-8 -*-
+"""
+Neue Overlays ueber die Grafikkarte (v2.0) – eigener Prozess, damit sie auch weiterlaufen, waehrend der Kern rechnet.
+
+  Kern          = rok_app.py: rechnet, schickt fertige Zahlen (OvUi, unten).
+  Overlay       = dieselbe .exe mit --ov-window: kleine Fenster mit WebView2 ueber dem Spiel (Fenster, unten).
+
+Die Fenster entstehen direkt mit Windows-Aufrufen (kein WinForms), weil nur so der Hintergrund je Bildpunkt durchsichtig
+und gleichzeitig durchklickbar ist: WS_EX_NOREDIRECTIONBITMAP muss schon beim Anlegen gesetzt sein.
+Klappt die Durchsichtigkeit auf einem PC nicht, werden die Fenster fest (dunkler Kasten). Startet gar nichts, nimmt der Kern das alte Overlay.
+
+Nichts davon fasst das Spiel an: es sind nur eigene Fenster, die oben drueber liegen.
+"""
+import json, os, queue, re, sys, threading, time, traceback
+
+import ui_bridge as B
+from ui_bridge import EXIT_ERR, EXIT_NOWEB, EXIT_OK, FROZEN, HERE, RES, WIN, Client
+
+ENV = "WFC_OV"
+ARGS = "--disable-features=ElasticOverscroll"        # genau wie im Hauptfenster (pywebview) -> beide teilen sich die Browser-Prozesse, spart Speicher
+AOO_NAME = re.compile(r"^\d{1,20}_\d{1,20}_\d{1,6}_d$")
+
+
+# ================================================================ Overlay-Prozess
+class Feld:
+    def __init__(self, d):
+        self.id, self.d = d["id"], d
+        self.h = 0                                       # Fenster-Nummer von Windows
+        self.ctl = self.wv = None
+        self.x, self.y = int(d.get("x") or 0), int(d.get("y") or 0)      # Platz der Karte (ohne Schatten-Rand)
+        self.m = 0                                       # Rand fuer den Schatten in Bildpunkten
+        self.w = self.hh = 2
+        self.shut = 0.0
+        self.vis = True
+        self.rect = None
+
+
+class Fenster:
+    """Fensterteil: legt je Overlay ein durchsichtiges Fenster an, verschiebt es und haelt es oben. Rechnet nichts."""
+    CLS = "WfcOverlay"
+
+    def __init__(self, cl, inf):
+        self.cl, self.inf = cl, inf
+        self.q = queue.Queue()
+        self.f, self.byh = {}, {}
+        self.env = None
+        self.busy = self.bye = False
+        self.code = EXIT_OK
+        self.drag = None
+        self.solid = inf.get("art") == "solid"
+        self.probe = None if self.solid else {"n": 0, "t": 0.0}
+        self.last_top = 0.0
+        self.warte = None                                # Ark-Overlay, das erst nach der Durchsichtigkeits-Probe aufgeht
+
+    def log(self, m):
+        self.cl.post("/api/log", {"m": "Overlay: " + str(m)[:1400]})
+
+    # ---- Start
+    def run(self):
+        import ctypes
+        from ctypes import wintypes as W
+        self.ct, self.W = ctypes, W
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)          # gleiche Stufe wie der Kern, sonst passen die Plaetze nicht
+        except Exception:
+            try:
+                ctypes.windll.user32.SetProcessDPIAware()
+            except Exception:
+                pass
+        try:
+            try:
+                import clr
+            except Exception:
+                os.environ["PYTHONNET_RUNTIME"] = "coreclr"
+                import clr
+            from webview.util import interop_dll_path
+            clr.AddReference("System.Drawing")
+            clr.AddReference("System.Threading")
+            clr.AddReference(interop_dll_path("Microsoft.Web.WebView2.Core.dll"))
+            for p in ("win-arm64", "win-x64", "win-x86"):
+                os.environ["Path"] = os.environ.get("Path", "") + ";" + interop_dll_path(p)
+            from System.Threading import ApartmentState, Thread, ThreadStart
+        except Exception:
+            self.log("WebView2 laden: " + traceback.format_exc()[-900:])
+            return EXIT_NOWEB
+        t = Thread(ThreadStart(self._guard))
+        t.SetApartmentState(ApartmentState.STA)
+        t.Start()
+        while t.IsAlive:
+            t.Join(500)
+        return self.code
+
+    def _guard(self):
+        try:
+            self._api()
+            self._loop()
+        except Exception:
+            self.code = EXIT_ERR
+            self.log(traceback.format_exc()[-1200:])
+
+    def _api(self):
+        """Windows-Aufrufe mit festen Typen (sonst werden Fenster-Nummern auf 64 Bit abgeschnitten)."""
+        ct, W = self.ct, self.W
+        self.LRESULT = ct.c_ssize_t
+        self.PROC = ct.WINFUNCTYPE(self.LRESULT, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
+        u = self.u = ct.WinDLL("user32", use_last_error=True)
+        g = self.g = ct.WinDLL("gdi32", use_last_error=True)
+        k = self.k = ct.WinDLL("kernel32", use_last_error=True)
+
+        class WNDCLASS(ct.Structure):
+            _fields_ = [("cbSize", W.UINT), ("style", W.UINT), ("lpfnWndProc", self.PROC), ("cbClsExtra", ct.c_int), ("cbWndExtra", ct.c_int),
+                        ("hInstance", W.HANDLE), ("hIcon", W.HANDLE), ("hCursor", W.HANDLE), ("hbrBackground", W.HANDLE),
+                        ("lpszMenuName", W.LPCWSTR), ("lpszClassName", W.LPCWSTR), ("hIconSm", W.HANDLE)]
+        self.WNDCLASS = WNDCLASS
+
+        def f(lib, name, res, *a):
+            fn = getattr(lib, name)
+            fn.restype, fn.argtypes = res, list(a)
+        P = ct.POINTER
+        f(k, "GetModuleHandleW", W.HMODULE, W.LPCWSTR)
+        f(u, "RegisterClassExW", W.ATOM, P(WNDCLASS))
+        f(u, "CreateWindowExW", W.HWND, W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ct.c_int, ct.c_int, ct.c_int, ct.c_int, W.HWND, W.HMENU, W.HINSTANCE, W.LPVOID)
+        f(u, "DefWindowProcW", self.LRESULT, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
+        f(u, "DestroyWindow", W.BOOL, W.HWND)
+        f(u, "ShowWindow", W.BOOL, W.HWND, ct.c_int)
+        f(u, "SetWindowPos", W.BOOL, W.HWND, W.HWND, ct.c_int, ct.c_int, ct.c_int, ct.c_int, W.UINT)
+        f(u, "SetLayeredWindowAttributes", W.BOOL, W.HWND, W.DWORD, ct.c_ubyte, W.DWORD)
+        f(u, "SetWindowRgn", ct.c_int, W.HWND, W.HANDLE, W.BOOL)
+        f(u, "PostMessageW", W.BOOL, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
+        f(u, "PostQuitMessage", None, ct.c_int)
+        f(u, "GetMessageW", ct.c_int, P(W.MSG), W.HWND, W.UINT, W.UINT)
+        f(u, "PeekMessageW", W.BOOL, P(W.MSG), W.HWND, W.UINT, W.UINT, W.UINT)
+        f(u, "TranslateMessage", W.BOOL, P(W.MSG))
+        f(u, "DispatchMessageW", self.LRESULT, P(W.MSG))
+        f(u, "MsgWaitForMultipleObjects", W.DWORD, W.DWORD, W.LPVOID, W.BOOL, W.DWORD, W.DWORD)
+        f(u, "SetTimer", ct.c_size_t, W.HWND, ct.c_size_t, W.UINT, W.LPVOID)
+        f(u, "KillTimer", W.BOOL, W.HWND, ct.c_size_t)
+        f(u, "GetCursorPos", W.BOOL, P(W.POINT))
+        f(u, "GetAsyncKeyState", ct.c_short, ct.c_int)
+        f(u, "GetSystemMetrics", ct.c_int, ct.c_int)
+        f(u, "IsWindow", W.BOOL, W.HWND)
+        f(u, "IsIconic", W.BOOL, W.HWND)
+        f(u, "IsWindowVisible", W.BOOL, W.HWND)
+        f(u, "GetClientRect", W.BOOL, W.HWND, P(W.RECT))
+        f(u, "ClientToScreen", W.BOOL, W.HWND, P(W.POINT))
+        f(u, "WindowFromPoint", W.HWND, W.POINT)
+        f(u, "GetAncestor", W.HWND, W.HWND, W.UINT)
+        f(u, "GetDC", W.HDC, W.HWND)
+        f(u, "ReleaseDC", ct.c_int, W.HWND, W.HDC)
+        f(g, "GetPixel", W.DWORD, W.HDC, ct.c_int, ct.c_int)
+        f(g, "CreateRoundRectRgn", W.HANDLE, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int)
+        try:
+            f(u, "SetWindowDisplayAffinity", W.BOOL, W.HWND, W.DWORD)
+        except AttributeError:
+            pass
+
+    def _loop(self):
+        ct, u = self.ct, self.u
+        self.hinst = self.k.GetModuleHandleW(None)
+        self.proc = self.PROC(self._wnd)                          # Verweis behalten, sonst raeumt Python die Funktion weg
+        c = self.WNDCLASS()
+        c.cbSize = ct.sizeof(c)
+        c.lpfnWndProc, c.hInstance, c.lpszClassName = self.proc, self.hinst, self.CLS
+        if not u.RegisterClassExW(ct.byref(c)):
+            raise ct.WinError(ct.get_last_error())
+        self.msgw = u.CreateWindowExW(0, self.CLS, "", 0, 0, 0, 0, 0, self.W.HWND(-3), None, self.hinst, None)      # unsichtbares Empfangs-Fenster
+        if not self.msgw:
+            raise ct.WinError(ct.get_last_error())
+        self._env()
+        threading.Thread(target=self._listen, daemon=True).start()
+        u.SetTimer(self.msgw, 2, 300, None)
+        msg = self.W.MSG()
+        while u.GetMessageW(ct.byref(msg), None, 0, 0) > 0:
+            u.TranslateMessage(ct.byref(msg))
+            u.DispatchMessageW(ct.byref(msg))
+
+    def _env(self):
+        """WebView2-Umgebung: zuerst dieselbe wie das Hauptfenster (spart Speicher), sonst eine eigene."""
+        from Microsoft.Web.WebView2.Core import CoreWebView2Environment, CoreWebView2EnvironmentOptions
+        err = None
+        for store in (self.inf.get("store"), str(self.inf.get("store") or "ui_web") + "_ov"):
+            try:
+                o = CoreWebView2EnvironmentOptions()
+                o.AdditionalBrowserArguments = ARGS
+                self.env = self._wait(CoreWebView2Environment.CreateAsync(None, store, o), 40)
+                self.store = store
+                return
+            except Exception as e:
+                err = e
+        raise RuntimeError("WebView2-Umgebung: %s" % err)
+
+    def _wait(self, task, sec=30):
+        """Auf Windows warten, ohne die eigenen Fenster anzuhalten."""
+        ct, u, end, msg = self.ct, self.u, time.time() + sec, self.W.MSG()
+        while not task.IsCompleted:
+            if u.PeekMessageW(ct.byref(msg), None, 0, 0, 1):
+                if msg.message == 0x12:                            # WM_QUIT
+                    u.PostQuitMessage(0)
+                    raise RuntimeError("beendet")
+                u.TranslateMessage(ct.byref(msg))
+                u.DispatchMessageW(ct.byref(msg))
+            else:
+                u.MsgWaitForMultipleObjects(0, None, False, 20, 0x04FF)
+            if time.time() > end:
+                raise RuntimeError("Zeit abgelaufen")
+        if task.IsFaulted:
+            e = task.Exception
+            raise RuntimeError(str(e.InnerException.Message if e.InnerException is not None else e.Message))
+        return task.Result
+
+    # ---- Nachrichten
+    def _wnd(self, h, m, w, l):
+        try:
+            if m == 0x8000:                                        # Befehle vom Kern
+                self._drain()
+                return 0
+            if m == 0x0113:                                        # Uhr
+                self._timer(int(w))
+                return 0
+            if m == 0x0021:                                        # Klick aufs Overlay darf dem Spiel nicht den Fokus nehmen
+                return 3
+            if m == 0x0014:
+                return 1
+            if m == 0x0010:
+                return 0
+        except Exception:
+            self.log(traceback.format_exc()[-900:])
+            return 0
+        return self.u.DefWindowProcW(h, m, w, l)
+
+    def _drain(self):
+        if self.busy:                                              # wird gerade ein Fenster gebaut -> danach weiter
+            return
+        self.busy = True
+        try:
+            while True:
+                try:
+                    d = self.q.get_nowait()
+                except queue.Empty:
+                    return
+                try:
+                    self._do(d)
+                except Exception:
+                    self.log("%s: %s" % (d.get("c"), traceback.format_exc()[-900:]))
+        finally:
+            self.busy = False
+
+    def _do(self, d):
+        c, i = d.get("c"), d.get("id")
+        f = self.f.get(i)
+        if c == "zu" and self.warte and self.warte.get("id") == i:
+            self.warte = None
+        if c == "close":
+            self.bye = True
+            for q in list(self.f.values()):
+                self._kill(q)
+            self.u.PostQuitMessage(0)
+        elif c == "feld":
+            if f:
+                same = all(f.d.get(k) == d.get(k) for k in ("click", "url", "rec", "edit"))
+                f.d = d
+                f.shut = 0.0
+                if same:
+                    self._tell(f, "da")
+                    self._place(f, d.get("x"), d.get("y"))
+                    return
+                self._kill(f)
+            self._make(d)
+        elif c == "zu" and f:
+            self._tell(f, "zu")                                    # weich ausblenden, danach ganz schliessen (gibt den Speicher frei)
+            f.shut = time.time() + 0.35
+        elif c == "pos" and f:
+            self._place(f, d.get("x"), d.get("y"))
+        elif c == "reload":
+            for q in list(self.f.values()):
+                self._kill(q)
+                self._make(q.d)
+        elif c == "art":
+            self.solid = bool(d.get("solid"))
+            self.probe = None if self.solid else {"n": 0, "t": 0.0}
+            for q in list(self.f.values()):
+                self._kill(q)
+                self._make(q.d)
+
+    def _tell(self, f, s):
+        if f.wv is not None:
+            try:
+                f.wv.PostWebMessageAsString(s)
+            except Exception:
+                pass
+
+    # ---- Fenster anlegen / schliessen
+    def _make(self, d):
+        from System import Int64, IntPtr
+        from System.Drawing import Color, Rectangle
+        if d.get("full"):                                          # liegt ueber dem ganzen Spiel -> nur, wenn die Durchsichtigkeit wirklich klappt
+            if self.solid:
+                return
+            if self.probe is not None:
+                self.warte = d
+                if not any(not q.d.get("full") for q in self.f.values()):      # sonst nichts offen -> kleines unsichtbares Probe-Fenster im Spiel
+                    r, p, g = self.W.RECT(), self.W.POINT(0, 0), self.W.HWND(int(d.get("game") or 0))
+                    self.u.GetClientRect(g, self.ct.byref(r))
+                    self.u.ClientToScreen(g, self.ct.byref(p))
+                    self._make({"id": "probe", "url": "/ov.html", "x": p.x + int(r.right * .3), "y": p.y + int(r.bottom * .4), "click": True})
+                return
+        u, f = self.u, Feld(d)
+        thru = bool(d.get("click")) or bool(d.get("full"))
+        if d.get("edit"):
+            thru = False
+        ex = 0x8 | 0x80 | 0x08000000                               # immer oben, kein Taskleisten-Eintrag, nimmt keinen Fokus
+        if not self.solid:
+            ex |= 0x00200000                                       # NOREDIRECTIONBITMAP: Hintergrund je Bildpunkt durchsichtig
+        if thru:
+            ex |= 0x80000 | 0x20                                   # Maus geht ins Spiel
+        f.before = self._pix(f.x, f.y) if self.probe is not None and not d.get("full") else None
+        f.h = u.CreateWindowExW(ex, self.CLS, "Wiz fan Club Overlay", 0x80000000, f.x, f.y, f.w, f.hh, None, None, self.hinst, None)
+        if not f.h:
+            raise self.ct.WinError(self.ct.get_last_error())
+        self.f[f.id] = f
+        self.byh[f.h] = f
+        if self.solid and thru:
+            u.SetLayeredWindowAttributes(f.h, 0, 255, 2)
+        f.hid = 0
+        if d.get("full") and not d.get("rec"):                     # Bild-Abgleich der Uhr: das Overlay darf im Foto vom Spiel nicht vorkommen
+            try:
+                f.hid = int(bool(u.SetWindowDisplayAffinity(f.h, 0x11)))
+            except Exception:
+                pass
+        if d.get("full"):
+            self._follow(f, True)
+        u.ShowWindow(f.h, 8)                                       # zeigen, ohne aktiv zu werden
+        try:
+            ctl = self._wait(self.env.CreateCoreWebView2ControllerAsync(IntPtr.op_Explicit(Int64(int(f.h)))), 40)
+        except Exception as e:
+            if getattr(self, "store", "").endswith("_ov"):
+                raise
+            self.log("geteilte Umgebung geht nicht (%s) -> eigene" % e)
+            self.inf["store"] = str(self.inf.get("store") or "ui_web") + "_ov"
+            self._env()
+            ctl = self._wait(self.env.CreateCoreWebView2ControllerAsync(IntPtr.op_Explicit(Int64(int(f.h)))), 40)
+        f.ctl, f.wv = ctl, ctl.CoreWebView2
+        ctl.DefaultBackgroundColor = Color.FromArgb(255, 9, 12, 19) if self.solid else Color.Transparent
+        ctl.Bounds = Rectangle(0, 0, f.w, f.hh)
+        s = f.wv.Settings
+        s.AreDefaultContextMenusEnabled = s.AreDevToolsEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = False
+        s.AreDefaultScriptDialogsEnabled = s.AreHostObjectsAllowed = s.IsBuiltInErrorPageEnabled = False
+        try:
+            s.AreBrowserAcceleratorKeysEnabled = False
+        except Exception:
+            pass
+        f.wv.WebMessageReceived += lambda _s, a, f=f: self._msg(f, a)
+        f.wv.ProcessFailed += lambda _s, a, f=f: self._failed(f, a)
+        ctl.IsVisible = True
+        f.wv.Navigate("http://127.0.0.1:%d%s#k=%s&w=%s%s" % (self.cl.port, d["url"], self.cl.key, f.id, "&fest" if self.solid else ""))
+        self.cl.post("/api/wininfo", {"id": f.id, "hwnd": int(f.h), "hid": f.hid, "solid": self.solid})
+
+    def _kill(self, f):
+        self.f.pop(f.id, None) if self.f.get(f.id) is f else None
+        self.byh.pop(f.h, None)
+        try:
+            if f.ctl is not None:
+                f.ctl.Close()
+        except Exception:
+            pass
+        if f.h:
+            self.u.DestroyWindow(f.h)
+        if self.drag and self.drag[0] is f:
+            self.drag = None
+        self.cl.post("/api/wininfo", {"id": f.id, "hwnd": 0})
+
+    def _failed(self, f, a):
+        k = str(a.ProcessFailedKind)
+        self.log("Seite %s abgestuerzt: %s" % (f.id, k))
+        if "BrowserProcess" in k:                                  # alles weg -> Kern startet den Overlay-Prozess neu
+            self.code = EXIT_ERR
+            self.u.PostQuitMessage(1)
+        elif "Render" in k:
+            try:
+                f.wv.Reload()
+            except Exception:
+                pass
+
+    # ---- Seite meldet sich
+    def _msg(self, f, a):
+        try:
+            d = json.loads(a.TryGetWebMessageAsString())
+        except Exception:
+            return
+        k = d.get("k")
+        if k == "size":
+            f.m = int(d.get("m") or 0)
+            f.w, f.hh = max(2, min(6000, int(d["w"]))), max(2, min(6000, int(d["h"])))
+            self._place(f)
+            if self.probe is not None and not self.probe["t"] and not f.d.get("full"):
+                self.probe.update(t=time.time() + 0.8, f=f)
+        elif k == "drag" and not f.d.get("lock"):
+            p = self.W.POINT()
+            self.u.GetCursorPos(self.ct.byref(p))
+            self.drag = (f, p.x - f.x, p.y - f.y)
+            self.u.SetTimer(self.msgw, 1, 8, None)
+        elif k == "ready":
+            if not f.vis:                                          # Spiel war beim Laden der Seite nicht vorne
+                self._tell(f, "zu")
+        elif k == "weg":
+            if f.shut:
+                self._kill(f)
+
+    def _place(self, f, x=None, y=None):
+        from System.Drawing import Rectangle
+        if x is not None and y is not None:
+            f.x, f.y = int(x), int(y)
+        if f.d.get("full"):
+            return
+        r = (f.x - f.m, f.y - f.m, f.w, f.hh)
+        if r == f.rect:
+            return
+        grow = f.rect is None or r[2:] != f.rect[2:]
+        f.rect = r
+        self.u.SetWindowPos(f.h, self.W.HWND(-1), r[0], r[1], r[2], r[3], 0x0010 | 0x0200)
+        if grow:
+            if f.ctl is not None:
+                f.ctl.Bounds = Rectangle(0, 0, r[2], r[3])
+            if self.solid:                                         # fester Kasten: wenigstens runde Ecken
+                e = max(12, self.u.GetSystemMetrics(4))
+                self.u.SetWindowRgn(f.h, self.g.CreateRoundRectRgn(0, 0, r[2] + 1, r[3] + 1, e, e), True)
+        self.cl_rect(f)
+
+    def cl_rect(self, f):
+        f.sent = time.time()
+        f.due = True
+
+    def _follow(self, f, first=False):
+        """Ark-Overlay: genau so gross wie das Spielfenster, und nur sichtbar, wenn das Spiel vorne ist."""
+        from System.Drawing import Rectangle
+        ct, u, W = self.ct, self.u, self.W
+        g = W.HWND(int(f.d.get("game") or 0))
+        r, p, ok = W.RECT(), W.POINT(0, 0), False
+        if g and u.IsWindow(g) and u.IsWindowVisible(g) and not u.IsIconic(g) and u.GetClientRect(g, ct.byref(r)) and u.ClientToScreen(g, ct.byref(p)) and r.right > 200:
+            top = lambda q: u.GetAncestor(u.WindowFromPoint(W.POINT(p.x + int(r.right * q[0]), p.y + int(r.bottom * q[1]))), 2)
+            hits = [top(q) for q in ((.5, .5), (.25, .4), (.75, .6))]
+            ok = bool(f.d.get("edit")) or sum(1 for h in hits if h == g.value) >= 2
+        if ok:
+            rc = (p.x, p.y, r.right, r.bottom)
+            if rc != f.rect:
+                f.rect = rc
+                u.SetWindowPos(f.h, W.HWND(-1), rc[0], rc[1], rc[2], rc[3], 0x0010 | 0x0200)
+                if f.ctl is not None:
+                    f.ctl.Bounds = Rectangle(0, 0, rc[2], rc[3])
+        elif first:
+            u.SetWindowPos(f.h, W.HWND(-1), 0, 0, 2, 2, 0x0010 | 0x0200)
+        if ok != f.vis:
+            f.vis = ok
+            self._tell(f, "da" if ok else "zu")
+
+    # ---- Takte
+    def _timer(self, n):
+        u, now = self.u, time.time()
+        if n == 1:                                                 # ziehen
+            f, dx, dy = self.drag or (None, 0, 0)
+            b = 2 if u.GetSystemMetrics(23) else 1                 # Maustasten vertauscht?
+            if f is None or not (u.GetAsyncKeyState(b) & 0x8000):
+                u.KillTimer(self.msgw, 1)
+                self.drag = None
+                if f is not None:
+                    threading.Thread(target=self.cl.post, args=("/api/cmd", {"c": "ov_pos", "a": {"id": f.id, "x": f.x, "y": f.y}}), daemon=True).start()
+                return
+            p = self.W.POINT()
+            u.GetCursorPos(self.ct.byref(p))
+            self._place(f, p.x - dx, p.y - dy)
+            return
+        if self.busy:
+            return
+        top = now - self.last_top > 1.4
+        if top:
+            self.last_top = now
+        info = {}
+        for f in list(self.f.values()):
+            if f.shut and now > f.shut:
+                self._kill(f)
+                continue
+            if f.d.get("full"):
+                self._follow(f)
+            if top:
+                u.SetWindowPos(f.h, self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
+            if getattr(f, "due", False) and f.rect:
+                f.due = False
+                info[f.id] = [f.rect[0] + f.m, f.rect[1] + f.m, f.rect[2] - 2 * f.m, f.rect[3] - 2 * f.m]
+        if info:
+            threading.Thread(target=self.cl.post, args=("/api/wininfo", {"rects": info}), daemon=True).start()
+        if self.probe is not None and self.probe["t"] and now > self.probe["t"]:
+            self._probe()
+
+    def _pix(self, x, y):
+        """Farben an vier Stellen im Rand des Overlays (dort zeichnet es nichts)."""
+        dc = self.u.GetDC(None)
+        try:
+            return [self.g.GetPixel(dc, x + a, y + b) for a, b in ((1, 1), (3, 1), (1, 3), (4, 4))]
+        finally:
+            self.u.ReleaseDC(None, dc)
+
+    def _probe(self):
+        """Ist der Hintergrund wirklich durchsichtig? Einfarbig schwarz/weiss im Rand -> kurz zur Seite schieben und vergleichen."""
+        P, f = self.probe, self.probe.get("f")
+        if f is None or self.f.get(f.id) is not f or not f.rect:   # inzwischen geschlossen -> mit dem naechsten Fenster pruefen
+            self.probe = {"n": 0, "t": 0.0}
+            return
+        u, x, y = self.u, f.rect[0], f.rect[1]
+        a = self._pix(x, y)
+        res = True
+        if len(set(a)) == 1 and a[0] in (0, 0xFFFFFF):
+            u.SetWindowPos(f.h, self.W.HWND(-1), -20000, -20000, 0, 0, 0x0001 | 0x0010 | 0x0200)
+            time.sleep(0.08)
+            b = self._pix(x, y)
+            u.SetWindowPos(f.h, self.W.HWND(-1), x, y, 0, 0, 0x0001 | 0x0010 | 0x0200)
+            if b == a:                                             # Bildschirm ist dort gerade selbst schwarz -> spaeter nochmal
+                P["n"] += 1
+                P["t"] = time.time() + (2 if self.warte else 12)
+                if P["n"] < 4:
+                    return
+            else:
+                res = False
+        self.probe = None
+        threading.Thread(target=self.cl.post, args=("/api/wininfo", {"trans": res}), daemon=True).start()
+        if self.f.get("probe"):
+            self._kill(self.f["probe"])
+        if res and self.warte:
+            self.q.put(dict(self.warte, c="feld"))
+            u.PostMessageW(self.msgw, 0x8000, 0, 0)
+        self.warte = None
+        if not res:
+            self.log("Hintergrund ist auf diesem PC nicht durchsichtig -> fester Kasten")
+            self.q.put({"c": "art", "solid": True})
+            u.PostMessageW(self.msgw, 0x8000, 0, 0)
+
+    # ---- Leitung zum Kern
+    def _listen(self):
+        miss = 0
+        while miss < 4 and not self.bye:
+            try:
+                c, r = self.cl.open("/api/win", timeout=30)
+                if r.status != 200:
+                    raise OSError(r.status)
+                miss = 0
+                while True:
+                    ln = r.readline()
+                    if not ln:
+                        break
+                    if ln.strip():
+                        self.q.put(json.loads(ln.decode("utf-8")))
+                        self.u.PostMessageW(self.msgw, 0x8000, 0, 0)
+            except Exception:
+                pass
+            miss += 1
+            time.sleep(1)
+        self.q.put({"c": "close"})
+        self.u.PostMessageW(self.msgw, 0x8000, 0, 0)
+
+
+def window_main():
+    """Einstieg mit --ov-window."""
+    try:
+        inf = json.loads(os.environ.pop(ENV, "") or "{}")
+        cl = Client(int(inf["port"]), inf["key"])
+    except Exception:
+        return EXIT_ERR
+    if not WIN:
+        cl.post("/api/log", {"m": "Overlay: geht nur unter Windows"})
+        return EXIT_NOWEB
+    return Fenster(cl, inf).run()
+
+
+# ================================================================ Kern-Seite
+class OvUi(B.Host):
+    """Haelt fest, welche neuen Overlays offen sein sollen, und schickt ihnen die Werte. Alles hier laeuft im Fenster-Faden des Kerns."""
+    ARG, ENVV, SCRIPT, INDEX = "--ov-window", ENV, os.path.abspath(__file__), "/ov.html"
+
+    def __init__(self, app, R):
+        super().__init__(R.log, R.DATA)
+        self.a, self.R, self.root = app, R, app.root
+        self.pan = {}                       # id -> Vorgaben fuer den Overlay-Prozess
+        self.box = {}                       # id -> [x, y, breite, hoehe] der Karte
+        self.hid = {}                       # id -> 1, wenn Windows das Fenster aus Bildschirmfotos heraushaelt
+        self.trans = None                   # True/False: Hintergrund durchsichtig?
+        self.models = {}                    # id -> Funktion, die die fertigen Werte liefert
+        self.dead, self._crash, self._idle, self._menu = False, [], 0, {}
+        self.src = None                     # Ark: (match-id, ordner)
+
+    # ---- Schalter
+    def want(self):
+        """Neue Technik eingeschaltet und benutzbar?"""
+        return bool(self.a.cfg["overlay"].get("ov_neu")) and not self.dead and (WIN or bool(os.environ.get("WFC_OV_DEV")))
+
+    def on_main(self, fn, timeout=20):
+        return self.a.ui.on_main(fn, timeout)
+
+    def later(self, fn):
+        self.a.ui.later(fn)
+
+    # ---- Fenster
+    def open(self, i, x=0, y=0, **o):
+        d = dict({"c": "feld", "id": i, "url": "/ov.html", "x": int(x), "y": int(y), "click": bool(self.a.cfg["overlay"].get("clickthrough")), "lock": False}, **o)
+        self.pan[i] = d
+        self._idle = 0
+        self.push()
+        if self.alive():
+            self.win(d["c"], **{k: v for k, v in d.items() if k != "c"})
+        else:
+            self._spawn()
+
+    def close(self, i):
+        if self.pan.pop(i, None) is not None:
+            self.box.pop(i, None)
+            self.win("zu", id=i)
+            self._idle = time.time()
+
+    def change(self, i, **o):
+        d = self.pan.get(i)
+        if d is None or all(d.get(k) == v for k, v in o.items()):
+            return
+        d.update(o)
+        if set(o) <= {"x", "y"}:
+            self.win("pos", id=i, x=d["x"], y=d["y"])
+        else:
+            self.win("feld", **{k: v for k, v in d.items() if k != "c"})
+
+    def expect_page(self):
+        return bool(self.pan)
+
+    def win_hello(self):
+        """Overlay-Prozess ist (wieder) da: ihm alle offenen Fenster nennen."""
+        return [dict(d) for d in list(self.pan.values())]
+
+    def _spawn(self):
+        if self.alive() or not self.pan:
+            return
+        try:
+            self.spawn(art=self.a.cfg["overlay"].get("ov_art") or "auto")
+        except Exception as e:
+            self.fail("Start: %s" % e)
+
+    def on_ready(self):
+        self.later(lambda: self.a.ovn_state())
+
+    def on_exit(self, code):
+        def f():
+            if not self.pan:
+                return
+            now = time.time()
+            self._crash = [t for t in self._crash if now - t < 300] + [now]
+            self.log("neues Overlay beendet (Code %s)" % code)
+            if self.ready and len(self._crash) <= 2:
+                self._spawn()
+            else:
+                self.fail(self.a.t("ui_noweb") if code == EXIT_NOWEB else self.a.t("ovn_fail"))
+        try:
+            self.later(f)
+        except Exception:
+            pass
+
+    def fail(self, msg):
+        """Neue Technik geht auf diesem PC nicht -> altes Overlay, bis man es wieder anschaltet."""
+        self.dead = True
+        self.pan.clear()
+        self.a.ovn_failed(str(msg))
+
+    def tick(self):
+        """Jede Sekunde: Werte schicken; ohne offene Fenster nach 20 s den Prozess beenden (gibt den Speicher frei)."""
+        if self.pan:
+            self.push()
+        elif self._idle and self.alive() and time.time() - self._idle > 20:
+            self._idle = 0
+            threading.Thread(target=self.stop, daemon=True).start()
+
+    def push(self):
+        try:
+            new = {"all": self.a.ovn_all()}
+            for i in self.pan:
+                m = self.models.get(i)
+                if m:
+                    new[i] = m()
+            self.publish(new)
+        except Exception:
+            self.log("neues Overlay, Zustand: " + traceback.format_exc()[-900:])
+
+    def rects(self):
+        """Rechtecke der neuen Overlays (fuer die Uhr-Erkennung: eigene Fenster ausblenden)."""
+        out = [(b[0], b[1], b[0] + b[2], b[1] + b[3]) for i, b in self.box.items() if i in self.pan and i != "ark"]
+        if "ark" in self.pan and not self.hid.get("ark"):
+            g = (getattr(self.a, "_ark", None) or {}).get("r") or (0, 0)
+            out += [(r[0] + g[0], r[1] + g[1], r[2] + g[0], r[3] + g[1]) for r in self.box.get("ark_r") or []]
+        return out
+
+    # ---- vom Overlay
+    def init_data(self):
+        lang = self.a.cfg.get("lang", "de")
+        return {"lang": lang, "txt": {k: v for k, v in (self.R.TXT.get(lang) or self.R.TXT["de"]).items() if k.startswith(("ovn_", "cw_"))}}
+
+    def command(self, name, g):
+        i = str(g.get("id") or "")
+        if name == "ov_pos":
+            if i in self.pan:
+                x, y = int(g["x"]), int(g["y"])
+                self.pan[i].update(x=x, y=y)
+                self.a.ovn_moved(i, x, y)
+            return
+        if name == "ov_menu":
+            tree = self.a.ovn_menu(i)
+            self._menu = {}
+            return self._tree(tree)
+        if name == "ov_menu_do":
+            fn = self._menu.get(int(g.get("n", -1)))
+            if fn:
+                fn()
+                self.push()
+            return
+        if name == "ov_copy":
+            return self.a.ovn_copy(i)
+        if name == "ark_pos":
+            return self.a.ark_saved(g)
+        if name == "ark_r":
+            self.box["ark_r"] = [[int(v) for v in r[:4]] for r in (g.get("r") or [])[:20]]
+            return
+        if name == "ark_done":
+            return self.a.ark_done(g)
+        raise KeyError(name)
+
+    def _tree(self, items):
+        out = []
+        for it in items:
+            if it is None:
+                out.append(None)
+                continue
+            o = {"t": it["t"]}
+            if "on" in it:
+                o["on"] = bool(it["on"])
+            if it.get("sub") is not None:
+                o["sub"] = self._tree(it["sub"])
+            elif it.get("f"):
+                n = len(self._menu)
+                self._menu[n] = it["f"]
+                o["n"] = n
+            out.append(o)
+        return out
+
+    def api_get(self, p):
+        """Replay-Dateien des geladenen Matches (nur *_d aus dem einen Ordner, nur Lesen)."""
+        if not self.src:
+            return None
+        mid, d = self.src
+        if p == "/api/ark/list":
+            fs = []
+            for e in os.scandir(d):
+                if AOO_NAME.match(e.name):
+                    s = e.stat()
+                    fs.append([e.name, s.st_size, int(s.st_mtime * 1000)])
+            return json.dumps({"id": str(mid), "f": sorted(fs)}).encode("utf-8")
+        n = p[len("/api/ark/f/"):] if p.startswith("/api/ark/f/") else ""
+        if AOO_NAME.match(n):
+            with open(os.path.join(d, n), "rb") as f:
+                return f.read()
+        return None
+
+    def _wininfo(self, d):
+        if "trans" in d:
+            self.trans = bool(d["trans"])
+            self.log("neues Overlay: Hintergrund durchsichtig: %s" % ("ja" if self.trans else "nein -> fester Kasten"))
+            self.later(lambda: self.a.ovn_state())
+        for i, r in (d.get("rects") or {}).items():
+            self.box[i] = r
+        if d.get("id"):
+            self.hid[d["id"]] = d.get("hid")
+
+
+class NeuWin:
+    """Stellvertreter fuer ein Tk-Fenster: gleiche Befehle, das echte Fenster gehoert aber dem Overlay-Prozess."""
+    neu = True
+
+    def __init__(self, ovn, i, x, y, **o):
+        self.o, self.i = ovn, i
+        ovn.open(i, x, y, **o)
+
+    def _d(self):
+        return self.o.pan.get(self.i) or {}
+
+    def geometry(self, s=None):
+        m = re.match(r"^\+(-?\d+)\+(-?\d+)$", str(s or ""))
+        if m:
+            self.o.change(self.i, x=int(m.group(1)), y=int(m.group(2)))
+
+    def winfo_x(self):
+        return int(self._d().get("x") or 0)
+
+    def winfo_y(self):
+        return int(self._d().get("y") or 0)
+    winfo_rootx, winfo_rooty = winfo_x, winfo_y
+
+    def winfo_width(self):
+        return int((self.o.box.get(self.i) or [0, 0, 260, 300])[2])
+
+    def winfo_height(self):
+        return int((self.o.box.get(self.i) or [0, 0, 260, 300])[3])
+
+    def winfo_viewable(self):
+        return True
+    winfo_ismapped = winfo_exists = winfo_viewable
+
+    def attributes(self, *a):
+        self.o.push()
+
+    def configure(self, **k):
+        if "highlightthickness" in k:                              # „Live-Vorschau“: kurz aufblinken
+            self.o.a._ovn_blink = self.i if k["highlightthickness"] else None
+            self.o.push()
+
+    def destroy(self):
+        self.o.close(self.i)
+
+    def after(self, ms, fn=None):
+        return self.o.root.after(ms, fn) if fn else None
+
+    def _nix(self, *a, **k):
+        return None
+    update_idletasks = lift = deiconify = withdraw = focus_set = _nix
+
+
+class MenuRec:
+    """Nimmt ein Tk-Rechtsklick-Menue als Liste auf, damit das neue Overlay genau dasselbe Menue zeigen kann."""
+
+    def __init__(self, master=None, **_k):
+        self.it = []
+
+    def add_command(self, label="", command=None, **_k):
+        self.it.append({"t": str(label), "f": command})
+
+    def add_separator(self, **_k):
+        self.it.append(None)
+
+    def add_cascade(self, label="", menu=None, **_k):
+        self.it.append({"t": str(label), "sub": menu.it if menu is not None else []})
+
+    def add_checkbutton(self, label="", variable=None, command=None, **_k):
+        def f():
+            variable.set(not variable.get())
+            if command:
+                command()
+        self.it.append({"t": str(label), "on": bool(variable.get()) if variable is not None else False, "f": f if variable is not None else command})
+
+    def add_radiobutton(self, label="", variable=None, value=None, command=None, **_k):
+        def f():
+            variable.set(value)
+            if command:
+                command()
+        self.it.append({"t": str(label), "on": variable is not None and variable.get() == value, "f": f if variable is not None else command})
+
+    def _nix(self, *a, **k):
+        return None
+    tk_popup = grab_release = post = configure = config = entryconfigure = entryconfig = delete = bind = _nix
+
+
+# ================================================================ Selbsttest unter Windows (laeuft beim Bauen auf GitHub)
+DEMO = {"all": {"lang": "de", "look": None, "blink": None},
+        "ov": {"style": "tiles", "fs": 11, "ba": .85, "head": "PvP · Test · ab 13:00", "clock": True, "live": "live", "ok": 1, "sp": 7, "wadd": 0, "fl": 0,
+               "rows": [["m_kp", "⚔", "KP", "12,4 Mio.", "gold", None], ["m_dead", "☠", "Tote", "1.234", None, None]],
+               "goals": [], "lines": [], "kb": [], "tm": [], "al": [], "mk": None}}
+
+
+def ov_test(out):
+    """--ov-test=<Datei>: prueft auf einem echten Windows, ob das Overlay startet, durchsichtig ist und Klicks durchlaesst."""
+    import ctypes, tempfile
+    from ctypes import wintypes as W
+    lines, ready, info = [], threading.Event(), {}
+
+    class T(OvUi):
+        def __init__(self):
+            B.Host.__init__(self, lines.append, tempfile.mkdtemp(prefix="wfc_ov_"))
+            self.pan, self.box, self.hid, self.src = {}, {}, {}, None
+
+        def on_main(self, fn, timeout=20):
+            return fn()
+
+        def init_data(self):
+            return {"lang": "de", "txt": {}}
+
+        def on_ready(self):
+            ready.set()
+
+        def on_exit(self, code):
+            info["code"] = code
+            ready.set()
+
+        def _wininfo(self, d):
+            info.update(d)
+            for i, r in (d.get("rects") or {}).items():
+                self.box[i] = r
+    u, g = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
+    u.GetDC.restype, u.GetDC.argtypes = W.HDC, [W.HWND]
+    g.GetPixel.restype, g.GetPixel.argtypes = W.DWORD, [W.HDC, ctypes.c_int, ctypes.c_int]
+    u.WindowFromPoint.restype, u.WindowFromPoint.argtypes = W.HWND, [W.POINT]
+    u.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
+    u.ReleaseDC.argtypes = [W.HWND, W.HDC]
+    import tkinter as tk
+    bg = tk.Tk()                                                   # lila Flaeche als „Spiel“
+    bg.overrideredirect(True)
+    bg.geometry("700x600+0+0")
+    bg.configure(bg="#ff00ff")
+    bg.update()
+
+    def pix(x, y):
+        dc = u.GetDC(None)
+        try:
+            return g.GetPixel(dc, x, y)
+        finally:
+            u.ReleaseDC(None, dc)
+
+    def pid(x, y):
+        p = W.DWORD(0)
+        u.GetWindowThreadProcessId(u.WindowFromPoint(W.POINT(x, y)), ctypes.byref(p))
+        return p.value
+
+    def sleep(s):
+        e = time.time() + s
+        while time.time() < e:
+            bg.update()
+            time.sleep(0.02)
+    h, res = T(), {}
+    try:
+        for click in (True, False):
+            h.pan = {"ov": {"c": "feld", "id": "ov", "url": "/ov.html", "x": 100, "y": 100, "click": click, "lock": False}}
+            h.publish(DEMO)
+            if h.alive():
+                h.win("feld", **{k: v for k, v in h.pan["ov"].items() if k != "c"})
+            else:
+                h.spawn(art="auto")
+            e = time.time() + 45
+            while not ready.is_set() and time.time() < e:
+                sleep(0.1)
+            sleep(4)
+            b = h.box.get("ov") or [100, 100, 200, 100]
+            cx, cy = b[0] + b[2] // 2, b[1] + b[3] // 2
+            near = lambda p: abs((p & 255) - 255) < 9 and (p >> 8 & 255) < 9 and abs((p >> 16 & 255) - 255) < 9      # lila?
+            res["Karte zu sehen"] = not near(pix(cx, b[1] + 4))
+            res["Rand durchsichtig"] = near(pix(b[0] - 14, b[1] - 14))
+            res["Klick geht durch" if click else "Klick trifft das Overlay"] = (pid(cx, cy) == os.getpid()) == click
+        res["Groesse"] = h.box.get("ov")
+    except Exception:
+        lines.append(traceback.format_exc())
+    h.stop()
+    ok = bool(res) and all(v for v in res.values()) and "code" not in info
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("%s · %s · Ende-Code %s · durchsichtig laut Overlay: %s\n%s\n" % ("OK" if ok else "FEHLER", res, info.get("code"), info.get("trans"), "\n".join(lines)))
+    return 0 if ok else 1
+
+
+def entry(argv):
+    if "--ov-window" in argv:
+        return window_main()
+    t = next((a for a in argv if a.startswith("--ov-test=")), None)
+    if t:
+        return ov_test(t.partition("=")[2])
+    return None
+
+
+if __name__ == "__main__":
+    rc = entry(sys.argv[1:])
+    sys.stdout and sys.stdout.flush()
+    os._exit(0 if rc is None else rc)
