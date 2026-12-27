@@ -685,7 +685,7 @@ class AppUi(Host):
             self.log("neue Oberflaeche, Zustand: " + traceback.format_exc()[-900:])
 
     # ---- Seiten aus dem Baukasten (ui_seiten.py)
-    EIGEN = ("home", "cal", "gear", "look", "plan", "ovl")          # diese Seiten haben eine eigene Datei in app/ui
+    EIGEN = ("home", "cal", "gear", "look", "plan", "baul")          # diese Seiten haben eine eigene Datei in app/ui
 
     def neu_bauen(self):
         self._soll = True
@@ -945,7 +945,7 @@ class AppUi(Host):
             ark = [a._rp["st"], nm, a.replay_text()[0]]
         return {
             "pg": self._pg,
-            "app": {"lang": cfg.get("lang", "de"), "lead": bool(a.lead_ok()), "dialog": self._dlg, "menu": self._menu,
+            "app": {"fav": [str(k) for k in cfg.get("nav_fav") or []], "lang": cfg.get("lang", "de"), "lead": bool(a.lead_ok()), "dialog": self._dlg, "menu": self._menu,
                     "flash": [round(ts, 2), str(msg)] if fresh else None},
             "side": {"conn": bool(cfg.get("token")), "user": cfg.get("user_name") or "?", "gid": mg, "pilot": a.pilot_name() or "",
                      "status": ("%s %s" % (T("mention_title"), getattr(a, "_mention_text", "")[:60])) if ment else (str(msg) if fresh else (sc.status or "")),
@@ -961,11 +961,13 @@ class AppUi(Host):
                      "pilot_on": bool(cfg.get("pilot_on") and cfg.get("pilot_gid")), "pilot_gid": str(cfg.get("pilot_gid") or ""), "pilots": pilots},
             "look": {"v": {k: v for k, v in (cfg.get("ui_look") or {}).items() if k in ("skin", "bg", "c", "size")}, "old": bool(cfg.get("ui_look_old", True))},
             "sync": self.planner(),
+            "off": a.off_daten() if a.page == "pve" else self.snap.get("off") or {},
             "ovs": {"neu": bool(ov.get("ov_neu")), "style": ov.get("style", "tiles"), "box": ov.get("ov_box", "card"), "size": int(ov.get("size", 11)), "alpha": round(float(ov.get("alpha", 0.85)), 2),
                     "cal": bool(ov.get("cal_win")), "cn": int(ov.get("cal_n", 4)), "cs": ov.get("cal_style", "full"), "csz": int(ov.get("cal_size", 11)),
                     "ck": [k for k in self.R.CAL_KINDS if k not in (ov.get("cal_off") or [])], "kinds": list(self.R.CAL_KINDS),
                     "aon": bool(ov.get("ark_ov", True)), "alay": a.ark_lay(), "apan": a.ark_flags(), "aat": ov.get("ark_at", "t"), "asz": float(ov.get("ark_sz", 1)), "aal": float(ov.get("ark_al", 0.84)),
-                    "arun": a.ark_on(), "avs": a.ark_vs_text() if a.page == "ovl" else "", "apos": bool(ov.get("ark_p")), **{k: int(ov.get(k, d)) for k, (d, _v) in a.ARK_NUM.items()}},
+                    "arun": a.ark_on(), "avs": a.ark_vs_text() if a.page == "aoo" else "", "apos": bool(ov.get("ark_p")), "afein": a.ark_fein(),
+                    "ars": time.time() - a.__dict__.get("_rs", {}).get("ark_p", 0) < 6, "aundo": bool(a.undo_da("ark_p")), **{k: int(ov.get(k, d)) for k, (d, _v) in a.ARK_NUM.items()}},
         }
 
     def planner(self):
@@ -975,7 +977,11 @@ class AppUi(Host):
         rem = [{"id": str(r.get("id")), "n": str(r.get("n") or ""), "wd": [int(x) for x in r.get("wd") or []], "date": r.get("date") or "", "time": r.get("time") or "00:00",
                 "pre": int(r.get("pre") or 0), "on": bool(r.get("on", True)), "ov": bool(r.get("ov", True)), "next": int(a.rem_next(r) or 0)} for r in a.reminders()]
         run = {x.get("p") for x in a.timers_run()}
-        return {"t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
+        B = a.baulur()
+        bau = {k: B[k] for k in ("on", "art", "a", "b", "start", "pre", "min", "ov")}
+        bau["ex"] = {k: v for k, v in (B.get("ex") or {}).items() if k >= time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))}
+        bau["next"] = [[int(x * 1000), int(y * 1000), i, n] for x, y, i, n in a.baulur_naechste(8)]
+        return {"baul": bau, "t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
                 "cd": ["%s|%s" % (e.get("k"), e.get("date")) for e in sd.get("cal") or [] if a.cal_pk(e) in run], "rem": rem}
 
     def init_data(self):
@@ -985,8 +991,8 @@ class AppUi(Host):
         grp = [{"k": g[0], "lab": g[2], "after": g[4]} for g in R.NAV_GROUPS]
         at = {n["k"]: i for i, n in enumerate(nav)}             # Seiten, die es nur in der neuen Oberflaeche gibt
         nav.insert(at["set"], {"k": "look", "lab": "look_tab", "sub": "look_sub", "grp": R.IN_GROUP.get("set"), "hide": False})
-        nav.insert(at["gear"] + 1, {"k": "plan", "lab": "plan_tab", "sub": "plan_sub", "grp": R.IN_GROUP.get("gear"), "hide": False})
-        nav.insert(next(i for i, n in enumerate(nav) if n["k"] == "ov") + 1, {"k": "ovl", "lab": "ovl_tab", "sub": "ovl_sub", "grp": None, "hide": False})
+        nav.insert(at["cal"] + 1, {"k": "baul", "lab": "baul_tab", "sub": "baul_sub", "grp": R.IN_GROUP.get("cal"), "hide": False})
+        nav.insert(at["gear"] + 2, {"k": "plan", "lab": "plan_tab", "sub": "plan_sub", "grp": R.IN_GROUP.get("gear"), "hide": False})
         return {"ver": R.APP_VERSION + (" Test" if R.UPD_BRANCH == "test" else ""), "lang": lang, "txt": R.TXT.get(lang) or R.TXT["de"], "nav": nav, "grp": grp}
 
     # ---- Rueckfragen (alt: Meldungsfenster, neu: im Fenster selbst)
@@ -1040,6 +1046,17 @@ class AppUi(Host):
 
     def do_ovs(self, g):
         self.a.set_ovs(str(g.get("k")), g.get("v"))
+
+    def do_fav(self, g):
+        """Seiten, die links oben angepinnt sind (Reihenfolge = Reihenfolge des Anpinnens)"""
+        gibt = {n["k"] for n in self.init_data()["nav"] if not n["hide"]}
+        self.a.cfg["nav_fav"] = list(dict.fromkeys(str(k) for k in (g.get("v") or []) if str(k) in gibt))[:12]
+        self.R.save_cfg(self.a.cfg)
+
+    def do_ov_tab(self, g):
+        t, s = str(g.get("t")), str(g.get("s"))
+        if t in self.a.OV_TREE and s in [x[0] for x in self.a.OV_TREE[t]]:
+            self.a.search_go(("ov", t, s))
 
     def do_cal_ov(self, g):
         self.a.sw_set("cal", bool(g.get("v")))
@@ -1134,6 +1151,50 @@ class AppUi(Host):
     def do_rem_del(self, g):
         self.a.cfg["reminders"] = [x for x in self.a.reminders() if str(x.get("id")) != str(g.get("id"))]
         self.R.save_cfg(self.a.cfg)
+
+    def do_off(self, g):
+        self.a.off_setz(str(g.get("k")), g.get("v"))
+
+    def do_baul_set(self, g):
+        """Baulur-Run einstellen (alles gepruefte Werte)."""
+        a, B = self.a, self.a.baulur()
+        for k in ("on", "ov"):
+            if k in g:
+                B[k] = bool(g[k])
+        if g.get("art") in ("gleich", "wechsel"):
+            B["art"] = g["art"]
+        for k in ("a", "b"):
+            if isinstance(g.get(k), list):
+                B[k] = a.uhrzeiten(g[k]) or B[k]
+        if "start" in g:
+            d = str(g.get("start") or "")
+            time.strptime(d, "%Y-%m-%d")
+            B["start"] = d
+        if not B.get("start"):
+            B["start"] = time.strftime("%Y-%m-%d")
+        for k, lo, hi in (("pre", 0, 1440), ("min", 1, 600)):
+            if k in g:
+                B[k] = max(lo, min(hi, int(g.get(k) or 0)))
+        self._baul_speichern(B)
+
+    def do_baul_tag(self, g):
+        """Nur fuer einen Tag andere Zeiten (t = Liste) oder wieder wie geplant (t = null)."""
+        a, B, d = self.a, self.a.baulur(), str(g.get("date") or "")
+        time.strptime(d, "%Y-%m-%d")
+        ex = dict(B.get("ex") or {})
+        if g.get("t") is None:
+            ex.pop(d, None)
+        else:
+            ex[d] = a.uhrzeiten(g["t"])
+        B["ex"] = ex
+        self._baul_speichern(B)
+
+    def _baul_speichern(self, B):
+        heute = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+        B["ex"] = {k: v for k, v in (B.get("ex") or {}).items() if k >= heute}      # vorbei: weg damit
+        self.a.cfg["baulur"] = B
+        self.R.save_cfg(self.a.cfg)
+        self.a.calwin.draw(True)
 
     def do_search_index(self, g):
         ix = self.a.search_index()

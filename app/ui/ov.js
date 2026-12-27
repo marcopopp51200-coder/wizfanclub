@@ -48,7 +48,7 @@ function timer(x, c) {
 let goalE = [];
 function goals(L) {                                                  // Balken wachsen weich, deshalb nicht neu bauen
   const e = part('goals', L.map((g) => [g[0], g[4]]), (K) => { goalE = K.map(([n]) => { const v = h('b'), b = h('i'); return { v, b, e: h('div', { class: 'goal' }, h('div', {}, h('span', {}, n), v), h('div', { class: 'bar' }, b)) }; }); return goalE.map((x) => x.e); });
-  L.forEach((g, i) => { const c = g[3] >= 100 ? 'var(--good)' : col(g[4]), x = goalE[i]; if (!x) return; text(x.v, g[1] + ' · ' + g[3] + ' %'); x.v.style.color = c; e.children[i].style.setProperty('--c', c); x.b.style.transform = 'scaleX(' + g[2] + ')'; });
+  L.forEach((g, i) => { const c = g[3] >= 100 ? 'var(--good)' : col(g[4]), x = goalE[i]; if (!x) return; text(x.v, g[1] + (g[3] >= 100 ? '  ✔ ' + (g[5] || '') : ' · ' + g[3] + ' %')); x.v.style.color = c; e.children[i].style.setProperty('--c', c); x.b.style.transform = 'scaleX(' + g[2] + ')'; });
 }
 let valE = new Map();
 function values(d) {
@@ -75,7 +75,7 @@ function drawBar(d) {
 function when(q, now) {                                              // dieselbe Regel wie CalWin.when() im Kern
   if (q.a <= now) return T('cw_run', { t: left(q.b - now) });
   const day = (t) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; }, d = day(q.a) - day(now), s = q.a - now;
-  if (s < 432e5 || d === 0) return T('cw_in_h', { t: s >= 36e5 ? left(s).replace(/:\d\d$/, '') : left(s) });
+  if (s < 432e5 || d === 0) return s >= 36e5 ? T('cw_in_h', { t: left(s).replace(/:\d\d$/, '') }) : T('cw_in_m', { t: left(s) });
   if (d === 1) return T('cw_tom');
   return d >= 12 ? T('cw_in_w', { n: Math.floor(d / 7 + 0.5) }) : T('cw_in_d', { n: d });
 }
@@ -89,8 +89,8 @@ function drawCal(d) {
     q.rot.forEach(([x, m], i) => { if (i) n.push(m || q.rot[i - 1][1] ? ' ' : ', '); n.push(m ? h('em', {}, x) : x); });
     if (q.you) n.push(' ', h('u', {}, q.you)); if (q.cost) n.push((n.length ? ' · ' : '') + q.cost + ' Gems'); if (q.miss) n.push(' ', h('s', {}, '−' + q.miss));
     const e = h('div', { class: d.st === 'next' && !nr ? 'ev gross' : 'ev' }, h('span', { class: 'ic' }, svg(q.k === 'rem' ? 'clock' : q.k)), h('b', {}, q.n), t, h('p', {}, n),
-      h('span', { class: 'd' }, d.date ? new Date(q.a).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' }) : ''));
-    e.style.setProperty('--c', 'var(--ev-' + (/^(egg|hammer|mtg|mge|house|craft|rem)$/.test(q.k) ? q.k : 'own') + ')'); run.push([e, t, q]); return e;
+      h('span', { class: 'd' }, !d.date ? '' : q.k === 'baul' || q.k === 'rem' ? new Date(q.a).toLocaleString(loc, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : new Date(q.a).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' })));
+    e.style.setProperty('--c', 'var(--ev-' + (/^(egg|hammer|mtg|mge|house|baul|craft|rem)$/.test(q.k) ? q.k : 'own') + ')'); run.push([e, t, q]); return e;
   }));
   part('no', d.r.length ? null : 1, () => h('p', { class: 'leer' }, T('cw_none')));
   ticks.set('cal', () => run.forEach(([e, t, q]) => { const n = Date.now(); text(t, when(q, n)); e.dataset.run = q.a <= n ? '1' : '0'; }));
@@ -106,7 +106,7 @@ function tick() {
 (function beat() { setTimeout(() => { if (ready) tick(); beat(); }, 1000 - Date.now() % 1000 + 5); })();
 let sent = '', shr = 0;
 function size() {                                                    // Fenster so groß wie die Karte (+ Rand für den Schatten)
-  const r = box.getBoundingClientRect(), q = devicePixelRatio || 1, w = Math.ceil(box.offsetWidth * q), hh = Math.ceil(box.offsetHeight * q), s = w + 'x' + hh;
+  const r = box.getBoundingClientRect(), q = devicePixelRatio || 1, w = Math.ceil((box.offsetWidth + (FEST ? 0 : 1)) * q), hh = Math.ceil((box.offsetHeight + (FEST ? 0 : 1)) * q), s = w + 'x' + hh;
   if (s === sent || !r) return;
   const old = sent.split('x').map(Number), go = () => { sent = s; tell({ k: 'size', w, h: hh, m: FEST ? 0 : Math.round(16 * q) }); };
   clearTimeout(shr); if (sent && w <= old[0] && hh <= old[1]) shr = setTimeout(go, 220); else go();        // wachsen sofort, schrumpfen kurz später: nichts wird abgeschnitten

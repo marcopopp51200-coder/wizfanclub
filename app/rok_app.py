@@ -26,7 +26,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog, simpledialog
 import tkinter.font as tkfont
 
-APP_VERSION = "2.4"
+APP_VERSION = "2.5"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -377,11 +377,31 @@ DEFAULT_CFG = {
 }
 
 
+CFG_BAK = CFG_FILE + ".bak"
+_CFG_LOCK, _CFG_ST = threading.Lock(), {"bak": 0.0}
+
+
+def _cfg_lesen():
+    """v2.5: Einstellungen lesen; ist die Datei kaputt (Absturz oder Strom weg beim Speichern), nimmt die App die Sicherung vom letzten Mal."""
+    for f_ in (CFG_FILE, CFG_BAK):
+        try:
+            with open(f_, encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict) and d:
+                if f_ == CFG_BAK:
+                    log("config: Datei kaputt oder weg, Sicherung genommen")
+                return d
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            log("config lesen (%s): %s" % (os.path.basename(f_), e))
+    return {}
+
+
 def load_cfg():
     cfg = json.loads(json.dumps(DEFAULT_CFG))
     try:
-        with open(CFG_FILE, encoding="utf-8") as f:
-            user = json.load(f)
+        user = _cfg_lesen()
         ov = user.pop("overlay", {})
         mk = user.pop("markers", {})
         al = user.pop("alerts", {})
@@ -458,11 +478,45 @@ def load_cfg():
 
 
 def save_cfg(cfg):
-    try:
-        with open(CFG_FILE, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, ensure_ascii=False, indent=1)
-    except OSError as e:
-        log("config speichern: %s" % e)
+    """v2.5: erst daneben schreiben, dann in einem Schritt tauschen – so ist die Datei nie halb voll. Alle 10 Minuten bleibt der vorige Stand als Sicherung liegen."""
+    s = None
+    for _i in range(5):
+        try:
+            s = json.dumps(cfg, ensure_ascii=False, indent=1)
+            break
+        except RuntimeError:                                 # ein anderer Faden aendert gerade etwas
+            time.sleep(0.01)
+    if not s:
+        return False
+    with _CFG_LOCK:
+        tmp = CFG_FILE + ".neu"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(s)
+            if time.time() - _CFG_ST["bak"] > 600 and os.path.isfile(CFG_FILE):
+                try:
+                    with open(CFG_FILE, encoding="utf-8") as f:
+                        alt = f.read()
+                    if isinstance(json.loads(alt), dict):
+                        with open(CFG_BAK, "w", encoding="utf-8") as f:
+                            f.write(alt)
+                        _CFG_ST["bak"] = time.time()
+                except (OSError, ValueError):
+                    pass
+            for i in range(6):
+                try:
+                    os.replace(tmp, CFG_FILE)
+                    _CFG_ST.update(ok=time.time(), err="")
+                    return True
+                except PermissionError:                      # Virenscanner haelt die Datei kurz fest
+                    time.sleep(0.03 * (i + 1))
+            with open(CFG_FILE, "w", encoding="utf-8") as f:
+                f.write(s)
+            return True
+        except OSError as e:
+            _CFG_ST.update(ok=time.time(), err=str(e)[:80])
+            log("config speichern: %s" % e)
+            return False
 
 
 def detect_folders():
@@ -3893,6 +3947,9 @@ def web_vals(st, local, lang):
     """Summen von der Website + 'letzter Kampf' vom PC (der ist lokal immer am aktuellsten)."""
     tot = {k: float(st.get(k) or 0) for k in ("kp", "ekp", "dead", "sev", "wnd", "edead", "esev", "pw", "epw", "pvp", "pve", "kp_all")}
     v = fmt_totals(tot, st.get("first"), st.get("last"), None, "", lang)
+    for k, x in local.items():                               # v2.5: alles, was nur der PC kennt (AP-Bilanz, Beute, Forts …), kommt mit; vorher stand dort „–“
+        if k.startswith("m_") and k not in v:
+            v[k] = x
     for k in ("m_kp_last", "m_last_enemy", "m_enemy_marches", "m_last_marches", "_marches", "_enemy",
               "m_barb", "m_barb_hits", "m_barb_lvl", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
               "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar", "m_barb_all"):
@@ -4875,6 +4932,7 @@ class Overlay:
         ov = self.app.cfg["overlay"]
         if self.app.ovn is not None and self.app.ovn.want():     # neue Technik: nur die Werte schicken, gezeichnet wird im anderen Prozess
             x, y = self._on_screen(int(ov.get("x", 60)), int(ov.get("y", 60)))
+            self._auf = (x, y)
             self.hwnd = self.cv = None
             self.app.ovn.models["ov"] = self.model
             self.win = OVB.NeuWin(self.app.ovn, "ov", x, y, lock=self.app.is_locked("ov"))
@@ -5104,7 +5162,7 @@ class Overlay:
         return {"style": ov.get("style", "tiles"), "box": ov.get("ov_box", "card"), "fs": int(ov.get("size", 11)), "ba": round(float(ov.get("alpha", 0.85)), 2), "head": self.head_text(),
                 "clock": bool(ov.get("show_clock", True)), "live": T("live"), "ok": 1 if ok else 0, "sp": int(ov.get("spacing", 7)), "wadd": int(ov.get("width_add", 0) or 0),
                 "fl": ms(self.flash_until) if self.flash_until > now else 0, "rows": rows, "lines": lines, "kb": [],
-                "goals": [["%s" % lab, "%s / %s" % (fmt_num(have, lang), fmt_num(g, lang)), round(max(0.0, min(1.0, have / g)), 4), round(have / g * 100), bar]
+                "goals": [["%s" % lab, "%s / %s" % (fmt_num(have, lang), fmt_num(g, lang)), round(max(0.0, min(1.0, have / g)), 4), round(have / g * 100), bar, T("goal_ok")]
                           for g, have, lab, bar in app.ov_goals() if g],
                 "tm": [[i, n, ms(round(now + left)), bool(fin), 0 if fin else int(round(left / max(p, 1e-6)))] for i, n, _t2, fin, p, _pp, left in tms],
                 "tmc": [bool(ov.get("tm_colors", True)), int(ov.get("tm_orange", 60)), int(ov.get("tm_red", 10))],
@@ -5381,6 +5439,8 @@ class Overlay:
         self._save_pos()
 
     def _save_pos(self):
+        if self.neu():                                       # neue Technik: der Platz ist beim Loslassen schon gespeichert. Hier nichts anfassen, sonst merkt sich die App den Ersatzplatz, wenn ein Monitor fehlt
+            return
         if self.win:
             self.app.cfg["overlay"]["x"], self.app.cfg["overlay"]["y"] = self.win.winfo_x(), self.win.winfo_y()
             save_cfg(self.app.cfg)
@@ -5410,7 +5470,9 @@ class Overlay:
             for bx in OV_BOX:
                 ms.add_radiobutton(label=T("bx_" + bx), value=bx, variable=bv, command=lambda bx=bx: self.app.set_ovs("box", bx))
         m.add_cascade(label=T("ov_style"), menu=ms)
-        m.add_command(label=T("ov_reset"), command=self.app.reset_session)
+        mw = mk(m)                                           # v2.5: doppelte Sicherung auch hier
+        mw.add_command(label="❓ " + T("rs_wirklich"), command=lambda: self.app.reset_sofort("session", T("ov_reset"), T("rs_w_session"), self.app.reset_session, self.app.session_merken))
+        m.add_cascade(label=T("ov_reset"), menu=mw)
         mt = mk(m)
         self.app.timer_menu(mt)
         if self.app.timers_run():
@@ -5442,6 +5504,7 @@ class HeroIcons:
                     self.map = {self.norm(k): v for k, v in json.load(open(os.path.join(d, "map.json"), encoding="utf-8")).items()}
                 except Exception:
                     pass
+                self.map.setdefault("choeyeong", "cy")       # v2.5: das Bild heisst auf der Website nur „cy“
                 self.files = {os.path.splitext(f)[0]: os.path.join(d, f) for f in os.listdir(d) if f.endswith(".png")}
                 break
 
@@ -6133,7 +6196,7 @@ class NotesWin(Float):
 
 
 CAL_STYLES = ["full", "slim", "next"]
-CAL_KINDS = ["egg", "hammer", "mtg", "mge", "house", "own", "craft", "rem"]
+CAL_KINDS = ["egg", "hammer", "mtg", "mge", "house", "baul", "own", "craft", "rem"]
 
 
 class CalWin(Float):
@@ -6178,6 +6241,9 @@ class CalWin(Float):
                 nx = app.rem_next(q) if q.get("on", True) and not str(q.get("id")).startswith("rc_") else 0
                 if nx and nx > now:
                     out.append({"k": "rem", "i": "⏰", "n": q.get("n") or "", "a": int(nx * 1000), "b": int(nx * 1000) + 3600000, "rot": [], "you": "", "cost": "", "miss": ""})
+        if "baul" not in off:                                  # v2.5: der laufende oder naechste Baulur-Run
+            for a_, b_, i_, n_ in app.baulur_naechste(1, now):
+                out.append({"k": "baul", "i": "🗡", "n": app.t("baul_n"), "a": int(a_ * 1000), "b": int(b_ * 1000), "rot": [[app.t("baul_lauf", i=i_, n=n_), 0]], "you": "", "cost": "", "miss": "", "ap": 1})
         if "craft" not in off and steps:
             st, t0 = steps[0], (sd.get("t") or now * 1000) / 1000.0
             if st.get("day") is not None:
@@ -6195,7 +6261,7 @@ class CalWin(Float):
         s_ = q["a"] / 1000.0 - now
         d = (datetime.fromtimestamp(q["a"] / 1000.0).date() - date.today()).days
         if s_ < 43200 or d == 0:
-            return T("cw_in_h", t=self.app.fmt_left(s_).rsplit(":", 1)[0] if s_ >= 3600 else self.app.fmt_left(s_))
+            return T("cw_in_h", t=self.app.fmt_left(s_).rsplit(":", 1)[0]) if s_ >= 3600 else T("cw_in_m", t=self.app.fmt_left(s_))
         if d == 1:
             return T("cw_tom")
         if d >= 12:
@@ -6293,8 +6359,7 @@ class AooLiveWin(Float):
         y = P
         tag = lambda i: "[%s]" % (al[i]["tag"] if i < len(al) else "?")
         cv.create_text(P, y, text="🏛 %s vs %s" % (tag(0), tag(1)), anchor="nw", fill=C["muted"], font=(FONT, fs - 1, "bold"))
-        rem = max(0, 3600 - (t - AOO_CLOCK_OFF) / 10.0)
-        clock = "%02d:%02d" % (int(rem) // 60, int(rem) % 60)
+        clock = aoo_uhr(t)
         ph = {0: T_("al_ph0"), 1: T_("al_ph1"), 2: T_("al_ph2")}.get(S["phase"], "")
         cv.create_text(W - P, y, text="%s  %s" % (ph, clock), anchor="ne", fill=C["gold"], font=(FONT, fs, "bold"))
         y += px(fs + 10)
@@ -6307,7 +6372,7 @@ class AooLiveWin(Float):
         rrect(cv, bx0, by, bx1, by + px(6), px(3), fill=self.COL[1], outline="")
         rrect(cv, bx0, by, bx0 + (bx1 - bx0) * S["score"][0] / tot, by + px(6), px(3), fill=self.COL[0], outline="")
         y += px(fs * 2 + 22) + px(8)
-        rem_min = max(0.0, rem / 60.0) if app.aool_mode() != "end" else 0
+        rem_min = max(0.0, 60 - (t - AOO_CLOCK_OFF) / 600.0) if app.aool_mode() != "end" else 0
         rows = [(T_("al_bld"), S["bld"][0], S["bld"][1], str), (T_("al_march"), S["alive"][0], S["alive"][1], str),
                 (T_("al_lost"), S["beaten"][0], S["beaten"][1], str), (T_("al_kills"), S["kills"][0], S["kills"][1], lambda v: fmt_num(v, lang)),
                 (T_("al_tp"), S["tp"][0], S["tp"][1], lambda v: "%d/21" % v),
@@ -6322,9 +6387,8 @@ class AooLiveWin(Float):
             cv.create_line(P, y - px(3), W - P, y - px(3), fill="#2a2f3a")
             ch = max(10, int((W - P * 2) / px(fs * 0.58)))
             for e in reversed(evs):
-                r_ = max(0, 3600 - (e[0] - AOO_CLOCK_OFF) / 10.0)
                 txt, col = app.aool_evtext(e, R)
-                cv.create_text(P, y, text=("%02d:%02d " % (int(r_) // 60, int(r_) % 60) + txt)[:ch], anchor="nw", fill=col, font=(FONT, fs - 2))
+                cv.create_text(P, y, text=(aoo_uhr(e[0]) + " " + txt)[:ch], anchor="nw", fill=col, font=(FONT, fs - 2))
                 y += lh
             y += px(6)
         md = app.aool_mode()
@@ -6382,9 +6446,8 @@ class AooFeedWin(Float):
         cv, y = self.cv, P
         COL = AooLiveWin.COL
         tag = lambda i: "[%s]" % (al[i]["tag"] if 0 <= i < len(al) else "?")
-        rem = max(0, 3600 - (t - AOO_CLOCK_OFF) / 10.0)
         cv.create_text(P, y, text="📡 " + T_("af_title"), anchor="nw", fill=C["text"], font=(FONT, fs, "bold"))
-        cv.create_text(W - P, y, text=("🏁 " if end else "") + "%02d:%02d" % (int(rem) // 60, int(rem) % 60), anchor="ne", fill=C["gold"], font=(FONT, fs, "bold"))
+        cv.create_text(W - P, y, text=("🏁 " if end else "") + aoo_uhr(t), anchor="ne", fill=C["gold"], font=(FONT, fs, "bold"))
         y += px(fs + 12)
         for k, ic in (("go", "🏃"), ("fight", "⚔"), ("stand", "🛡"), ("back", "↩"), ("gat", "⛏"), ("tr", "👥")):
             f = (lambda v: fmt_num(v, lang)) if k == "tr" else str
@@ -6425,9 +6488,8 @@ class AooFeedWin(Float):
         head("🕑 " + T_("af_ev"))
         ch = max(12, int((W - P * 2) / px(fs * 0.58)))
         for e in reversed(F["ev"]):
-            r_ = max(0, 3600 - (e[0] - AOO_CLOCK_OFF) / 10.0)
             txt, col = app.aool_evtext(e, R)
-            cv.create_text(P, y, text=("%02d:%02d " % (int(r_) // 60, int(r_) % 60) + txt)[:ch], anchor="nw", fill=col, font=(FONT, fs - 2))
+            cv.create_text(P, y, text=(aoo_uhr(e[0]) + " " + txt)[:ch], anchor="nw", fill=col, font=(FONT, fs - 2))
             y += lh
         if not F["ev"]:
             cv.create_text(P, y, text="–", anchor="nw", fill=C["dim"], font=(FONT, fs - 1))
@@ -6640,13 +6702,13 @@ class MarchWin(Float):
         if v == "lvl":
             return "⭐", "⭐ " + ("Lv %d" % r["lvl"] if r.get("lvl") else "Lv –"), "#7dd3fc"
         if v == "avg":
-            return "🔗", "🔗 Ø %s" % fmt_dec(r.get("avg", 0), lang), "#7dd3fc"
+            return "🔗", "🔗 " + T("pv2_avg", n=fmt_dec(r.get("avg", 0), lang)), "#7dd3fc"
         if v == "last":
-            return "🔗", "🔗 %s %d" % (T("pv_last_s"), r.get("chain", 0)), C["text"]
+            return "🔗", "🔗 " + T("pv2_last", n=r.get("chain", 0)), C["text"]
         if v == "today":
-            return "🪓", "🪓 %s %s" % (fmt_num(r.get("today", 0), lang), T("today_s")), C["muted"]
+            return "🪓", "🪓 " + T("pv2_today", n=fmt_num(r.get("today", 0), lang)), C["muted"]
         if v == "ap":
-            return "🧪", "🧪 %s AP" % fmt_num(round(r.get("ap", 0)), lang), "#a5f3fc"
+            return "🧪", "🧪 " + T("pv2_ap", n=fmt_num(round(r.get("ap", 0)), lang)), "#a5f3fc"
         if v == "gems":
             g = r.get("gems")
             return "💎", "💎 %s %s" % (fmt_num(round(g), lang) if g is not None else "–", T("today_s")), "#c4b5fd"
@@ -7150,7 +7212,7 @@ NAV_GROUPS = [("_plangrp", "📋", "grp_plan", PLAN_GROUP, "mk"), ("_setgrp", "�
 IN_GROUP = {k: g[0] for g in NAV_GROUPS for k in g[3]}
 NAV_HIDDEN = {"conn"}             # Verbinden erreicht man ueber die Startseite
 TXT["de"].update({
-    "al_dismiss": "Meldung schließen", "sw_cal": "Kalender", "cw_title": "Kalender", "cw_none": "Keine Events eingetragen. Trag sie auf der Website unter Kalender ein.", "cw_n": "Wie viele zeigen", "cw_run": "läuft noch {t}", "cw_in_h": "in {t} h",
+    "al_dismiss": "Meldung schließen", "sw_cal": "Kalender", "cw_title": "Kalender", "cw_none": "Keine Events eingetragen. Trag sie auf der Website unter Kalender ein.", "cw_n": "Wie viele zeigen", "cw_run": "läuft noch {t}", "cw_in_h": "in {t} h", "cw_in_m": "in {t} Min",
     "cw_tom": "morgen", "cw_in_d": "in {n} Tagen", "cw_in_w": "in {n} Wochen", "cw_need": "für dich",
     "ovn_title": "Overlay läuft in einfacher Ansicht", "ovn_info": "Das Overlay läuft sonst in einem eigenen Prozess über die Grafikkarte. Das ging auf diesem PC nicht, deshalb siehst du die einfache Ansicht. Platz und Werte sind gleich. RoK muss im Fenster oder randlos laufen.",
     "ovn_test": "Nochmal versuchen", "ovn_off": "Aus.", "ovn_wait": "Startet …", "ovn_ok": "Läuft über die Grafikkarte.", "ovn_solid": "Läuft. Auf diesem PC geht die Durchsichtigkeit nicht, deshalb hat das Overlay einen festen Hintergrund. Das Ark-Overlay braucht sie und bleibt aus.",
@@ -7161,7 +7223,7 @@ TXT["de"].update({
     "arkp_ob": "Anzeigetafel", "arkp_enb": "Energie", "arkp_sbar": "Skill-Leiste", "arkp_ban": "Ereignisse", "arkp_skb": "Skill-Banner", "arkp_bl": "Gebäude", "arkp_ryl": "Rallys", "arkp_arkb": "Arche", "arkp_kf": "Kill-Feed", "arkp_race": "Kill-Rennen", "arkp_gth": "Sammeln", "arkp_mini": "Mini-Karte",
 })
 TXT["en"].update({
-    "al_dismiss": "Dismiss message", "sw_cal": "Calendar", "cw_title": "Calendar", "cw_none": "No events yet. Add them on the website under Calendar.", "cw_n": "How many to show", "cw_run": "running, {t} left", "cw_in_h": "in {t} h",
+    "al_dismiss": "Dismiss message", "sw_cal": "Calendar", "cw_title": "Calendar", "cw_none": "No events yet. Add them on the website under Calendar.", "cw_n": "How many to show", "cw_run": "running, {t} left", "cw_in_h": "in {t} h", "cw_in_m": "in {t} min",
     "cw_tom": "tomorrow", "cw_in_d": "in {n} days", "cw_in_w": "in {n} weeks", "cw_need": "for you",
     "ovn_title": "Overlay runs in the simple view", "ovn_info": "Normally the overlay runs in its own process on the graphics card. That did not work on this PC, so you see the simple view. Position and values are the same. RoK must run windowed or borderless.",
     "ovn_test": "Try again", "ovn_off": "Off.", "ovn_wait": "Starting …", "ovn_ok": "Running on the graphics card.", "ovn_solid": "Running. See-through does not work on this PC, so the overlay has a solid background. The Ark overlay needs it and stays off.",
@@ -7174,6 +7236,199 @@ TXT["en"].update({
 if UIB is not None:
     for _l in ("de", "en"):
         TXT[_l].update(UIB.TEXTS[_l])
+# v2.5
+TXT["de"].update({
+    "goal_ok": "geschafft",
+    "pv2_avg": "Ø Kette {n}",
+    "pv2_last": "Letzte Kette {n}",
+    "pv2_today": "{n} Barbaren heute",
+    "pv2_ap": "{n} AP heute",
+    "rs_wirklich": "Wirklich?",
+    "rs_frage": "„{n}“ jetzt zurücksetzen?\n\n{w}",
+    "rs_undo": "Rückgängig ({t})",
+    "rs_zurueck": "Wieder wie vorher: {n}",
+    "rs_karte": "Zurückgesetzt: hier wieder holen",
+    "rs_taste": "Taste nochmal drücken, dann zählt das Overlay ab jetzt neu",
+    "rs_w_marker": "Alle Markierungen verschwinden aus der Liste und aus dem Overlay. Danach kannst du es rückgängig machen, solange die App läuft.",
+    "rs_w_tab": "Alle Einstellungen unter „{t}“ gehen auf den Anfang zurück. Danach kannst du es 14 Tage lang rückgängig machen.",
+    "rs_w_session": "Die Zahlen im Overlay zählen ab jetzt neu. Deine Berichte bleiben alle erhalten.",
+    "rs_w_goal": "„{n}“ zählt ab jetzt wieder bei 0. Danach kannst du es rückgängig machen.",
+    "rs_w_goals": "Alle Ziele zählen ab jetzt wieder bei 0. Danach kannst du es rückgängig machen.",
+    "rs_w_hk": "Alle Tasten, die du selbst gewählt hast, gehen auf den Anfang zurück. Danach kannst du es rückgängig machen.",
+    "rs_w_pop": "Der Platz, den du für „{n}“ gewählt hast, geht verloren. Danach kannst du es rückgängig machen.",
+    "rs_w_ark": "Alle Felder, die du im Ark-Overlay selbst verschoben oder vergrößert hast, gehen auf die Standard-Anordnung zurück. Die lässt Skill-Leisten, Karte und Meldungen vom Spiel frei. Danach kannst du es rückgängig machen.",
+    "ovn_spiel": "Anzeige vom Spiel",
+    "nav_fav": "Favoriten",
+    "nav_pin": "Oben anpinnen",
+    "nav_unpin": "Nicht mehr anpinnen",
+    "ovl_look": "Overlay-Stil",
+    "ovc_cal": "📅 Events",
+    "al_reset": "Standard-Anordnung",
+    "al_undo": "Rückgängig",
+    "al_at_eigen": "Diese Felder hast du selbst verschoben, sie bleiben dort. Mit „Standard-Anordnung“ geht es zurück.",
+    "ark_stil": "Aussehen und Felder",
+    "ark_ruhe": "Andere Overlays im Ark-Match ausblenden",
+    "al_fein": "Zeit fein einstellen",
+    "al_fein_x": "Bei 0 läuft das Overlay genau mit der Uhr im Spiel. Ist es bei dir trotzdem ein bisschen zu früh, zieh nach links, zu spät, dann nach rechts. Eine Stufe sind 0,1 Sekunden.",
+    "sw_ark": "Eingeschaltet. Es kommt nach dem Ark-Match wieder.",
+    "baul_tab": "Baulur-Run",
+    "baul_sub": "Uhrzeiten eintragen, dann stehen die Läufe im Kalender und zählen im Overlay herunter.",
+    "baul_n": "Baulur-Run",
+    "baul_lauf": "Lauf {i} von {n}",
+    "baul_an": "Baulur-Run eintragen",
+    "baul_art": "Rhythmus",
+    "baul_gleich": "Jeden Tag gleich",
+    "baul_wechsel": "Im Wechsel",
+    "baul_zeiten": "Uhrzeiten ({n}× am Tag)",
+    "baul_tag_a": "Tag 1 ({n}×)",
+    "baul_tag_b": "Tag 2 ({n}×)",
+    "baul_start": "Tag 1 ist am",
+    "baul_min": "Dauer in Minuten",
+    "baul_nie": "nicht",
+    "baul_timer": "Countdown auch im Timer-Overlay",
+    "baul_mehr": "Noch eine Uhrzeit",
+    "baul_next": "Nächste Läufe",
+    "baul_tag": "Zeiten nur an diesem Tag",
+    "baul_aus": "Kein Lauf an diesem Tag",
+    "baul_plan": "Wieder wie geplant",
+    "baul_nur": "nur an diesem Tag",
+    "cal_k_baul": "Baulur-Run",
+    "off_title": "Verlauf",
+    "off_m_gems": "Edelsteine",
+    "off_m_barb": "Barbaren",
+    "off_m_fort": "Forts",
+    "off_m_baul": "Baulurs",
+    "off_m_kahar": "Kahar",
+    "off_m_ap": "AP ausgegeben",
+    "off_src": "Nach Quelle",
+    "off_acc": "Nach Account",
+    "off_t": "{n} Tage",
+    "off_w": "12 Wochen",
+    "off_bar": "Balken",
+    "off_line": "Linie",
+    "off_leer": "In diesem Zeitraum gibt es dazu keine Berichte.",
+    "off_alle": "Alle eigenen Accounts",
+    "off_rest": "{n} weitere",
+    "off_woche": "Woche ab {d}",
+    "off_schnitt": "Ø {n} {w}",
+    "off_je_t": "am Tag",
+    "off_je_w": "in der Woche",
+    "off_vor": "{n} % zum Zeitraum davor",
+    "off_kt": "Tag",
+    "off_kw": "Woche",
+    "off_sum": "Summe",
+    "pr_titel": "Selbstprüfung",
+    "pr_info": "Die App schaut jede Minute nach, ob alles läuft, und schreibt Änderungen in app_log.txt.",
+    "pr_neu": "Neu prüfen",
+    "pr_ov_ok": "Overlay läuft über die Grafikkarte",
+    "pr_ov_weg": "Overlay ist nicht gestartet",
+    "pr_fehlt": "Eingeschaltet, aber nicht zu sehen: {n}",
+    "pr_leer": "Fenster ohne Inhalt: {n}",
+    "pr_werte": "Ohne Zahl im Overlay: {n}",
+    "pr_werte_ok": "Alle Werte im Overlay haben eine Zahl",
+    "pr_aus": "Overlay ist gerade aus",
+    "pr_uhr": "Uhr im Ark-Overlay liegt {s} s daneben ({n} Vergleiche)",
+    "pr_ark_ok": "Ark-Overlay ist auf dem Bildschirm zu sehen",
+    "pr_ark_weg": "Ark-Overlay ist nicht zu sehen",
+    "pr_save": "Einstellungen gespeichert um {t}",
+    "pr_save_err": "Einstellungen nicht gespeichert: {e}",
+})
+TXT["en"].update({
+    "goal_ok": "done",
+    "pv2_avg": "Ø chain {n}",
+    "pv2_last": "Last chain {n}",
+    "pv2_today": "{n} barbs today",
+    "pv2_ap": "{n} AP today",
+    "rs_wirklich": "Really?",
+    "rs_frage": "Reset “{n}” now?\n\n{w}",
+    "rs_undo": "Undo ({t})",
+    "rs_zurueck": "Back to how it was: {n}",
+    "rs_karte": "Recently reset: bring it back",
+    "rs_taste": "Press the key again to start counting from now",
+    "rs_w_marker": "All markers disappear from the list and from the overlay. You can undo this as long as the app is running.",
+    "rs_w_tab": "All settings under “{t}” go back to the start. You can undo this for 14 days.",
+    "rs_w_session": "The numbers in the overlay start counting from now. All your reports stay.",
+    "rs_w_goal": "“{n}” starts at 0 again from now. You can undo this afterwards.",
+    "rs_w_goals": "All goals start at 0 again from now. You can undo this afterwards.",
+    "rs_w_hk": "All keys you picked yourself go back to the start. You can undo this afterwards.",
+    "rs_w_pop": "The place you picked for “{n}” is lost. You can undo this afterwards.",
+    "rs_w_ark": "All fields you moved or resized in the Ark overlay go back to the default layout. It keeps the skill bars, the map and the messages of the game free. You can undo this afterwards.",
+    "ovn_spiel": "Shown by the game",
+    "nav_fav": "Favourites",
+    "nav_pin": "Pin to the top",
+    "nav_unpin": "Unpin",
+    "ovl_look": "Overlay style",
+    "ovc_cal": "📅 Events",
+    "al_reset": "Default layout",
+    "al_undo": "Undo",
+    "al_at_eigen": "You moved these fields yourself, so they stay there. “Default layout” puts them back.",
+    "ark_stil": "Look and fields",
+    "ark_ruhe": "Hide other overlays during an Ark match",
+    "al_fein": "Fine-tune the time",
+    "al_fein_x": "At 0 the overlay runs exactly with the clock in the game. If it still feels a bit early for you, drag left, if it is late, drag right. One step is 0.1 seconds.",
+    "sw_ark": "Switched on. It comes back after the Ark match.",
+    "baul_tab": "Baulur run",
+    "baul_sub": "Enter the times, then the runs show up in the calendar and count down in the overlay.",
+    "baul_n": "Baulur run",
+    "baul_lauf": "run {i} of {n}",
+    "baul_an": "Enter Baulur runs",
+    "baul_art": "Rhythm",
+    "baul_gleich": "Same every day",
+    "baul_wechsel": "Alternating",
+    "baul_zeiten": "Times ({n}× a day)",
+    "baul_tag_a": "Day 1 ({n}×)",
+    "baul_tag_b": "Day 2 ({n}×)",
+    "baul_start": "Day 1 is on",
+    "baul_min": "Length in minutes",
+    "baul_nie": "never",
+    "baul_timer": "Countdown in the timer overlay too",
+    "baul_mehr": "Add another time",
+    "baul_next": "Next runs",
+    "baul_tag": "Times for this day only",
+    "baul_aus": "No run on this day",
+    "baul_plan": "Back to the plan",
+    "baul_nur": "this day only",
+    "cal_k_baul": "Baulur run",
+    "off_title": "History",
+    "off_m_gems": "Gems",
+    "off_m_barb": "Barbarians",
+    "off_m_fort": "Forts",
+    "off_m_baul": "Baulurs",
+    "off_m_kahar": "Kahar",
+    "off_m_ap": "AP spent",
+    "off_src": "By source",
+    "off_acc": "By account",
+    "off_t": "{n} days",
+    "off_w": "12 weeks",
+    "off_bar": "Bars",
+    "off_line": "Line",
+    "off_leer": "There are no reports for this in the selected time.",
+    "off_alle": "All own accounts",
+    "off_rest": "{n} more",
+    "off_woche": "Week from {d}",
+    "off_schnitt": "Ø {n} {w}",
+    "off_je_t": "per day",
+    "off_je_w": "per week",
+    "off_vor": "{n}% vs the time before",
+    "off_kt": "Day",
+    "off_kw": "Week",
+    "off_sum": "Total",
+    "pr_titel": "Self-check",
+    "pr_info": "Every minute the app checks whether everything is running and writes changes to app_log.txt.",
+    "pr_neu": "Check again",
+    "pr_ov_ok": "Overlay is running on the graphics card",
+    "pr_ov_weg": "Overlay did not start",
+    "pr_fehlt": "Switched on but not visible: {n}",
+    "pr_leer": "Windows without content: {n}",
+    "pr_werte": "No number in the overlay: {n}",
+    "pr_werte_ok": "Every value in the overlay has a number",
+    "pr_aus": "Overlay is off right now",
+    "pr_uhr": "Clock in the Ark overlay is off by {s} s ({n} comparisons)",
+    "pr_ark_ok": "Ark overlay is visible on the screen",
+    "pr_ark_weg": "Ark overlay is not visible",
+    "pr_save": "Settings saved at {t}",
+    "pr_save_err": "Settings not saved: {e}",
+})
 
 
 # ---------- v1.8.6: Ark-of-Osiris-Replays (save\abrecords) ----------
@@ -7328,7 +7583,15 @@ def aoo_read_part(path):
 AOO_BLD = {26: ("Outpost of Iset", 30), 27: ("Outpost of Seth", 30), 28: ("Obelisk", 20), 109: ("Obelisk", 20),
            22: ("Shrine of War", 80), 49: ("Shrine of War", 80), 23: ("Shrine of Life", 80), 50: ("Shrine of Life", 80),
            24: ("Sky Altar", 150), 25: ("Desert Altar", 150), 48: ("Arche", 0), 128: ("Altar of Anubis", 0)}
-AOO_CLOCK_OFF = 15                                 # Zehntelsekunden: Spiel-Uhr zeigt ~1,5 s spaeter als der erste Zeitstempel
+AOO_CLOCK_OFF = 0                                  # v2.5: am echten Spiel nachgemessen (Eroberungs-Countdown und Restzeit im selben Bild): Dateizeit = Spielzeit. Vorher standen hier 1,5 s, dadurch lief das Overlay vor
+
+
+def aoo_uhr(t):
+    """Restzeit wie im Spiel: 60:00 minus vergangene Zeit, aufgerundet. t = Zehntelsekunden ab Start."""
+    s = max(0, int(math.ceil(3600 - (t - AOO_CLOCK_OFF) / 10.0 - 0.001)))
+    return "%02d:%02d" % (s // 60, s % 60)
+
+
 AOO_SKILL = {86: ("Energisch", "Energetic"), 55: ("Staub aufwirbeln", "Raise Dust"), 49: ("Wüstensturm", "Desert Storm"),
              109: ("Nomarch", "Nomarch"), 53: ("Verborgener Wachposten", "Hidden Sentry")}
 
@@ -10110,8 +10373,6 @@ class App:
             tk.Label(row, text="%s  ·  %.1f MB" % (f, sz), bg=C["card2"], fg=C["text"], font=(FONT, 9)).pack(side="left")
 
             def restore(f=f):
-                if not messagebox.askyesno("Wiz fan Club", T("bk_restore_q", f=f)):
-                    return
                 try:
                     import zipfile
                     self.backup_run(True)                            # vorher den jetzigen Stand sichern
@@ -10123,7 +10384,7 @@ class App:
                     self.quit()
                 except Exception as e:
                     messagebox.showerror("Wiz fan Club", str(e))
-            Btn(row, "↺ " + T("bk_restore"), restore, "ghost", small=True).pack(side="right")
+            self.reset_btn(row, "bk_" + f, "↺ " + T("bk_restore"), T("bk_restore_q", f=f), restore, [], name=T("bk_restore")).pack(side="right")
 
     # ---------- v1.8.4: Suche in den Einstellungen ----------
     def search_index(self):
@@ -10136,7 +10397,7 @@ class App:
             for sk, sl, _f, _k in subs:
                 idx.append(("%s › %s" % (T(tl), T(sl)), T("tab_ov"), ("ov", top, sk)))
         extra = [("snd_master", "snd"), ("hosp_at", "mk"), ("goal_wday", ("ov", "view", "goals")), ("goal_mday", ("ov", "view", "goals")),
-                 ("rem_title", "cal"), ("ls_title", "lead"), ("burn_title", "lead"), ("fr_lim", ("ov", "view", "gen")), ("edge_title", ("ov", "all", "allg")),
+                 ("rem_title", "cal"), ("baul_tab", "baul"), ("ls_title", "lead"), ("burn_title", "lead"), ("fr_lim", ("ov", "view", "gen")), ("edge_title", ("ov", "all", "allg")),
                  ("cache_title", "set"), ("mumu_title", "set"), ("heat_title", "set"), ("ap_title", "set"), ("bk_title", "set"), ("reread", "set"),
                  ("card_folders", "set"), ("march_sort", ("ov", "march", "march")), ("hero_one", ("ov", "march", "march")), ("demo_mode", ("ov", None, None)),
                  ("note_add", "notes"), ("gw_title", "gear"), ("cal_title", "cal"), ("hk_sound_l", "hk"), ("mod_click", "home"), ("acc_focus", "home")]
@@ -10406,10 +10667,10 @@ class App:
             for row in self.OVW_RANGES:
                 rr = Flow(c, C["card2"]); rr.pack(fill="x", pady=(0, px(4)))
                 for r_ in row:
-                    rr.add(Chip(rr, kurz(r_), rk == r_, lambda r_=r_: (self.cfg.__setitem__("marches_range", r_), save_cfg(self.cfg), r_ == "r_since" or self.klapp_zu("ovw"), self.render())))
+                    rr.add(Chip(rr, kurz(r_), rk == r_, lambda r_=r_: (self.cfg.__setitem__("marches_range", r_), save_cfg(self.cfg), self.render())))
             if rk == "r_since" and not test:
                 self.since_fields(c, C["card2"], self.cfg.get("marches_since", ""),
-                                  lambda txt: (self.cfg.__setitem__("marches_since", txt), save_cfg(self.cfg), self.klapp_zu("ovw"), self.render())).pack(anchor="w", pady=(px(4), 0))
+                                  lambda txt: (self.cfg.__setitem__("marches_since", txt), save_cfg(self.cfg), self.render())).pack(anchor="w", pady=(px(4), 0))
         self.klappe(body, "ovw", "🕒 " + T("kl_time"), kurz(rk) + (" " + str(self.cfg.get("marches_since") or "") if rk == "r_since" else ""), zeiten)
         with self.scanner.lock:
             bs = list(self.scanner.battles.values())
@@ -10731,6 +10992,8 @@ class App:
         pl = pvp_last(bs, ids)
         self._pve = pve
         kind = ov.get("march_kind", "auto")
+        if kind == "auto" and self.mode() == "off":          # v2.5: im PvE-Modus nur Barbaren-Werte, kein alter PvP-Marsch dazwischen
+            kind = "pve"
         if kind == "pve":
             auto = [k for k, _v in sorted(pve.items(), key=lambda kv: -kv[1]["last"]) if _v["last"]]
         elif kind == "auto":
@@ -11038,7 +11301,9 @@ class App:
 
     def set_module(self, key, on):
         self.cfg["overlay"][key] = on; save_cfg(self.cfg)
-        {"feed": self.feed, "march": self.march}.get(key, self.overlay).show(on and self.ov_on())
+        self.apply_windows()
+        if self.page == "ov":
+            self.render()
 
     def set_march_slot(self, idx, k):
         sl = self.cfg["overlay"].setdefault("march_slots", [None] * 7)
@@ -11167,7 +11432,14 @@ class App:
         if act == "hk_overlay":
             self.set_master(not ov.get("all_on", True))
         elif act == "hk_reset":
-            self.reset_session(); self.flash(self.t("ov_reset"))
+            if time.time() - getattr(self, "_hk_reset", 0) > 4:      # v2.5: Taste zweimal druecken, sonst passiert nichts
+                self._hk_reset = time.time()
+                self.flash("❓ " + self.t("rs_taste"))
+                self.toast.show_msg("❓", self.t("rs_wirklich"), self.t("rs_taste"), "#f5c542", "timer")
+            else:
+                self._hk_reset = 0
+                self.undo_merken("session", self.t("ov_reset"), self.session_merken)
+                self.reset_session(); self.flash(self.t("ov_reset"))
         elif act == "hk_click":
             self.set_clickthrough(not ov.get("clickthrough", False))
         elif act in ("hk_flag", "hk_fort"):
@@ -11254,23 +11526,31 @@ class App:
         return bool(self.update_avail)
 
     def update_loop(self):
-        """Beim Start und alle 3 Std. nachsehen, ob es eine neuere fertige Version gibt – laden tut die App erst auf Knopfdruck."""
-        time.sleep(15)
-        for f in (os.path.join(UPD_DIR, x) for x in (os.listdir(UPD_DIR) if os.path.isdir(UPD_DIR) else [])):
-            if os.path.abspath(f) != os.path.abspath(sys.executable) and not self._upd.get("state"):       # Reste vom letzten Update wegraeumen
-                try:
-                    os.remove(f)
-                except OSError:
-                    pass
+        """v2.5: gleich nach dem Start und dann alle 30 Minuten nachsehen, ob es eine neuere fertige Version gibt – laden tut die App erst auf Knopfdruck."""
+        time.sleep(2)
+        geputzt, t0 = False, time.time()
         while True:
+            warte = 1800
             try:
                 if self._upd.get("state") not in ("load", "start"):
                     was = (self.update_avail or {}).get("ver")
                     if self.upd_check() and was != self.update_avail["ver"]:
                         self.root.after(0, self.upd_draw)            # v2.0: einmal eine Meldung (upd_msg), danach nur noch der goldene Knopf links
+                        if self.ui is not None:
+                            self.root.after(0, self.ui.touch)
             except Exception as e:
                 log("update check: %s" % e)
-            time.sleep(3 * 3600)
+                warte = 300                                          # kein Netz? Frueher nochmal versuchen
+            if not geputzt:
+                time.sleep(max(0, 15 - (time.time() - t0)))
+                geputzt = True
+                for f in (os.path.join(UPD_DIR, x) for x in (os.listdir(UPD_DIR) if os.path.isdir(UPD_DIR) else [])):
+                    if os.path.abspath(f) != os.path.abspath(sys.executable) and not self._upd.get("state"):       # Reste vom letzten Update wegraeumen
+                        try:
+                            os.remove(f)
+                        except OSError:
+                            pass
+            time.sleep(warte)
 
     def upd_click(self):
         """DER Update-Knopf: nachsehen, laden, pruefen, austauschen, neu starten."""
@@ -11564,7 +11844,7 @@ class App:
         tk.Frame(bar, bg=C["bg"], width=px(14)).pack(side="left")
         for key, lab in (("new", "mk_sort_new"), ("ball", "mk_sort_ball")):
             ch = Chip(bar, T(lab), mc.get("sort", "new") == key, lambda key=key: pick("sort", key)); ch.pack(side="left", padx=(0, px(6))); grp["sort"][key] = ch
-        Btn(bar, "🗑 " + T("mk_clear"), self.clear_markers, "danger", small=True).pack(side="right")
+        self.clear_markers_btn(bar)
         tk.Label(body, text=T("mk_ttl"), bg=C["bg"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w", pady=(0, px(6)))
         self.mk_list = MarkerList(body, self)
         self.mk_list.pack(fill="both", expand=True)
@@ -11648,7 +11928,133 @@ class App:
                     good = any((cb, act) in [(c_, a_) for c_, a_ in hotkey_list(self)] for cb in combos if cb) and act in ok
                     tk.Label(r, text="✔" if act in ok else "✖ " + T("hk_busy"), bg=C["card"], fg=C["good"] if act in ok else C["bad"],
                              font=(FONT, 9, "bold")).pack(side="left", padx=px(6))
-        Btn(c, "↺ " + T("hk_reset_all"), self.reset_hotkeys, "ghost", small=True).pack(anchor="w", pady=(px(10), 0))
+        rh = tk.Frame(c, bg=C["card"]); rh.pack(anchor="w", pady=(px(10), 0))
+        self.reset_btn(rh, "hk", "↺ " + T("hk_reset_all"), T("rs_w_hk"), self.reset_hotkeys, [("cfg", "hotkeys")]).pack(side="left")
+        u_ = self.undo_btn(rh, "hk")
+        if u_:
+            u_.pack(side="left", padx=(px(6), 0))
+
+    # ---------- v2.5: Offseason als Diagramm – je Tag, nach Quelle oder nach Account ----------
+    OFF_M = ("gems", "barb", "fort", "baul", "kahar", "ap")
+    OFF_SRC = {"gems": ("gather", "barb", "fort", "baulur"), "ap": ("barb", "fort", "kahar")}
+
+    def off_eigene(self):
+        """Eigene Accounts in fester Reihenfolge: Main, dann Farmen (so behaelt jeder Account seine Farbe). Pilotierte zaehlen nicht dazu."""
+        out, mg = [], self.main_gid()
+        if mg:
+            out.append(int(mg))
+        for x in self.cfg.get("links", []):
+            if x.get("kind") != "pilot" and int(x["governor_id"]) not in out:
+                out.append(int(x["governor_id"]))
+        pil = {int(x["governor_id"]) for x in self.cfg.get("links", []) if x.get("kind") == "pilot"}
+        for p in sorted(self.scanner.owners):
+            if p not in out and p not in pil and self.is_farm(p):
+                out.append(p)
+        return out or sorted(self.scanner.owners)[:6]
+
+    def off_roh(self, m):
+        """[(Zeit, Account, Quelle, Zahl)] fuer einen Wert, hoechstens 90 Tage zurueck"""
+        t0, out = time.time() - 90 * 86400, []
+        if m == "gems":
+            for g in list(self.scanner.gather.values()) + list(self.scanner.gather_days.values()):
+                v = (g.get("res") or {}).get("gems", 0)
+                if v and g["t"] >= t0:
+                    out.append((g["t"], g.get("pid"), "gather", v))
+            for e in list(self.scanner.lloot.values()):
+                if e.get("gems") and e["t"] >= t0 and e.get("src") in GEM_SRCS:
+                    out.append((e["t"], e.get("pid"), e["src"], e["gems"]))
+            return out
+        if m == "baul":
+            return [(b["t"], b.get("pid"), "baulur", 1) for b in list(self.scanner.bosses.values()) if b["t"] >= t0 and any(x in str(b.get("n", "")) for x in BAULUR_NAMES)]
+        rows, ts = _pve_rows(self.cur_battles())
+        for t, pid, _rk, _k, nb, dead, cost, _nx, kah, kdead, fts, mix in rows[bisect.bisect_left(ts, t0):]:
+            if m == "barb" and dead:
+                out.append((t, pid, "barb", dead))
+            elif m == "fort" and fts:
+                out.append((t, pid, "fort", len(fts)))
+            elif m == "kahar" and kdead:
+                out.append((t, pid, "kahar", kdead))
+            elif m == "ap":
+                if nb and mix != "fort":
+                    out.append((t, pid, "barb", cost))
+                if kah:
+                    out.append((t, pid, "kahar", AP_COST["kahar"]))
+                if fts:
+                    out.append((t, pid, "fort", AP_COST.get("fort", 150) * len(fts)))
+        return out
+
+    def off_daten(self):
+        """Fertige Reihen fuers Diagramm (nur neu gerechnet, wenn neue Berichte da sind oder die Auswahl anders ist)."""
+        o = dict({"m": "gems", "by": "src", "who": "all", "rng": 14, "art": "bar"}, **(self.cfg.get("off_dia") or {}))
+        eig = self.off_eigene()
+        if o["who"] != "all" and o["who"] not in [str(x) for x in eig]:
+            o["who"] = "all"
+        by = o["by"] if o["m"] in self.OFF_SRC else "acc"
+        key = (self.scanner.ver, len(self.scanner.gather), len(self.scanner.lloot), len(self.scanner.bosses), date.today().toordinal(), o["m"], by, o["who"], o["rng"], tuple(eig), self.cfg.get("lang"), tuple(sorted(AP_COST.items())))
+        c = self.__dict__.setdefault("_off_c", {})
+        if c.get("key") == key:
+            return dict(c["d"], art=o["art"])
+        T = self.t
+        roh = self.off_roh(o["m"])
+        heute, woche = date.today(), int(o["rng"]) >= 84
+        n = 12 if woche else int(o["rng"])
+        if woche:
+            mo = heute - timedelta(days=heute.weekday())
+            X = [mo - timedelta(days=7 * (n - 1 - i)) for i in range(n)]
+        else:
+            X = [heute - timedelta(days=n - 1 - i) for i in range(n)]
+        pos = {x: i for i, x in enumerate(X)}
+        vor0 = X[0] - timedelta(days=(7 if woche else 1) * n)
+        R, ges, vor = {}, {}, 0
+        for t, pid, src, v in roh:
+            try:
+                pid = int(pid)
+            except (TypeError, ValueError):
+                continue
+            if pid not in eig or (by == "src" and o["who"] != "all" and str(pid) != o["who"]):
+                continue
+            k = src if by == "src" else pid
+            ges[k] = ges.get(k, 0) + v
+            d = date.fromtimestamp(t)
+            if woche:
+                d -= timedelta(days=d.weekday())
+            i = pos.get(d)
+            if i is None:
+                if vor0 <= d < X[0]:
+                    vor += v
+                continue
+            R.setdefault(k, [0] * n)[i] += v
+        if by == "src":
+            folge = [(k, T({"gather": "gem_gat", "barb": "src_barb", "fort": "src_fort", "baulur": "src_baulur", "kahar": "src_kahar"}[k])) for k in self.OFF_SRC[o["m"]]]
+            S = [{"k": k, "n": nm, "f": i, "v": [round(x) for x in R.get(k, [0] * n)]} for i, (k, nm) in enumerate(folge)]
+        else:                                                # mehr als 7 Accounts: die 6 mit am meisten, der Rest zusammen
+            da = [p for p in eig if ges.get(p)]
+            top = set(sorted(da, key=lambda p: -ges[p])[:6 if len(da) > 7 else 7])
+            S = [{"k": str(p), "n": self.acc_name(p), "f": i, "v": [round(x) for x in R.get(p, [0] * n)]} for i, p in enumerate([q for q in da if q in top])]
+            rest = [p for p in da if p not in top]
+            if rest:
+                S.append({"k": "rest", "n": T("off_rest", n=len(rest)), "f": 7, "v": [round(sum(R.get(p, [0] * n)[i] for p in rest)) for i in range(n)]})
+        S = [s for s in S if any(s["v"])]
+        d = {"m": o["m"], "by": by, "who": o["who"], "rng": int(o["rng"]), "x": [x.isoformat() for x in X], "s": S, "sum": sum(sum(s["v"]) for s in S), "vor": round(vor),
+             "src": o["m"] in self.OFF_SRC, "whos": [["all", T("off_alle")]] + [[str(p), self.acc_name(p)] for p in eig]}
+        c.update(key=key, d=d)
+        return dict(d, art=o["art"])
+
+    def off_setz(self, k, v):
+        o = self.cfg.setdefault("off_dia", {})
+        if k == "m" and v in self.OFF_M:
+            o["m"] = v
+        elif k == "by" and v in ("src", "acc"):
+            o["by"] = v
+        elif k == "art" and v in ("bar", "line"):
+            o["art"] = v
+        elif k == "rng" and v in (7, 14, 30, 84):
+            o["rng"] = v
+        elif k == "who":
+            o["who"] = str(v)
+        else:
+            return
+        save_cfg(self.cfg)
 
     def page_pve(self, body):
         before = list(body.winfo_children())
@@ -11684,8 +12090,11 @@ class App:
         sums = [boss_sum(ids, s_) for _c, s_ in cols]
         gat = [gather_sum(GATHER_REF["d"], ids, s_).get("gems", 0) for _c, s_ in cols]
         ls = [loot_sum(ids, s_) for _c, s_ in cols]
+        if self.ui_teil(body):
+            o, c = card(body, "📊 " + T("off_title")); o.pack(fill="x")
+            UIS.Teil(c, name="off_dia").pack(fill="x")
         # Edelsteine (zuerst) – Sammeln, Barbaren, Forts, Baulurs
-        o, c = card(body, "💎 " + T("gem_title")); o.pack(fill="x")
+        o, c = card(body, "💎 " + T("gem_title")); o.pack(fill="x", pady=(px(12) if self.ui_teil(body) else 0, 0))
         SRC = [("barb", "🪓", "src_barb"), ("fort", "🏯", "src_fort"), ("baulur", "🗡", "src_baulur")]
         grows = [("🌾 " + T("gem_gat"), [fmt_num(v, lang) for v in gat], C["text"])]
         for k, ico, lab in SRC:
@@ -12316,13 +12725,129 @@ class App:
         self.scanner.delete_marker(key); self.refresh_markers(True); self.overlay._drawn = None; self.overlay.draw()
 
     def clear_markers(self):
-        if messagebox.askyesno("Wiz fan Club", self.t("mk_clear") + "?"):
-            with self.scanner.lock:
-                keys = list(self.scanner.markers)
-            for k in keys:
-                self.scanner.delete_marker(k)
-            self.overlay.alerts = []
-            self.refresh_markers(True); self.overlay._drawn = None; self.overlay.draw()
+        with self.scanner.lock:
+            keys = list(self.scanner.markers)
+        for k in keys:
+            self.scanner.delete_marker(k)
+        self.overlay.alerts = []
+        self.refresh_markers(True); self.overlay._drawn = None; self.overlay.draw()
+
+    def clear_markers_btn(self, bar):
+        def merken():
+            sc = self.scanner
+            with sc.lock:
+                alt = dict(sc.markers)
+
+            def zurueck():
+                with sc.lock:
+                    for k, m in alt.items():
+                        sc.deleted.discard(k); sc.markers.setdefault(k, m)
+                    sc.dirty = True
+                self.refresh_markers(True); self.overlay._drawn = None; self.overlay.draw()
+            return zurueck
+        u = self.undo_btn(bar, "marker")
+        self.reset_btn(bar, "marker", "🗑 " + self.t("mk_clear"), self.t("rs_w_marker"), self.clear_markers, merken, "danger").pack(side="right")
+        if u:
+            u.pack(side="right", padx=(0, px(6)))
+
+    # ---------- v2.5: Zuruecksetzen nur mit doppelter Sicherung und immer mit „Rueckgaengig“ ----------
+    def reset_btn(self, parent, key, label, was, tun, merken=None, kind="ghost", name=None):
+        """1. Klick: der Knopf fragt „Wirklich?“ · 2. Klick: ein Fenster sagt, was verloren geht · erst dann wird der Stand gemerkt und zurueckgesetzt."""
+        an = time.time() - self.__dict__.setdefault("_rs", {}).get(key, 0) < 6
+        return Btn(parent, ("❓ " + self.t("rs_wirklich")) if an else label, lambda: self.reset_klick(key, name or label, was, tun, merken), "danger" if an else kind, small=True)
+
+    def reset_klick(self, key, name, was, tun, merken=None):
+        rs, now, T = self.__dict__.setdefault("_rs", {}), time.time(), self.t
+        neu = lambda: (setattr(self, "_aoo_struct", None), self.render(), self.ui.touch() if self.ui is not None else None)
+        if now - rs.get(key, 0) >= 6:
+            rs[key] = now
+            neu()
+            self.root.after(6100, lambda: rs.get(key) == now and (rs.pop(key, None), neu()))
+            return
+        rs.pop(key, None)
+
+        def frage():
+            nm = re.sub(r"^[^\wÄÖÜäöü]+", "", name).strip()
+            if messagebox.askyesno("Wiz fan Club", T("rs_frage", n=nm, w=was)):
+                self.undo_merken(key, nm, merken)
+                log("zurueckgesetzt: %s" % key)
+                tun()
+            neu()
+        self.root.after(1, frage)
+
+    def reset_sofort(self, key, name, was, tun, merken=None):
+        """Aus einem Menue: „Wirklich?“ war schon der erste Klick, jetzt kommt das Fenster."""
+        self.__dict__.setdefault("_rs", {})[key] = time.time()
+        self.reset_klick(key, name, was, tun, merken)
+
+    def undo_merken(self, key, name, merken):
+        """merken = [("ov" | "cfg", Schluessel)] oder eine Funktion, die den alten Stand wieder herstellt (gilt dann bis zum Ende der App)."""
+        e = {"t": time.time(), "n": name}
+        if callable(merken):
+            self.__dict__.setdefault("_undo_fn", {})[key] = merken()      # haelt den Stand jetzt fest und gibt den Weg zurueck
+            e["f"] = 1
+        else:
+            e["d"] = []
+            for wo, k in merken or []:
+                d = self.cfg["overlay"] if wo == "ov" else self.cfg
+                e["d"].append([wo, k, k in d, copy.deepcopy(d.get(k))])
+        u = self.cfg.setdefault("undo", {})
+        u[key] = e
+        for k in sorted(u, key=lambda q: -u[q].get("t", 0))[12:]:
+            u.pop(k, None)
+        save_cfg(self.cfg)
+
+    def undo_da(self, key):
+        e = (self.cfg.get("undo") or {}).get(key)
+        if not e or (not e.get("f") and not e.get("d")) or time.time() - e.get("t", 0) > 14 * 86400 or (e.get("f") and key not in self.__dict__.get("_undo_fn", {})):
+            return None
+        return e
+
+    def undo_btn(self, parent, key):
+        e = self.undo_da(key)
+        if not e:
+            return None
+        return Btn(parent, "↶ " + self.t("rs_undo", t=dts(e["t"], "%H:%M" if time.time() - e["t"] < 43200 else "%d.%m. %H:%M")), lambda: self.undo_tun(key), "gold", small=True)
+
+    def undo_tun(self, key):
+        e = self.undo_da(key)
+        if not e:
+            return
+        (self.cfg.get("undo") or {}).pop(key, None)
+        if e.get("f"):
+            self._undo_fn.pop(key)()
+        for wo, k, hat, v in e.get("d") or []:
+            d = self.cfg["overlay"] if wo == "ov" else self.cfg
+            if hat:
+                d[k] = v
+            else:
+                d.pop(k, None)
+        save_cfg(self.cfg)
+        self._sig = None
+        self._goal_have = {}
+        try:
+            self.apply_windows(); self._sig_reset()
+            self.overlay._drawn = None; self.overlay.draw(); self.feed.draw(True); self.march.draw(True); self.tm_draw_all(True)
+            if key == "hk":
+                restart_hotkeys(self)
+            if self.ovn is not None:
+                self.ovn.push()
+        except Exception as ex:
+            log("rueckgaengig %s: %s" % (key, ex))
+        self.flash("↶ " + self.t("rs_zurueck", n=e.get("n") or ""))
+        self._aoo_struct = None
+        self.render()
+
+    def undo_card(self, body):
+        """Einstellungen: alles, was in den letzten 14 Tagen zurueckgesetzt wurde."""
+        L = [k for k in sorted(self.cfg.get("undo") or {}, key=lambda q: -self.cfg["undo"][q].get("t", 0)) if self.undo_da(k)]
+        if not L:
+            return
+        o, c = card(body, "↶ " + self.t("rs_karte")); o.pack(fill="x", pady=(px(14), 0))
+        for k in L:
+            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=px(2))
+            tk.Label(r, text=self.cfg["undo"][k].get("n") or k, bg=C["card"], fg=C["text"], font=(FONT, 10)).pack(side="left")
+            self.undo_btn(r, k).pack(side="right")
 
     def set_words(self):
         self.set_rule(0, words=self.v_words.get()); self.refresh_markers(True)
@@ -12700,7 +13225,13 @@ class App:
                       lambda v: (self.__dict__.setdefault("ov_sub2", {}).__setitem__(top, v), self.render()), C["bg"]).pack(side="left", fill="x", expand=True)
         _k, _l, fn, keep = next(x for x in subs if x[0] == cur)
         rr = tk.Frame(body, bg=C["bg"]); rr.pack(fill="x")
-        Btn(rr, "↺ " + T("reset_tab"), lambda: self.reset_tab(cur), "ghost", small=True).pack(side="right")
+        if self.reset_keys(cur):
+            nm_ = T(dict((k, l) for k, l, _f, _i in subs).get(cur, "ovs_gen"))
+            self.reset_btn(rr, "tab_" + cur, "↺ " + T("reset_tab"), T("rs_w_tab", t=nm_), lambda: self.reset_tab(cur),
+                           [("ov", k) for k in self.reset_keys(cur)] + ([("cfg", "alerts")] if cur == "tmov" else []), name=T("reset_tab") + ": " + nm_).pack(side="right")
+            u_ = self.undo_btn(rr, "tab_" + cur)
+            if u_:
+                u_.pack(side="right", padx=(0, px(6)))
         before = list(body.winfo_children())
         getattr(self, fn)(body)
         if keep is not None:                                 # nur die Karten dieses Unterpunkts zeigen
@@ -12721,6 +13252,7 @@ class App:
         ("pops", "ovc_pops", [("pops", "ovs_gen", "_ov_popups", None), ("plook", "ovs_look", "_ov_look_pops", None), ("ppos", "pp_pos", "_ov_pos_pops", None)]),
         ("tmov", "ovc_tm", [("tmov", "ovs_gen", "_ov_timer", [0]), ("tvals", "ovs_vals", "_ov_vals_tm", None), ("tlook", "ovs_look", "_ov_look_tm", None)]),
         ("notew", "ovc_notes", [("noteg", "ovs_gen", "_ov_notesw", None), ("notel", "ovs_look", "_ov_look_notesw", None)]),
+        ("calw", "ovc_cal", [("calg", "ovs_gen", "_ov_calw", None)]),
     ]
     OV_TREE = {k: subs for k, _l, subs in OV_TREE_L}
 
@@ -12749,7 +13281,7 @@ class App:
                 self.ov_blink(k, force=True)
                 w_ = self.win_of(k)                          # v2.4: eingeschaltet, aber nichts zu sehen? Dann sagen, warum
                 if not getattr(w_, "win", None) and not (k == "tm" and getattr(self, "tm_split", None)):
-                    self.flash("ℹ " + self.t("sw_aus" if not self.cfg["overlay"].get("all_on", True) else "sw_rok" if not self.ov_on() else "sw_leer_" + k if k in ("tm", "notesw") else "sw_komp" if getattr(self, "compact", False) else "sw_rok"))
+                    self.flash("ℹ " + self.t("sw_aus" if not self.cfg["overlay"].get("all_on", True) else "sw_ark" if getattr(self, "_ruhe", 0) else "sw_rok" if not self.ov_on() else "sw_leer_" + k if k in ("tm", "notesw") else "sw_komp" if getattr(self, "compact", False) else "sw_rok"))
         elif k == "lead":
             self.cfg["lead_on"] = on; save_cfg(self.cfg)
             if not on:
@@ -12763,6 +13295,8 @@ class App:
                 ch.set(self.sw_get(kk))
             except tk.TclError:
                 pass
+        if self.page == "ov":                                # v2.5: Schalter unten und „2 von 9 an“ gleich mit
+            self.render()
 
     def switch_bar(self, parent, bg):
         T = self.t
@@ -12788,7 +13322,7 @@ class App:
         return {"ov": self.overlay, "march": self.march, "feed": self.feed, "tm": self.tmwin, "gear": self.gearwin, "notesw": self.noteswin, "cal": self.calwin}.get(w)
 
     def float_of(self, which):
-        return {"feed": self.feed, "tm": self.tmwin, "gear": self.gearwin, "notesw": self.noteswin}.get(which, self.march)
+        return {"feed": self.feed, "tm": self.tmwin, "gear": self.gearwin, "notesw": self.noteswin, "cal": self.calwin}.get(which, self.march)
 
     def ov_blink(self, w, force=False):
         """Live-Vorschau: das betroffene Fenster blinkt kurz gelb auf, wenn man seine Einstellung aendert."""
@@ -12860,21 +13394,25 @@ class App:
         "pos": ["pos_*", "x", "y", "march_x", "march_y", "feed_x", "feed_y", "tm_x", "tm_y"],
     }
 
-    def reset_tab(self, sub):
-        T = self.t
-        if not messagebox.askyesno("Wiz fan Club", T("reset_tab_q", t=T(dict((k, l) for _t, _l, subs in self.OV_TREE_L for k, l, _f, _i in subs).get(sub, "ovs_gen")))):
-            return
+    def reset_keys(self, sub):
+        """Welche Einstellungen gehoeren zu diesem Reiter?"""
         ov = self.cfg["overlay"]
         dflt = self.default_profile(self.mode(), copy.deepcopy(DEFAULT_CFG["overlay"]))
-        pats = self.RESET_KEYS.get(sub, [])
         keys = set()
-        for p in pats:
+        for p in self.RESET_KEYS.get(sub, []):
             if p.endswith("*"):
                 keys |= {k for k in list(ov) + list(dflt) if k.startswith(p[:-1])}
             else:
                 keys.add(p)
-        keys.discard("march")  if sub == "march" else None    # Marsch-Fenster an/aus bleibt (steht unter Allgemein)
-        for k in keys:
+        if sub == "march":                                   # Marsch-Fenster an/aus bleibt (steht unter Allgemein)
+            keys.discard("march")
+        return sorted(keys)
+
+    def reset_tab(self, sub):
+        T = self.t
+        ov = self.cfg["overlay"]
+        dflt = self.default_profile(self.mode(), copy.deepcopy(DEFAULT_CFG["overlay"]))
+        for k in self.reset_keys(sub):
             if k in dflt:
                 ov[k] = copy.deepcopy(dflt[k])
             else:
@@ -12937,6 +13475,8 @@ class App:
             ch.pack(side="left", padx=(0, px(4))); self.src_chips[sv] = ch
         va = tk.BooleanVar(value=ov.get("aoo_count", True))      # v1.8.5: Ark of Osiris mitzaehlen?
         Toggle(c, "🏛 " + T("aoo_count"), va, lambda: (self.set_opt("aoo_count", va.get()), self._sig_reset())).pack(anchor="w", pady=(px(8), 0))
+        if self.ui_teil(body):                               # Stil: Haupt-Overlay → Aussehen
+            return
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
         tk.Label(r, text=T("ov_style"), bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w").pack(side="left", padx=(0, px(6)))
         self.style_chips = {}
@@ -12956,13 +13496,11 @@ class App:
                 ov.pop(rkey, None)
             save_cfg(self.cfg)
             after()
-            if rk != "r_since":
-                self.klapp_zu(rkey)
-            self.render()
+            self.render()                                    # v2.5: das Feld bleibt offen, bis man es selbst zuklappt
 
         def set_since(txt):
             ov[skey] = txt
-            pick("r_since"); self.klapp_zu(rkey); self.render()
+            pick("r_since"); self.render()
 
         def bauen(k):
             chips = Flow(k, C["card2"]); chips.pack(fill="x")
@@ -12981,7 +13519,10 @@ class App:
         o, c = card(body, "🪟 " + T("range_main")); o.pack(fill="x", pady=(px(10), 0))
         self.range_chips = self.range_block(c, "range", "since", main_after)
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(10), 0))
-        Btn(r, "↺  " + T("ov_reset"), self.reset_session, "ghost", small=True).pack(side="left")
+        self.reset_btn(r, "session", "↺  " + T("ov_reset"), T("rs_w_session"), self.reset_session, self.session_merken).pack(side="left")
+        u_ = self.undo_btn(r, "session")
+        if u_:
+            u_.pack(side="left", padx=(px(6), 0))
         tk.Label(r, text=T("session_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(480), justify="left").pack(side="left", padx=(px(10), 0))
         ov = self.cfg["overlay"]; ov.setdefault("fort_who", "main"); ov.setdefault("fort_rng", "")      # v2.4: der Wert „Forts“ extra
         nach = lambda: (self.fort_ctx(), self._sig_reset(), main_after())
@@ -12999,7 +13540,23 @@ class App:
             self._sig_reset(); self.render()
         Btn(c, "⇉ " + T("range_all"), all_same, "ghost", small=True).pack(anchor="w", pady=(px(10), 0))
 
+    def _ov_calw(self, body):
+        """v2.5: Events ueber dem Spiel – an/aus, Aussehen, welche Arten, Platz"""
+        T = self.t
+        o, c = card(body, "📅 " + T("ovc_cal")); o.pack(fill="x", pady=(px(10), 0))
+        v = tk.BooleanVar(value=self.sw_get("cal"))
+        Toggle(c, T("ovl_cal_on"), v, lambda: self.sw_set("cal", v.get())).pack(anchor="w")
+        if self.ui_teil(c):
+            UIS.Teil(c, name="ovl_cal").pack(fill="x", pady=(px(10), 0))
+        self._ov_look_win(body, "cal", "alpha_cal")
+
+    def ui_teil(self, w):
+        """Baut die neue Oberflaeche gerade diese Seite? (dann gibt es die Teile aus app/ui)"""
+        return UIS is not None and isinstance(w, UIS.V)
+
     def _ov_look_main(self, body):
+        if self.ui_teil(body):
+            UIS.Teil(body, name="ovl_main").pack(fill="x", pady=(px(10), 0))
         before = list(body.winfo_children())
         self._ov_view_extra(body)
         new = [w for w in body.winfo_children() if w not in before]
@@ -13187,10 +13744,13 @@ class App:
                                                        self.march.draw(True))).grid(row=0, column=i, sticky="w", padx=(0, px(24)))
         redr = lambda: (setattr(self.overlay, "_drawn", None), self.overlay.draw())
         self.slider_row(c, "↕ " + T("opt_spacing"), "spacing", 0, 40, 5, "px", redr)
-        self.slider_row(c, "🔠 " + T("ov_size"), "size", 8, 22, 11, "", redr)
+        if not self.ui_teil(body):                           # steht sonst schon oben bei den Bildern
+            self.slider_row(c, "🔠 " + T("ov_size"), "size", 8, 22, 11, "", redr)
         self.slider_row(c, "↔ " + T("ov_width"), "width_add", -60, 200, 0, "px", redr)
         vb = tk.BooleanVar(value=self.cfg["overlay"].get("mode_badge", True))
         Toggle(c, T("mode_badge"), vb, lambda: (self.set_opt("mode_badge", vb.get()), redr())).pack(anchor="w", pady=(px(8), 0))
+        if self.ui_teil(body):
+            return
         tk.Label(c, text="◐ " + T("ov_alpha"), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(12), 0))
         for key, lab in (("alpha", "sw_main"),):
             r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(2), 0))
@@ -13550,13 +14110,19 @@ class App:
             pr.add(tk.Label(pr, text="", bg=C["card"], width=16))
             pr.add(Seg(pr, [(p, T("gp_" + p)) for p in self.GOAL_PER], ov.get("g2_%s_p" % k, "d"),
                        lambda v, k=k: (self.set_opt("g2_%s_p" % k, v), redraw()), small=True))
-            pr.add(Btn(pr, "↺ " + T("goal_reset"), lambda k=k: self.goal_reset([k]), "ghost", small=True), 10)
+            pr.add(self.reset_btn(pr, "goal_" + k, "↺ " + T("goal_reset"), T("rs_w_goal", n=T("gk_" + k)), lambda k=k: self.goal_reset([k]), [("ov", "g2_%s_r" % k)], name=T("gk_" + k)), 10)
+            u_ = self.undo_btn(pr, "goal_" + k)
+            if u_:
+                pr.add(u_)
             r_ = float(ov.get("g2_%s_r" % k, 0) or 0)
             if r_ > self.goal_start(ov.get("g2_%s_p" % k, "d")):
                 pr.add(tk.Label(pr, text=T("goal_since") + " " + dts(r_, "%d.%m. %H:%M"), bg=C["card"], fg=C["gold"], font=(FONT, 8, "bold")))
         if keys:
             br = tk.Frame(c, bg=C["card"]); br.pack(anchor="w", pady=(px(6), 0))
-            Btn(br, "↺ " + T("goal_reset_all"), lambda keys=tuple(keys): self.goal_reset(keys), "ghost", small=True).pack(side="left")
+            self.reset_btn(br, "goal_all", "↺ " + T("goal_reset_all"), T("rs_w_goals"), lambda keys=tuple(keys): self.goal_reset(keys), [("ov", "g2_%s_r" % k) for k in keys]).pack(side="left")
+            u_ = self.undo_btn(br, "goal_all")
+            if u_:
+                u_.pack(side="left", padx=(px(6), 0))
             tk.Label(br, text=T("goal_reset_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8)).pack(side="left", padx=(px(8), 0))
     def archive_card(self, body):
         T = self.t
@@ -13772,6 +14338,8 @@ class App:
 
         self.ap_card(body)
         self.fort_card(body)
+        self.pruef_card(body)
+        self.undo_card(body)
         self.backup_card(body)
         self.archive_card(body)
         self.discord_card(body)
@@ -13819,11 +14387,10 @@ class App:
                 self.render()
 
         def resend():
-            if messagebox.askyesno("Wiz fan Club", T("heat_resend_q")):
-                with self.scanner.lock:
-                    self.scanner.heat_done.clear()
-                    self.scanner.loot_done.clear()                 # Beute auch neu (Barbaren-Tage werden nicht doppelt gezaehlt)
-                self.cfg["heat_arch_done"] = {}; self.cfg["heat_arch_pos"] = {}; save_cfg(self.cfg); self.scanner.dirty = True; self.render()
+            with self.scanner.lock:
+                self.scanner.heat_done.clear()
+                self.scanner.loot_done.clear()                     # Beute auch neu (Barbaren-Tage werden nicht doppelt gezaehlt)
+            self.cfg["heat_arch_done"] = {}; self.cfg["heat_arch_pos"] = {}; save_cfg(self.cfg); self.scanner.dirty = True; self.render()
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
         Btn(r, "📁 " + T("heat_add"), add_arch, small=True).pack(side="left")
         # Beute hochladen (rok_loot + Barbaren-Tagessummen)
@@ -13833,7 +14400,7 @@ class App:
         tk.Label(c, text=T("h_loot", r=ls.get("rows", 0), d=ls.get("days", 0), t=self.ago(ls["last"]) if ls.get("last") else "–"),
                  bg=C["card"], fg=C["text"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(2), 0))
         tk.Label(c, text=T("loot_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w")
-        Btn(r, "↻ " + T("heat_resend"), resend, "ghost", small=True).pack(side="left", padx=(px(6), 0))
+        self.reset_btn(r, "heat", "↻ " + T("heat_resend"), T("heat_resend_q"), resend, [("cfg", "heat_arch_done"), ("cfg", "heat_arch_pos")]).pack(side="left", padx=(px(6), 0))
 
         o, c = card(body, "🧹 " + T("cache_title")); o.pack(fill="x", pady=(px(14), 0))
         try:
@@ -13847,20 +14414,19 @@ class App:
         self.chips_row_cfg(c, "🗂 " + T("cache_keep"), self.cfg, "gather_keep", [7, 14, 30], lambda v: "%d %s" % (v, T("days_s")), 14)
 
         def clr():
-            if messagebox.askyesno("Wiz fan Club", T("cache_clear_q")):
-                self.scanner.clear_gather(); self._sig = None; self.render()
+            self.backup_run(True)                                # vorher den jetzigen Stand sichern
+            self.scanner.clear_gather(); self._sig = None; self.render()
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", pady=(px(8), 0))
-        Btn(r, "🧹 " + T("cache_clear"), clr, "ghost", small=True).pack(side="left")
+        self.reset_btn(r, "cache", "🧹 " + T("cache_clear"), T("cache_clear_q"), clr, []).pack(side="left")
         Btn(r, "🗜 " + T("cache_compact"), lambda: (self.scanner.compact_gather(), self.scanner.save(force=True), self.render()), "ghost", small=True).pack(side="left", padx=(px(6), 0))
 
         def reread():
-            if messagebox.askyesno("Wiz fan Club", T("reread_q")):
-                with self.scanner.lock:
-                    self.scanner.seen.clear()                  # jede Mail wird neu ausgewertet (Kaempfe ueberschreiben sich per ID, nichts doppelt)
-                    self.scanner.ll_done.clear()
-                    self.scanner.dirty = True
-                self._sig = None; self.flash("↻ " + T("reread_busy")); self.render()
-        Btn(r, "↻ " + T("reread"), reread, "ghost", small=True).pack(side="left", padx=(px(6), 0))
+            with self.scanner.lock:
+                self.scanner.seen.clear()                      # jede Mail wird neu ausgewertet (Kaempfe ueberschreiben sich per ID, nichts doppelt)
+                self.scanner.ll_done.clear()
+                self.scanner.dirty = True
+            self._sig = None; self.flash("↻ " + T("reread_busy")); self.render()
+        self.reset_btn(r, "reread", "↻ " + T("reread"), T("reread_q"), reread, []).pack(side="left", padx=(px(6), 0))
         tk.Label(c, text=T("reread_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(4), 0))
 
         row = tk.Frame(body, bg=C["bg"]); row.pack(fill="x", pady=14)
@@ -13886,7 +14452,8 @@ class App:
         Toggle(c, T("start_min"), v2, lambda: self.set_cfg("start_min", v2.get())).pack(anchor="w", pady=8)
         v3 = tk.BooleanVar(value=self.cfg.get("rok_only", False))
         Toggle(c, T("rok_only"), v3, lambda: (self.set_cfg("rok_only", v3.get()), self.check_rok(), self.render())).pack(anchor="w", pady=(0, 4))
-        tk.Label(c, text=T("rok_only_info") + "  " + (T("rok_now_on") if rok_running(self.cfg.get("game_folders", [])) else T("rok_now_off")),
+        tk.Label(c, text=T("rok_only_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(300), justify="left").pack(anchor="w")
+        tk.Label(c, text=T("rok_now_on") if rok_running(self.cfg.get("game_folders", [])) else T("rok_now_off"),
                  bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(300), justify="left").pack(anchor="w", pady=(0, 8))
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w")
         for code, lab in (("de", "Deutsch"), ("en", "English")):
@@ -14048,9 +14615,6 @@ class App:
             bauen(c)
         return auf
 
-    def klapp_zu(self, key):
-        self.__dict__.setdefault("_klapp", {}).pop(key, None)
-
     def info_txt(self, keys):
         """v2.0: Erklaerungen zu mehreren Werten (nur die, die eine haben)."""
         T = self.t
@@ -14143,8 +14707,12 @@ class App:
                 own = bool((self.cfg["overlay"].get("pos_toasts") or {}).get(k))
                 Btn(g, "✥ " + T("pp_place"), lambda k=k: self.toast.place_mode(k), "gold" if own else "ghost", small=True).grid(row=i, column=1, sticky="w", padx=(0, px(6)))
                 if own:
-                    Btn(g, "↺", lambda k=k: ((self.cfg["overlay"].get("pos_toasts") or {}).pop(k, None), save_cfg(self.cfg), self.render()),
-                        "ghost", small=True).grid(row=i, column=2, sticky="w")
+                    self.reset_btn(g, "pop_" + k, "↺", T("rs_w_pop", n=T("pp_" + k)), lambda k=k: ((self.cfg["overlay"].get("pos_toasts") or {}).pop(k, None), save_cfg(self.cfg)),
+                                   [("ov", "pos_toasts")], name=T("pp_" + k)).grid(row=i, column=2, sticky="w")
+                else:
+                    u_ = self.undo_btn(g, "pop_" + k)
+                    if u_:
+                        u_.grid(row=i, column=2, sticky="w")
             Btn(g, "▶ Test", lambda k=k: self.test_popups(only=k), "ghost", small=True).grid(row=i, column=3, sticky="w", padx=(px(8), 0))
         r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(8), 0))
         if part == "pos":
@@ -14374,16 +14942,71 @@ class App:
                 return d.timestamp()
         return None
 
+    # ---------- v2.5: Baulur-Run – feste Uhrzeiten, jeden Tag gleich oder im Wechsel (z. B. einen Tag 2x, am naechsten 3x) ----------
+    BAUL_DEF = {"on": False, "art": "gleich", "a": ["12:00", "20:00"], "b": ["12:00", "16:00", "20:00"], "start": "", "pre": 10, "min": 30, "ov": True, "ex": {}}
+
+    def baulur(self):
+        b = self.cfg.get("baulur")
+        return dict(self.BAUL_DEF, **(b if isinstance(b, dict) else {}))
+
+    @staticmethod
+    def uhrzeiten(L, hoechstens=6):
+        """Nur echte Uhrzeiten, sortiert, jede einmal: ["20:00", "9:5", "x"] -> ["20:00"]"""
+        out = set()
+        for x in L or []:
+            m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(x).strip())
+            if m and int(m.group(1)) < 24 and int(m.group(2)) < 60:
+                out.add("%02d:%s" % (int(m.group(1)), m.group(2)))
+        return sorted(out)[:hoechstens]
+
+    def baulur_tag(self, d, B=None):
+        """Uhrzeiten an einem Tag (date). Eigene Zeiten fuer genau diesen Tag gehen vor."""
+        B = B or self.baulur()
+        ex = (B.get("ex") or {}).get(d.isoformat())
+        if ex is not None:
+            return self.uhrzeiten(ex)
+        if B["art"] != "wechsel":
+            return self.uhrzeiten(B["a"])
+        try:
+            st = datetime.strptime(str(B.get("start") or ""), "%Y-%m-%d").date()
+        except ValueError:
+            st = date.today()
+        return self.uhrzeiten(B["a"] if (d - st).days % 2 == 0 else B["b"])
+
+    def baulur_naechste(self, n=6, now=None):
+        """[(Anfang, Ende, Lauf-Nr. am Tag, Laeufe am Tag)] – der laufende zuerst, dann die naechsten."""
+        B, now, out = self.baulur(), now or time.time(), []
+        if not B["on"]:
+            return out
+        dau = max(1, min(600, int(B.get("min") or 30))) * 60
+        d0 = datetime.fromtimestamp(now).date()
+        for k in range(-1, 16):
+            d = d0 + timedelta(days=k)
+            Z = self.baulur_tag(d, B)
+            for i, z in enumerate(Z):
+                a = datetime.combine(d, datetime.strptime(z, "%H:%M").time()).timestamp()
+                if a + dau > now:
+                    out.append((a, a + dau, i + 1, len(Z)))
+            if len(out) >= n:
+                break
+        return out[:n]
+
+    def rem_liste(self, now):
+        """[(Erinnerung, naechster Termin)] – eigene Erinnerungen und der Baulur-Run"""
+        out = [(r, self.rem_next(r, now)) for r in self.reminders() if r.get("on", True)]
+        B = self.baulur()
+        if B["on"]:
+            out += [({"id": "baul", "n": "%s · %s" % (self.t("baul_n"), self.t("baul_lauf", i=i, n=n)), "pre": B.get("pre", 10), "ov": B.get("ov", True)}, a_)
+                    for a_, _b, i, n in self.baulur_naechste(3, now) if a_ > now - 60]
+        return out
+
     def rem_check(self):
         """Alle 20 s: Vorwarnung und Termin von Erinnerungen -> Timer (Countdown im Timer-Fenster), Ton, Pop-up."""
         try:
             now, T = time.time(), self.t
             fired = self.__dict__.setdefault("_rem_fired", set())
             changed = False
-            for r in self.reminders():
-                if not r.get("on", True):
-                    continue
-                nx = self.rem_next(r, now)
+            for r, nx in self.rem_liste(now):
                 if not nx:
                     continue
                 pre = int(r.get("pre", 0) or 0) * 60
@@ -16043,15 +16666,24 @@ class App:
             ov["ark_o"] = dict(self.ark_flags(), **{v["k"]: bool(v.get("v"))})
         elif k == "aat" and v in ("t", "b", "l", "r"):
             ov["ark_at"] = v
-            ov["ark_p"] = {q: p for q, p in (ov.get("ark_p") or {}).items() if q not in ("ob", "enb", "sbar", "bl")}      # selbst Gezogenes wuerde den neuen Platz sonst uebergehen
+            if any(q in (ov.get("ark_p") or {}) for q in ("ob", "enb", "sbar", "bl")):      # v2.5: selbst Gezogenes bleibt immer stehen – nur sagen, warum sich nichts bewegt
+                self.flash("ℹ " + self.t("al_at_eigen"))
         elif k in self.ARK_NUM:
             ov[k] = int(num(1, 12))
         elif k == "asz":
             ov["ark_sz"] = round(num(0.6, 2), 2)
         elif k == "aal":
             ov["ark_al"] = round(num(0.2, 1), 2)
+        elif k == "afein":
+            ov["ark_fein"] = int(round(num(-50, 50)))
         elif k == "areset":
+            if v != "ja":
+                self.reset_klick("ark_p", self.t("al_reset"), self.t("rs_w_ark"), lambda: self.set_ovs("areset", "ja"), [("ov", "ark_p")])
+                return
             ov["ark_p"] = {}
+        elif k == "aundo":
+            self.undo_tun("ark_p")
+            return
         elif k == "aon":
             self.set_opt("ark_ov", bool(v)); self.aool_wins()
             if not v:
@@ -16209,10 +16841,21 @@ class App:
         s_ = L.get("sync") or (time.time(), 0)
         n, mt, done = getattr(self, "_ark_n", (0, 0, False))
         o, ed = ov.get("ark_o") or {}, bool(getattr(self, "_ark_edit", False))
-        return {"id": str(L.get("id") or ""), "h": not ed and not L.get("vs") and (not L.get("sync") or bool(self._rp.get("weg"))), "umg": self.ark_platz(), "at": int(s_[0] * 1000), "t": round(s_[1], 2), "v": 0 if L.get("paused") else float(L.get("speed", 1)), "sp": float(L.get("speed", 1)),
+        return {"id": str(L.get("id") or ""), "h": not ed and not L.get("vs") and (not L.get("sync") or bool(self._rp.get("weg"))), "umg": self.ark_platz(), "at": int(s_[0] * 1000), "t": round(s_[1] + (0 if L.get("vs") and not self.aool else self.ark_fein()), 2), "v": 0 if L.get("paused") else float(L.get("speed", 1)), "sp": float(L.get("speed", 1)),
                 "n": n, "mt": mt, "done": done, "o": {k: bool(o.get(k, d)) for k, d in self.ARK_PAN}, "p": ov.get("ark_p") or {}, "sz": float(ov.get("ark_sz", 1)), "al": float(ov.get("ark_al", 0.84)),
                 "at_": ov.get("ark_at", "t"), "nf": int(ov.get("ark_nf", 6)), "nb": int(ov.get("ark_nb", 3)), "nr": int(ov.get("ark_nr", 7)), "np": int(ov.get("ark_np", 8)), "ne": int(ov.get("ark_ne", 8)),
-                "edit": ed}
+                "edit": ed, "fz": self.ark_kampf(L)[0], "fe": self.ark_kampf(L)[1]}
+
+    def ark_kampf(self, L):
+        """v2.5: Kaempfe zaehlt nur noch der Kern, damit „Kämpfe jetzt“, Ereignisse und Live-Feed dieselben Zahlen zeigen -> ([[Gebaeude, links, rechts]], [[Zeit, Gebaeude, links, rechts]])"""
+        R = L.get("R")
+        if not R or not R.get("ev"):
+            return None, None
+        if R.get("_fe") is None:
+            R["_fe"] = [[e[0], e[2], e[3], e[4]] for e in R["ev"] if e[1] == "fight"]
+        t = self.aool_t()
+        fz = R["fz"].get(str(t // 100)) or R["fz"].get(str(t // 100 - 1)) or []
+        return [[z, x, y] for x, y, z in fz[:4]], R["_fe"]
 
     def ark_platz(self):
         """Wo liegen die anderen Overlay-Fenster ueber dem Spiel? -> [[x0, y0, x1, y1]] als Anteile, damit das Ark-Overlay ihnen ausweicht."""
@@ -16270,13 +16913,15 @@ class App:
             if self.ovn is not None:
                 Btn(c, "↻ " + T("ovn_test"), lambda: (self.set_ovn(True), setattr(self, "_aoo_struct", None), self.render()), "gold", small=True).pack(anchor="w", pady=(px(6), 0))
             return
-        r = Flow(c, C["card"], gap=10, vgap=4); r.pack(fill="x")
-        v = tk.BooleanVar(value=ov.get("ark_ov", True)); r.add(Toggle(r, T("ark_use"), v, lambda: (self.set_opt("ark_ov", v.get()), self.aool_wins())))
-        if self.ark_on():
-            r.add(Btn(r, "✥ " + T("ark_edit"), lambda: self.ark_show(edit=True), "gold", small=True))
         rd = getattr(self, "_ark_ready", None)
-        if self.ui_on():                                     # v2.1: Vorlage, Groesse, Felder … stehen gesammelt unter „Overlay-Stil“
-            r.add(Btn(r, "🎨 " + T("ovl_tab"), lambda: self.go("ovl"), "ghost", small=True))
+        if self.ui_teil(c):                                  # v2.5: Vorlage, Groesse, Felder, Feinregler … direkt hier zum Aufklappen
+            g = tk.Frame(c, bg=C["card"]); g.pack(fill="x", pady=(px(4), px(8)))
+            for i, (k, lab, d) in enumerate((("ark_ov", "ark_use", True), ("ark_ruhe", "ark_ruhe", True), ("aool_auto", "al_o_auto", True), ("aool_ocr", "al_o_ocr", True), ("aool_win", "al_o_win", True),
+                                             ("aoof_win", "af_o_win", True), ("aoof_ark", "af_o_ark", False), ("aoof_tp", "af_o_tp", True))):
+                v = tk.BooleanVar(value=ov.get(k, d))
+                Toggle(g, T(lab), v, lambda k=k, v=v: (self.aool_opt(k, v.get()), self.apply_windows() if k in ("ark_ov", "ark_ruhe") else None)).grid(row=i // 2, column=i % 2, sticky="w", padx=(0, px(20)), pady=px(2))
+            g.columnconfigure(0, weight=1); g.columnconfigure(1, weight=1)
+            self.klappe(c, "arkstil", "🎨 " + T("ark_stil"), T("al_l_" + self.ark_lay()) if self.ark_lay() != "own" else T("al_l_own"), lambda k_: UIS.Teil(k_, name="ovl_ark").pack(fill="x"), C["card"])
             if rd and self.aool and rd[0] == str(self.aool["id"]):
                 tk.Label(c, text="✔ " + (T("ark_rdy_all") if rd[2] else T("ark_rdy", t="%d:%02d" % (rd[1] // 60, rd[1] % 60))), bg=C["card"], fg=C["good"], font=(FONT, 9)).pack(anchor="w", pady=(px(4), 0))
             return
@@ -16285,6 +16930,10 @@ class App:
             r_.add(tk.Label(r_, text=lab, bg=C["card"], fg=C["muted"], font=(FONT, 9), width=16, anchor="w"))
             for x, t_ in items:
                 r_.add(Chip(r_, t_, x == cur, lambda x=x: self.set_ovs(k_, x)))
+        r = Flow(c, C["card"], gap=10, vgap=4); r.pack(fill="x")
+        v = tk.BooleanVar(value=ov.get("ark_ov", True)); r.add(Toggle(r, T("ark_use"), v, lambda: (self.set_opt("ark_ov", v.get()), self.aool_wins())))
+        if self.ark_on():
+            r.add(Btn(r, "✥ " + T("ark_edit"), lambda: self.ark_show(edit=True), "gold", small=True))
         lay = self.ark_lay()
         row(T("al_lay"), [(n, T("al_l_" + n)) for n, _k in self.ARK_LAY], lay, "alay")
         row(T("al_at"), [(x, T("al_at_" + x)) for x in ("t", "b", "l", "r")], ov.get("ark_at", "t"), "aat")
@@ -16344,7 +16993,14 @@ class App:
         if not s:
             return dur
         t = s[1] if L.get("paused") else s[1] + (time.time() - s[0]) * 10 * float(L.get("speed", 1))
-        return int(max(0, min(dur, t)))
+        return int(max(0, min(dur, t + self.ark_fein())))
+
+    def ark_fein(self):
+        """v2.5: Feinregler „Overlay früher/später“ in Zehntelsekunden (+ = früher)."""
+        try:
+            return max(-50, min(50, int(self.cfg["overlay"].get("ark_fein", 0) or 0)))
+        except (TypeError, ValueError):
+            return 0
 
     def aool_sync(self, secs_left, src="hand", tc=None):
         """Replay-Uhr im Spiel (zaehlt rueckwaerts, z. B. 48:25 = 2905 s) -> Overlay laeuft ab hier mit. tc = wann das Bild gemacht wurde."""
@@ -16665,6 +17321,12 @@ class App:
                 if not pd or not -0.05 <= (t - pd[1]) / max(1.0, (tc - pd[0]) * 10) <= 10:
                     return
         K["pend"] = None
+        if L and L.get("ocr") and L.get("sync") and not L.get("paused"):
+            jetzt = self.aool_t() - self.ark_fein() - (time.time() - tc) * 10 * float(L.get("speed", 1))      # wo stand das Overlay, als das Bild gemacht wurde?
+            if t - 1 <= jetzt <= t + 11:                     # passt zur angezeigten Sekunde
+                self.pruef_uhr(0, 0)
+            else:
+                self.pruef_uhr(jetzt, t if jetzt < t else t + 10)
         K["state"], K["t"], K["txt"] = how, time.time(), "%02d:%02d" % (int(left) // 60, int(left) % 60)
         self.root.after(0, lambda: self.aool_sync(left, "ocr", tc))
 
@@ -16841,7 +17503,7 @@ class App:
         st = Q.get("st") if time.time() - Q.get("st_t", 0) < 30 else None
         uhr = "%02d:%02d" % divmod(int(Q.get("left") or 0), 60)
         if st == "ok" and self.aool:
-            return T("rp_ok", c="%02d:%02d" % divmod(int(max(0, 3600 - (self.aool_t() - AOO_CLOCK_OFF) / 10.0)), 60)), C["good"], "✔"
+            return T("rp_ok", c=aoo_uhr(self.aool_t())), C["good"], "✔"
         if st == "fremd":
             return T("rp_miss", t=Q.get("tx") or "?"), "#fbbf24", "⚠"
         if st == "uhr":
@@ -16915,9 +17577,9 @@ class App:
 
     def aool_line(self):
         L, T, lang = self.aool, self.t, self.cfg["lang"]
-        t = self.aool_t(); S = aoo_live_at(L["R"], t); rem = max(0, 3600 - (t - AOO_CLOCK_OFF) / 10.0)
-        return "%s  ·  %02d:%02d  ·  %s : %s" % ({"end": "🏁 " + T("al_m_end"), "sync": "⏱ " + T("al_m_sync"), "ocr": "👁 " + T("al_m_ocr"),
-                                                  "pause": "⏸ " + T("al_m_pause")}[self.aool_mode()], int(rem) // 60, int(rem) % 60,
+        t = self.aool_t(); S = aoo_live_at(L["R"], t)
+        return "%s  ·  %s  ·  %s : %s" % ({"end": "🏁 " + T("al_m_end"), "sync": "⏱ " + T("al_m_sync"), "ocr": "👁 " + T("al_m_ocr"),
+                                                  "pause": "⏸ " + T("al_m_pause")}[self.aool_mode()], aoo_uhr(t),
                                                  fmt_num_full(S["score"][0], lang), fmt_num_full(S["score"][1], lang))
 
     def aool_zeit(self):
@@ -16952,7 +17614,7 @@ class App:
             return
         if not L.get("sync"):
             L["sync"] = (time.time(), AOO_CLOCK_OFF)
-        r = 3600 - max(0.0, min(3600.0, (self.aool_t() - AOO_CLOCK_OFF) / 10.0 + d))
+        r = 3600 - max(0.0, min(3600.0, (self.aool_t() - self.ark_fein() - AOO_CLOCK_OFF) / 10.0 + d))
         self.aool_sync(r)
         self.aool_card_upd()
 
@@ -17021,7 +17683,9 @@ class App:
         self._aool_lbl = W
         # 4) Was liegt ueber dem Spiel?
         self.ark_card(c)
-        r3 = Flow(c, C["card"], gap=10, vgap=4); r3.pack(fill="x", pady=(px(10), 0))
+        r3 = Flow(c, C["card"], gap=10, vgap=4)
+        if not (self.ui_teil(c) and ov.get("ov_neu")):
+            r3.pack(fill="x", pady=(px(10), 0))
         for k, lab, d in (("aool_auto", "al_o_auto", True), ("aool_ocr", "al_o_ocr", True), ("aool_win", "al_o_win", True), ("aoof_win", "af_o_win", True), ("aoof_ark", "af_o_ark", False), ("aoof_tp", "af_o_tp", True)):
             v = tk.BooleanVar(value=ov.get(k, d))
             r3.add(Toggle(r3, T(lab), v, lambda k=k, v=v: self.aool_opt(k, v.get())))
@@ -17652,20 +18316,105 @@ class App:
                 self.ui.old_open = False
                 self.ui.hide()
 
+    # ---------- v2.5: Die App prueft sich selbst und schreibt es ins Protokoll (nur Aenderungen) ----------
+    def pruef_uhr(self, ist, soll):
+        """Bei jeder abgelesenen Spieluhr: wie weit lag das Overlay daneben? (Sekunden)"""
+        P = self.__dict__.setdefault("_pu", {"id": None, "d": []})
+        mid = (self.aool or {}).get("id")
+        if P["id"] != mid:
+            P.update(id=mid, d=[])
+        P["d"].append(max(-9.9, min(9.9, (ist - soll) / 10.0))); del P["d"][:-240]
+
+    def pruef_liste(self):
+        """[(in Ordnung?, Text)] – was die App gerade ueber sich selbst weiss"""
+        T, ov, N, out, now = self.t, self.cfg["overlay"], self.ovn, [], time.time()
+        if ov.get("all_on", True) and self.ov_on():
+            if N is not None and N.want():
+                out.append((bool(N.ready and N.alive()), T("pr_ov_ok") if N.ready and N.alive() else T("pr_ov_weg")))
+                fehlt = [T(l) for k, _i, l in self.SW_ITEMS if k in self.WIN_KEY and k not in ("tm", "notesw") and self.sw_get(k) and not getattr(self.win_of(k), "win", None)]
+                ruhe = getattr(self, "_ruhe", 0) or getattr(self, "compact", False)
+                if fehlt and not ruhe:
+                    out.append((False, T("pr_fehlt", n=", ".join(fehlt))))
+                leer = [i for i in N.pan if i not in ("ark", "pop", "ban", "lead", "tm") and not str(i).startswith("tm_") and N.box.get(i) and N.box[i][2] < 20]
+                if leer:
+                    out.append((False, T("pr_leer", n=", ".join(leer))))
+            v = getattr(self, "_vals", None) or {}
+            strich = [T(k) for k in ov.get("metrics", []) if str(v.get(k, "–")) == "–" and k not in ("m_last_enemy", "m_kp_last", "m_frenzy")]
+            if v and ov.get("show", True):
+                out.append((not strich, T("pr_werte", n=", ".join(strich)) if strich else T("pr_werte_ok")))
+        else:
+            out.append((True, T("pr_aus")))
+        if self.aool and self.ark_echt(False):
+            d = (getattr(self, "_pu", None) or {}).get("d") or []
+            if len(d) >= 4:
+                m = sum(d) / len(d)
+                out.append((abs(m) < 0.8, T("pr_uhr", s=("%+.1f" % m).replace(".", "," if self.cfg["lang"] == "de" else "."), n=len(d))))
+            if ov.get("ark_ov", True) and N is not None:
+                out.append((N.arkok, T("pr_ark_ok") if N.arkok else T("pr_ark_weg")))
+        t = _CFG_ST.get("ok", 0)
+        if t:
+            out.append((not _CFG_ST.get("err"), T("pr_save", t=dts(t, "%H:%M")) if not _CFG_ST.get("err") else T("pr_save_err", e=_CFG_ST["err"])))
+        return out
+
+    def selbst_pruefen(self):
+        try:
+            L = self.pruef_liste()
+            s = " | ".join(("ok " if ok else "FEHLT ") + re.sub(r"\d+([.,:]\d+)*", "#", tx) for ok, tx in L)
+            if s != getattr(self, "_pr_alt", ""):
+                self._pr_alt = s
+                log("Selbstpruefung: " + " | ".join(("ok: " if ok else "FEHLER: ") + tx for ok, tx in L))
+            d = (getattr(self, "_pu", None) or {}).get("d") or []
+            if d and self.ark_echt(False) and time.time() - getattr(self, "_pu_t", 0) > 120:
+                self._pu_t = time.time()
+                log("Selbstpruefung Uhr: Overlay liegt im Schnitt %+.2f s daneben, hoechstens %.1f s (%d Ablesungen, Feinregler %+.1f s)" % (sum(d) / len(d), max(abs(x) for x in d), len(d), self.ark_fein() / 10.0))
+        except Exception as e:
+            log("Selbstpruefung: %s" % e)
+
+    def pruef_card(self, body):
+        T = self.t
+        o, c = card(body, "🩺 " + T("pr_titel")); o.pack(fill="x", pady=(px(14), 0))
+        tk.Label(c, text=T("pr_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w")
+        for ok, tx in self.pruef_liste():
+            tk.Label(c, text=("✔ " if ok else "⚠ ") + tx, bg=C["card"], fg=C["good"] if ok else "#fbbf24", font=(FONT, 10), wraplength=px(620), justify="left").pack(anchor="w", pady=px(1))
+        Btn(c, "↻ " + T("pr_neu"), self.render, "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
+
+    def ark_ruhe(self):
+        """v2.5: 2 = ein Ark-Replay laeuft im Spiel (alles ausser Ark-Overlay, Live-Feed und Alarmen weg) · 1 = eigenes Ark-Match (nur Events, Gear, Notizen, Timer weg) · 0 = nichts davon.
+        Verschwindet das Replay kurz aus dem Bild, bleibt es noch 8 Sekunden dabei, damit nichts hin und her springt."""
+        if not self.cfg["overlay"].get("ark_ruhe", True):
+            self._ruhe_t = 0
+            return 0
+        now = time.time()
+        if self.ark_echt(False):
+            self._ruhe_t = now
+            return 2
+        if self.aool and now - getattr(self, "_ruhe_t", 0) < 8:
+            return 2
+        if self.mode() == "ark" and getattr(self, "_ark_room", None) and now - getattr(self, "_ark_last_t", 0) < 600:
+            return 1
+        return 0
+
+    def ark_ruhe_pruefen(self):
+        """jede Sekunde: Match angefangen oder vorbei? Dann die Fenster umschalten (die Schalter selbst bleiben, wie sie sind)."""
+        r = self.ark_ruhe()
+        if r != getattr(self, "_ruhe", 0):
+            log("ark: PvE-Overlays %s" % ({0: "wieder an", 1: "Events, Gear, Notizen, Timer aus (eigenes Match)", 2: "aus (Replay)"}[r]))
+            self.apply_windows()
+
     def apply_windows(self):
         on, ov = self.ov_on(), self.cfg["overlay"]
-        self.overlay.show(on and ov.get("show", True))
+        ruhe = self._ruhe = self.ark_ruhe()
         cp = getattr(self, "compact", False)                  # Kompakt-Modus (Taste): nur Timer + Marsch-Leiste
         cpk = ov.get("compact_keep") or ["tm", "march"]
-        self.overlay.show(on and ov.get("show", True) and (not cp or "ov" in cpk))
-        self.feed.show(on and ov.get("feed", True) and (not cp or "feed" in cpk)); self.march.show(on and ov.get("march", False) and (not cp or "march" in cpk))
-        self.gearwin.show(on and ov.get("gear_win", False) and (not cp or "gear" in cpk))
-        self.noteswin.show(on and ov.get("notes_win", True) and any(self.note_show(n) == "win" for n in self.notes()) and (not cp or "notesw" in cpk))
-        self.calwin.show(on and ov.get("cal_win", False) and (not cp or "cal" in cpk))
+        self.overlay.show(on and ruhe < 2 and ov.get("show", True) and (not cp or "ov" in cpk))
+        self.feed.show(on and ruhe < 2 and ov.get("feed", True) and (not cp or "feed" in cpk)); self.march.show(on and ruhe < 2 and ov.get("march", False) and (not cp or "march" in cpk))
+        self.gearwin.show(on and not ruhe and ov.get("gear_win", False) and (not cp or "gear" in cpk))
+        self.noteswin.show(on and not ruhe and ov.get("notes_win", True) and any(self.note_show(n) == "win" for n in self.notes()) and (not cp or "notesw" in cpk))
+        self.calwin.show(on and not ruhe and ov.get("cal_win", False) and (not cp or "cal" in cpk))
         self.ark_show()
         self.aoolwin.show(self.aool_sicht() and ov.get("aool_win", True) and not self.ark_statt())
         self.aoofwin.show(self.aool_sicht() and ov.get("aoof_win", True) and (ov.get("aoof_ark", False) or not self.ark_statt()))
-        tm_on = on and ov.get("tm_win", True) and (not cp or "tm" in cpk)
+        tm_on = on and not ruhe and ov.get("tm_win", True) and (not cp or "tm" in cpk)
         split = ov.get("tm_split", False)                    # jeder Timer im eigenen Fenster (einzeln verschiebbar)
         self.tmwin.show(tm_on and not split and bool(self.timers_run()))
         sp = self.__dict__.setdefault("tm_split", {})
@@ -17681,8 +18430,12 @@ class App:
             self.banner.hide(); self.border.hide()
 
     # ---------- Modus: Fight (KvK) / Offseason – je Modus ein eigenes, festes Overlay ----------
-    SHARED_OV = ("ov_neu", "ov_art", "ov_box", "cal_win", "pos_cal", "cal_n", "cal_style", "ark_at", "ark_nf", "ark_nb", "ark_nr", "ark_np", "ark_ne", "aoof_ark", "cal_size", "alpha_cal", "cal_off", "cal_date", "lock_cal", "ark_ov", "ark_o", "ark_p", "ark_sz", "ark_al", "ark_rec",
-                 "focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "trade_kind", "count_pilot", "aoo_count")
+    SHARED_OV = ("ov_neu", "ov_art", "ov_box", "cal_win", "pos_cal", "cal_n", "cal_style", "ark_at", "ark_nf", "ark_nb", "ark_nr", "ark_np", "ark_ne", "aoof_ark", "cal_size", "alpha_cal", "cal_off", "cal_date", "lock_cal", "ark_fein", "ark_ruhe", "ark_ov", "ark_o", "ark_p", "ark_sz", "ark_al", "ark_rec",
+                 "focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "trade_kind", "count_pilot", "aoo_count", "x", "y")
+    SHARED_PRE = ("pos_", "lock_")                       # v2.5: Plaetze und Sperren gelten in jedem Modus – beim Umschalten springt kein Fenster mehr woanders hin
+
+    def ov_shared(self, k):
+        return k in self.SHARED_OV or k.startswith(self.SHARED_PRE)
 
     def mumu_loop(self):
         """Hintergrund: alle X Minuten die MuMu-Farmen spiegeln (nur wenn eingeschaltet und MuMu laeuft)."""
@@ -17720,11 +18473,11 @@ class App:
         self._ark_auto_in = bool(auto and m == "ark")
         ov = self.cfg["overlay"]
         profs = self.cfg.setdefault("profiles", {})
-        profs[cur] = copy.deepcopy({k: v for k, v in ov.items() if k not in self.SHARED_OV})
+        profs[cur] = copy.deepcopy({k: v for k, v in ov.items() if not self.ov_shared(k)})
         new = copy.deepcopy(profs.get(m) or self.default_profile(m, ov))
-        for k in self.SHARED_OV:
-            if k in ov:
-                new[k] = ov[k]
+        for k in [k for k in new if self.ov_shared(k) and k not in ov]:
+            new.pop(k)
+        new.update({k: v for k, v in ov.items() if self.ov_shared(k)})
         self.cfg["overlay"], self.cfg["mode"] = new, m
         save_cfg(self.cfg)
         self._sig = None; self._web_due = 0
@@ -17832,7 +18585,7 @@ class App:
         save_cfg(self.cfg)
         self.ov_touch(key)
         if key == "show":
-            self.overlay.show(val and self.ov_on())
+            self.apply_windows()
             if self.page == "ov":
                 self.render()
         elif key == "alpha" and self.overlay.win:
@@ -17844,7 +18597,7 @@ class App:
         """Deckkraft eines einzelnen Fensters (live beim Schieben, gespeichert beim Loslassen)."""
         self.cfg["overlay"][key] = a
         w = {"alpha": self.overlay.win, "alpha_march": self.march.win, "alpha_feed": self.feed.win, "alpha_tm": self.tmwin.win,
-             "alpha_gear": self.gearwin.win, "alpha_notesw": self.noteswin.win}.get(key)
+             "alpha_gear": self.gearwin.win, "alpha_notesw": self.noteswin.win, "alpha_cal": self.calwin.win}.get(key)
         ws = [w] + ([x.win for x in getattr(self, "tm_split", {}).values()] if key == "alpha_tm" else [])
         for w in ws:
             if w:
@@ -17939,6 +18692,14 @@ class App:
         self.cfg["overlay"]["since"] = s; save_cfg(self.cfg)
         if s:
             self.set_range("r_since")
+
+    def session_merken(self):
+        alt = (self.session_start, self.cfg["overlay"].get("range", "r_session"))
+
+        def zurueck():
+            self.session_start = alt[0]
+            self.set_range(alt[1])
+        return zurueck
 
     def reset_session(self):
         self._sig = None
@@ -18135,6 +18896,9 @@ class App:
                     w_.keep_top()
             if self._ticks % 5 == 0:
                 self.check_rok()
+            self.ark_ruhe_pruefen()
+            if self._ticks % 60 == 40:
+                self.selbst_pruefen()
             msg, ts = self._flash
             st = msg if msg and now - ts < 8 else self.scanner.status
             if now < getattr(self, "_mention_until", 0):                # genannt: roter, blinkender Hinweis in der App
@@ -18187,7 +18951,7 @@ def seiten_test(out):
     if a.ovn is not None:
         a.ovn.log = merk
     a.cfg["setup_done"] = 1
-    ks = [p[0] for p in PAGES] + ["look", "plan", "ovl"]
+    ks = [p[0] for p in PAGES] + ["look", "plan"]
     ov = [(t, sk) for t, _l, subs in a.OV_TREE_L for sk, *_r in subs]
 
     def ende(ok, txt):

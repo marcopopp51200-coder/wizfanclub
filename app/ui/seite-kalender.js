@@ -47,7 +47,7 @@ UI.page('cal', (body, extra) => {
   /* ---- Monat ---- */
   const mName = h('h2'), prev = h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_prev'), onclick: () => { month--; draw(); } }, icon('prev')), next = h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_next'), onclick: () => { month++; draw(); } }, icon('chevron'));
   const weeks = h('div'), dow = h('div', { class: 'dow' }, [4, 5, 6, 7, 8, 9, 10].map((d) => h('span', {}, fmt.day('2026-01-' + String(d + 1).padStart(2, '0'), { weekday: 'short' }))));
-  const leg = h('div', { class: 'leg' }, [...P.KIND, 'craft', 'rem'].map((k) => {
+  const leg = h('div', { class: 'leg' }, [...P.KIND, 'baul', 'craft', 'rem'].map((k) => {
     const p = h('i', { class: 'pip' + (k === 'craft' ? ' sq' : '') }); p.style.setProperty('--c', 'var(--ev-' + k + ')');
     const b = h('button', { type: 'button', 'aria-pressed': 'true', onclick: () => { off.has(k) ? off.delete(k) : off.add(k); attr(b, 'aria-pressed', !off.has(k)); draw(); drawList(); } }, p, T('cal_k_' + k)); return b;
   }));
@@ -62,6 +62,7 @@ UI.page('cal', (body, extra) => {
         const ms = w + i * D, iso = fmt.iso(ms), out = ms < first || ms > lastD, st = S.get(iso), pips = h('span', { class: 'pips' });
         if (st) { const p = h('i', { class: 'pip sq', title: T('cal_k_craft') }); p.style.setProperty('--c', 'var(--ev-craft)'); pips.append(p); }
         if (RM.has(iso)) { const p = h('i', { class: 'pip', title: T('cal_k_rem') }); p.style.setProperty('--c', 'var(--ev-rem)'); pips.append(p); }
+        const bz = off.has('baul') ? [] : BAUL.tag(iso); if (bz.length && iso >= today) { const p = h('i', { class: 'pip lauf', title: T('baul_n') + ': ' + bz.join(', ') }, bz.length + '×'); p.style.setProperty('--c', 'var(--ev-baul)'); pips.prepend(p); }
         cells.push(h('button', { type: 'button', class: 'day', 'data-out': String(out), 'data-past': String(iso < today), 'data-today': String(iso === today), 'aria-pressed': String(iso === sel), 'aria-label': fmt.day(iso, { weekday: 'long', day: 'numeric', month: 'long' }), onclick: () => { sel = sel === iso ? '' : iso; draw(); } }, h('span', { class: 'n' }, String(new Date(ms).getUTCDate())), pips));
       }
       for (const e of E) {
@@ -79,7 +80,7 @@ UI.page('cal', (body, extra) => {
 
   /* ---- angeklickter Tag ---- */
   const dT = h('h2'), dL = h('div', { class: 'list' }), dN = h('p', { class: 'empty' }, T('cal_day_none'));
-  const pDay = panel(null, h('div', { class: 'mhead' }, dT, btn(T('cal_rem_here'), 'add', () => edit({ date: sel, time: '20:00', pre: 10, n: '', wd: [], on: true, ov: true })), h('button', { class: 'ib', type: 'button', 'aria-label': T('ui_close'), onclick: () => { sel = ''; draw(); } }, icon('close'))), dL, dN);
+  const pDay = panel(null, h('div', { class: 'mhead' }, dT, btn(T('baul_tab'), 'baul', () => BAUL.tagDialog(sel)), btn(T('cal_rem_here'), 'add', () => edit({ date: sel, time: '20:00', pre: 10, n: '', wd: [], on: true, ov: true })), h('button', { class: 'ib', type: 'button', 'aria-label': T('ui_close'), onclick: () => { sel = ''; draw(); } }, icon('close'))), dL, dN);
   const ic = (k, c) => { const e = h('span', { class: 'ic' }, icon(k)); e.style.setProperty('--c', c); return e; };
   function drawDay(E, S) {
     show(pDay, !!sel); if (!sel) return;
@@ -87,11 +88,12 @@ UI.page('cal', (body, extra) => {
     const ms = fmt.ms(sel), L = E.filter((e) => e.a <= ms && e.b > ms).map((e) => h('div', { class: 'li' }, ic(e.k, P.color(e.k)), h('div', {}, h('b', {}, e.name), h('small', {}, [P.tr(e.rot), e.days > 1 ? T('cal_dayof', { a: Math.round((ms - e.a) / D) + 1, b: e.days }) : ''].filter(Boolean).join(' · '))), h('div', { class: 'r' }, e.cost ? T('cal_cost', { n: fmt.num(e.cost) }) : '')));
     for (const s of S.get(sel) || []) L.push(h('div', { class: 'li' }, h('span', { class: 'ic' }, UI.pic(s.ic) || icon('craft')), h('div', {}, h('b', {}, s.n), h('small', {}, P.step(s))), h('div', { class: 'r' })));
     for (const r of rems()) if (localDay(r.next * 1000) === sel) L.push(h('div', { class: 'li' }, ic('clock', 'var(--ev-rem)'), h('div', {}, h('b', {}, r.n), h('small', {}, T('cal_clock', { t: r.time }))), h('div', { class: 'r' })));
+    const bz = off.has('baul') ? [] : BAUL.tag(sel); if (bz.length) L.push(h('div', { class: 'li' }, ic('baul', 'var(--ev-baul)'), h('div', {}, h('b', {}, T('baul_n') + ' · ' + bz.length + '×'), h('small', {}, bz.map((z) => T('cal_clock', { t: z })).join(' · ') + (BAUL.eigen(sel) ? ' · ' + T('baul_nur') : ''))), h('div', { class: 'r' }), h('button', { class: 'ib', type: 'button', 'aria-label': T('gear_ed'), title: T('baul_tag'), onclick: () => BAUL.tagDialog(sel) }, icon('edit'))));
     dL.replaceChildren(...L); show(dN, !L.length);
   }
 
   /* ---- Liste mit Countdown ---- */
-  const list = h('div', { class: 'list' }), none = h('p', { class: 'empty' }, T('cal_none2')), pList = panel(T('cal_list'), list, none, UI.sw(T('ui_cal_ov'), T('ui_cal_ov_s'), 'home', 'cov', 'cal_ov'), h('div', { class: 'row wrap' }, UI.btn(T('ovl_cn') + ' · ' + T('ovl_tab'), 'ovl', () => UI.go('ovl'))));
+  const list = h('div', { class: 'list' }), none = h('p', { class: 'empty' }, T('cal_none2')), pList = panel(T('cal_list'), list, none, UI.sw(T('ui_cal_ov'), T('ui_cal_ov_s'), 'home', 'cov', 'cal_ov'), h('div', { class: 'row wrap' }, UI.btn(T('baul_tab'), 'baul', () => UI.go('baul')), UI.btn(T('ovl_cn'), 'ovl', () => UI.spring('calw', 'calg'))));
   function drawList() {
     const now = Date.now(), cd = new Set(get('sync', 'cd') || []), G = get('sync', 'gems'), left = new Map((G && G.list || []).map((x) => [x.k + '|' + x.date, x.left]));
     const L = evs().filter((e) => e.b > now).slice(0, 8).map((e) => {
@@ -130,7 +132,7 @@ UI.page('cal', (body, extra) => {
   /* ---- noch nichts da ---- */
   const pNo = panel(T('pl_none_t'), h('p', { class: 'note' }, T('pl_none')), h('div', { class: 'row' }, btn(T('ui_site'), 'globe', () => send('site'), 'main'))); pNo.classList.add('gold');
   body.append(pNo, pNext, pMonth, pDay, pList, pRem);
-  bind('sync', 'cal plan rem', (c, p, r) => { show(pNo, !(c || []).length); show(pMonth, !!(c || []).length || !!(r || []).length); drawNext(); draw(); drawRem(r); });
+  bind('sync', 'cal plan rem baul', (c, p, r) => { show(pNo, !(c || []).length); show(pMonth, true); drawNext(); draw(); drawRem(r); });
   bind('sync', 'cal cd gems', drawList);
   setInterval(() => { if (body.hidden) return; drawNext(); }, 20000);
   let dayNow = fmt.today(); setInterval(() => { if (fmt.today() !== dayNow) { dayNow = fmt.today(); draw(); drawList(); } }, 60000);

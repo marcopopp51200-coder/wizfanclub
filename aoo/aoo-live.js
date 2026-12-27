@@ -55,6 +55,8 @@
   const heroName = (id) => { const h = HN[id]; return h ? (EN() && h[1] ? h[1] : h[0]) : (id ? '#' + id : ''); };
   const troopCat = (id) => (TROOP_U[id] ? TROOP_U[id][2] : id >= 1 && id <= 20 ? (id - 1) % 4 : -1);
   const troopName = (id) => { if (TROOP_U[id]) return L(TROOP_U[id][0], TROOP_U[id][1]); const c = troopCat(id); return c < 0 ? (id ? '#' + id : '–') : `${L('Stufe', 'T')}${Math.floor((id - 1) / 4) + 1} ${L(TCAT[c][0], TCAT[c][1])}`; };
+  const BLDK = { 26: ['Iset', 'Iset'], 27: ['Seth', 'Seth'], 28: ['Obelisk', 'Obelisk'], 109: ['Obelisk', 'Obelisk'], 22: ['Krieg', 'War'], 49: ['Krieg', 'War'], 23: ['Leben', 'Life'], 50: ['Leben', 'Life'], 24: ['Himmel', 'Sky'], 25: ['Wüste', 'Desert'] };      // kurze Namen für die Gebäude-Leiste
+  const bldKurz = (cfg) => (BLDK[cfg] ? L(BLDK[cfg][0], BLDK[cfg][1]) : bldName(cfg));
   const bldName = (cfg) => (BLD[cfg] ? L(BLD[cfg][0], BLD[cfg][1]) : L('Gebäude ', 'Building ') + cfg);
   const skillName = (id) => (SKILL[id] ? L(SKILL[id][0], SKILL[id][1]) : 'Map-Skill ' + id);
 
@@ -988,6 +990,7 @@
     const dur = R.dur, clockEnd = (R.end - R.t0) / 100;
     const OV = CTX.ov || null;   // Overlay der App: nur die Anzeigen, durchsichtig, ohne Karte (CTX.ov = { canvas, o, part, save })
     const O = OV ? Object.assign({}, OPT0, { bfc: false }, OV.o) : loadOpt(); let OX = loadFs();   // O = gerade aktive Auswahl, OX = die der anderen Ansicht (Vollbild ↔ normal)
+    const rest = (t) => (OV ? mmss(Math.ceil((clockEnd - t) / 10 - 0.001)) : mmss((clockEnd - t) / 10));      // Restzeit; über dem Spiel aufgerundet, genau wie die Uhr im Spiel
     const saveO = () => { if (OV) { if (OV.save) OV.save(O); return; } if (S.kino) { try { localStorage.setItem(OPTF_KEY, JSON.stringify(O)); } catch (e) { /* egal */ } } else saveOpt(O); };
     const DZ = de ? ',' : '.'; let hudAt = 0;
     const S = { t: 0, play: false, spd: 4, sel: null, team: -1, pl: -1, cat: 'all', view: { k: 1, x: 0, y: 0 }, flash: null, sort: [2, -1], lastEvN: -1, lastSel: '', tabStat: 'end', rec: null, marks: Object.assign({ tp: {} }, CTX.marks || {}), lastT: null, lastNow: 0 };
@@ -1811,9 +1814,24 @@
       for (let n = 0; n < 8; n++) { const q = O.umg.find((r) => x < r[2] * cw && x + W > r[0] * cw && z < r[3] * chh + 4 && z + H > r[1] * chh - 4); if (!q) return z >= 4 && z + H <= chh * (d > 0 && O.sf ? 1 - O.sf[4] : 1) ? z : y; z = d > 0 ? q[3] * chh + 6 : q[1] * chh - H - 6; }
       return y;
     };
+    // App-Overlay: freien Platz suchen, der weder ein anderes Feld noch eine Anzeige des Spiels (O.zo) noch ein anderes Fenster trifft. Reicht der Platz nicht, werden alle Seitenfelder zusammen etwas kleiner (S._ks), erst danach fällt das letzte weg.
+    const belegt = () => { const g = chh / 900, m = cw - 1600 * g, L_ = S._pan.concat((S._pv || []).filter((p) => (O.pos || {})[p.id] && !S._pan.some((z) => z.id === p.id))).map((p) => [p.x, p.y, p.x + p.w, p.y + p.h]); for (const [a, b, c, d, s] of O.zo || []) { const q = s ? (s > 0 ? m : 0) : m / 2; L_.push([a * g + q, b * g, c * g + q, d * g]); } for (const u of O.umg || []) L_.push([u[0] * cw, u[1] * chh, u[2] * cw, u[3] * chh]); return L_; };
+    const such = (q, W, H, auf) => {
+      const B_ = belegt(), sf = SF(), li = q === 'l', hit = (x, y) => B_.some((b) => x < b[2] + 3 && x + W > b[0] - 3 && y < b[3] + 3 && y + H > b[1] - 3);
+      for (const [oben, weit] of [[li ? sf[1] : sf[2], 0.36], [8, 0.36], [8, 0.42]]) {
+        const X_ = [li ? 8 : cw - W - 8], Y_ = [auf ? chh - H - sf[4] : oben]; for (const b of B_) { X_.push(li ? b[2] + 6 : b[0] - 6 - W); Y_.push(auf ? b[1] - 6 - H : b[3] + 6); }
+        const X2 = X_.filter((x) => (li ? x >= 8 && x + W <= Math.max(cw * weit, W + 8) : x + W <= cw - 8 && x >= Math.min(cw * (1 - weit), cw - W - 8))).sort((a, b) => (li ? a - b : b - a)), Y2 = Y_.filter((y) => y >= oben - 0.5 && y + H <= chh - 6).sort((a, b) => (auf ? b - a : a - b));
+        for (const x of X2) for (const y of Y2) if (!hit(x, y)) return [x, y];
+      }
+      return null;
+    };
     function put(id, w, h, side, key, paint) {
-      const p = (O.pos || {})[id]; let k = (O.osz || 1) * (p ? p[2] || 1 : 1); k = Math.min(k, (cw - 12) / w, Math.max(0.4, (chh - 12) / h)); const W = w * k, H = h * k; let x, y;
-      if (p) { x = 5 + p[0] * Math.max(0, cw - 10 - W); y = 5 + p[1] * Math.max(0, chh - 10 - H); if (side === 't' && y < FL.t + 14) FL.t = Math.max(FL.t, y + H + 5); }
+      const p = (O.pos || {})[id], frei = !p && OV && O.sf && O.zo && (side === 'l' || side === 'r' || side === 'b'); let k = (O.osz || 1) * (p ? p[2] || 1 : 1) * (frei ? S._ks || 1 : 1); k = Math.min(k, (cw - 12) / w, Math.max(0.4, (chh - 12) / h)); const W = w * k, H = h * k; let x, y;
+      if (frei) {
+        const q = side === 'b' ? 'r' : O.flip ? (side === 'l' ? 'r' : 'l') : side, z = such(q, W, H, side === 'b');
+        if (z) [x, y] = z; else { S._eng = true; if (!S.edit || (S._ks || 1) > 0.62) return { x: -9999, y: -9999, k, w: W, h: H, left: q === 'l' }; x = q === 'l' ? 8 : cw - W - 8; y = Math.max(8, chh - H - SF()[4]); }
+      }
+      else if (p) { x = 5 + p[0] * Math.max(0, cw - 10 - W); y = 5 + p[1] * Math.max(0, chh - 10 - H); if (side === 't' && y < FL.t + 14) FL.t = Math.max(FL.t, y + H + 5); }
       else if (side === 't' && id !== 'ban' && atO() === 'b') { x = (cw - W) / 2; y = weich(x, chh - FL.b - H, W, H, -1); FL.b = chh - y + 5; }
       else if (side === 't' && id !== 'ban' && atO()) { const q = atO(); x = q === 'l' ? 8 : cw - W - 8; y = weich(x, FL[q], W, H, 1); FL[q] = y + H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
       else if (side === 'u' && atO() === 'b') { x = (cw - W) / 2; y = weich(x, FL.t, W, H, 1); FL.t = y + H + 5; }
@@ -1835,7 +1853,7 @@
     const barW = () => (cw / (O.osz || 1) < 560 || (atO() && atO() !== 'b') ? (OV ? 420 : 376) : 540);
     // ---- Anzeigetafel
     function ovScore(t) {
-      const w = barW(), nar = w < 500, h = 68, sc = scoreAt(t), kl = killsAt(t), [nb, rt] = nBld(t), fc = t < tEndM - 300 ? forecast(t) : null, clk = mmss((clockEnd - t) / 10), ph = t < ph1 ? (de ? 'VORBEREITUNG' : 'PREPARATION') : ph2 && t >= ph2 ? 'PHASE 2' : 'PHASE 1', bo = [boostAt(0, t), boostAt(1, t)], cy = carryAt(t), d = sc[0] - sc[1];
+      const w = barW(), nar = w < 500, h = 68, sc = scoreAt(t), kl = killsAt(t), [nb, rt] = nBld(t), fc = t < tEndM - 300 ? forecast(t) : null, clk = rest(t), ph = t < ph1 ? (de ? 'VORBEREITUNG' : 'PREPARATION') : ph2 && t >= ph2 ? 'PHASE 2' : 'PHASE 1', bo = [boostAt(0, t), boostAt(1, t)], cy = carryAt(t), d = sc[0] - sc[1];
       put('ob', w, h, 't', [sc, kl, nb, rt, fc, clk, ph, bo, cy].join(), () => {
         card(w, h, 12); ctx.save(); rrect(ctx, 1, 1, w - 2, h - 2, 11); ctx.clip();
         [0, 1].forEach((a) => { const g = ctx.createLinearGradient(a ? w : 0, 0, a ? w * 0.56 : w * 0.44, 0); g.addColorStop(0, COL[a].c + 'b0'); g.addColorStop(1, COL[a].c + '00'); ctx.fillStyle = g; ctx.fillRect(a ? w / 2 : 0, 0, w / 2, h); });
@@ -1860,24 +1878,29 @@
     // ---- Skill-Leiste: welche Map-Skills sind bereit?
     const SORD = [86, 109, 52, 108, 54, 49, 55, 84, 56, 50, 53];
     function ovSbar(t) {
-      if (!R.cds.length) return; const w = barW(), h = 40, L_ = [0, 1].map((a) => { const M_ = readyAt(a, t), e = enAt(a, t) || [0, 0]; return SORD.filter((s) => M_.has(s)).map((s) => { const c = M_.get(s), I = SKI[s] || [0, 0], wait = c[3] > 0 ? 0 : Math.max(0, (c[4] - t) / 10), miss = c[3] > 0 && !e[1] && I[0] ? Math.max(0, Math.ceil(I[0] - e[0])) : 0; return [s, c[3] > 0 ? (miss ? 1 : 2) : wait > 0 && c[4] <= clockEnd ? 0 : -1, wait, miss, c[3], I[1] ? Math.min(1, wait / I[1]) : 0]; }); });
+      if (!R.cds.length) return; const w = barW(), h = 44, L_ = [0, 1].map((a) => { const M_ = readyAt(a, t), e = enAt(a, t) || [0, 0]; return SORD.filter((s) => M_.has(s)).map((s) => { const c = M_.get(s), I = SKI[s] || [0, 0], wait = c[3] > 0 ? 0 : Math.max(0, (c[4] - t) / 10), miss = c[3] > 0 && !e[1] && I[0] ? Math.max(0, Math.ceil(I[0] - e[0])) : 0; return [s, c[3] > 0 ? (miss ? 1 : 2) : wait > 0 && c[4] <= clockEnd ? 0 : -1, wait, miss, c[3], I[1] ? Math.min(1, wait / I[1]) : 0]; }); });
       if (!L_[0].length && !L_[1].length) return; put('sbar', w, h, 't', L_.map((q) => q.map((x) => [x[0], x[1], Math.ceil(x[2]), x[3], x[4]].join()).join(';')).join('/'), () => { card(w, h, 9);
-        L_.forEach((Q, a) => { const st_ = Math.min(26, (w / 2 - 12) / Math.max(1, Q.length)); Q.forEach(([s, z, wait, miss, n, f], i) => { const x = a ? w - 8 - st_ * (i + 0.5) : 8 + st_ * (i + 0.5), r = Math.min(11, st_ / 2 - 1.2); ctx.globalAlpha = z === 2 ? 1 : z === 1 ? 0.75 : z === 0 ? 0.55 : 0.22; medal0(s, x, 14.5, r, a); ctx.globalAlpha = 1;
+        L_.forEach((Q, a) => { const st_ = Math.min(36, (w / 2 - 12) / Math.max(1, Q.length)); Q.forEach(([s, z, wait, miss, n, f], i) => { const x = a ? w - 8 - st_ * (i + 0.5) : 8 + st_ * (i + 0.5), r = Math.min(11.5, st_ / 2 - 1.2); ctx.globalAlpha = z === 2 ? 1 : z === 1 ? 0.75 : z === 0 ? 0.55 : 0.22; medal0(s, x, 14.5, r, a); ctx.globalAlpha = 1;
           if (z === 0 && f > 0) { ctx.fillStyle = 'rgba(4,7,14,.72)'; ctx.beginPath(); ctx.moveTo(x, 14.5); ctx.arc(x, 14.5, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.closePath(); ctx.fill(); }
           if (z === 2) { ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, 14.5, r + 1.1, 0, Math.PI * 2); ctx.stroke(); }
-          txt(z === 2 ? (n > 1 ? '×' + n : de ? 'bereit' : 'ready') : z === 1 ? '−' + miss : z === 0 ? mmss(wait) : '–', x, 33.5, F_(700, st_ < 22 ? 7 : 8), z === 2 ? '#86efac' : z === 1 ? '#fdba74' : MUT, 'center', st_ - 1); }); });
+          if (z === 1) { txt(de ? 'fehlt' : 'needs', x, 31.5, F_(600, 7), '#fdba74', 'center', st_ - 1); ctx.font = F_(800, 8.5); const mw = ctx.measureText(String(miss)).width; txt(String(miss), x + 4, 39, F_(800, 8.5), '#fed7aa', 'center'); gly('bolt', x - mw / 2 - 1, 38.7, 7.5, '#facc15'); }
+          else txt(z === 2 ? (n > 1 ? '×' + n : de ? 'bereit' : 'ready') : z === 0 ? mmss(wait) : '–', x, 35, F_(700, st_ < 22 ? 7 : 8.5), z === 2 ? '#86efac' : MUT, 'center', st_ - 1); }); });
       });
     }
     // ---- Gebäude-Leiste
     function ovBuild(t) {
-      const L_ = GORD.filter((i) => BLD[R.bd[i][0]] && BLD[R.bd[i][0]][2]); if (!L_.length) return; const st_ = Math.min(30, (barW() - 12) / L_.length), w = st_ * L_.length + 12, h = 40; const Q = L_.map((i) => { const o = ownerAt(i, t), k = lastIdx(bOwn[i], t); return [i, o, garAt(i, t), k >= 0 && t - bOwn[i][k][0] < 60 && t > 1900 ? 1 : 0]; });
-      const p = put('bl', w, h, cw / (O.osz || 1) >= 1100 ? 'u' : 't', Q.map((x) => x.slice(1).join()).join(';'), () => { card(w, h, 9); Q.forEach(([i, o, g, fr], n) => { const cx = 6 + st_ * (n + 0.5); if (o === 0 || o === 1) { ctx.fillStyle = COL[o].c + (fr ? '90' : '38'); rrect(ctx, cx - st_ / 2 + 1, 3, st_ - 2, h - 6, 5); ctx.fill(); if (fr) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1.2; ctx.stroke(); } } bldSym0(R.bd[i][0], cx, 15.5, Math.min(6, st_ / 4.4), o); txt(g > 0 ? String(g) : '·', cx, 32, F_(700, 9.5), o === 0 || o === 1 ? COL[o].l : MUT, 'center'); }); });
-      Q.forEach(([i, o, g], n) => hitBox(p.x + (6 + st_ * n) * p.k, p.y, st_ * p.k, p.h, () => { S.sel = { b: i }; S.lastSel = '#'; glide(R.bd[i][1], R.bd[i][2]); }, `<b>${esc(bldName(R.bd[i][0]))}</b><br>${o >= 0 ? esc((R.al[o] || {}).tag) : 'neutral'} · ${de ? 'Garnison' : 'garrison'} ${g} · +${BLD[R.bd[i][0]][2]}/m`));
+      const L_ = GORD.filter((i) => BLD[R.bd[i][0]] && BLD[R.bd[i][0]][2]).sort((a, b) => BLD[R.bd[b][0]][2] - BLD[R.bd[a][0]][2] || bldKurz(R.bd[a][0]).localeCompare(bldKurz(R.bd[b][0])) || a - b); if (!L_.length) return;
+      const nz = (barW() - 12) / L_.length < 27 ? 2 : 1, je = Math.ceil(L_.length / nz), st_ = Math.min(38, (barW() - 12) / je), zh = 34, w = st_ * je + 12, h = 6 + zh * nz;      // zu schmal für die Namen → zwei Zeilen
+      const Q = L_.map((i) => { const o = ownerAt(i, t), k = lastIdx(bOwn[i], t); return [i, o, garAt(i, t), k >= 0 && t - bOwn[i][k][0] < 60 && t > 1900 ? 1 : 0]; });
+      const p = put('bl', w, h, cw / (O.osz || 1) >= 1100 ? 'u' : 't', Q.map((x) => x.slice(1).join()).join(';'), () => { card(w, h, 9); Q.forEach(([i, o, g, fr], n) => {
+        const cx = 6 + st_ * (n % je + 0.5), y = 3 + zh * Math.floor(n / je), an = o === 0 || o === 1; if (an) { ctx.fillStyle = COL[o].c + (fr ? '90' : '38'); rrect(ctx, cx - st_ / 2 + 1, y + 1, st_ - 2, zh - 2, 5); ctx.fill(); if (fr) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1.2; ctx.stroke(); } }
+        bldSym0(R.bd[i][0], g > 0 ? cx - 6 : cx, y + 12.5, Math.min(6, st_ / 4.4), o); if (g > 0) txt(String(g), cx + 7, y + 13, F_(800, 10.5), '#fff', 'center'); txt(bldKurz(R.bd[i][0]), cx, y + 26, F_(600, 8), an ? COL[o].l : MUT, 'center', st_ - 3); }); });
+      Q.forEach(([i, o, g], n) => hitBox(p.x + (6 + st_ * (n % je)) * p.k, p.y + (3 + zh * Math.floor(n / je)) * p.k, st_ * p.k, zh * p.k, () => { S.sel = { b: i }; S.lastSel = '#'; glide(R.bd[i][1], R.bd[i][2]); }, `<b>${esc(bldName(R.bd[i][0]))}</b><br>${o >= 0 ? esc((R.al[o] || {}).tag) : 'neutral'} · ${de ? 'Garnison' : 'garrison'} ${g} · +${BLD[R.bd[i][0]][2]}/m`));
     }
     // ---- Kill-Rennen
     const raceY = new Map(); let raceT = -1, raceL = [];
     function ovRace(t, dt) {
-      if (Math.floor(t / 10) !== raceT) { raceT = Math.floor(t / 10); raceL = R.pl.map((p, i) => [i, ksAt(i, t)[0]]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, cw < 520 ? 3 : 7); }
+      if (Math.floor(t / 10) !== raceT) { raceT = Math.floor(t / 10); raceL = R.pl.map((p, i) => [i, (OV ? ksT(i, t) : ksAt(i, t))[0]]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, cw < 520 ? 3 : 7); }
       const nar = cw < 520, w = nar ? 146 : 204, rh = 21, h = 27 + raceL.length * rh; if (!raceL.length) { ghost('race', w, 110, 'l'); return; }
       const Y_ = raceL.map(([i], k) => { const ty = 24 + k * rh, py = raceY.has(i) && dt > 0 ? raceY.get(i) + (ty - raceY.get(i)) * Math.min(1, dt * 7) : ty; const v = Math.abs(py - ty) < 0.4 ? ty : py; if (v !== ty) S._leb = true; raceY.set(i, v); return v; }), mx = raceL[0][1];
       const p = put('race', w, h, 'l', raceL.map((r, k) => r[0] + ':' + Math.round(r[1] / 1000) + ':' + Y_[k].toFixed(1)).join(), () => { card(w, h, 10); gly('kill', 14, 13, 13, GOLD); txt(de ? 'Kill-Rennen' : 'Kill race', 25, 13.5, F_(700, 11.5), GOLD);
@@ -1919,6 +1942,11 @@
     // ---- v2.2 (App-Overlay): die Zahlen und Tabellen unter dem Replay als Anzeigen über dem Spiel
     const sek = (t) => Math.floor(t / 10);
     const kopf = (g_, s_, w) => { gly(g_, 14, 13, 12.5, GOLD); txt(fitT(s_, F_(700, 11.5), w - 34), 25, 13.5, F_(700, 11.5), GOLD); };
+    // Kills und Verwundete je Spieler sind aus dem Kampfverlauf geschätzt, die Kills je Team zählt das Spiel selbst mit. Hier werden die Schätzungen so gestreckt, dass die Summe zur Zahl des Spiels passt.
+    const ksF = new Map();
+    const ksRast = (k) => { let f = ksF.get(k); if (!f) { const q = k * 300, su = [0, 0]; R.pl.forEach((p, i) => { if (p[2] === 0 || p[2] === 1) su[p[2]] += ksAt(i, q)[0]; }); const kl = killsAt(q); f = [0, 1].map((a) => (su[a] > 0 && kl[a] > 0 ? Math.max(0.25, Math.min(4, kl[a] / su[a])) : 0)); ksF.set(k, f); } return f; };
+    const ksFak = (t) => { const k = Math.floor(t / 300), a = ksRast(k), b = ksRast(k + 1), u = t / 300 - k; return [0, 1].map((i) => (a[i] && b[i] ? a[i] + (b[i] - a[i]) * u : a[i] || b[i] || 1)); };      // alle 30 s bestimmt, dazwischen weich
+    const ksT = (i, t) => { const d = ksAt(i, t), a = R.pl[i][2]; if (a !== 0 && a !== 1) return d; const f = ksFak(t); return [d[0] * f[a], d[1] * f[1 - a]]; };
     let cmpK = -1, cmpV = null;
     function cmpAt(t, alive) {   // einmal je Sekunde rechnen
       if (sek(t) === cmpK) return cmpV; cmpK = sek(t);
@@ -1926,7 +1954,7 @@
       for (const m of alive) { if (m.a !== 0 && m.a !== 1) continue; nm[m.a]++; tr[m.a] += trAt(m.tr, t) || 0; const c = troopCat(m.tt); if (c >= 0) cat[m.a][c]++; const p = m._p; if (p) lane[m.a][zoneAt(p[0], p[1])]++; }
       for (const m of defeated) { if (m.e > t) break; if (m.a === 0 || m.a === 1) nd[m.a]++; }
       for (const e of tps) { if (e[0] > t) break; const a = plTeam(e[2]); if (a === 0 || a === 1) ntp[a]++; }
-      R.pl.forEach((p, i) => { if (p[2] !== 0 && p[2] !== 1) return; gt[p[2]] += cAt(gatC[i], t); const d = ksAt(i, t); ks[p[2]][0] += d[0]; ks[p[2]][1] += d[1]; });
+      R.pl.forEach((p, i) => { if (p[2] !== 0 && p[2] !== 1) return; gt[p[2]] += cAt(gatC[i], t); ks[p[2]][1] += ksT(i, t)[1]; }); { const kl = killsAt(t); ks[0][0] = kl[0]; ks[1][0] = kl[1]; }
       for (const r of R.ry) { if (r[0] > t) break; if (!ry[r[3]]) continue; ry[r[3]][1]++; if (r[6] === 'erobert' && r[7] <= t) ry[r[3]][0]++; }
       return (cmpV = { nm, tr, cat, lane, nd, ntp, gt, ks, ry, kl: killsAt(t), rr: realRate(t).map((v) => Math.max(0, Math.round(v))) });
     }
@@ -1940,18 +1968,19 @@
     }
     let plsK = -1, plsV = [];
     function ovPls(t) {
-      const n = O.np || 8; if (sek(t) + n * 1e6 !== plsK) { plsK = sek(t) + n * 1e6; const d = R.pl.map(() => 0); for (const m of defeated) { if (m.e > t) break; d[m.p]++; } plsV = R.pl.map((p, i) => [i, ...ksAt(i, t), d[i]]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n); }
+      const n = O.np || 8; if (sek(t) + n * 1e6 !== plsK) { plsK = sek(t) + n * 1e6; const d = R.pl.map(() => 0); for (const m of defeated) { if (m.e > t) break; d[m.p]++; } plsV = R.pl.map((p, i) => [i, ...ksT(i, t), d[i]]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n); }
       const w = 288, rh = 18, h = 42 + plsV.length * rh; if (!plsV.length) { ghost('pls', w, 120, 'r'); return; }
       put('pls', w, h, 'r', plsV.map((r) => r[0] + ':' + Math.round(r[1] / 1000) + ':' + Math.round(r[2] / 1000) + ':' + r[3]).join(), () => { card(w, h, 10); kopf('ppl', PNL.pls, w); const X_ = [158, 206, 246, w - 10];
         ['Kills', de ? 'Verw.' : 'Wound.', 'Trade', de ? 'Tot' : 'Lost'].forEach((s_, i) => txt(s_, X_[i], 31, F_(500, 9.5), MUT, 'right'));
         plsV.forEach(([i, k, s_, d], r) => { const y = 46 + r * rh, c = COL[plTeam(i)] || NEU, tr = tradeR([k, s_]); if (r % 2) { ctx.fillStyle = 'rgba(148,163,184,.07)'; ctx.fillRect(5, y - rh / 2, w - 10, rh); } ctx.fillStyle = c.c; rrect(ctx, 7, y - 6, 3, 12, 1.5); ctx.fill(); txt(fitT(plName(i), F_(600, 11), 100), 15, y, F_(600, 11), c.l); txt(fmtS(k), X_[0], y, F_(700, 11), '#fff', 'right'); txt(fmtS(s_), X_[1], y, F_(500, 11), INK, 'right'); txt(tradeTxt([k, s_]), X_[2], y, F_(700, 11), tr == null ? MUT : tr >= 1 ? '#6ee7b7' : '#fca5a5', 'right'); txt(String(d), X_[3], y, F_(500, 11), INK, 'right'); }); });
     }
     const evPlain = new Map(), evTx = (e) => { let r = evPlain.get(e); if (!r) { const [ic, h_] = evText(e), d = document.createElement('i'); d.innerHTML = h_; r = [/</.test(ic) ? '✨' : ic, d.textContent.replace(/\s+/g, ' ').trim()]; evPlain.set(e, r); } return r; };
-    const EVO = EVT.filter((e) => !['tph', 'ry'].includes(e[1]));
+    let EVO = EVT.filter((e) => !['tph', 'ry'].includes(e[1])), evoF = null;
+    const evoNeu = () => { if (evoF === (O.fe || null)) return; evoF = O.fe || null; EVO = EVT.filter((e) => !['tph', 'ry'].includes(e[1]) && !(O.fe && e[1] === 'fight')); if (O.fe) { EVO = EVO.concat(O.fe.map((q) => [q[0], 'fight', q[1], q[2], q[3]])).sort((a, b) => a[0] - b[0]); } };      // App: große Kämpfe zählt der Kern, damit Live-Feed und Overlay dasselbe zeigen
     function ovTick(t) {
-      const n = O.ne || 8, k = lastIdx(EVO, t), L_ = []; for (let i = k; i >= 0 && L_.length < n; i--) { const e = EVO[i]; if (e[1] === 'tp' && O.notp) continue; L_.push(e); }
+      evoNeu(); const n = O.ne || 8, k = lastIdx(EVO, t), L_ = []; for (let i = k; i >= 0 && L_.length < n; i--) { const e = EVO[i]; if (e[1] === 'tp' && O.notp) continue; L_.push(e); }
       const w = 288, rh = 17, h = 27 + L_.length * rh + 3; if (!L_.length) { ghost('tick', w, 120, 'r'); return; }
-      put('tick', w, h, 'r', k + '|' + L_.length, () => { card(w, h, 10); kopf('flag', PNL.tick, w); L_.forEach((e, i) => { const y = 34 + i * rh, a = evTeam(e), [ic, s_] = evTx(e); ctx.save(); ctx.globalAlpha = 1 - i / L_.length * 0.45; txt(mmss((clockEnd - e[0]) / 10), 41, y, F_(500, 10), MUT, 'right'); txt(ic, 54, y, F_(500, 10), INK, 'center'); txt(fitT(s_, F_(600, 10.5), w - 76), 65, y, F_(600, 10.5), a === 0 || a === 1 ? COL[a].l : INK); ctx.restore(); }); });
+      put('tick', w, h, 'r', k + '|' + L_.length, () => { card(w, h, 10); kopf('flag', PNL.tick, w); L_.forEach((e, i) => { const y = 34 + i * rh, a = evTeam(e), [ic, s_] = evTx(e); ctx.save(); ctx.globalAlpha = 1 - i / L_.length * 0.45; txt(rest(e[0]), 41, y, F_(500, 10), MUT, 'right'); txt(ic, 54, y, F_(500, 10), INK, 'center'); txt(fitT(s_, F_(600, 10.5), w - 76), 65, y, F_(600, 10.5), a === 0 || a === 1 ? COL[a].l : INK); ctx.restore(); }); });
     }
     function ovSrc(t) {
       const v = srcAt(t), sum = v.map((x) => x[0] + x[1] + x[2]), mx = Math.max(1, ...sum), w = 236, h = 88; if (!sum[0] && !sum[1]) { ghost('src', w, h, 'l'); return; }
@@ -1966,12 +1995,12 @@
         ctx.fillStyle = 'rgba(148,163,184,.18)'; ctx.fillRect(9, 60, w - 18, 1); [0, 1].forEach((a) => TICON.slice(0, 4).forEach((ic, i) => { const x = a ? w - 11 - (3 - i) * 27 : 11 + i * 27; txt(ic + v.cat[a][i], x, 75, F_(700, 10.5), COL[a].l, a ? 'right' : 'left'); })); });
     }
     function ovVlf(t) {
-      const w = 236, h = 96, k = lastIdx(R.sc, t), X_ = (q) => 9 + (w - 18) * q / clockEnd, mx = Math.max(500, k >= 0 ? R.sc[k][1] : 0, k >= 0 ? R.sc[k][2] : 0), Y_ = (q) => h - 14 - (h - 42) * q / mx; if (k < 1) { ghost('vlf', w, h, 'l'); return; }
-      put('vlf', w, h, 'l', Math.floor(t / 50), () => { card(w, h, 10); kopf('flag', PNL.vlf, w); txt(fmtS(mx), w - 9, 13.5, F_(500, 9.5), MUT, 'right'); ctx.fillStyle = 'rgba(148,163,184,.18)'; ctx.fillRect(9, h - 14, w - 18, 1); if (ph2 && ph2 < clockEnd) { ctx.fillRect(X_(ph2), 26, 1, h - 40); txt('Phase 2', X_(ph2) + 3, h - 6.5, F_(500, 8.5), MUT); }
+      const w = 236, h = 96, k = lastIdx(R.sc, t), sp_ = Math.min(clockEnd, Math.max(3000, t)), X_ = (q) => 9 + (w - 18) * q / sp_, mx = Math.max(500, k >= 0 ? R.sc[k][1] : 0, k >= 0 ? R.sc[k][2] : 0), Y_ = (q) => h - 14 - (h - 42) * q / mx; if (k < 1) { ghost('vlf', w, h, 'l'); return; }
+      put('vlf', w, h, 'l', Math.floor(t / 50), () => { card(w, h, 10); kopf('flag', PNL.vlf, w); txt(fmtS(mx), w - 9, 13.5, F_(500, 9.5), MUT, 'right'); ctx.fillStyle = 'rgba(148,163,184,.18)'; ctx.fillRect(9, h - 14, w - 18, 1); if (ph2 && ph2 < sp_) { ctx.fillRect(X_(ph2), 26, 1, h - 40); if (X_(ph2) < w - 74) txt('Phase 2', X_(ph2) + 3, h - 6.5, F_(500, 8.5), MUT); } txt(rest(t), w - 9, h - 6.5, F_(600, 8.5), MUT, 'right');
         for (const a of [1, 0]) { ctx.strokeStyle = COL[a].l; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(X_(0), Y_(0)); const st = Math.max(1, Math.floor(k / 160)); for (let i = 0; i <= k; i += st) ctx.lineTo(X_(R.sc[i][0]), Y_(R.sc[i][1 + a])); ctx.lineTo(X_(t), Y_(R.sc[k][1 + a])); ctx.stroke(); ctx.fillStyle = COL[a].l; ctx.beginPath(); ctx.arc(X_(t), Y_(R.sc[k][1 + a]), 3, 0, Math.PI * 2); ctx.fill(); } });
     }
     function ovFgt(t) {
-      const L_ = (R.bm.length ? fightsNow(t) : []).slice(0, 4).map((g) => { let x = 0, y = 0, c = 0; for (const m of g.m) if (m._p) { x += m._p[0]; y += m._p[1]; c++; } return c ? [placeTx(x / c, y / c), g.n[0], g.n[1]] : null; }).filter(Boolean), w = 236, rh = 19, h = 27 + L_.length * rh + 3; if (!L_.length) { ghost('fgt', w, 80, 'r'); return; }
+      const L_ = O.fz ? O.fz.map((q) => [q[0] >= 0 && R.bd[q[0]] ? bldN(q[0]) : de ? 'Im Feld' : 'In the field', q[1], q[2]]) : (R.bm.length ? fightsNow(t) : []).slice(0, 4).map((g) => { let x = 0, y = 0, c = 0; for (const m of g.m) if (m._p) { x += m._p[0]; y += m._p[1]; c++; } return c ? [placeTx(x / c, y / c), g.n[0], g.n[1]] : null; }).filter(Boolean), w = 236, rh = 19, h = 27 + L_.length * rh + 3; if (!L_.length) { ghost('fgt', w, 80, 'r'); return; }
       put('fgt', w, h, 'r', L_.join('|'), () => { card(w, h, 10); kopf('sword', PNL.fgt, w); L_.forEach(([s_, a, b], i) => { const y = 35 + i * rh, g = a + b, bw = w - 18; ctx.fillStyle = COL[0].c + '66'; ctx.fillRect(9, y - 8, bw * a / g, 16); ctx.fillStyle = COL[1].c + '66'; ctx.fillRect(9 + bw * a / g, y - 8, bw * b / g, 16); txt(String(a), 15, y, F_(800, 12), '#fff'); txt(fitT(s_, F_(600, 10.5), w - 80), w / 2, y, F_(600, 10.5), '#fff', 'center'); txt(String(b), w - 15, y, F_(800, 12), '#fff', 'right'); }); });
     }
     // ---- Mini-Karte
@@ -2106,12 +2135,14 @@
     const garTime = (t) => { const M_ = new Map(); R.gd.forEach((G, bi) => { for (let k = 0; k < G.length; k++) { const a = G[k][0], b = Math.min(t, k + 1 < G.length ? G[k + 1][0] : dur); if (b <= a) continue; for (const x of G[k][1]) { let q = M_.get(x[0]); if (!q) { q = { s: 0, b: new Set(), tr: 0 }; M_.set(x[0], q); } q.s += b - a; q.b.add(bi); q.tr += x[3] * (b - a); } } }); return [...M_.entries()].sort((x, y) => y[1].s - x[1].s); };
     const pinTime = (t) => { const L_ = R.pl.map((p, i) => [i, 0, 0, 0]); for (const m of R.m) { if (!m.pn || m.s > t || !L_[m.p]) continue; const x = L_[m.p]; for (let k = 0; k + 2 < m.pn.length; k += 3) { if (m.pn[k] > t) break; const d = Math.min(t, m.pn[k + 1]) - m.pn[k] + 10; x[1] += d; if (m.pn[k + 2] >= 5) x[2] += d; if (m.pn[k + 2] > x[3]) x[3] = m.pn[k + 2]; } } return L_.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); };
     function ovTop(t, alive, dt) {
+      if (OV && O.zo) { const kk = [cw, chh, O.osz, O.at, O.flip, JSON.stringify(O.pos || 0), JSON.stringify(O.umg || 0), S.edit].concat(Object.keys(PNL).map((q) => +!!O[q])).join(); if (kk !== S._kk) { S._kk = kk; S._ks = 1; } S._pv = S._pan || []; S._eng = false; }
       S._pan = []; S._hit = []; S._leb = false; const sf = SF(); FL = sf ? { t: sf[0], l: sf[1], r: sf[2], b: sf[3] } : { t: 8, l: 8, r: 8, b: 8 }; ctx.save(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; if (O.bfc && R.bm.length) ovFights(t);
       if (O.ob || S.film || S.rec) ovScore(t); if (O.enb) ovEnergy(t); if (O.sbar) ovSbar(t); if (O.bl) ovBuild(t);
       const bt = FL.t, sd = { l: FL.l, r: FL.r }; FL.l = FL.r = cw < 760 ? bt + (O.ban || O.skb ? 50 * (O.osz || 1) : 0) : cw < 960 * (O.osz || 1) && bt > 8 ? bt : 8;   // schmal: Platz für ein Banner lassen
       if (sf) { FL.l = Math.max(FL.l, sf[1]); FL.r = Math.max(FL.r, sf[2]); }
       if (atO() === 'l' || atO() === 'r') FL[atO()] = sd[atO()];   // die Seitenspalte beginnt unter dem Spielstand
-      if (O.race) ovRace(t, dt); if (O.arkb) ovArkB(t); if (O.gth) ovGath(t); if (O.ryl) ovRal(t); if (O.kf) ovFeed(t); if (OV) { if (O.cmp) ovCmp(t, alive); if (O.src) ovSrc(t); if (O.vlf) ovVlf(t); if (O.lane) ovLane(t, alive); if (O.fgt) ovFgt(t); if (O.pls) ovPls(t); if (O.tick) ovTick(t); } ovMini(t, alive); if (O.skb || O.ban) ovBanner(t); if (S.edit) drawEdit();
+      if (OV) ovMini(t, alive);      // zuerst, damit die Spalten um die Karte herum gehen
+      if (O.race) ovRace(t, dt); if (O.arkb) ovArkB(t); if (O.gth) ovGath(t); if (O.ryl) ovRal(t); if (O.kf) ovFeed(t); if (OV) { if (O.cmp) ovCmp(t, alive); if (O.src) ovSrc(t); if (O.vlf) ovVlf(t); if (O.lane) ovLane(t, alive); if (O.fgt) ovFgt(t); if (O.pls) ovPls(t); if (O.tick) ovTick(t); } else ovMini(t, alive); if (S._eng && (S._ks || 1) > 0.62) { S._ks = Math.max(0.6, (S._ks || 1) - 0.08); ctx.restore(); ctx.clearRect(0, 0, cw, chh); ovTop(t, alive, 0); return; } if (O.skb || O.ban) ovBanner(t); if (S.edit) drawEdit();
       ctx.restore();
       if (S.film && S.film.card > 0) { const f = S.film, g = f.segs[f.i], a = Math.min(1, f.card * 2.2, (f.len - f.card) * 5 + 0.35); ctx.save(); ctx.fillStyle = `rgba(7,9,15,${(0.82 * a).toFixed(3)})`; ctx.fillRect(0, 0, cw, chh); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a'; ctx.font = `700 ${Math.max(12, cw / 60)}px system-ui`; ctx.fillText(`${f.i + 1} / ${f.segs.length}  ·  ${mmss((clockEnd - g.t) / 10)}`, cw / 2, chh / 2 - Math.max(18, cw / 34)); ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(17, cw / 32)}px system-ui`; ctx.fillText(`${g.ic} ${cut(g.tx, 48)}`, cw / 2, chh / 2 + 10, cw - 30); ctx.restore(); }
       if (!OV && t >= dur - 1 && (S.kino || S.film || O.ob)) ovEnd();
@@ -2749,8 +2780,8 @@
     S.t = Math.max(0, Math.min(dur, (R.m.length ? R.m[0].s : 0) - 50));
     NOTES = buildNotes(); if (OV) fit(); else { press(); stats(); setTimeout(() => { fit(); draw(0); }, 0); }
     setTimeout(() => { if (!OV && !host.isConnected && !O.idle) return; calcIdle(); NOTES = buildNotes(); }, 700);
-    if (OV) return { R, dur, clockEnd, panes: () => S._pan || [], free: () => ro.disconnect(), edit: (on) => { S.edit = !!on; cv.style.touchAction = on ? 'none' : ''; draw(0); },
-      set: (t, spd) => { S.t = Math.max(0, Math.min(dur, t)); S.spd = spd || 1; }, draw: drawOv, lebhaft: () => !!S._leb, opts: (o) => { Object.assign(O, o); PANE.clear(); draw(0); }, clock: (t) => mmss((clockEnd - t) / 10) };
+    if (OV) return { R, dur, clockEnd, panes: () => S._pan || [], free: () => ro.disconnect(), edit: (on) => { S.edit = !!on; cv.style.touchAction = on ? 'none' : ''; draw(0); }, griff: (x, y) => { const q = panAt(x, y); return q ? [q[0].id, q[1]] : null; },
+      set: (t, spd) => { S.t = Math.max(0, Math.min(dur, t)); S.spd = spd || 1; }, draw: drawOv, lebhaft: () => !!S._leb, opts: (o) => { Object.assign(O, o); PANE.clear(); draw(0); }, clock: rest };
     return { id: CTX.id || '', sec: () => Math.round(S.t / 10), clock: () => mmss((clockEnd - S.t) / 10), secOf: (c) => { const q = /^(\d{1,2}):(\d{2})$/.exec(c); return q ? Math.round(clockEnd / 10) - (+q[1] * 60 + +q[2]) : null; }, title: () => `${(R.al[0] || {}).tag || '?'} vs ${(R.al[1] || {}).tag || '?'}`, glideTo: (x, y) => glide(x, y), center: () => [Math.round(WX_(cw / 2)), Math.round(WY_(chh / 2))], el: host, stop: () => { if (S.off) S.off(); if (S.film) S.film = null; stopRec(); hush(); S.play = false; if (S.kino) kino(false); press(); }, focusPlayer: (n) => { const i = nameIdx.has(n) ? nameIdx.get(n) : R.pl.findIndex((p) => norm(p[1]) && norm(p[1]) === norm(n)); if (i < 0) return false; S.pl = i; S.cardP = i; O.focus = true; S.tabStat = 'card'; statKey = ''; press(); stats(); draw(0); return true; }, redraw: () => { fit(); draw(0); }, seekSec: (s) => { seek(Math.max(0, Math.min(dur, s * 10))); }, setMarks: (m) => { S.marks = Object.assign({ tp: {} }, m || {}); ticker(true); draw(0); } };
   }
 

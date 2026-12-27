@@ -243,6 +243,7 @@ class Fenster:
         self.nlog = 0
         self.bb = {}                                     # Fenster-Nummer eines Bild-Felds -> Feld (fuers Anordnen)
         self.zug = None                                  # Anordnen: Feld, das gerade gezogen wird
+        self.zf = None                                   # und wie: {"art": mv | sz | "", "id", Start}
 
     def log(self, m):
         self.cl.post("/api/log", {"m": "Overlay: " + str(m)[:1400]})
@@ -649,6 +650,12 @@ class Fenster:
             return
         if k == "bild":
             self._bild(f, d)
+        elif k == "griff":                                         # v2.5: Antwort auf „maus:down“: welches Feld, und verschieben (mv) oder Groesse (sz)?
+            if self.zug is f and self.zf is not None:
+                e = f.B.l.get(d.get("id")) if f.B is not None else None
+                self.zf.update(art=d.get("z") if e else "", id=d.get("id"), x=e["x"] if e else 0, y=e["y"] if e else 0)
+                if e and d.get("z") == "mv":
+                    self.u.SetWindowPos(e["h"], self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
         elif k == "size" and f.B is None:
             f.m = int(d.get("m") or 0)
             f.w, f.hh = max(2, min(6000, int(d["w"]))), max(2, min(6000, int(d["h"])))
@@ -711,16 +718,30 @@ class Fenster:
         f = self.bb.get(h)
         if f is None or not f.d.get("edit") or not f.rect:
             return
+        p = self.W.POINT()
+        self.u.GetCursorPos(self.ct.byref(p))
         if m == 0x0201:
             self.zug = f
+            self.zf = {"art": None, "id": None, "x": 0, "y": 0, "px": p.x, "py": p.y, "t": 0.0}
             self.u.SetCapture(h)
         elif self.zug is not f:
             return
-        p = self.W.POINT()
-        self.u.GetCursorPos(self.ct.byref(p))
-        self._tell(f, "maus:%s:%d:%d" % ({0x0201: "down", 0x0200: "move", 0x0202: "up"}[m], p.x - f.rect[0], p.y - f.rect[1]))
-        if m == 0x0202:
-            self.zug = None
+        z, sag = self.zf, lambda a: self._tell(f, "maus:%s:%d:%d" % (a, p.x - f.rect[0], p.y - f.rect[1]))
+        if m == 0x0201:
+            sag("down")
+        elif m == 0x0200:
+            if z["art"] == "mv":                                   # v2.5: Windows schiebt das fertige Bild direkt mit der Maus, die Seite rechnet erst beim Loslassen neu
+                e = f.B.l.get(z["id"])
+                if e:
+                    f.B.platz(z["id"], max(-e["w"] // 2, min(f.rect[2] - e["w"] // 2, z["x"] + p.x - z["px"])), max(-e["hh"] // 2, min(f.rect[3] - e["hh"] // 2, z["y"] + p.y - z["py"])))
+            elif z["art"] == "sz" and time.time() - z["t"] > 0.04:
+                z["t"] = time.time()
+                sag("move")
+        else:
+            if z["art"] != "" and (abs(p.x - z["px"]) > 2 or abs(p.y - z["py"]) > 2):
+                sag("move")
+            sag("up")
+            self.zug = self.zf = None
             self.u.ReleaseCapture()
 
     def _place(self, f, x=None, y=None):
@@ -785,7 +806,7 @@ class Fenster:
                 u.KillTimer(self.msgw, 1)
                 self.drag = None
                 if f is not None:
-                    threading.Thread(target=self.cl.post, args=("/api/cmd", {"c": "ov_pos", "a": {"id": f.id, "x": f.x, "y": f.y}}), daemon=True).start()
+                    threading.Thread(target=self._platz_merken, args=(f.id, f.x, f.y), daemon=True).start()
                 return
             p = self.W.POINT()
             u.GetCursorPos(self.ct.byref(p))
@@ -822,6 +843,14 @@ class Fenster:
             threading.Thread(target=self.cl.post, args=("/api/wininfo", {"rects": info}), daemon=True).start()
         if self.probe is not None and self.probe["t"] and now > self.probe["t"]:
             self._probe()
+
+    def _platz_merken(self, i, x, y):
+        """v2.5: neuen Platz sofort an den Kern geben, der ihn gleich auf die Platte schreibt. Klappt es nicht, noch ein paar Mal versuchen."""
+        for n in range(6):
+            if self.cl.post("/api/cmd", {"c": "ov_pos", "a": {"id": i, "x": x, "y": y}}, timeout=8):
+                return
+            time.sleep(0.5 * (n + 1))
+        self.log("Platz von %s nicht gespeichert" % i)
 
     def _ausweichen(self, f):
         """„Durchklicken“ ohne die Hilfe von Windows: Kommt die Maus aufs Fenster, geht es zur Seite, bis sie wieder weg ist."""

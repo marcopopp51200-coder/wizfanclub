@@ -28,7 +28,7 @@ UI.page('home', (body, extra) => {
   const pil = pick(T('ui_pilot'), (gid) => send('pilot', { gid, on: true }, { 'home.pilot_gid': gid, 'home.pilot_on': true }));
   bind('home', 'pilots pilot_gid', (p, g) => { pil.fill(p, g, p.length ? T('pilot_pick') : T('pilot_none')); pil.disabled = !p.length; });
   const pilSw = sw(T('ui_pilot'), T('ui_pilot_info'), 'home', 'pilot_on', 'pilot', (v) => ({ on: v }));
-  pilSw.addEventListener('click', (e) => { if (!get('home', 'pilot_gid')) { e.stopImmediatePropagation(); pil.focus(); try { pil.showPicker(); } catch (x) { /* egal */ } } }, true);
+  pilSw.addEventListener('click', (e) => { if (!e.target.closest('.inf') && !get('home', 'pilot_gid')) { e.stopImmediatePropagation(); pil.focus(); try { pil.showPicker(); } catch (x) { /* egal */ } } }, true);
   const dl = h('dl', { class: 'stat' }), rows = {};
   bind('home', 'rows', (r) => {                                 // Zeilen bleiben stehen, nur der Text wird getauscht
     const seen = new Set();
@@ -46,7 +46,7 @@ UI.page('home', (body, extra) => {
   bind('home', 'ov_on', (v) => ov.sub(T(v ? 'ui_ov_on_s' : 'ui_ov_off_s')));
   const neuT = h('p', { class: 'note' }), neu = h('div', { class: 'alert' }, icon('warn'), h('div', {}, h('b', {}, T('ovn_title')), neuT, h('div', { class: 'row' }, btn(T('ovn_test'), 'update', () => send('ovn', { v: true })))));      // nur wenn die schnelle Technik auf diesem PC nicht ging
   bind('home', 'ovn ovn_s', (v, t) => { show(neu, !v); text(neuT, t); });
-  const pOv = panel(T('ui_overlay'), ov, sw(T('ui_click'), T('ui_click_s'), 'home', 'click', 'click'), neu, h('div', { class: 'row wrap' }, btn(T('ovl_tab'), 'ovl', () => UI.go('ovl'), 'main'), btn(T('ov_settings'), 'ov', () => UI.go('ov'))));
+  const pOv = panel(T('ui_overlay'), ov, sw(T('ui_click'), T('ui_click_s'), 'home', 'click', 'click'), neu, h('div', { class: 'row wrap' }, btn(T('ovl_look'), 'ovl', () => UI.spring('view', 'look'), 'main'), btn(T('ov_settings'), 'ov', () => UI.go('ov'))));
 
   // Ton
   const out = h('output'), rg = h('input', { type: 'range', min: 0, max: 100, step: 1, 'aria-label': T('ui_vol') });

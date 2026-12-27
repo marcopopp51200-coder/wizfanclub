@@ -129,11 +129,21 @@ const UI = (() => {
   const btn = (label, ic, fn, cls) => h('button', { class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', onclick: fn }, ic && icon(ic), h('span', {}, label));
   /* Schalter: UI.sw('Ton an', null, 'home', 'sound', 'sound') */
   function sw(label, sub, sl, k, cmd, arg) {
-    const s = h('small', { hidden: !sub }, sub || '');
-    const e = h('button', { class: 'sw', type: 'button', role: 'switch', onclick: () => { const v = !get(sl, k); send(cmd, arg ? arg(v) : { v }, { [sl + '.' + k]: v }); } }, h('i'), h('span', {}, h('b', {}, label), s));
+    let tx = sub || '';                                          // Erklärung hinter einem „!“
+    const s = h('span', { class: 'inf', role: 'button', title: T('ui_info'), hidden: !sub, onclick: (x) => { x.stopPropagation(); SEITEN.tipp(s, label, tx); } }, '!');
+    const e = h('button', { class: 'sw', type: 'button', role: 'switch', onclick: () => { const v = !get(sl, k); send(cmd, arg ? arg(v) : { v }, { [sl + '.' + k]: v }); } }, h('i'), h('span', {}, h('b', {}, label)), s);
     bind(sl, k, (v) => attr(e, 'aria-checked', !!v));
-    e.sub = (t) => { text(s, t); show(s, !!t); };
+    e.sub = (t) => { tx = t || ''; show(s, !!t); };
     return e;
+  }
+  /* Kleine Erklärung neben einer Überschrift: „!“ zum Anklicken */
+  const inf = (t, x) => { const b = h('button', { class: 'inf', type: 'button', 'aria-label': T('ui_info'), onclick: (e) => { e.stopPropagation(); SEITEN.tipp(b, t, x); } }, '!'); return b; };
+  /* Teile, die eine vom Kern beschriebene Seite an einer bestimmten Stelle einbaut: UI.teil('name', bauen), geholt mit UI.teil('name') – jedes wird nur einmal gebaut */
+  const teile = {}, fertig = {};
+  function teil(n, bauen) {
+    if (bauen) { teile[n] = bauen; return null; }
+    if (!fertig[n]) { fertig[n] = h('div', { class: 'teil' }); if (teile[n]) teile[n](fertig[n]); }
+    return fertig[n];
   }
   /* Auswahlfeld aus [Wert, Name, Gruppe, Art] – die Liste wird nur neu gebaut, wenn sie sich ändert */
   function pick(label, fn) {
@@ -204,8 +214,9 @@ const UI = (() => {
   document.addEventListener('pointerdown', () => { t0 = performance.now(); }, true);
   function zeigen(k) {
     const st = performance.now() - t0 < 1500 ? t0 : performance.now(), e = build(k), old = cur && built[cur];
-    if (old && old !== e) old.hidden = true;
+    if (old && old !== e) { old.hidden = true; SEITEN.tippZu(); }
     e.hidden = false;
+    if (old !== e) e.scrollTop = 0;                               // jede Seite fängt oben an
     if (navBtn[cur]) navBtn[cur].removeAttribute('aria-current');
     cur = k;
     if (navBtn[k]) { navBtn[k].setAttribute('aria-current', 'page'); const g = navBtn[k].closest('.sub'); if (g && g.hidden && document.documentElement.dataset.skin !== 'banner') g.previousElementSibling.click(); }
@@ -222,37 +233,50 @@ const UI = (() => {
 
     const nav = h('nav', { class: 'nav', 'aria-label': T('ui_menu') });
     navBtn = {};
-    const subs2 = [];                                          // Aufbau „Banner“: Gruppen klappen als Menü auf und gehen beim Klick daneben zu
-    const closeSubs = (but) => { if (document.documentElement.dataset.skin === 'banner') for (const [hd, bx] of subs2) if (bx !== but) { bx.hidden = true; attr(hd, 'aria-expanded', false); } };
+    let subs2 = [];                                            // Aufbau „Banner“: Gruppen klappen als Menü auf und gehen beim Klick daneben zu
+    const auf = {};                                            // welche Gruppe ist offen?
+    const closeSubs = (but) => { if (document.documentElement.dataset.skin === 'banner') for (const [hd, bx, g] of subs2) if (bx !== but) { bx.hidden = true; auf[g] = false; attr(hd, 'aria-expanded', false); } };
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.grp')) closeSubs(); });
+    const fav = () => get('app', 'fav') || [];
+    const heften = (k) => { const L = fav(), n = L.includes(k) ? L.filter((x) => x !== k) : [...L, k]; send('fav', { v: n }, { 'app.fav': n }); };
     const item = (n) => {
-      const b = h('button', { type: 'button', onclick: () => { go(n.k); closeSubs(); }, title: T(n.lab) }, icon(n.k), h('span', {}, T(n.lab)));
-      navBtn[n.k] = b;
+      if (navBtn[n.k]) return navBtn[n.k];
+      const pin = h('i', { class: 'pin', role: 'button', onclick: (x) => { x.stopPropagation(); heften(n.k); } }, icon('pin'));
+      const b = h('button', { type: 'button', onclick: () => { go(n.k); closeSubs(); }, oncontextmenu: (x) => { x.preventDefault(); heften(n.k); }, title: T(n.lab) }, icon(n.k), h('span', {}, T(n.lab)), pin);
+      b.pin = pin; navBtn[n.k] = b;
       return b;
     };
-    for (const n of init.nav) {
-      if (n.hide || n.grp) continue;
-      const b = item(n);
-      nav.append(b);
-      if (n.k === 'lead') bind('app', 'lead', (v) => show(b, v));
-      for (const g of init.grp) if (g.after === n.k) {
-        const box = h('div', { class: 'sub', hidden: true }, init.nav.filter((x) => x.grp === g.k && !x.hide).map(item));
-        const hd = h('button', { type: 'button', 'aria-expanded': 'false', onclick: () => { closeSubs(box); box.hidden = !box.hidden; attr(hd, 'aria-expanded', !box.hidden); } }, icon(g.k), h('span', {}, T(g.lab)), icon('chevron', 'chev'));
-        hd.title = T(g.lab);
-        nav.append(h('div', { class: 'grp' }, hd, box));
-        subs2.push([hd, box]);
+    const kann = init.nav.filter((n) => !n.hide), ver = init.ver;
+    function navBauen(F) {                                     // Favoriten stehen oben und dafür nicht mehr an ihrem alten Platz
+      const oben = F.map((k) => kann.find((n) => n.k === k)).filter(Boolean), ist = new Set(oben.map((n) => n.k)), out = [];
+      subs2 = [];
+      if (oben.length) out.push(h('div', { class: 'favs' }, h('small', {}, T('nav_fav')), oben.map(item)));
+      for (const n of kann) {
+        if (n.grp) continue;
+        if (!ist.has(n.k)) out.push(item(n));
+        for (const g of init.grp) if (g.after === n.k) {
+          const L = kann.filter((x) => x.grp === g.k && !ist.has(x.k)); if (!L.length) continue;
+          const box = h('div', { class: 'sub', hidden: !auf[g.k] }, L.map(item));
+          const hd = h('button', { type: 'button', 'aria-expanded': String(!!auf[g.k]), onclick: () => { closeSubs(box); box.hidden = !box.hidden; auf[g.k] = !box.hidden; attr(hd, 'aria-expanded', !box.hidden); } }, icon(g.k), h('span', {}, T(g.lab)), icon('chevron', 'chev'));
+          hd.title = T(g.lab);
+          out.push(h('div', { class: 'grp' }, hd, box));
+          subs2.push([hd, box, g.k]);
+        }
       }
+      nav.replaceChildren(...out);
+      for (const k in navBtn) { const an = ist.has(k); attr(navBtn[k].pin, 'data-an', an); navBtn[k].pin.title = T(an ? 'nav_unpin' : 'nav_pin'); }
     }
+    bind('app', 'fav', (F) => navBauen(F || []));
+    if (!nav.childNodes.length) navBauen([]);
+    bind('app', 'lead', (v) => { if (navBtn.lead) show(navBtn.lead, v); });
     const dot = h('span', { class: 'dot' }), nm = h('span'), id = h('small'), pi = h('div', { class: 'pi' }), st = h('div', { class: 'st' });
-    const acc = pick(T('ui_account'), (v) => send('focus', { v }, { 'side.focus': v }));
     bind('side', 'conn user gid', (c, u, g) => { attr(dot, 'data-on', !!c); text(nm, c ? u : T('ui_notconn_t')); text(id, c && g ? T('ui_id', { n: g }) : ''); });
     bind('side', 'pilot', (p) => { text(pi, p ? T('pilot_piloting') + ': ' + p : ''); show(pi, !!p); });
     bind('side', 'status alarm', (s, a) => { if (st._r !== s) { st._r = s; reich(st, s); } attr(st, 'data-alarm', !!a); st.title = s || ''; });
-    bind('side', 'accs focus', (a, f) => acc.fill(a, f));
     return h('aside', { class: 'side' },
-      h('div', { class: 'brand' }, h('div', { class: 'logo' }, 'W'), h('div', {}, h('b', {}, 'Wiz fan Club'), h('small', {}, 'Battle App v' + init.ver))),
+      h('div', { class: 'brand' }, h('div', { class: 'logo' }, 'W'), h('div', {}, h('b', {}, 'Wiz fan Club'), h('small', {}, 'Battle App v' + ver))),
       up, search(), nav,
-      h('div', { class: 'me' }, h('button', { class: 'who', type: 'button', onclick: () => go('acc') }, dot, nm, id), pi, st, acc));
+      h('div', { class: 'me' }, h('button', { class: 'who', type: 'button', onclick: () => go('acc') }, dot, nm, id), pi, st));
   }
 
   /* Suche: Liste einmal vom Kern holen, danach sucht das Fenster selbst (sofort) */
@@ -396,5 +420,5 @@ const UI = (() => {
     }
   }
   document.addEventListener('DOMContentLoaded', () => start(window.WFC_DEMO));      // dann sind alle Seiten-Dateien geladen und angemeldet
-  return { setz: (k) => built[k], T, h, icon, text, attr, show, get, bind, send, panel, btn, sw, pick, toast, page, go, perf, fmt, pic, lang: () => init.lang, dialog };
+  return { setz: (k) => built[k], T, h, icon, text, attr, show, get, bind, send, panel, btn, sw, pick, toast, page, go, perf, fmt, pic, teil, inf, spring: (t, s) => { pend = ''; send('ov_tab', { t, s }); }, lang: () => init.lang, dialog };
 })();
