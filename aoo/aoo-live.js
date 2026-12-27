@@ -1804,15 +1804,21 @@
     const SF = () => (OV && O.sf ? O.sf.map((v) => v * chh) : null);
     const atO = () => (OV && O.at && O.at !== 't' ? O.at : '');   // App-Overlay: Spielstand unten, links oder rechts statt oben
     // Platz einer Anzeige: gemerkte Stelle (Anteil der freien Fläche, dazu eigene Größe) oder der nächste freie Platz im Stapel
+    // App-Overlay: anderen Overlay-Fenstern ausweichen (O.umg = Rechtecke als Anteile). d = 1: nach unten, -1: nach oben; passt es nirgends, bleibt der alte Platz
+    const weich = (x, y, W, H, d) => {
+      if (!OV || !O.umg || !O.umg.length) return y; let z = y;
+      for (let n = 0; n < 8; n++) { const q = O.umg.find((r) => x < r[2] * cw && x + W > r[0] * cw && z < r[3] * chh + 4 && z + H > r[1] * chh - 4); if (!q) return z >= 4 && z + H <= chh * (d > 0 && O.sf ? 1 - O.sf[4] : 1) ? z : y; z = d > 0 ? q[3] * chh + 6 : q[1] * chh - H - 6; }
+      return y;
+    };
     function put(id, w, h, side, key, paint) {
       const p = (O.pos || {})[id]; let k = (O.osz || 1) * (p ? p[2] || 1 : 1); k = Math.min(k, (cw - 12) / w, Math.max(0.4, (chh - 12) / h)); const W = w * k, H = h * k; let x, y;
       if (p) { x = 5 + p[0] * Math.max(0, cw - 10 - W); y = 5 + p[1] * Math.max(0, chh - 10 - H); if (side === 't' && y < FL.t + 14) FL.t = Math.max(FL.t, y + H + 5); }
-      else if (side === 't' && id !== 'ban' && atO() === 'b') { x = (cw - W) / 2; y = chh - FL.b - H; FL.b += H + 5; }
-      else if (side === 't' && id !== 'ban' && atO()) { const q = atO(); x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
-      else if (side === 'u' && atO() === 'b') { x = (cw - W) / 2; y = FL.t; FL.t += H + 5; }
-      else if (side === 't') { x = (cw - W) / 2; y = FL.t; FL.t += H + 5; }
-      else if (side === 'b') { x = cw - W - 8; y = chh - H - (SF() ? SF()[4] : 24); if (SF() && y < FL.r) x -= (FL.rw || 0) + 6; } else if (side === 'u') { x = (cw - W) / 2; y = chh - H - (SF() ? SF()[3] : 8); }
-      else { const q = O.flip ? (side === 'l' ? 'r' : 'l') : side; x = q === 'l' ? 8 : cw - W - 8; y = FL[q]; FL[q] += H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
+      else if (side === 't' && id !== 'ban' && atO() === 'b') { x = (cw - W) / 2; y = weich(x, chh - FL.b - H, W, H, -1); FL.b = chh - y + 5; }
+      else if (side === 't' && id !== 'ban' && atO()) { const q = atO(); x = q === 'l' ? 8 : cw - W - 8; y = weich(x, FL[q], W, H, 1); FL[q] = y + H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
+      else if (side === 'u' && atO() === 'b') { x = (cw - W) / 2; y = weich(x, FL.t, W, H, 1); FL.t = y + H + 5; }
+      else if (side === 't') { x = (cw - W) / 2; y = weich(x, FL.t, W, H, 1); FL.t = y + H + 5; }
+      else if (side === 'b') { x = cw - W - 8; y = chh - H - (SF() ? SF()[4] : 24); if (SF() && y < FL.r) x -= (FL.rw || 0) + 6; y = weich(x, y, W, H, -1); } else if (side === 'u') { x = (cw - W) / 2; y = weich(x, chh - H - (SF() ? SF()[3] : 8), W, H, -1); }
+      else { const q = O.flip ? (side === 'l' ? 'r' : 'l') : side; x = q === 'l' ? 8 : cw - W - 8; y = weich(x, FL[q], W, H, 1); FL[q] = y + H + 6; if (q === 'r') FL.rw = Math.max(FL.rw || 0, W); }
       if (paint) { if (key == null) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.textBaseline = 'middle'; paint(); ctx.restore(); } else pane(id, key, w, h, k, x, y, paint); }
       S._pan.push({ id, x, y, w: W, h: H, k }); return { x, y, k, w: W, h: H, left: p ? p[0] < 0.5 : (side === 'l') !== !!O.flip };
     }

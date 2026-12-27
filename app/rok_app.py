@@ -26,7 +26,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog, simpledialog
 import tkinter.font as tkfont
 
-APP_VERSION = "2.1"
+APP_VERSION = "2.1.1"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -8995,9 +8995,20 @@ class ClockFinder:
         return g[2], g[3], g[4]
 
 
+def hud_offen(W, H, frei):
+    """Welche Leisten des Replays sind zu sehen (kein anderes Fenster davor)? frei(x, y) -> liegt dort das Spiel oben? -> {"l", "r", "c", "b", "mitte": bool}"""
+    out = {}
+    for k, (x0, y0, x1, y1) in replay_boxes(W, H).items():
+        y = (y0 + y1) / 2 * H
+        out[k] = all(frei((x0 + (x1 - x0) * f) * W, y) for f in (0.08, 0.5, 0.92))
+    out["mitte"] = bool(frei(W * 0.5, H * 0.5))
+    return out
+
+
 def clock_capture(masks, prefer=None):
     """Bild nur vom RoK-Fenster (fuer die Uhr) -> (bild, zeitpunkt, fenster) oder (None, 0, "scan_nowin" | "scan_covered").
-    masks: Bildschirm-Rechtecke der eigenen Overlays (nur wichtig, wenn der Bildschirm abfotografiert werden muss)."""
+    masks: Bildschirm-Rechtecke der eigenen Overlays (nur wichtig, wenn der Bildschirm abfotografiert werden muss). prefer="scr": gleich den Bildschirm nehmen.
+    v2.1.1: Es zaehlen nur die Leisten oben und unten – die eigene App oder ein Browser darf ruhig mitten im Bild liegen. im.info: q = Quelle, offen = welche Leisten frei sind."""
     if sys.platform != "win32":
         return None, 0, "scan_nowin"
     w = scan_find_window()
@@ -9005,27 +9016,48 @@ def clock_capture(masks, prefer=None):
         return None, 0, "scan_nowin"
     hwnd, _title, rect = w
     W, H, im = rect[2] - rect[0], rect[3] - rect[1], None
-    t = time.time()
-    try:
-        im = _sc_printwindow(hwnd, W, H)
-    except Exception as ex:
-        log("uhr printwindow: %s" % ex)
-    if im is None or _sc_dark(im):
+    t, offen = time.time(), {"l": True, "r": True, "c": True, "b": True, "mitte": True}
+    if prefer != "scr":
+        try:
+            im = _sc_printwindow(hwnd, W, H)
+        except Exception as ex:
+            log("uhr printwindow: %s" % ex)
+    if im is not None and not _sc_dark(im):
+        im.info.update(q="pw", offen=offen)
+        return im, t, hwnd
+    if True:
         import ctypes
         from ctypes import wintypes
         from PIL import ImageGrab
         u = ctypes.windll.user32
-        if u.GetForegroundWindow() != hwnd:
-            pt = wintypes.POINT((rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2)
-            h = u.WindowFromPoint(pt)
-            if not h or u.GetAncestor(h, 2) != u.GetAncestor(hwnd, 2):
+        vorn = u.GetForegroundWindow() == hwnd
+        if not vorn:
+            wurzel, kl = u.GetAncestor(hwnd, 2), ctypes.create_unicode_buffer(64)
+
+            def frei(x, y):
+                h = u.WindowFromPoint(wintypes.POINT(int(rect[0] + x), int(rect[1] + y)))
+                if not h:
+                    return False
+                h = u.GetAncestor(h, 2)
+                if h == wurzel:
+                    return True
+                u.GetClassNameW(wintypes.HWND(h), kl, 64)
+                return kl.value == "WfcOverlay"              # eigenes Overlay: wird unten ausgeschwaerzt
+            offen = hud_offen(W, H, frei)
+            if not (offen["c"] or offen["b"]):
                 return None, 0, "scan_covered"
         t = time.time()
         im = ImageGrab.grab(bbox=rect, all_screens=True).convert("RGB")
         for m in masks or []:                                # eigenes Overlay zeigt auch eine Uhr -> schwarz uebermalen
+            if len(m) > 4 and vorn:                          # das App-Fenster liegt hinter dem Spiel -> nichts uebermalen
+                continue
             bx = (max(0, m[0] - rect[0]), max(0, m[1] - rect[1]), min(W, m[2] - rect[0]), min(H, m[3] - rect[1]))
             if bx[2] > bx[0] and bx[3] > bx[1]:
                 im.paste((0, 0, 0), bx)
+        for k, b in replay_boxes(W, H).items():              # Leiste verdeckt -> nichts Fremdes lesen
+            if not offen[k]:
+                im.paste((0, 0, 0), (int(b[0] * W), int(b[1] * H), int(b[2] * W), int(b[3] * H)))
+        im.info.update(q="scr", offen=offen)
     return im, t, hwnd
 
 
@@ -9098,17 +9130,32 @@ def replay_hint(im):
     return b1 > r1 + 40 and r2 > b2 + 40 and r2 > g2 + 40
 
 
-def replay_read(ocr, im):
+def replay_blind(im):
+    """Ist der Streifen oben (Punkte, Namen, Restzeit) gar nicht zu sehen – schwarz, leer oder verdeckt? Dann sagt das Bild nichts darueber, ob das Replay noch laeuft."""
+    from PIL import Image
+    W, H = im.size
+    of = im.info.get("offen") or {}
+    if of and not (of.get("c") and of.get("l") and of.get("r")):
+        return True
+    u, c = min(H, W / 1.5), W / 2.0
+    v = _sc_flat(im.crop((int(max(0, c - 0.43 * u)), 0, int(min(W, c + 0.43 * u)), int(0.075 * u))).convert("L").resize((48, 8), Image.BOX))
+    m = sum(v) / len(v)
+    return m < 10 or max(v) - min(v) < 10
+
+
+def replay_read(ocr, im, nur=None):
     """Leisten lesen -> {"el": Sekunden seit Start | None, "left": Restzeit | None, "tx": [links, rechts], "box": Rahmen der Uhr, "sure": beide Uhren passen zusammen}"""
     W, H = im.size
     B = replay_boxes(W, H)
-    ks = ("l", "r", "c", "b")
+    of = im.info.get("offen") or {}
+    ks = tuple(k for k in (nur or ("l", "r", "c", "b")) if of.get(k, True))
     out = {"el": None, "left": None, "tx": ["", ""], "box": None, "sure": False, "ok": False}
     for bw in (False, True):
         ims = [clock_crop(im, B[k], 1100 if k in "lr" else 520, bw) for k in ks]
         if bw:                                               # gruene Schrift: der Gruen-Kanal ist der deutlichste
             g = clock_crop(im, B["b"], 520).split()[1]
-            ims[3] = g.point(lambda v: 0 if v > 150 else 255).convert("RGB")
+            if "b" in ks:
+                ims[ks.index("b")] = g.point(lambda v: 0 if v > 150 else 255).convert("RGB")
         res = ocr.read(ims)
         for k, t in zip(ks, res):
             if t is None:
@@ -9132,7 +9179,7 @@ def replay_read(ocr, im):
                         out["el"] = a * 60 + b
         if out["el"] is not None and out["left"] is not None and abs(out["el"] + out["left"] - 3600) <= 2:
             out["sure"] = True
-        if out["sure"] and all(out["tx"]):
+        if (out["sure"] or nur and "b" not in ks and out["left"] is not None) and (nur or all(out["tx"])):
             break
     if out["el"] is not None and out["left"] is not None and not out["sure"]:      # widersprechen sich -> diesmal nichts glauben
         out["el"] = out["left"] = None
@@ -15575,7 +15622,7 @@ class App:
                 self._ov_rects = [(w.winfo_rootx(), w.winfo_rooty(), w.winfo_rootx() + w.winfo_width(), w.winfo_rooty() + w.winfo_height())
                                   for w in [self.root] + self.root.winfo_children() if isinstance(w, (tk.Tk, tk.Toplevel)) and w.winfo_ismapped()
                                   and (w is self.root or (w.overrideredirect() and w.winfo_width() < self.root.winfo_screenwidth() * 0.8))]
-                self._ov_rects += (self.ui.rects() if self.ui is not None else []) + (self.ovn.rects() if self.ovn is not None else [])
+                self._ov_rects += [tuple(r[:4]) + ("app",) for r in (self.ui.rects() if self.ui is not None else [])] + (self.ovn.rects() if self.ovn is not None else [])
             self.aool_auto()                                 # v1.9.0: angeschautes Match -> Match-Overlay
             self.ark_show()                                  # v2.0: Website-Overlay ueber dem Spiel
         except Exception as ex:
@@ -15642,7 +15689,8 @@ class App:
                     return
                 old = self.aool if self.aool and self.aool.get("id") == mid else None
                 self.aool = {"id": mid, "R": R, "mt": mt0, "speed": (old or {}).get("speed", 1), "us": (old or {}).get("us"), "genau": (old or {}).get("genau"),
-                             "sync": (old or {}).get("sync"), "paused": (old or {}).get("paused", False), "ocr": (old or {}).get("ocr")}
+                             "sync": (old or {}).get("sync"), "paused": (old or {}).get("paused", False), "ocr": (old or {}).get("ocr"),
+                             "auto": bool(quiet) if not old else bool(old.get("auto") and quiet)}      # von selbst geladen -> erst zeigen, wenn die Uhr bekannt ist
                 if not old:
                     self.clk_reset()                         # neues Match -> Uhr neu suchen
                 self.cfg["overlay"]["aool_last"] = mid; save_cfg(self.cfg)
@@ -15654,7 +15702,7 @@ class App:
 
     def aool_wins(self):
         """Match-Overlay + Live-Feed nach den Schaltern zeigen und neu zeichnen."""
-        ov, on = self.cfg["overlay"], bool(self.aool) and self.ov_on() and not getattr(self, "compact", False)
+        ov, on = self.cfg["overlay"], self.aool_sicht()
         self.ark_show()
         self.aoolwin.show(on and ov.get("aool_win", True) and not self.ark_on()); self.aoofwin.show(on and ov.get("aoof_win", True))
         self.aoolwin.draw(True); self.aoofwin.draw(True)
@@ -15824,6 +15872,28 @@ class App:
     def ark_on(self):
         return bool(getattr(self, "_ark", None))
 
+    def aool_sicht(self):
+        """Duerfen die kleinen Match-Fenster (Match-Overlay, Live-Feed) da sein? v2.1.1: Bei einem von selbst erkannten Match erst, wenn die Uhr bekannt ist –
+        vorher stand dort das Endergebnis – und nicht, waehrend das Replay gerade nicht zu sehen ist."""
+        L = self.aool
+        if not L or not self.ov_on() or getattr(self, "compact", False):
+            return False
+        return not L.get("auto") or (bool(L.get("sync")) and not self._rp.get("weg")) or self._clk.get("state") == "noocr"
+
+    def ark_darf(self):
+        """v2.1.1: Das Ark-Overlay kommt im Match auch, wenn „Overlay anzeigen“ aus ist. Wer es waehrend des Matches ausschaltet, hat fuer dieses Match Ruhe."""
+        if self.cfg.get("rok_only") and not getattr(self, "_rok_up", True):
+            return False
+        return self.cfg["overlay"].get("all_on", True) or not self.aool or getattr(self, "_ark_aus", None) != self.aool.get("id")
+
+    def ark_vor(self):
+        """Match laeuft im Spiel gerade an -> Overlay schon unsichtbar vorbereiten, dann ist es mit der ersten Uhrzeit sofort da."""
+        L = self.aool
+        if not L or not L.get("auto") or L.get("sync"):
+            return False
+        m = next((x for x in self.aoorec.matches if x["id"] == L["id"]), None)
+        return bool(m and time.time() - max(m.get("smt") or 0, m.get("mt") or 0) < 300) or self._rp.get("id") == L["id"]
+
     def ark_show(self, edit=None):
         """Das Overlay aus dem Website-Replay ueber das Spielfenster legen, solange ein Match laeuft."""
         N, ov, L = self.ovn, self.cfg["overlay"], self.aool
@@ -15833,39 +15903,53 @@ class App:
         if edit is not None:
             self._ark_edit = bool(edit)
         ed = getattr(self, "_ark_edit", False)
-        on = bool(L) and N.want() and N.trans is not False and ov.get("ark_ov", True) and self.ov_on() and not getattr(self, "compact", False) and (bool(L.get("sync")) or ed)
+        on = bool(L) and N.want() and N.trans is not False and ov.get("ark_ov", True) and self.ark_darf() and not getattr(self, "compact", False) and (bool(L.get("sync")) or ed or self.ark_vor())
         g = scan_find_window() if on and IS_WIN else None
         if on and IS_WIN and not g:
-            on = bool(A) and time.time() - A.get("t", 0) < 20          # Spiel kurz minimiert -> nicht gleich alles abbauen
+            on = bool(A) and time.time() - A.get("t", 0) < 300         # Spiel minimiert -> Fenster blendet sich selbst aus, nicht alles abbauen
         if not on:
             if A:
                 self._ark, self._ark_edit = None, False
                 N.close("ark"); N.src = None
-                self.aoolwin.show(self.ov_on() and ov.get("aool_win", True) and bool(self.aool) and not getattr(self, "compact", False))
+                self.aoolwin.show(self.aool_sicht() and ov.get("aool_win", True))
             return
         m = next((x for x in self.aoorec.matches if x["id"] == L["id"]), None)
         if not m:
             return
         h = g[0] if g else (A or {}).get("h", 0)
-        new = {"id": L["id"], "h": h, "edit": ed, "rec": bool(ov.get("ark_rec", False))}
+        new = {"id": L["id"], "h": h, "edit": ed, "rec": True}      # v2.1.1: nicht mehr aus Bildschirmfotos heraushalten – damit wurde das Foto fuer die Uhr unlesbar
         if not A or any(A.get(k) != v for k, v in new.items()):
             N.src = (L["id"], m["dir"])
             N.models["ark"] = self.ark_model
             N.open("ark", url="/ark.html", full=True, game=int(h or 0), edit=ed, rec=new["rec"], click=True)
             if not A:
                 self.aoolwin.show(False)
-        self._ark = dict(new, t=time.time(), r=g[2] if g else (A or {}).get("r"))
+        self._ark = dict(new, t=time.time() if g or not IS_WIN else (A or {}).get("t", 0), r=g[2] if g else (A or {}).get("r"))
         self._ark_n = (len(m.get("parts") or []), int((m.get("mt") or 0) * 1000), bool(m.get("done")))
 
     def ark_model(self):
         L, ov = self.aool or {}, self.cfg["overlay"]
         s_ = L.get("sync") or (time.time(), 0)
         n, mt, done = getattr(self, "_ark_n", (0, 0, False))
-        o = ov.get("ark_o") or {}
-        return {"id": str(L.get("id") or ""), "at": int(s_[0] * 1000), "t": round(s_[1], 2), "v": 0 if L.get("paused") else float(L.get("speed", 1)), "sp": float(L.get("speed", 1)),
+        o, ed = ov.get("ark_o") or {}, bool(getattr(self, "_ark_edit", False))
+        return {"id": str(L.get("id") or ""), "h": not ed and (not L.get("sync") or bool(self._rp.get("weg"))), "umg": self.ark_platz(), "at": int(s_[0] * 1000), "t": round(s_[1], 2), "v": 0 if L.get("paused") else float(L.get("speed", 1)), "sp": float(L.get("speed", 1)),
                 "n": n, "mt": mt, "done": done, "o": {k: bool(o.get(k, d)) for k, d in self.ARK_PAN}, "p": ov.get("ark_p") or {}, "sz": float(ov.get("ark_sz", 1)), "al": float(ov.get("ark_al", 0.84)),
                 "at_": ov.get("ark_at", "t"), "nf": int(ov.get("ark_nf", 6)), "nb": int(ov.get("ark_nb", 3)), "nr": int(ov.get("ark_nr", 7)),
-                "edit": bool(getattr(self, "_ark_edit", False))}
+                "edit": ed}
+
+    def ark_platz(self):
+        """Wo liegen die anderen Overlay-Fenster ueber dem Spiel? -> [[x0, y0, x1, y1]] als Anteile, damit das Ark-Overlay ihnen ausweicht."""
+        r, N, out = (getattr(self, "_ark", None) or {}).get("r"), self.ovn, []
+        if not r or N is None:
+            return out
+        w, h = max(1, r[2] - r[0]), max(1, r[3] - r[1])
+        for i, b in sorted(N.box.items()):
+            if i not in N.pan or i in ("ark", "ark_r", "pop", "ban", "lead", "probe") or len(b) != 4:
+                continue
+            x0, y0, x1, y1 = (b[0] - r[0]) / w, (b[1] - r[1]) / h, (b[0] + b[2] - r[0]) / w, (b[1] + b[3] - r[1]) / h
+            if x1 > 0 and y1 > 0 and x0 < 1 and y0 < 1:
+                out.append([round(x0, 3), round(y0, 3), round(x1, 3), round(math.ceil(y1 * 40) / 40.0, 3)])      # unten gerastert: waechst der Feed um eine Zeile, springt nicht alles
+        return out
 
     def ark_saved(self, g):
         """Anordnen: neue Plaetze und ausgeblendete Felder merken."""
@@ -15903,7 +15987,6 @@ class App:
             return
         r = Flow(c, C["card"], gap=10, vgap=4); r.pack(fill="x")
         v = tk.BooleanVar(value=ov.get("ark_ov", True)); r.add(Toggle(r, T("ark_use"), v, lambda: (self.set_opt("ark_ov", v.get()), self.aool_wins())))
-        v2 = tk.BooleanVar(value=ov.get("ark_rec", False)); r.add(Toggle(r, T("ark_rec"), v2, lambda: (self.set_opt("ark_rec", v2.get()), self.ark_show())))
         if self.ark_on():
             r.add(Btn(r, "✥ " + T("ark_edit"), lambda: self.ark_show(edit=True), "gold", small=True))
         rd = getattr(self, "_ark_ready", None)
@@ -15952,7 +16035,9 @@ class App:
 
     def aool_close(self):
         self.aool = None
+        self._rp["weg"] = None
         self.aoolwin.show(False); self.aoofwin.show(False)
+        self.ark_show()
         if self.page == "aoo":
             self._aoo_struct = None; self.render()
 
@@ -15982,6 +16067,9 @@ class App:
         if not L:
             return
         now = time.time(); tc = tc or now
+        neu = not L.get("sync") or (src == "ocr" and self._rp.get("weg"))
+        if src == "ocr":
+            self._rp["weg"] = None
         t = int(round((3600 - secs_left) * 10)) + AOO_CLOCK_OFF
         if src == "ocr":                                     # v2.0: mehrere Ablesungen zusammen rechnen -> genauer als eine Sekunde
             us = L.get("us")
@@ -15993,6 +16081,8 @@ class App:
         else:
             L["paused"] = False
             L["sync"], L["us"], L["genau"] = (tc, t), None, 1.0
+        if neu:                                              # erste Uhrzeit oder wieder da -> Fenster zeigen
+            return self.aool_wins()
         self.aoolwin.draw(True); self.aoofwin.draw(True)
 
     def aool_speed(self, sp):
@@ -16115,7 +16205,7 @@ class App:
     def clk_step(self, ocr):
         """Ein Durchgang der Uhr-Erkennung (Hintergrund). Rueckgabe: Sekunden bis zum naechsten."""
         L, K = self.aool, self._clk
-        if not L or not L.get("R") or not self.cfg["overlay"].get("aool_ocr", True) or not (self.aoolwin.win or self.aoofwin.win or self.ark_on()):
+        if not L or not L.get("R") or not self.cfg["overlay"].get("aool_ocr", True) or not (self.aoolwin.win or self.aoofwin.win or self.ark_on() or (L.get("auto") and (self.ov_on() or self.cfg["overlay"].get("ark_ov", True)))):
             K["state"] = "off"
             return 2.0
         if K.get("state") == "stop":
@@ -16125,10 +16215,15 @@ class App:
         if "find" not in K:
             self.clk_reset(); K = self._clk
         SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
-        im, tc, why = clock_capture(self._ov_rects)
+        lk = K.get("lock")
+        if not lk and L.get("id") == self._rp.get("id") and time.time() - self._rp.get("t", 0) < 60:      # v2.1.1: am Bild erkannt -> Uhr kommt von dort, nicht irgendeine im Bild suchen
+            return 1.5
+        im, tc, why = clock_capture(self._ov_rects, self._rp.get("q"))
+        if im is not None and not (lk or {}).get("rp") and not im.info["offen"]["mitte"]:
+            im, why = None, "scan_covered"
         if im is None:
             K["state"] = why
-            return 4.0
+            return 2.0 if (lk or {}).get("rp") else 4.0
         if K["state"] in ("scan_nowin", "scan_covered", "off", "wait"):
             K["state"] = "lock" if K.get("lock") else "search"
         R, W, H = L["R"], im.width, im.height
@@ -16141,6 +16236,18 @@ class App:
             sv = self.cfg["overlay"].get("aool_clk")
             if sv:
                 lk = K["lock"] = {"box": list(sv["box"]), "el": sv.get("el"), "new": True}
+        if lk and lk.get("rp"):                              # v2.1.1: Replay-Leisten: genau so lesen wie beim Erkennen (Zeit unten + Restzeit oben)
+            d = replay_read(ocr, im, ("c", "b"))
+            if ocr.noocr:
+                K["state"] = "noocr"; return 30.0
+            if d["el"] is None and d["left"] is None:
+                K["miss"] = K.get("miss", 0) + 1
+                if K["miss"] >= 2:
+                    self._rp["due"] = 0                      # gleich genauer nachsehen; bis dahin laeuft die Zeit im Overlay von selbst weiter
+                return 1.5 if K["miss"] < 10 else 4.0
+            K["miss"] = 0
+            self.clk_got(d["el"] if d["el"] is not None else d["left"], d["el"] is not None, tc, "lock", d["sure"])
+            return 1.1 if (L.get("genau") or 1.0) > 0.35 else 2.3
         if lk:
             b = lk["box"]; w_, h_ = b[2] - b[0], b[3] - b[1]
             g = (0.04, 0.10) if lk.get("fix") else (0.7, 0.7)
@@ -16275,24 +16382,51 @@ class App:
         if not ov.get("aool_auto", True) or not ov.get("aool_ocr", True) or not self.cfg.get("aoo_on", True) or getattr(self, "_scan_busy", False) or ocr.noocr:
             return 5.0
         L, K, now = self.aool, self._clk, time.time()
+        if Q.get("ruhe") and now - Q["ruhe"] > 600:          # zehn Minuten lang nichts gesehen -> aufhoeren
+            Q["ruhe"] = Q["id"] = None
+            self.root.after(0, self.aool_close)
         fest = bool(L) and L.get("id") == Q.get("id") and K.get("state") == "lock" and now - (K.get("t") or 0) < 8
         if fest and now - Q.get("t", 0) < 25 and Q.get("due", 0) > 0:                # Uhr laeuft mit -> nur ab und zu pruefen, ob es noch dasselbe Match ist
             return 5.0
         SCAN_EXTRA_TITLE["t"] = self.cfg.get("scan_title") or ""
-        im, tc, _why = clock_capture(self._ov_rects)
-        if im is None:
-            Q["miss"] = Q.get("miss", 0) + (1 if _why == "scan_nowin" else 0)
-            return 6.0
-        d = replay_read(ocr, im) if replay_hint(im) else None
+        an = bool(L) and L.get("id") == Q.get("id")          # dieses Match laeuft gerade im Overlay
+        im, tc, _why = clock_capture(self._ov_rects, Q.get("q"))
+        if im is not None and not replay_hint(im):           # andere Bildquelle versuchen (Fenster selbst oder Bildschirm)
+            i2, t2, _w = clock_capture(self._ov_rects, None if Q.get("q") == "scr" else "scr")
+            if i2 is not None and replay_hint(i2):
+                im, tc = i2, t2
+                Q["q"] = "scr" if im.info.get("q") == "scr" else None
+        if im is None:                                       # verdeckt oder minimiert: sagt nichts darueber, ob das Replay noch laeuft
+            return self.replay_weiss_nicht(_why)
+        da = replay_hint(im)
+        d = replay_read(ocr, im) if da or an else None
         zeit = d and (d["el"] is not None or d["left"] is not None)
+        of = im.info.get("offen") or {}
         ids = replay_which(d["tx"], ms) if zeit else []
+        if zeit and not ids and an and not (of.get("l", True) and of.get("r", True)):      # Namen gerade verdeckt, Uhr aber lesbar -> es bleibt das Match von eben
+            ids = [Q["id"]]
         if not zeit:
+            if an and not Q.get("ohne"):                     # fuer die Fehlersuche: was war zu sehen? (nur Zahlen und Leistentext, kein Bild)
+                Q["ohne"] = now
+                log("ark: Uhr nicht lesbar: Quelle %s, frei %s, Farbe %s, schwarz %s, Text %s" % (im.info.get("q"), "".join(k for k in ("l", "r", "c", "b") if of.get(k, True)) or "-", "ja" if da else "nein", "ja" if replay_blind(im) else "nein", d and d["tx"]))
+            if da or replay_blind(im):                       # Leisten sind da, nur nicht lesbar – oder gar nichts zu sehen
+                return self.replay_weiss_nicht("leer")
             Q["miss"] = Q.get("miss", 0) + 1
-            if Q["miss"] >= 3 and Q.get("id") and L and L.get("id") == Q["id"] and now - (L.get("ocr") or 0) > 6:      # Replay verlassen -> Overlay weg
-                log("ark: Replay nicht mehr im Bild")
-                Q["id"] = None
-                self.root.after(0, self.aool_close)
-            return 2.0 if Q.get("id") else 6.0
+            Q.setdefault("seit", now)
+            if an and Q["miss"] >= 4 and now - Q["seit"] > 7 and now - (L.get("ocr") or 0) > 9:      # wirklich etwas anderes im Bild -> ausblenden, aber fertig geladen lassen
+                if not Q.get("weg"):
+                    Q["weg"] = now
+                    log("ark: Replay nicht mehr im Bild")
+                    self.root.after(0, self.aool_wins)
+                elif now - Q["weg"] > 90:
+                    Q["id"] = None
+                    self.root.after(0, self.aool_close)
+            return 2.0 if an else 3.0 if L else 6.0
+        if Q.get("ohne"):
+            if now - Q["ohne"] > 3:
+                log("ark: Uhr wieder lesbar nach %d s" % (now - Q["ohne"]))
+            Q["ohne"] = None
+        Q.pop("seit", None)
         Q["miss"] = 0
         if not ids:                                          # Replay ja, aber dieses Match liegt (noch) nicht auf dem PC
             tx = " / ".join(d["tx"])[:80]
@@ -16314,7 +16448,7 @@ class App:
         if Q.get("id") != mid:
             m = next(x for x in ms if x["id"] == mid)
             log("ark: Replay erkannt: %s (%s), Uhr %s" % (" gegen ".join("[%s]" % a.get("tag") for a in m["al"][:2]), mid, "%02d:%02d" % divmod(d["el"] if d["el"] is not None else 3600 - d["left"], 60)))
-        Q.update(id=mid, t=now, tx=None)
+        Q.update(id=mid, t=now, tx=None, ruhe=None)
         if not L or L.get("id") != mid:
             if not getattr(self, "_aool_busy", False):
                 self.root.after(0, lambda: self.aool_load(mid, quiet=True))
@@ -16325,6 +16459,17 @@ class App:
             K["miss"], K["tries"] = 0, 0
         self.clk_got(secs, el, tc, "lock", d["sure"])
         return 5.0
+
+    def replay_weiss_nicht(self, warum):
+        """Die Leisten sind gerade nicht zu sehen (anderes Fenster davor, Spiel minimiert, Bild leer) -> Overlay laeuft mit der eigenen Uhr weiter, statt zu- und wieder aufzugehen."""
+        Q, L = self._rp, self.aool
+        Q["miss"] = 0; Q.pop("seit", None)
+        if L and L.get("id") == Q.get("id") and L.get("sync"):
+            Q.setdefault("ruhe", None)
+            if not Q["ruhe"]:
+                Q["ruhe"] = time.time()
+            return 2.0
+        return 3.0 if L or warum == "leer" else 6.0
 
     def replay_falsch(self, ocr, im, R, t):
         """Passt der Punktestand im Bild NICHT zu diesem Match? (nur wichtig, wenn dieselben Gegner mehrmals gespielt haben)"""
@@ -16349,6 +16494,8 @@ class App:
             st = self._clk.get("state")
             if st != last and not (st == "off" and last in ("", "off")):
                 log("aool uhr: %s" % st)
+                if "noocr" in (st, last):                    # keine Texterkennung in Windows -> Match-Fenster doch zeigen, Uhr von Hand
+                    self.root.after(0, self.aool_wins)
             last = st
             if ocr.p and time.time() - ocr.used > 60:
                 ocr.close()                                  # Hilfs-Prozess beenden, wenn er nicht gebraucht wird
@@ -17092,8 +17239,8 @@ class App:
         self.noteswin.show(on and ov.get("notes_win", True) and any(self.note_show(n) == "win" for n in self.notes()) and (not cp or "notesw" in cpk))
         self.calwin.show(on and ov.get("cal_win", False) and (not cp or "cal" in cpk))
         self.ark_show()
-        self.aoolwin.show(on and ov.get("aool_win", True) and bool(self.aool) and not cp and not self.ark_on())
-        self.aoofwin.show(on and ov.get("aoof_win", True) and bool(self.aool) and not cp)
+        self.aoolwin.show(self.aool_sicht() and ov.get("aool_win", True) and not self.ark_on())
+        self.aoofwin.show(self.aool_sicht() and ov.get("aoof_win", True))
         tm_on = on and ov.get("tm_win", True) and (not cp or "tm" in cpk)
         split = ov.get("tm_split", False)                    # jeder Timer im eigenen Fenster (einzeln verschiebbar)
         self.tmwin.show(tm_on and not split and bool(self.timers_run()))
@@ -17247,6 +17394,10 @@ class App:
         """Hauptschalter: ALLE Overlay-Fenster + Pop-ups an/aus (die einzelnen Einstellungen bleiben gespeichert)."""
         ov = self.cfg["overlay"]
         ov["all_on"] = on; save_cfg(self.cfg)
+        if on:
+            self._ark_aus = None
+        elif self.aool and self.ark_on() and not self.ark_model()["h"]:      # waehrend eines Matches ausgeschaltet -> auch das Ark-Overlay weg
+            self._ark_aus = self.aool.get("id")
         self.apply_windows()
         if self.page == "home":
             self.render()

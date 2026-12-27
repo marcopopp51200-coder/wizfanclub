@@ -438,8 +438,9 @@ class Fenster:
         r, p, ok = W.RECT(), W.POINT(0, 0), False
         if g and u.IsWindow(g) and u.IsWindowVisible(g) and not u.IsIconic(g) and u.GetClientRect(g, ct.byref(r)) and u.ClientToScreen(g, ct.byref(p)) and r.right > 200:
             top = lambda q: u.GetAncestor(u.WindowFromPoint(W.POINT(p.x + int(r.right * q[0]), p.y + int(r.bottom * q[1]))), 2)
-            hits = [top(q) for q in ((.5, .5), (.25, .4), (.75, .6))]
-            ok = bool(f.d.get("edit")) or sum(1 for h in hits if h == g.value) >= 2
+            pts = ((.5, .056), (.2, .2), (.5, .2), (.8, .2), (.25, .45), (.5, .5), (.75, .45), (.25, .75), (.75, .75))      # v2.1.1: die App oder ein kleines Fenster mitten im Spiel blendet es nicht mehr aus
+            n = sum(1 for h in (top(q) for q in pts) if h == g.value or h in self.byh)
+            ok = bool(f.d.get("edit")) or n >= (2 if f.vis else 3)
         if ok:
             rc = (p.x, p.y, r.right, r.bottom)
             if rc != f.rect:
@@ -686,7 +687,7 @@ class OvUi(B.Host):
     def rects(self):
         """Rechtecke der neuen Overlays (fuer die Uhr-Erkennung: eigene Fenster ausblenden)."""
         out = [(b[0], b[1], b[0] + b[2], b[1] + b[3]) for i, b in self.box.items() if i in self.pan and i != "ark"]
-        if "ark" in self.pan and not self.hid.get("ark"):
+        if "ark" in self.pan and not self.hid.get("ark") and getattr(self.a, "aool", None) and not self.a.ark_model()["h"]:
             g = (getattr(self.a, "_ark", None) or {}).get("r") or (0, 0)
             out += [(r[0] + g[0], r[1] + g[1], r[2] + g[0], r[3] + g[1]) for r in self.box.get("ark_r") or []]
         return out
