@@ -30,7 +30,8 @@ async function dc(method, path, body) {
   const d = await r.json().catch(() => null); if (!r.ok) { const e = new Error((d && d.message) || `Discord ${r.status}`); e.status = r.status; e.data = d; throw e; } return d;
 }
 // Angaben zur eigenen Discord-App (ID, Prüfschlüssel, Besitzer), bleiben im Speicher der Funktion
-let APP = null; async function app() { if (!APP) APP = await dc('GET', '/applications/@me'); return APP; }
+let APP = null, APPP = null; async function app() { if (APP) return APP; if (!APPP) APPP = dc('GET', '/applications/@me').finally(() => { APPP = null; }); const p = APPP; APP = await p; return APP; }
+if (TOKEN) app().catch(() => {});   // gleich beim Start holen, spart Zeit beim ersten Befehl
 const isOwner = (a, uid) => !!uid && ((a.owner && a.owner.id === uid) || !!(a.team && (a.team.members || []).some((m) => m.user && m.user.id === uid)));
 
 // ---------- Prüfung: kommt die Anfrage wirklich von Discord? ----------
@@ -91,7 +92,7 @@ const COMMANDS = [
   { name: 'setup', description: 'Bot owner: connect this server with a kingdom, reports go to this channel', description_localizations: { de: 'Nur Bot-Besitzer: Server mit einem Kingdom verbinden, Berichte kommen in diesen Kanal' }, default_member_permissions: '32', options: [{ type: 4, name: 'kingdom', description: 'Kingdom, e.g. 1079', description_localizations: { de: 'Kingdom, z. B. 1079' }, required: true, min_value: 1, max_value: 99999 }, { type: 8, name: 'leader', description: 'Role that may confirm links', description_localizations: { de: 'Rolle, die Verknüpfungen bestätigen darf' } }] },
 ].map((c) => ({ ...c, type: 1, contexts: [0], integration_types: [0] }));
 
-const cfgOf = async (g) => (g ? ((await rest('GET', `discord_guilds?guild_id=eq.${encodeURIComponent(g)}&select=*`)) || [])[0] || null : null);
+const CFG = new Map(); const cfgOf = async (g) => { if (!g) return null; const c = CFG.get(g); if (c && Date.now() - c.t < 60e3) return c.v; const v = ((await rest('GET', `discord_guilds?guild_id=eq.${encodeURIComponent(g)}&select=*`)) || [])[0] || null; if (v) CFG.set(g, { t: Date.now(), v }); return v; };
 const linkOf = async (kd, uid) => ((await rest('GET', `discord_links?kingdom=eq.${+kd}&discord_id=eq.${encodeURIComponent(uid)}&select=*`)) || [])[0] || null;
 const canLead = (i, cfg, a) => { const u = (i.member && i.member.user) || i.user || {}; try { if (BigInt((i.member && i.member.permissions) || '0') & MANAGE) return true; } catch (e) { /* egal */ } return !!(cfg && cfg.leader_role && i.member && (i.member.roles || []).includes(cfg.leader_role)) || isOwner(a, u.id); };
 
@@ -99,7 +100,7 @@ async function command(i, a) {
   const de = de_(i), u = (i.member && i.member.user) || i.user || {}, n = i.data.name, opt = (k) => { const o = (i.data.options || []).find((x) => x.name === k); return o ? o.value : undefined; };
   if (n === 'setup') {
     if (!isOwner(a, u.id)) return say(de ? '🔒 Das darf nur der Besitzer des Bots.' : '🔒 Only the owner of the bot may do this.');
-    const kd = +opt('kingdom'), row = { guild_id: i.guild_id, kingdom: kd, channel_id: i.channel_id || (i.channel && i.channel.id) || null, leader_role: opt('leader') || null, updated_at: now() }; await rest('POST', 'discord_guilds?on_conflict=guild_id', [row], 'resolution=merge-duplicates,return=minimal'); const L = await matches(kd), P = BigInt(i.app_permissions || '0'), okW = (P & 0x8n) || ((P & 0x400n) && (P & 0x800n));
+    const kd = +opt('kingdom'), row = { guild_id: i.guild_id, kingdom: kd, channel_id: i.channel_id || (i.channel && i.channel.id) || null, leader_role: opt('leader') || null, updated_at: now() }; await rest('POST', 'discord_guilds?on_conflict=guild_id', [row], 'resolution=merge-duplicates,return=minimal'); CFG.delete(i.guild_id); const L = await matches(kd), P = BigInt(i.app_permissions || '0'), okW = (P & 0x8n) || ((P & 0x400n) && (P & 0x800n));
     return say((de ? `✅ Dieser Server gehört jetzt zu Kingdom **${kd}**. Match-Berichte kommen in diesen Kanal.\nGespeicherte eigene Matches: **${L.length}**, Spieler: **${players(L).size}**\nVerknüpfungen bestätigen: ${row.leader_role ? `<@&${row.leader_role}>` : 'alle mit dem Recht „Server verwalten“'}` : `✅ This server now belongs to kingdom **${kd}**. Match reports go to this channel.\nStored own matches: **${L.length}**, players: **${players(L).size}**\nWho confirms links: ${row.leader_role ? `<@&${row.leader_role}>` : 'everyone with “Manage server”'}`) + (okW ? '' : (de ? '\n⚠️ Mir fehlt hier das Recht „Nachrichten senden“. Bitte in den Kanal-Einstellungen geben, sonst kommen keine Berichte.' : '\n⚠️ I am missing “Send messages” in this channel. Please allow it, otherwise no reports arrive.')));
   }
   const cfg = await cfgOf(i.guild_id); if (!cfg) return say(de ? 'Dieser Server ist noch nicht verbunden. Der Bot-Besitzer muss einmal `/setup` ausführen.' : 'This server is not connected yet. The bot owner has to run `/setup` once.');
@@ -169,14 +170,33 @@ async function setup() {
   return page('✅ Der Bot ist bereit', `<p>Jetzt nur noch auf euren Server holen:</p><p><a class="b" href="${inv}">Bot einladen</a></p><ol><li>Im Kanal, in den die Match-Berichte sollen, <code>/setup kingdom:1079</code> eingeben. Bei <code>leader</code> kannst du die Rolle wählen, die Verknüpfungen bestätigt.</li><li>Jeder verknüpft sich einmal mit <code>/link</code>.</li><li><code>/card</code> zeigt die eigene Karte, <code>/card player:Name</code> die von jemand anderem.</li></ol>`);
 }
 
+// ---------- Antworten: Discord wartet höchstens 3 Sekunden ----------
+// Dauert es länger als WAIT, kommt sofort „denkt nach …“, und die richtige Antwort wird nachgereicht (dafür sind 15 Minuten Zeit).
+const WAIT = 1200, pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const ctx = () => { try { const c = globalThis[Symbol.for('@vercel/request-context')]; return (c && c.get && c.get()) || {}; } catch (e) { return {}; } };   // wie waitUntil aus @vercel/functions
+async function work(i, a) {
+  try { if (i.type === 2) return await command(i, a); if (i.type === 4) return await complete(i); if (i.type === 3) return await button(i, a); return json({ type: 6 }); }
+  catch (e) { console.error('discord', e); if (i.type === 4) return json({ type: 8, data: { choices: [] } }); const de = de_(i); return say(/relation|does not exist|schema cache/i.test(e.message || '') ? (de ? 'Für den Bot fehlt noch das SQL in Supabase.' : 'The SQL for the bot is still missing in Supabase.') : (de ? 'Das hat gerade nicht geklappt. Bitte gleich noch einmal versuchen.' : 'That did not work right now. Please try again in a moment.')); }
+}
+async function finish(i, a, res) {
+  const o = await res.json(), d = { ...(o.data || {}) }, eph = d.flags === 64, H = `/webhooks/${a.id}/${i.token}`; delete d.flags; if (o.type === 6) return;
+  const add = i.type === 3 && o.type === 4;   // Hinweis nur für den, der gedrückt hat; sonst die wartende Nachricht füllen
+  for (let n = 0; ; n++) { try { return add ? await dc('POST', H, { ...d, flags: eph ? 64 : 0 }) : await dc('PATCH', H + '/messages/@original', d); } catch (e) { if (e.status !== 404 || n >= 5) throw e; await pause(300 + n * 300); } }   // 404: „denkt nach …“ ist bei Discord noch nicht angekommen
+}
+async function answer(i, a, t0) {
+  const w = work(i, a); if (i.type === 4) return w; let tm; const q = await Promise.race([w, new Promise((ok) => { tm = setTimeout(() => ok(null), Math.max(0, WAIT - (Date.now() - t0))); })]); clearTimeout(tm); if (q) return q;
+  const open = i.type === 2 && (i.data.name === 'card' || (i.data.name === 'link' && !canLead(i, null, a))), ack = i.type === 3 ? { type: 6 } : { type: 5, data: open ? {} : { flags: 64 } }, bad = (e) => console.error('discord nachreichen', e), c = ctx();
+  if (typeof c.waitUntil === 'function') { c.waitUntil(w.then((r) => finish(i, a, r)).catch(bad)); return json(ack); }
+  await dc('POST', `/interactions/${i.id}/${i.token}/callback`, ack); await w.then((r) => finish(i, a, r)).catch(bad); return new Response(null, { status: 202 });
+}
+
 async function GET(req) { try { const q = new URL(req.url, SITE).searchParams; if (q.has('setup')) return await setup(); return json({ ok: true, bot: !!TOKEN }); } catch (e) { return page('Das hat nicht geklappt', `<p>${String((e && e.message) || e).replace(/[<&]/g, '')}</p>`, 500); } }
 async function POST(req) {
   if (new URL(req.url, SITE).searchParams.get('action') === 'post') { try { return await postReport(req); } catch (e) { return json({ error: /relation|does not exist|schema cache/i.test(e.message || '') ? 'Für Discord fehlt noch das SQL aus dem Chat.' : String((e && e.message) || e) }, 500); } }
-  const raw = await req.text(); if (!TOKEN) return json({ error: 'DISCORD_BOT_TOKEN fehlt' }, 503); let a; try { a = await app(); } catch (e) { return json({ error: 'Discord' }, 502); }
+  const t0 = Date.now(), raw = await req.text(); if (!TOKEN) return json({ error: 'DISCORD_BOT_TOKEN fehlt' }, 503); let a; try { a = await app(); } catch (e) { return json({ error: 'Discord' }, 502); }
   if (!verify(a.verify_key, req.headers.get('x-signature-ed25519'), req.headers.get('x-signature-timestamp'), raw)) return new Response('invalid request signature', { status: 401 });
   const i = JSON.parse(raw); if (i.type === 1) return json({ type: 1 });
-  try { if (i.type === 2) return await command(i, a); if (i.type === 4) return await complete(i); if (i.type === 3) return await button(i, a); return json({ type: 6 }); }
-  catch (e) { console.error('discord', e); if (i.type === 4) return json({ type: 8, data: { choices: [] } }); const de = de_(i); return say(/relation|does not exist|schema cache/i.test(e.message || '') ? (de ? 'Für den Bot fehlt noch das SQL in Supabase.' : 'The SQL for the bot is still missing in Supabase.') : (de ? 'Das hat gerade nicht geklappt. Bitte gleich noch einmal versuchen.' : 'That did not work right now. Please try again in a moment.')); }
+  return answer(i, a, t0);
 }
 
 module.exports = { GET, POST };
