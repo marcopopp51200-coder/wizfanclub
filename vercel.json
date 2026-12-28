@@ -1,4 +1,5 @@
 {
+  "regions": ["fra1"],
   "functions": {
     "api/scan.js": { "maxDuration": 60 },
     "api/repo.js": { "includeFiles": "icons/{gear,frames,avatar,city skins}/**" }
