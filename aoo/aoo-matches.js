@@ -39,7 +39,7 @@
   let EQS = {}; const SLOTI = { 1: '⚔️', 2: '🪖', 3: '🦺', 4: '🧤', 5: '👖', 6: '👢', 7: '💍' };
   window.aooGearErr = (im) => { const T_ = ['_purple', '_blue', '_green'], k = +(im.dataset.f || 0); if (k < T_.length) { im.dataset.f = k + 1; im.src = im.src.replace(/(_purple|_blue|_green)?\.webp.*$/, T_[k] + '.webp'); return; } const b = document.createElement('span'); b.textContent = SLOTI[EQS[im.dataset.n]] || '•'; b.style.fontSize = '16px'; im.replaceWith(b); };
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
-  const LIVE_JS = '/aoo/aoo-live.js?v=10';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
+  const LIVE_JS = '/aoo/aoo-live.js?v=14';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -62,6 +62,39 @@
       mUp = { ok: X.upOk(M.al.map((a) => a.tag).join(' vs ')) }; mList = null; selM = rid; loadMatches();
     } catch (e) { mUp = { err: (e && e.message) || String(e) }; render(); }
   }
+  // Ein Match aus den Replay-Dateien lesen und auswerten (ohne zu speichern)
+  async function readM(files, id, say) {
+    const X = MX(); await loadScript('/aoo/aoo-import.js'); await loadScript('/aoo/aoo-replay.js'); if (!window.AooReplay) throw new Error(X.rpMiss);
+    const r = await window.AooReplay.read(files, say); say(X.upCalc); await new Promise((z) => setTimeout(z, 20));
+    const M = window.AooImport.convert((n) => (r && r.sheets && r.sheets[n]) || null);
+    if (!M.al || M.al.length < 2 || !M.pl.length) throw new Error(X.rpBad);
+    M.kind = 'watched'; M.src = 'replay'; if (!M.folder) M.folder = id;
+    try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { say(X.upCalc); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk, null, { box: st && st.box }) || undefined; if (M.x) delete M.rt;
+      if (M.x) (M.cmd || []).forEach((c) => { const pi = M.x.pl.findIndex((p) => p[0] === c[0]); c[5] = []; c[7] = (c[7] || []).filter((pq) => { const rr = M.x.roles[pi + '|' + String(pq[0]).split(' + ')[0]]; return rr === 'r' || rr === 'g'; }); }); } } catch (e) { console.warn('AoO-Analyse', e); }
+    return M;
+  }
+  // 🎬 Einlesen im Replay-Bereich: Replay und Match-Auswertung in einem Schritt speichern. Eigenes Team dabei = Kingdom Ark, sonst Other Games.
+  async function rpFull(files, id, say) {
+    const sb = db(); if (!sb) throw new Error(MX().upLogin); const M = await readM(files, id, say), row = await window.AooLive.importFiles(files, { db: sb, kd: KD, say });
+    const own = ((row.meta && row.meta.al) || []).some((a) => +a.kd === +KD || +a.kd + 1000 === +KD), old = (mList || []).find((m) => String(m.folder) === String(id)); say(MX().upSave);
+    const nid = await saveMatch(M, (old && old.cat) || (own ? 'kark' : 'other')); if (!nid) throw new Error((mUp && mUp.err) || MX().upNoTable); mUp = null; RPM.delete(String(id)); mList = null; return row;
+  }
+  // 🎯 Brücke zum Replay: Werte der Mitte aus der gespeicherten Match-Auswertung, dieselbe Rechnung wie im Reiter „Mitte“
+  const RPM = new Map();
+  function rpMid(mid) { const k = KD + '|' + mid; const h = RPM.get(String(mid)); if (!h || h.k !== k || Date.now() - h.t > 12e4) RPM.set(String(mid), { k, t: Date.now(), p: rpMid0(mid).catch((e) => { RPM.delete(String(mid)); throw e; }) }); return RPM.get(String(mid)).p; }
+  async function rpMid0(mid) {
+    let M = (mList || []).find((m) => String(m.folder) === String(mid)); const sb = db();
+    if (!M && sb) { const q = await sb.from('aoo_matches').select('id,kind,data').eq('kingdom', +KD).eq('data->>folder', String(mid)).limit(1), r = q.data && q.data[0]; if (r) M = fixNames(Object.assign({}, r.data, { id: r.id, kind: r.kind || 'watched' })); }
+    if (!M) { const d = await kdFile('matches').catch(() => null); M = ((d && d.matches) || []).find((m) => String(m.folder) === String(mid)); }
+    if (!M || !M.x || !(M.x.v >= 2) || !M.x.mid) return null; const o = [wFi, selM]; selM = M.id;
+    try {
+      const F_ = M.x.mid.fights || [], SP = arkSpawns(M), near = (f) => { let b = -1; SP.forEach((s, i) => { if (b < 0 || Math.abs(s - f.a) < Math.abs(SP[b] - f.a)) b = i; }); return b; }, agg = (i) => { wFi = i; const A = midAgg(M); return { teams: A.teams, rows: A.rows.map((r) => ({ n: r.n, tag: r.tag, v: r.v })) }; }, AE = SP.length ? arkEng(M) : null, L_ = lives(M), eng = {};
+      if (AE) M.al.forEach((a) => { eng[a.tag] = [teamArkSc(AE, a.tag), ...AE.map((_, i) => teamArkSc(AE, a.tag, i))]; }); const inT = (T_) => { const z = {}; Object.keys(T_ || {}).forEach((k) => { z[k] = [T_[k].m, T_[k].p.size, T_[k].tr]; }); return z; };
+      return { F: F_.map((f) => [f.a, f.b, near(f)]), all: F_.length ? agg(-1) : null, per: F_.map((_, i) => agg(i)), SP, eng, tr: M.x.mid.tr,
+        AE: AE ? AE.map((a) => ({ sp: a.sp, dl: a.dl, call: a.call, min: a.cf.min, spIn: inT(a.spIn), rows: a.rows.map((r) => [r.n, r.tag, r.arr, r.d, r.st, r.sc]) })) : null,
+        who: SP.map((sp, i) => { const n = arkCfg(i).snap, a = sp - n * 60, T_ = {}; L_.forEach((l) => { if (l.b < a || l.a > sp) return; for (let t = Math.max(a, l.a); t <= Math.min(sp, l.b); t += 10) { const q = lifeAt(l, t); if (q && inBoxUI(q[0], q[1])) { (T_[l.tag] = T_[l.tag] || new Set()).add(l.n); break; } } }); const z = {}; Object.keys(T_).forEach((k) => { z[k] = [...T_[k]]; }); return { a, b: sp, n, T: z }; }) };
+    } finally { [wFi, selM] = o; }
+  }
   // Replay-Ordner hochladen: Dateien nach Match gruppieren, im Browser entschlüsseln, umrechnen, speichern
   const rpKey = (f) => String(f.name || '').split('_')[1] || '';
   async function uploadReplay(files) {
@@ -82,13 +115,7 @@
       const id = ids[i], pre = ids.length > 1 ? `${X.rpMatch} ${i + 1}/${ids.length}: ` : '';
       if (have.has(id)) { skip.push(id); continue; }
       try {
-        const r = await window.AooReplay.read(G[id], (t) => { mUp = { st: pre + t }; render(); });
-        mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20));
-        const M = window.AooImport.convert((n) => (r && r.sheets && r.sheets[n]) || null);
-        if (!M.al || M.al.length < 2 || !M.pl.length) throw new Error(X.rpBad);
-        M.kind = 'watched'; M.src = 'replay'; if (!M.folder) M.folder = id;
-        try { await loadScript('/aoo/aoo-analyze.js'); if (window.AooAnalyze && r.trk) { mUp = { st: pre + X.upCalc }; render(); await new Promise((z) => setTimeout(z, 20)); M.x = window.AooAnalyze.run(M, r.trk, null, { box: st && st.box }) || undefined; if (M.x) delete M.rt;
-          if (M.x) (M.cmd || []).forEach((c) => { const pi = M.x.pl.findIndex((p) => p[0] === c[0]); c[5] = []; c[7] = (c[7] || []).filter((pq) => { const rr = M.x.roles[pi + '|' + String(pq[0]).split(' + ')[0]]; return rr === 'r' || rr === 'g'; }); }); } } catch (e) { console.warn('AoO-Analyse', e); }
+        const M = await readM(G[id], id, (t) => { mUp = { st: pre + t }; render(); });
         mPend.push({ M, id });
         // 🎬 Replay (Karte/Märsche/Ticker) mitspeichern – nur Admin / Ark-Leader; Fehler bremsen den Import nicht
         if (isLead) { try { await loadScript(LIVE_JS); if (window.AooLive) await window.AooLive.importFiles(G[id], { db: sb, kd: KD, say: (t) => { mUp = { st: pre + t }; render(); } }); } catch (e) { bad.push('🎬 Replay: ' + ((e && e.message) || e)); } }
@@ -1085,15 +1112,8 @@
       await uploadReplay(files);
     } catch (e) { mUp = { err: (de ? 'Fehler beim Holen: ' : 'Error: ') + ((e && e.message) || e) }; render(); }
   }
-  // 📂 Ordner wählen: der Browser merkt sich den zuletzt gewählten Ordner (abrecords) – Chrome/Edge
-  async function pickDir() {
-    if (!window.showDirectoryPicker) return false;
-    let dh; try { dh = await window.showDirectoryPicker({ id: 'aoo-abrecords', mode: 'read' }); } catch (e) { return true; }
-    const out = [];
-    async function walk(h, depth) { for await (const e of h.values()) { if (e.kind === 'file' && /_\d+_d$/.test(e.name)) out.push(await e.getFile()); else if (e.kind === 'directory' && depth < 2) await walk(e, depth + 1); } }
-    try { await walk(dh, 0); } catch (e) { mUp = { err: String((e && e.message) || e) }; render(); return true; }
-    uploadReplay(out); return true;
-  }
+  // 📂 Match-Ordner: die Liste mit allen Matches steht im Replay-Bereich
+  function pickDir() { rpOpen = { dir: 1 }; selM = ''; sub = 'replay'; LS.set('aoo_sub', sub); loadState(false); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function appListHtml() {
     if (!mAppList) return '';
     const de = lang() === 'de', fm = (t) => t ? new Date(t).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' }) : '–';
@@ -1143,7 +1163,7 @@
     return `<div class="grid lg:grid-cols-2 gap-2">
       <div data-aoo-drop class="panel rounded-2xl p-3 border-2 border-dashed border-gold-500/40"><div class="font-display text-lg text-gold-300">${R5.up}</div>
         <div class="flex flex-wrap items-center gap-2 mt-1"><label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-500/90 hover:bg-gold-400 text-ink-950 text-sm font-semibold ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}">${X.rpUp}<input type="file" webkitdirectory directory multiple data-aoo-rpup class="hidden"></label>
-          ${window.showDirectoryPicker ? `<button type="button" data-aoo-rpdir class="px-2 py-1 rounded-lg border border-gold-500/60 text-xs text-gold-200 ${busy ? 'opacity-50 pointer-events-none' : ''}">📂 ${lang() === 'de' ? 'Ordner wählen (merkt sich abrecords)' : 'Pick folder (remembers abrecords)'}</button>` : ''}
+          ${window.showDirectoryPicker ? `<button type="button" data-aoo-rpdir class="px-2 py-1 rounded-lg border border-gold-500/60 text-xs text-gold-200 ${busy ? 'opacity-50 pointer-events-none' : ''}">📂 ${lang() === 'de' ? 'Matches aus meinem Ordner' : 'Matches from my folder'}</button>` : ''}
           <button type="button" data-aoo-appget class="px-2 py-1 rounded-lg border border-sky-400/60 text-xs text-sky-200">🖥 ${lang() === 'de' ? 'Aus der App holen' : 'Get from the app'}</button>
           <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:border-gold-500/60'}">${X.up}<input type="file" accept=".xlsx" data-aoo-mup class="hidden"></label>
           <button type="button" data-aoo-import class="px-2 py-1 rounded-lg border border-ink-600 text-xs text-slate-300 hover:text-gold-300">📥 ${lang() === 'de' ? 'Alte aoo/-Dateien übernehmen' : 'Take over old aoo/ files'}</button></div>
@@ -1157,7 +1177,7 @@
     const sb = db(), X = MX(); if (!sb) return false; M.cat = cat;
     const nid = KD + '_' + M.id, tg = M.al.map((a) => a.tag).sort().join('|');
     const dup = (mList || []).filter((o) => o.id !== nid && o.date === M.date && (o.al || []).map((a) => a.tag).sort().join('|') === tg);
-    if (dup.length && confirm(WX4().dup(M.al.map((a) => a.tag).join(' vs '), M.date))) { for (const o of dup) { try { if (o.dbBy) await sb.from('aoo_matches').delete().eq('id', o.id); else if (o.stat && isLead) { const d = (await kdFile('matches')) || {}; await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: (d.matches || []).filter((m) => m.id !== o.id) }), updated_at: new Date().toISOString() }); } } catch (er) { /* egal */ } } }
+    if (dup.length && await UI.confirm(WX4().dup(M.al.map((a) => a.tag).join(' vs '), M.date), { title: UI.t('Match ersetzen?', 'Replace match?'), ok: UI.t('Altes ersetzen', 'Replace old one'), cancel: UI.t('Beide behalten', 'Keep both'), danger: true })) { for (const o of dup) { try { if (o.dbBy) await sb.from('aoo_matches').delete().eq('id', o.id); else if (o.stat && isLead) { const d = (await kdFile('matches')) || {}; await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: (d.matches || []).filter((m) => m.id !== o.id) }), updated_at: new Date().toISOString() }); } } catch (er) { /* egal */ } } }
     const q = await sb.from('aoo_matches').upsert({ id: nid, kind: 'watched', title: M.title, data: M, kingdom: +KD });
     if (q.error) { mUp = { err: /aoo_matches|42P01|does not exist|schema cache/i.test(q.error.message || '') ? X.upNoTable : q.error.message }; return false; }
     return nid;
@@ -1165,7 +1185,7 @@
   async function moveCat(M, cat) {   // Match zwischen Kingdom Ark und Other Games verschieben
     const sb = db(); if (!sb || !M) return; const data = Object.assign({}, M); ['id', 'kind', 'dbBy', 'stat', 'xOld'].concat(Object.keys(data).filter((k) => k[0] === '_')).forEach((k) => delete data[k]); data.cat = cat;
     if (M.stat) { if (!isLead) return; const d = (await kdFile('matches')) || {}; const L = (d.matches || []).map((m) => (m.id === M.id ? Object.assign({}, m, { cat }) : m)); await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: L }), updated_at: new Date().toISOString() }); }
-    else { const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data, kingdom: +KD }); if (q.error) { alert(q.error.message); return; } }
+    else { const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data, kingdom: +KD }); if (q.error) { UI.alert(q.error.message, { title: UI.t('Nicht verschoben', 'Not moved') }); return; } }
     M.cat = cat; wCat = cat; LS.set('aoo_cat', cat); render();
   }
   // ---------- ⏱️ Zeitleisten ----------

@@ -192,7 +192,7 @@
   async function delStatic(id) {   // Match aus den übernommenen Dateien (aoo_files 'matches') entfernen
     const sb = db(); if (!sb || !KD || !isLead) return;
     try { const d = (await kdFile('matches')) || {}; const L = (d.matches || []).filter((m) => m.id !== id); const q = await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: L }), updated_at: new Date().toISOString() }); if (q.error) throw q.error;
-      if (selM === id) selM = ''; mList = null; loadMatches(); } catch (e) { alert(String((e && e.message) || e)); }
+      if (selM === id) selM = ''; mList = null; loadMatches(); } catch (e) { UI.alert(String((e && e.message) || e), { title: UI.t('Das hat nicht geklappt', 'That did not work') }); }
   }
   async function importOldFiles() {   // Admin: alte Dateien aus aoo/ einmalig in dieses Kingdom übernehmen
     const sb = db(); if (!sb || !KD) return;
@@ -205,7 +205,7 @@
         if (q.error) throw q.error; ok.push(name);
       } catch (e) { miss.push(name + ' (' + ((e && e.message) || e) + ')'); }
     }
-    alert((EN() ? `Kingdom ${KD}: imported ${ok.join(', ') || '–'}` : `Kingdom ${KD}: übernommen ${ok.join(', ') || '–'}`) + (miss.length ? (EN() ? ` · not found: ` : ` · nicht gefunden: `) + miss.join(', ') : ''));
+    UI.alert((EN() ? `Kingdom ${KD}: imported ${ok.join(', ') || '–'}` : `Kingdom ${KD}: übernommen ${ok.join(', ') || '–'}`) + (miss.length ? (EN() ? ` · not found: ` : ` · nicht gefunden: `) + miss.join(', ') : ''), { title: UI.t('Alte Dateien übernommen', 'Old files copied') });
     games = null; mList = null; fill = null; fillRaw = null; stats = null; statsRaw = null; render();
   }
   function norm(s) {

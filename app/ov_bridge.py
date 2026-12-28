@@ -36,6 +36,10 @@ class Feld:
         self.thru = False                                # Maus geht durchs ganze Fenster
         self.weich = False                               # Maus soll durch, das geht auf diesem PC aber nicht -> Fenster weicht der Maus aus
         self.fort = False                                # gerade ausgewichen
+        self.blass = 0.0                                 # v2.6: blendet gerade aus, um diese Zeit geht es zur Seite
+        self.raus = 0.0                                  # seit wann ist die Maus wieder weg?
+        self.S = None                                    # v2.6 „Maus geht durch“: das Fenster als Bild (Bilder), durch das die Maus immer durchgeht
+        self.st = None                                   # Spiegel: {task, neu, t, n, ok, seit}
         self.B = None                                    # Ark-Overlay: die Felder als Bilder (Bilder)
         self.chk = [0, 0.0]                              # Ark-Overlay: Pruefungen am Bildschirm, naechste Zeit
 
@@ -239,6 +243,8 @@ class Fenster:
         self.solid = inf.get("art") == "solid"
         self.probe = None if self.solid else {"n": 0, "t": 0.0}
         self.last_top = 0.0
+        self.keinspiegel = self.spiegelok = False        # v2.6: Fenster als Bild geht hier nicht / wurde schon nachgesehen
+        self.mp = (0, 0, 0.0)                            # letzte Mausstelle und Zeit (fuers Ausweichen)
         self.ebene = None                                # v2.3: sind durchklickbare Fenster hier wirklich zu sehen? (None = noch nicht geprueft)
         self.nlog = 0
         self.bb = {}                                     # Fenster-Nummer eines Bild-Felds -> Feld (fuers Anordnen)
@@ -455,7 +461,7 @@ class Fenster:
             self.u.PostQuitMessage(0)
         elif c == "feld":
             if f:
-                same = all(f.d.get(k) == d.get(k) for k in (("url",) if f.B is not None else ("click", "url", "rec", "edit")))
+                same = all(f.d.get(k) == d.get(k) for k in (("url",) if f.B is not None else ("click", "ca", "url", "rec", "edit")))
                 f.d = d
                 f.shut = 0.0
                 if same:
@@ -472,10 +478,15 @@ class Fenster:
         elif c == "zu" and f:
             if f.B is not None:
                 f.B.zeigen(False)
+            if f.S is not None:
+                f.S.zeigen(False)
             self._tell(f, "zu")                                    # weich ausblenden, danach ganz schliessen (gibt den Speicher frei)
             f.shut = time.time() + 0.35
         elif c == "pos" and f:
             self._place(f, d.get("x"), d.get("y"))
+        elif c == "neu" and f:
+            self._kill(f)
+            self._make(dict(d, c="feld"))
         elif c == "reload":
             for q in list(self.f.values()):
                 self._kill(q)
@@ -501,14 +512,24 @@ class Fenster:
         u, f = self.u, Feld(d)
         voll = bool(d.get("full"))                                 # Ark-Overlay: diese Seite rechnet und zeichnet nur (winziges Fenster), zu sehen sind die Bilder je Feld
         thru = bool(d.get("click")) and not voll
+        spiegel = False
         if thru and not self.solid and not d.get("still"):
-            if self.ebene is None:
-                self._sichtprobe(int(d.get("x") or 0), int(d.get("y") or 0))
-            f.weich = not self.ebene
-            thru = bool(self.ebene)
+            if d.get("ca") == "bild":                              # nur fuer den Selbsttest: gleich als Bild
+                thru, spiegel = False, True
+            elif d.get("ca") != "durch":                             # v2.6: „ausweichen“ – das Fenster blendet aus, sobald die Maus kommt
+                thru, f.weich = False, True
+            else:                                                  # „durchgehen“ – das Fenster bleibt stehen
+                if self.ebene is None:
+                    self._sichtprobe(int(d.get("x") or 0), int(d.get("y") or 0))
+                thru = bool(self.ebene)
+                spiegel = not thru and not self.keinspiegel
+                f.weich = not thru and not spiegel
         if d.get("weich"):                                         # Pop-ups und Warnbalken: sicher zu sehen, gehen der Maus aus dem Weg
-            thru, f.weich = False, True
+            thru, f.weich, spiegel = False, True, False
         f.thru = thru
+        if spiegel:                                                # zu sehen ist nur das Bild; die Seite selbst zeichnet in einem 2x2 Punkte kleinen Fenster (wie beim Ark-Overlay)
+            f.S = Bilder(self.CLS, self.hinst)
+            f.st = {"task": None, "neu": 0.0, "t": 0.0, "n": 0, "ok": 0, "seit": time.time(), "raw": None, "bg": False, "sc": 0, "falsch": 0}
         if voll:
             f.B = Bilder(self.CLS, self.hinst)
             f.B.anfassen(bool(d.get("edit")))
@@ -556,6 +577,85 @@ class Fenster:
         ctl.IsVisible = True
         f.wv.Navigate("http://127.0.0.1:%d%s#k=%s&w=%s%s" % (self.cl.port, d["url"], self.cl.key, f.id, "&bild" if voll else "&fest" if self.solid else ""))
         self.cl.post("/api/wininfo", {"id": f.id, "hwnd": int(f.h), "hid": f.hid, "solid": self.solid})
+        if f.weich or f.S is not None:
+            u.SetTimer(self.msgw, 3, 33, None)
+
+    # ---- v2.6: „Maus geht durch“ als Bild
+    def _spiegeln(self, f):
+        """Hat sich auf der Seite etwas geaendert, ein Bild davon holen (mit Durchsichtigkeit) und Windows geben. Laeuft im Takt, wartet nie."""
+        s, now = f.st, time.time()
+        if f.wv is None or f.shut or not f.rect:
+            return
+        t = s["task"]
+        if t is not None:
+            if not t.IsCompleted:
+                if now - s["t"] > 6:
+                    self._spiegel_aus(f, "keine Antwort")
+                return
+            s["task"] = None
+            if t.IsFaulted or t.IsCanceled:
+                s["n"] += 1
+                if s["n"] > 4:
+                    self._spiegel_aus(f, str(t.Exception)[:200])
+                return
+            self._spiegel_bild(f, str(t.Result))
+        if (s["neu"] and now >= s["neu"] and now - s["t"] > 0.09) or now - s["t"] > 5:      # zur Sicherheit alle 5 s auch ohne Meldung
+            s["neu"], s["t"] = 0.0, now
+            if not s["bg"]:
+                s["bg"] = True
+                f.wv.CallDevToolsProtocolMethodAsync("Emulation.setDefaultBackgroundColorOverride", '{"color":{"r":0,"g":0,"b":0,"a":0}}')
+            a, k = {"format": "png", "optimizeForSpeed": True}, max(0.5, f.m / 16.0)
+            if s["sc"]:                                            # manche WebView2-Fassungen liefern das Bild in CSS-Groesse statt in Bildpunkten
+                a["clip"] = {"x": 0, "y": 0, "width": f.rect[2] / k, "height": f.rect[3] / k, "scale": s["sc"]}
+            s["task"] = f.wv.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", json.dumps(a))
+
+    def _spiegel_bild(self, f, js):
+        import io
+        from PIL import Image
+        s = f.st
+        im = Image.open(io.BytesIO(base64.b64decode(json.loads(js)["data"])))
+        im = im.convert("RGBA")
+        w, hh = f.rect[2], f.rect[3]
+        if abs(im.width - w) > 2 or abs(im.height - hh) > 2:       # Groesse passt nicht: entweder waechst das Fenster gerade, oder das Bild ist anders skaliert
+            q = w / float(im.width)
+            if not s["sc"] and abs(q - f.m / 16.0) < 0.04 and abs(hh / float(im.height) - q) < 0.04:
+                s["sc"] = f.m / 16.0
+            s["neu"], s["falsch"] = time.time() + 0.05, s["falsch"] + 1
+            if s["falsch"] < 8:
+                return
+            im = im.resize((w, hh), Image.BILINEAR)
+        s["falsch"] = 0
+        raw = im.tobytes("raw", "BGRa")                            # Farbe mit der Deckkraft malgenommen, so will es Windows
+        if raw == s["raw"] and f.S.l:
+            return
+        if not s["ok"] and not im.getbbox():                       # Seite ist noch leer
+            s["neu"] = time.time() + 0.15
+            return
+        s["raw"], s["ok"], s["n"] = raw, s["ok"] + 1, 0
+        f.S.org = (0, 0)
+        f.S.bild("b", f.rect[0], f.rect[1], im.width, im.height, raw)
+        if s["ok"] == 1:
+            f.chk = [0, time.time() + 0.8]
+
+    def _spiegel_pruef(self, f):
+        """Einmal nachsehen, ob das Bild wirklich auf dem Bildschirm steht. Wenn nicht, weicht das Fenster der Maus aus wie bisher."""
+        f.chk = [f.chk[0] + 1, 0.0]
+        r = f.S.pruefen()
+        if r is None or (r is False and f.chk[0] < 4):
+            f.chk[1] = time.time() + 1.5 if f.chk[0] < 5 else 0.0
+            return
+        if not self.spiegelok:
+            self.spiegelok = True
+            self.log("Maus geht durch, als Bild: zu sehen %s" % ("ja" if r else "nein"))
+        if not r:
+            self._spiegel_aus(f, "auf dem Bildschirm nicht zu sehen")
+
+    def _spiegel_aus(self, f, warum):
+        self.keinspiegel = True
+        self.log("Maus geht durch, als Bild: %s -> Fenster weichen der Maus aus" % warum)
+        for q in [q for q in self.f.values() if q.S is not None]:
+            self.q.put(dict(q.d, c="neu"))
+        self.u.PostMessageW(self.msgw, 0x8000, 0, 0)
 
     def _ebene(self, f):
         """v2.3: Ein durchklickbares Fenster (WS_EX_LAYERED) zeigt Windows erst, wenn es eine Deckkraft bekommen hat."""
@@ -615,6 +715,8 @@ class Fenster:
         if f.B is not None:
             f.B.zu()
             self.bb.clear()
+        if f.S is not None:
+            f.S.zu()
         self.byh.pop(f.h, None)
         try:
             if f.ctl is not None:
@@ -656,11 +758,14 @@ class Fenster:
                 self.zf.update(art=d.get("z") if e else "", id=d.get("id"), x=e["x"] if e else 0, y=e["y"] if e else 0)
                 if e and d.get("z") == "mv":
                     self.u.SetWindowPos(e["h"], self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
+        elif k == "neu":                                           # Seite hat sich geaendert -> neues Bild
+            if f.st is not None and not f.st["neu"]:
+                f.st["neu"] = time.time() + 0.02
         elif k == "size" and f.B is None:
             f.m = int(d.get("m") or 0)
             f.w, f.hh = max(2, min(6000, int(d["w"]))), max(2, min(6000, int(d["h"])))
             self._place(f)
-            if self.probe is not None and not self.probe["t"] and not f.d.get("full"):
+            if self.probe is not None and not self.probe["t"] and not f.d.get("full") and f.S is None:
                 self.probe.update(t=time.time() + 0.8, f=f)
         elif k == "drag" and not f.d.get("lock"):
             p = self.W.POINT()
@@ -670,6 +775,8 @@ class Fenster:
         elif k == "ready":
             if f.B is not None and f.rect:
                 self._tell(f, "mass:%d:%d" % f.rect[2:])
+            if f.S is not None:
+                self._tell(f, "spiegel")
             if not f.vis:                                          # Spiel war beim Laden der Seite nicht vorne
                 self._tell(f, "zu")
         elif k == "weg":
@@ -755,10 +862,16 @@ class Fenster:
             return
         grow = f.rect is None or r[2:] != f.rect[2:]
         f.rect = r
-        self.u.SetWindowPos(f.h, self.W.HWND(-1), *((-20000, -20000) if f.fort else r[:2]), r[2], r[3], 0x0010 | 0x0200)
+        if f.S is not None:
+            self.u.SetWindowPos(f.h, self.W.HWND(-1), r[0], r[1], 2, 2, 0x0010 | 0x0200)
+            f.S.platz("b", r[0], r[1])
+        else:
+            self.u.SetWindowPos(f.h, self.W.HWND(-1), *((-20000, -20000) if f.fort else r[:2]), r[2], r[3], 0x0010 | 0x0200)
         if grow:
             if f.ctl is not None:
                 f.ctl.Bounds = Rectangle(0, 0, r[2], r[3])
+            if f.st is not None:
+                f.st["neu"] = time.time() + 0.05
             if self.solid:                                         # fester Kasten: wenigstens runde Ecken
                 e = max(12, self.u.GetSystemMetrics(4))
                 self.u.SetWindowRgn(f.h, self.g.CreateRoundRectRgn(0, 0, r[2] + 1, r[3] + 1, e, e), True)
@@ -814,6 +927,33 @@ class Fenster:
             return
         if self.busy:
             return
+        if n == 3:                                                 # v2.6: schneller Takt nur, solange ein Fenster ausweicht oder als Bild gezeigt wird
+            L = [f for f in self.f.values() if (f.weich or f.S is not None) and not f.d.get("still")]
+            if not L:
+                u.KillTimer(self.msgw, 3)
+                return
+            p = self.W.POINT()
+            u.GetCursorPos(self.ct.byref(p))
+            x0, y0, t0 = self.mp
+            dt = max(0.01, min(0.2, now - t0))
+            self.mp = (p.x, p.y, now)
+            for f in L:
+                try:
+                    if f.S is not None:
+                        self._spiegeln(f)
+                        if f.chk[1] and now > f.chk[1]:
+                            self._spiegel_pruef(f)
+                    elif f.rect:
+                        self._ausweichen(f, p.x, p.y, (p.x - x0) / dt, (p.y - y0) / dt, now)
+                except Exception:
+                    if self.nlog < 40:
+                        self.nlog += 1
+                        self.log("Takt %s: %s" % (f.id, traceback.format_exc()[-500:]))
+                    if f.S is not None:
+                        f.st["n"] += 1
+                        if f.st["n"] > 4:
+                            self._spiegel_aus(f, "Fehler")
+            return
         top = now - self.last_top > 1.4
         if top:
             self.last_top = now
@@ -828,10 +968,10 @@ class Fenster:
                     self._pruefen(f)
                 if top:
                     f.B.oben()
-            if f.weich and f.rect:
-                self._ausweichen(f)
             if f.fort:
                 continue
+            if f.S is not None and top:
+                f.S.oben()
             if top:
                 u.SetWindowPos(f.h, self.W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200)
                 if f.thru and not u.GetLayeredWindowAttributes(f.h, self.W.DWORD(0), self.ct.c_ubyte(0), self.W.DWORD(0)):
@@ -852,14 +992,31 @@ class Fenster:
             time.sleep(0.5 * (n + 1))
         self.log("Platz von %s nicht gespeichert" % i)
 
-    def _ausweichen(self, f):
-        """„Durchklicken“ ohne die Hilfe von Windows: Kommt die Maus aufs Fenster, geht es zur Seite, bis sie wieder weg ist."""
-        p, r = self.W.POINT(), f.rect
-        self.u.GetCursorPos(self.ct.byref(p))
-        drin = r[0] + f.m - 4 <= p.x < r[0] + r[2] - f.m + 4 and r[1] + f.m - 4 <= p.y < r[1] + r[3] - f.m + 4
-        if drin != f.fort:
-            f.fort = drin
-            self.u.SetWindowPos(f.h, self.W.HWND(-1), *((-20000, -20000) if drin else r[:2]), 0, 0, 0x0001 | 0x0010 | 0x0200)
+    def _ausweichen(self, f, x, y, vx, vy, now):
+        """„Ausweichen“: Kommt die Maus aufs Fenster, blendet es weich aus und geht zur Seite, bis sie wieder weg ist.
+        v2.6: faengt schon an, wenn die Maus darauf zufliegt, und kommt erst zurueck, wenn sie wirklich weg ist (kein Flackern am Rand)."""
+        r = f.rect
+        k = max(1.0, f.m / 16.0)                                   # Bildpunkte je CSS-Punkt (der Rand ist immer 16)
+        L, O, R_, U = r[0] + f.m, r[1] + f.m, r[0] + r[2] - f.m, r[1] + r[3] - f.m
+        nah = lambda a, b, g: L - g <= a < R_ + g and O - g <= b < U + g
+        weg = f.fort or f.blass
+        if not weg:
+            v = (vx * vx + vy * vy) ** 0.5
+            if nah(x, y, 14 * k) or (v > 250 * k and nah(x, y, 0.16 * v) and any(nah(x + vx * s, y + vy * s, 2) for s in (0.05, 0.1, 0.16))):
+                f.blass, f.raus = now + 0.14, 0.0
+                self._tell(f, "fort")
+            return
+        if nah(x, y, 40 * k):
+            f.raus = 0.0
+        elif not f.raus:
+            f.raus = now
+        if f.blass and now >= f.blass:                             # ausgeblendet -> aus dem Weg
+            f.blass, f.fort = 0.0, True
+            self.u.SetWindowPos(f.h, self.W.HWND(-1), -20000, -20000, 0, 0, 0x0001 | 0x0010 | 0x0200)
+        elif f.raus and now - f.raus > 0.25 and not f.blass:
+            f.fort, f.raus = False, 0.0
+            self.u.SetWindowPos(f.h, self.W.HWND(-1), r[0], r[1], 0, 0, 0x0001 | 0x0010 | 0x0200)
+            self._tell(f, "her")
 
     def _pix(self, x, y):
         """Farben an vier Stellen im Rand des Overlays (dort zeichnet es nichts)."""
@@ -963,8 +1120,16 @@ class OvUi(B.Host):
         self.a.ui.later(fn)
 
     # ---- Fenster
+    def ca(self):
+        """v2.6: Durchklicken – „weich“ = Fenster weicht der Maus aus, „durch“ = Fenster bleibt, die Maus geht durch"""
+        return "durch" if self.a.cfg["overlay"].get("click_art") == "durch" else "weich"
+
+    def ca_neu(self):
+        for i in list(self.pan):
+            self.change(i, ca=self.ca())
+
     def open(self, i, x=0, y=0, **o):
-        d = dict({"c": "feld", "id": i, "url": "/ov.html", "x": int(x), "y": int(y), "click": bool(self.a.cfg["overlay"].get("clickthrough")), "lock": False}, **o)
+        d = dict({"c": "feld", "id": i, "url": "/ov.html", "x": int(x), "y": int(y), "click": bool(self.a.cfg["overlay"].get("clickthrough")), "ca": self.ca(), "lock": False}, **o)
         self.pan[i] = d
         self._idle = 0
         self.push()
@@ -1321,6 +1486,15 @@ def ov_test(out):
             res["Rand durchsichtig"] = near(pix(b[0] - 14, b[1] - 14))
             res["Klick geht durch" if click else "Klick trifft das Overlay"] = (pid(cx, cy) == os.getpid()) == click
         res["Groesse"] = h.box.get("ov")
+        try:                                                       # v2.6: dasselbe Fenster als Bild, durch das die Maus geht (nur zur Info)
+            h.pan["ov"].update(click=True, ca="bild")
+            h.win("feld", **{k: v for k, v in h.pan["ov"].items() if k != "c"})
+            sleep(6)
+            b = h.box.get("ov") or b
+            q = schirm_bild(b[0] + b[2] // 2, b[1] + 4, b[0] + b[2] // 2 + 2, b[1] + 6, True)
+            info["bild"] = "zu sehen %s, Maus geht durch %s" % (bool(q) and q.getpixel((0, 0)) != (255, 0, 255), pid(b[0] + b[2] // 2, b[1] + b[3] // 2) == os.getpid())
+        except Exception:
+            lines.append(traceback.format_exc())
         try:                                                       # nur zur Info: Ark-Felder als Bilder, kleiner Bildschirm-Ausschnitt lesbar
             u.GetAncestor.restype, u.GetAncestor.argtypes = W.HWND, [W.HWND, W.UINT]
             q = Bilder("Static", None)
@@ -1339,7 +1513,7 @@ def ov_test(out):
     ersatz = any("Ersatzweg" in str(x) for x in lines)             # dann faengt ein kleines Fenster die Maus ab, das ist so gewollt
     ok = bool(res) and all(v for k, v in res.items() if not (ersatz and k == "Klick geht durch")) and "code" not in info
     with open(out, "w", encoding="utf-8") as f:
-        f.write("%s · %s · Ende-Code %s · durchsichtig laut Overlay: %s\n%s\n" % ("OK" if ok else "FEHLER", res, info.get("code"), info.get("trans"), "\n".join(lines)))
+        f.write("%s · %s · als Bild: %s · Ende-Code %s · durchsichtig laut Overlay: %s\n%s\n" % ("OK" if ok else "FEHLER", res, info.get("bild"), info.get("code"), info.get("trans"), "\n".join(lines)))
     return 0 if ok else 1
 
 
