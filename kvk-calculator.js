@@ -5103,12 +5103,12 @@
       return;
     }
     if (e.target.closest('[data-reset]')) {
-      if (window.confirm(t().confirmReset)) {
+      UI.confirm(UI.t('Datum und Startwerte eines laufenden KvK bleiben erhalten.', 'Date and start values of a running KvK are kept.'), { title: t().confirmReset, ok: UI.t('Zurücksetzen', 'Reset'), cancel: UI.t('Abbrechen', 'Cancel'), danger: true }).then((ok) => { if (!ok) return;
         // Läuft das KvK, bleiben Datum und fixierte Startwerte erhalten – sonst wären sie unwiederbringlich weg
         const keep = kvkRunning() ? JSON.parse(JSON.stringify({ startDate: state.startDate, ap: state.ap, speed: state.speed, res: state.res, stats: state.stats, src: state.src })) : null;
         state = freshState(); if (keep) Object.assign(state, keep);
         startEdit = false; startBackup = null; save(); rerender();
-      }
+      });
     }
   }
 

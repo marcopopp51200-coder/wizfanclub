@@ -707,7 +707,7 @@ window.RokMods.profil = (R) => {
       if (!hasVal() && !gid && !tag) throw new Error(serverErr || 'Keine Werte im Screenshot erkannt.');
       // Anderer Statthalter als im Profil gespeichert? (z. B. Screenshot eines Farm-Accounts)
       const savedGid = String(RokAuth.ownMeta().governor_id || R.$('profGovId').value || '').replace(/\D/g, '');
-      if (gid && savedGid && gid !== savedGid && !confirm(`Der Screenshot zeigt die ID ${gid}, in deinem Profil steht die ID ${savedGid}.\n\nWerte trotzdem übernehmen?`)) {
+      if (gid && savedGid && gid !== savedGid && !await UI.confirm(UI.t(`Der Screenshot zeigt die ID ${gid}, in deinem Profil steht die ID ${savedGid}.`, `The screenshot shows ID ${gid}, your profile has ID ${savedGid}.`), { title: UI.t('Anderer Account?', 'Different account?'), ok: UI.t('Trotzdem übernehmen', 'Use anyway'), cancel: UI.t('Abbrechen', 'Cancel') })) {
         msg('Abgebrochen – nichts übernommen.', 'text-amber-300'); return;
       }
       let gidErr = '';

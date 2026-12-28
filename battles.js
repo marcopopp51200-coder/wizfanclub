@@ -884,7 +884,7 @@ window.RokMods.battles = (R) => {
         const zk = {}; ['z4', 'z5', 'z6', 'alt', 'p7', 'kl'].forEach(k => { const x = num('zk_' + k); if (x != null) zk[k] = x; }); if (Object.keys(zk).length) man.zk = { ...(man.zk || {}), ...zk };
         b.disabled = true; try { const db = RokAuth.db?.(); const data = kbHistApplyMan({ ...(h.data || {}) }, man); const r = await db.from('rok_kvk_history').update({ name: man.n || h.name, date_from: man.from || h.date_from, date_to: man.to || h.date_to, data, updated_at: new Date().toISOString() }).eq('id', h.id); if (r.error) throw r.error; kbHist.msg = '✏️ gespeichert'; st.histEdit = ''; }
         catch (e) { kbHist.err = e?.message || String(e); } kbHist.rows = null; kbHistLoad(true); renderKampf(); });
-      el.querySelectorAll('[data-kbhistdel]').forEach(b => b.onclick = async () => { const h = (kbHist.rows || []).find(x => String(x.id) === b.dataset.kbhistdel); if (!h || !confirm(`„${h.name || h.c_code}“ aus der History löschen?`)) return;
+      el.querySelectorAll('[data-kbhistdel]').forEach(b => b.onclick = async () => { const h = (kbHist.rows || []).find(x => String(x.id) === b.dataset.kbhistdel); if (!h || !await UI.confirm(UI.t('Die gespeicherten Werte dieses KvK sind danach weg.', 'The saved values of this KvK are gone afterwards.'), { title: UI.t(`„${h.name || h.c_code}“ aus der History löschen?`, `Delete “${h.name || h.c_code}” from the history?`), ok: UI.t('Löschen', 'Delete'), cancel: UI.t('Behalten', 'Keep'), danger: true })) return;
         try { const r = await RokAuth.db().from('rok_kvk_history').delete().eq('id', h.id); if (r.error) throw r.error; kbHist.msg = '🗑️ gelöscht'; } catch (e) { kbHist.err = e?.message || String(e); } st.histEdit = ''; kbHist.rows = null; kbHistLoad(true); renderKampf(); });
       el.querySelectorAll('[data-kbhistdup]').forEach(b => b.onclick = () => { st.histDup = !st.histDup; savePassive(); renderKampf(); });
       el.querySelectorAll('[data-kbhist]').forEach(b => b.onclick = () => { st.histOpen = st.histOpen === b.dataset.kbhist ? '' : b.dataset.kbhist; renderKampf(); });
@@ -1221,15 +1221,15 @@ window.RokMods.battles = (R) => {
     el.querySelector('[data-screload]')?.addEventListener('click', () => { scRows = null; renderKampf(); });
     el.querySelector('[data-scapsave]')?.addEventListener('click', async () => {      // v1.8.8: AP von Hand (neuester Wert gilt)
       const n = Math.round(+(el.querySelector('[data-scap]')?.value || '').replace(/[^0-9]/g, ''));
-      if (!(n >= 0) || String(el.querySelector('[data-scap]')?.value || '').trim() === '') { alert('Bitte eine Zahl eintragen.'); return; }
-      const db = RokAuth.db?.(); if (!db) { alert('Bitte einloggen.'); return; }
-      const { data: ud } = await db.auth.getUser(); const uid = ud?.user?.id; if (!uid) { alert('Bitte einloggen.'); return; }
+      if (!(n >= 0) || String(el.querySelector('[data-scap]')?.value || '').trim() === '') { UI.alert(UI.t('Bitte eine Zahl eintragen.', 'Please enter a number.'), { title: UI.t('Zahl fehlt', 'Number missing') }); return; }
+      const db = RokAuth.db?.(); if (!db) { UI.alert(UI.t('Bitte einloggen.', 'Please log in.'), { title: UI.t('Nicht angemeldet', 'Not logged in') }); return; }
+      const { data: ud } = await db.auth.getUser(); const uid = ud?.user?.id; if (!uid) { UI.alert(UI.t('Bitte einloggen.', 'Please log in.'), { title: UI.t('Nicht angemeldet', 'Not logged in') }); return; }
       const gid = String(st.acc || kbProfileId() || '') || null;
       const { error } = await db.from('rok_scans').insert({ user_id: uid, governor_id: gid ? +gid : null, data: { v: { ap_total: n }, src: 'web' } });
-      if (error) { alert(/policy|permission|42501/i.test(error.message) ? 'Speichern nicht erlaubt – bitte das SQL aus v1.8.8 ausführen.' : error.message); return; }
+      if (error) { UI.alert(/policy|permission|42501/i.test(error.message) ? 'Speichern nicht erlaubt – bitte das SQL aus v1.8.8 ausführen.' : error.message, { title: UI.t('Nicht gespeichert', 'Not saved') }); return; }
       scRows = null; renderKampf(); });
-    el.querySelectorAll('[data-scdel]').forEach(b => b.onclick = async () => { if (!confirm('Diesen Scan löschen?')) return; const db = RokAuth.db?.(); if (!db) return;
-      const { error } = await db.from('rok_scans').delete().eq('id', +b.dataset.scdel); if (error) { alert(error.message); return; } scRows = null; renderKampf(); });
+    el.querySelectorAll('[data-scdel]').forEach(b => b.onclick = async () => { if (!await UI.confirm(UI.t('Die Werte dieses Scans sind danach weg.', 'The values of this scan are gone afterwards.'), { title: UI.t('Diesen Scan löschen?', 'Delete this scan?'), ok: UI.t('Löschen', 'Delete'), cancel: UI.t('Behalten', 'Keep'), danger: true })) return; const db = RokAuth.db?.(); if (!db) return;
+      const { error } = await db.from('rok_scans').delete().eq('id', +b.dataset.scdel); if (error) { UI.alert(error.message, { title: UI.t('Nicht gelöscht', 'Not deleted') }); return; } scRows = null; renderKampf(); });
   }
   function rsHtml(timeBar) {
     if (!rsRows) return '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-400">Lade Sammel-Mails …</section>';
@@ -1456,7 +1456,7 @@ window.RokMods.battles = (R) => {
       if (!e.n && !e.from && !e.to && !e.ph) delete st.kvkEdit[c]; kbPlanMemo.sig = '';
       try { const k0 = kbKvkOf(c); if (k0 && k0.live && !kbVisitId() && RokAuth.saveKvkStart) RokAuth.saveKvkStart(e.from || k0.from); } catch {}   // laufendes KvK: Start auch ins Profil (KvK-Countdown)
       const k2 = kbKvkOf(c); if (k2 && st.days === 'custom') { st.from = k2.from; st.to = k2.to; } st.planEdit = ''; re(); });
-    el.querySelectorAll('[data-pedel]').forEach(b => b.onclick = () => { const c = st.planEdit; if (!confirm(c + ' aus der Liste entfernen? (Die Kämpfe bleiben gespeichert.)')) return; (st.kvkHide = st.kvkHide || {})[c] = 1; if (st.kvkEdit) delete st.kvkEdit[c]; kbPlanMemo.sig = ''; st.planEdit = ''; re(); });
+    el.querySelectorAll('[data-pedel]').forEach(b => b.onclick = async () => { const c = st.planEdit; if (!await UI.confirm(UI.t('Die Kämpfe bleiben gespeichert.', 'The battles stay saved.'), { title: UI.t(`${c} aus der Liste entfernen?`, `Remove ${c} from the list?`), ok: UI.t('Entfernen', 'Remove'), cancel: UI.t('Behalten', 'Keep'), danger: true })) return; (st.kvkHide = st.kvkHide || {})[c] = 1; if (st.kvkEdit) delete st.kvkEdit[c]; kbPlanMemo.sig = ''; st.planEdit = ''; re(); });
     el.querySelectorAll('[data-kbkvk]').forEach(b => b.onclick = () => { const k = (st.kvks || [])[+b.dataset.kbkvk]; if (!k) return; st.days = 'custom'; st.from = k.from; st.to = k.to; re(); });
     el.querySelectorAll('[data-kbkvkdel]').forEach(b => b.onclick = () => { (st.kvks || []).splice(+b.dataset.kbkvkdel, 1); re(); });
     el.querySelector('[data-kbkvksave]')?.addEventListener('click', () => { const n = (el.querySelector('[data-kbkvkname]')?.value || '').trim() || 'KvK';
@@ -1771,7 +1771,7 @@ window.RokMods.battles = (R) => {
     el.querySelectorAll('[data-nkscan]').forEach(inp => inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; const ev = await kbSchedScan(f, el, 'data-nk', el.querySelector('[data-nkscanmsg]')); if (ev) st.nkScanEv = ev; });
     el.querySelectorAll('[data-nkgo]').forEach(b => b.onclick = async () => { const msg = el.querySelector('[data-nkmsg]'), c = ('C' + g('c').replace(/\D/g, '')).toUpperCase(), from = g('from'), map = g('map'), n = g('n');
       if (c.length < 4 || !/^\d{4}-\d{2}-\d{2}$/.test(from)) { msg.innerHTML = '<span class="text-red-300">C-Nummer und Start angeben.</span>'; return; }
-      { const cur = kbKvkPlan().find(k => k.live && k.c !== c); if (!confirm(`⚠️ Neues KvK ${c} starten?\n\n${cur ? `Das laufende KvK ${cur.n} wird abgeschlossen (Ende ${new Date(Date.parse(from + 'T12:00:00') - 864e5).toLocaleDateString('de-DE')}) und mit allen Accounts in die History gespeichert.\n` : ''}Danach zählen Battles, Heatmap, Analyse und KvK-PvE nur noch ab dem neuen Start – das alte KvK wird oben zurückgesetzt.\n\nVorher prüfen: Stimmen die Werte in der History? „Laufendes KvK jetzt sichern“ setzt nichts zurück.`)) return; }
+      { const cur = kbKvkPlan().find(k => k.live && k.c !== c); if (!await UI.confirm(`${cur ? `Das laufende KvK ${cur.n} wird abgeschlossen (Ende ${new Date(Date.parse(from + 'T12:00:00') - 864e5).toLocaleDateString('de-DE')}) und mit allen Accounts in die History gespeichert.\n` : ''}Danach zählen Battles, Heatmap, Analyse und KvK-PvE nur noch ab dem neuen Start – das alte KvK wird oben zurückgesetzt.\n\nVorher prüfen: Stimmen die Werte in der History? „Laufendes KvK jetzt sichern“ setzt nichts zurück.`, { title: UI.t(`Neues KvK ${c} starten?`, `Start new KvK ${c}?`), ok: UI.t('KvK starten', 'Start KvK'), cancel: UI.t('Abbrechen', 'Cancel'), danger: true })) return; }
       b.disabled = true; msg.innerHTML = '<span class="text-slate-300">Speichere altes KvK …</span>';
       const prev = new Date(Date.parse(from + 'T12:00:00') - 864e5).toISOString().slice(0, 10), ed = (st.kvkEdit = st.kvkEdit || {});
       kbKvkPlan().filter(k => k.c !== c && k.live).forEach(k => { ed[k.c] = { ...(ed[k.c] || {}), to: prev }; });
@@ -4471,7 +4471,7 @@ window.RokMods.battles = (R) => {
         hmCalMode = false; re(); }
       else if (d && !d.moved && h.cpath && hmTpPts.length) { const bb = box.getBoundingClientRect(), u = (ev.clientX - bb.left - hmView.x) / (bb.width * hmView.s), v = (ev.clientY - bb.top - hmView.y) / (bb.height * hmView.s);   // TP-Station antippen → ausblenden
         const q = hmTpPts.map((p, i) => ({ p, i, d: Math.hypot(p.u - u, p.v - v) })).sort((a, b) => a.d - b.d)[0];
-        if (q && q.d < .012 / hmView.s && confirm(`Teleport ${q.i + 1} (${q.p.k}) ausblenden?`)) { h.tpHide = [...new Set([...(h.tpHide || []), q.p.k])]; savePassive(); renderKampf(); } }
+        if (q && q.d < .012 / hmView.s) UI.confirm(UI.t('Er verschwindet von der Karte, die Kämpfe bleiben.', 'It disappears from the map, the battles stay.'), { title: UI.t(`Teleport ${q.i + 1} (${q.p.k}) ausblenden?`, `Hide teleport ${q.i + 1} (${q.p.k})?`), ok: UI.t('Ausblenden', 'Hide'), cancel: UI.t('Abbrechen', 'Cancel'), danger: false }).then(ok => { if (!ok) return; h.tpHide = [...new Set([...(h.tpHide || []), q.p.k])]; savePassive(); renderKampf(); }); }
       else if (d && !d.moved && !hmCalMode && ev.target.closest('#hmBox') && !ev.target.closest('button,[data-hmmark],[data-hmcutbar]')) { const bb = box.getBoundingClientRect(), u = (ev.clientX - bb.left - hmView.x) / (bb.width * hmView.s), v = (ev.clientY - bb.top - hmView.y) / (bb.height * hmView.s), z = hmRawZ(m, u, v);   // Zone antippen → nur diese Zone
         const cs = hmCutSet(h, m); if (z < 0 || (cs && cs.has(z))) return; h.cut = 'z:' + z; cutGo(); } });
     }

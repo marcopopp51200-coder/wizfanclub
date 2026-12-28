@@ -442,7 +442,7 @@ window.RokMods.helpme = (R) => {
   const linkOf = (id) => `${location.origin}${location.pathname}?help=${encodeURIComponent(id)}`;
   async function copyLink(id) { const url = linkOf(id);
     try { await navigator.clipboard.writeText(url); msg('🔗 Link kopiert – einfach in Discord/WhatsApp einfügen.', 'ok'); }
-    catch { window.prompt('Link kopieren:', url); } }
+    catch { UI.prompt(UI.t('Link markieren und kopieren:', 'Select and copy the link:'), url, { title: 'Link', ok: 'OK', cancel: '', max: 400 }); } }
   // Anfrage, die nicht unter den letzten 40 ist, einzeln nachladen
   async function fetchOne(id) {
     try { const r = await db().from('help_requests').select('*').eq('id', id).maybeSingle(); if (r.error || !r.data) return false;
