@@ -10,7 +10,7 @@ let V = null, W = null, OVS = null, asked = '', pct = 0, t = null, last = 0, vis
 const PLATZ = [0.142, 0.283, 0.176, 0.152, 0.236];
 /* Anzeigen des Spiels (an echten Bildern ausgemessen, Einheit: Bildhöhe = 900, Rand links, Mitte oder rechts): Punkte und Namen, Skill-Meldung, Schalter, Zeiten, Karte, Liste, Relikte links und rechts, Replay-Leiste, Verlassen, Knopf unten rechts. Die Felder suchen sich einen Platz daneben. */
 const SPIEL = [[420, 0, 1180, 72, 0], [560, 72, 1040, 124, 0], [0, 0, 170, 66, -1], [0, 78, 80, 252, -1], [1415, 4, 1590, 150, 1], [1365, 68, 1412, 110, 1], [5, 692, 392, 775, -1], [1205, 692, 1600, 775, 1], [466, 786, 1135, 890, 0], [10, 832, 72, 895, -1], [1535, 835, 1600, 895, 1]];
-const conf = (a) => Object.assign({ sf: PLATZ, pos: a.p || {}, osz: a.sz || 1, oal: a.al || 0.84, at: a.at_, nf: a.nf, nb: a.nb, nr: a.nr, np: a.np, ne: a.ne, zo: SPIEL, umg: a.umg || [], fz: a.fz || null, fe: a.fe || null }, a.o);
+const conf = (a) => Object.assign({ sf: PLATZ, pos: a.p || {}, osz: a.sz || 1, oal: a.al || 0.84, at: a.at_, nf: a.nf, nb: a.nb, nr: a.nr, np: a.np, ne: a.ne, zo: SPIEL, ges: a.ges || 0, umg: a.umg || [], fz: a.fz || null, fe: a.fe || null }, a.o);
 const weg = () => !vis || !!(S.ark && S.ark.h);                        // Spiel verdeckt, Uhr noch nicht bekannt oder Replay gerade nicht im Bild: fertig gebaut, aber unsichtbar
 const goal = (a) => a.t + (a.v ? (Date.now() - a.at) / 100 * a.v : 0);
 
@@ -114,7 +114,7 @@ onState = (n) => {
   if (n.all && n.all.lang) { try { localStorage.setItem('lang', n.all.lang); } catch (e) { /* egal */ } }
   const a = S.ark, d = n.ark; if (!a || !d) return;
   if ('id' in d && V && d.id !== undefined) { if (W && asked && asked.split(',')[0] !== a.id) { V.free(); V = null; t = null; pct = 0; asked = ''; } }
-  if (V && ['o', 'p', 'sz', 'al', 'at_', 'nf', 'nb', 'nr', 'np', 'ne', 'umg', 'fz', 'fe'].some((k) => k in d)) V.opts(conf(a));
+  if (V && ['o', 'p', 'sz', 'al', 'at_', 'nf', 'nb', 'nr', 'np', 'ne', 'umg', 'fz', 'fe', 'ges'].some((k) => k in d)) V.opts(conf(a));
   if ('edit' in d) { root.classList.toggle('edit', a.edit); bar.hidden = !a.edit || BILD; bar.firstChild.textContent = T('ovn_edit'); bar.lastChild.textContent = T('ovn_done'); if (V) V.edit(a.edit); }
   if ('h' in d) root.classList.toggle('da', !weg());
   if (!ready) { ready = true; root.classList.toggle('da', !weg()); tell({ k: 'ready' }); fetch('/api/ready', { method: 'POST', headers: { 'X-Key': KEY }, body: JSON.stringify({ ms: Math.round(performance.now()), gpu: 'Ark' }) }).catch(() => {}); }

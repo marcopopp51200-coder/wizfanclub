@@ -185,10 +185,11 @@ _MERK = {}
 
 
 def uhr(im, offen=None):
-    """-> {"left": Restzeit in s | None, "el": vergangene s | None, "sure": beide passen zusammen, "g": (guete oben, guete unten), "t": (gelesen oben, unten)}"""
+    """-> {"left": Restzeit in s | None, "el": vergangene s | None, "ges": Gesamtzeit unten in s | None, "sure": beide passen zusammen, "g": (guete oben, guete unten), "t": (gelesen oben, unten)}
+    v2.6: Solange das Spiel das Replay noch laedt, waechst die Gesamtzeit (55:30, 56:30 … 60:00) und die Restzeit oben zaehlt bis zum bisher Geladenen -> gerechnet wird mit der Gesamtzeit aus der Leiste."""
     offen = offen or {}
-    out = {"left": None, "el": None, "sure": False, "g": [0.0, 0.0], "t": ["", ""]}
-    A, B = [], []                                          # moegliche Lesarten: (abzug, sekunden)
+    out = {"left": None, "el": None, "ges": None, "sure": False, "g": [0.0, 0.0], "t": ["", ""]}
+    A, B, ges = [], [], []                                 # moegliche Lesarten: (abzug, sekunden)
 
     def lesarten(F, zahl, gut):
         """Unklare Stellen (8 oder 0?) offen lassen: alle Lesarten mit ihrem Rueckstand, beste zuerst"""
@@ -210,13 +211,16 @@ def uhr(im, offen=None):
         t, g, _m, F = _ziffern(im, "dd:dd/dd:dd", B_GR, B_Y, "R", True, _MERK)
         out["g"][1], out["t"][1] = round(g, 2), t
         if g > 0.7:
-            ges = lesarten(F[4:], lambda z: int(z[:2]) * 60 + int(z[2:]) if int(z[2:]) < 60 else None, lambda w: 3000 <= w <= 3700)
-            if ges and ges[0][0] < 0.03:
+            ges = lesarten(F[4:], lambda z: int(z[:2]) * 60 + int(z[2:]) if int(z[2:]) < 60 else None, lambda w: 60 <= w <= 3700)
+            ges = [q for q in ges if q[0] < 0.03][:4]
+            if ges:
                 B = lesarten(F[:4], lambda z: int(z[:2]) * 60 + int(z[2:]) if int(z[2:]) < 60 else None, lambda w: w <= ges[0][1] + 1)
-    P = sorted((a + b, x, y) for a, x in A for b, y in B if abs(x + y - 3600) <= 1)      # beide Uhren zusammen muessen 60 Minuten ergeben
+    P = sorted((a + b + c, x, y, g) for a, x in A for b, y in B for c, g in ges if abs(x + y - g) <= 1)      # beide Uhren zusammen muessen die Gesamtzeit ergeben
     if P and P[0][0] < 0.12:
-        out["left"], out["el"], out["sure"] = P[0][1], P[0][2], True
+        out["left"], out["el"], out["ges"], out["sure"] = P[0][1], P[0][2], P[0][3], True
         return out
+    if ges and ges[0][1] < 3000:                           # so kurz geladen glauben wir es nur, wenn beide Uhren zusammenpassen
+        ges, B = [], []
     klar = lambda L: bool(L) and L[0][0] < 0.02 and (len(L) < 2 or L[1][0] - L[0][0] > 0.012)
     a, b = klar(A), klar(B)
     if a and b:                                            # widersprechen sich -> nur glauben, wenn eine viel deutlicher ist
@@ -226,7 +230,7 @@ def uhr(im, offen=None):
     if a:
         out["left"] = A[0][1]
     if b:
-        out["el"] = B[0][1]
+        out["el"], out["ges"] = B[0][1], ges[0][1]
     return out
 
 

@@ -990,7 +990,7 @@
     const dur = R.dur, clockEnd = (R.end - R.t0) / 100;
     const OV = CTX.ov || null;   // Overlay der App: nur die Anzeigen, durchsichtig, ohne Karte (CTX.ov = { canvas, o, part, save })
     const O = OV ? Object.assign({}, OPT0, { bfc: false }, OV.o) : loadOpt(); let OX = loadFs();   // O = gerade aktive Auswahl, OX = die der anderen Ansicht (Vollbild ↔ normal)
-    const rest = (t) => (OV ? mmss(Math.ceil((clockEnd - t) / 10 - 0.001)) : mmss((clockEnd - t) / 10));      // Restzeit; über dem Spiel aufgerundet, genau wie die Uhr im Spiel
+    const rest = (t) => (OV ? mmss(Math.max(0, Math.ceil((O.ges ? O.ges - t / 10 : (clockEnd - t) / 10) - 0.001))) : mmss((clockEnd - t) / 10));      // Restzeit; über dem Spiel aufgerundet, genau wie die Uhr im Spiel
     const saveO = () => { if (OV) { if (OV.save) OV.save(O); return; } if (S.kino) { try { localStorage.setItem(OPTF_KEY, JSON.stringify(O)); } catch (e) { /* egal */ } } else saveOpt(O); };
     const DZ = de ? ',' : '.'; let hudAt = 0;
     const S = { t: 0, play: false, spd: 4, sel: null, team: -1, pl: -1, cat: 'all', view: { k: 1, x: 0, y: 0 }, flash: null, sort: [2, -1], lastEvN: -1, lastSel: '', tabStat: 'end', rec: null, marks: Object.assign({ tp: {} }, CTX.marks || {}), lastT: null, lastNow: 0 };

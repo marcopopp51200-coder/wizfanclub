@@ -46,7 +46,7 @@ TEXTS = {
         "ui_st_up_v": "{t}, {n} Zeilen", "ui_st_loot_v": "{r} Zeilen, {d} Barbaren-Tage", "ui_st_left": "noch {n} Mails", "ui_st_none": "noch nichts",
         "ui_st_off": "aus (Einstellungen)", "ui_sound_muted": "Ton ist aus", "ui_setup": "Einrichtung starten",
         "ui_info": "Erklärung", "ui_cancel": "Abbrechen", "ui_save": "Speichern", "ui_close": "Schließen",
-        "u_dh": "{d} T {h} Std", "u_hm": "{h} Std {m} Min", "u_m": "{m} Min", "u_now": "heute", "u_tomorrow": "morgen", "u_in": "in {n} Tagen",
+        "u_dh": "{d} T {h} Std", "u_hm": "{h} Std {m} Min", "u_m": "{m} Min", "u_now": "heute", "u_tomorrow": "morgen", "u_in": "in {n} Tagen", "u_in_z": "in {t}",
         "look_tab": "Aussehen", "look_sub": "Farbe, Hintergrund und Aufbau der App, so wie du es magst.",
         "look_sets": "Fertige Vorlagen", "look_color": "Farbe", "look_own": "Eigene Farbe", "look_bg": "Hintergrund", "look_skin": "Aufbau", "look_size": "Größe",
         "look_t_gold": "Gold", "look_t_saphir": "Saphir", "look_t_smaragd": "Smaragd", "look_t_rubin": "Rubin", "look_t_amethyst": "Amethyst", "look_t_tuerkis": "Türkis", "look_t_tag": "Tageslicht", "look_t_kupfer": "Kupfer",
@@ -96,7 +96,7 @@ TEXTS = {
         "ui_st_up_v": "{t}, {n} rows", "ui_st_loot_v": "{r} rows, {d} barbarian days", "ui_st_left": "{n} mails left", "ui_st_none": "nothing yet",
         "ui_st_off": "off (settings)", "ui_sound_muted": "Sound is off", "ui_setup": "Start setup",
         "ui_info": "Explanation", "ui_cancel": "Cancel", "ui_save": "Save", "ui_close": "Close",
-        "u_dh": "{d}d {h}h", "u_hm": "{h}h {m}m", "u_m": "{m} min", "u_now": "today", "u_tomorrow": "tomorrow", "u_in": "in {n} days",
+        "u_dh": "{d}d {h}h", "u_hm": "{h}h {m}m", "u_m": "{m} min", "u_now": "today", "u_tomorrow": "tomorrow", "u_in": "in {n} days", "u_in_z": "in {t}",
         "look_tab": "Appearance", "look_sub": "Colour, background and layout of the app, the way you like it.",
         "look_sets": "Ready-made looks", "look_color": "Colour", "look_own": "Own colour", "look_bg": "Background", "look_skin": "Layout", "look_size": "Size",
         "look_t_gold": "Gold", "look_t_saphir": "Sapphire", "look_t_smaragd": "Emerald", "look_t_rubin": "Ruby", "look_t_amethyst": "Amethyst", "look_t_tuerkis": "Turquoise", "look_t_tag": "Daylight", "look_t_kupfer": "Copper",
@@ -956,7 +956,7 @@ class AppUi(Host):
                     "err": str(a._upd.get("err") or "") if ust == "err" else ""},
             "home": {"setup": bool(cfg.get("setup_done") or (cfg.get("token") and cfg.get("links"))), "mode": a.mode(), "mode_auto": bool(cfg.get("mode_auto")),
                      "ark_auto": bool(cfg.get("ark_auto", True)), "ark": ark, "sound": bool(al.get("sound_on", True)), "vol": int(al.get("master_vol", 100)),
-                     "ov_on": bool(ov.get("all_on", True)), "click": bool(ov.get("clickthrough", False)), "rows": rows,
+                     "ov_on": bool(ov.get("all_on", True)), "click": bool(ov.get("clickthrough", False)), "ca": "durch" if ov.get("click_art") == "durch" else "weich", "rows": rows,
                      "ovn": bool(ov.get("ov_neu")) or a.ovn is None, "ovn_s": a.ovn_status()[0], "cov": bool(ov.get("cal_win")),
                      "pilot_on": bool(cfg.get("pilot_on") and cfg.get("pilot_gid")), "pilot_gid": str(cfg.get("pilot_gid") or ""), "pilots": pilots},
             "look": {"v": {k: v for k, v in (cfg.get("ui_look") or {}).items() if k in ("skin", "bg", "c", "size")}, "old": bool(cfg.get("ui_look_old", True))},
@@ -981,7 +981,9 @@ class AppUi(Host):
         bau = {k: B[k] for k in ("on", "art", "a", "b", "start", "pre", "min", "ov")}
         bau["ex"] = {k: v for k, v in (B.get("ex") or {}).items() if k >= time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))}
         bau["next"] = [[int(x * 1000), int(y * 1000), i, n] for x, y, i, n in a.baulur_naechste(8)]
-        return {"baul": bau, "t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
+        W_ = a.cfg.get("ark_woche") if isinstance(a.cfg.get("ark_woche"), dict) else {}
+        ark = {"ts": int(W_["ts"] * 1000) if a.ark_woche() else 0, "wd": W_.get("wd", 5), "time": W_.get("time") or "20:00", "pre": int(W_.get("pre", 30))}
+        return {"utc": a.zeit_utc(), "off": [k for k in a.cfg["overlay"].get("cal_off") or []], "ark": ark, "baul": bau, "t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
                 "cd": ["%s|%s" % (e.get("k"), e.get("date")) for e in sd.get("cal") or [] if a.cal_pk(e) in run], "rem": rem}
 
     def init_data(self):
@@ -1040,6 +1042,28 @@ class AppUi(Host):
 
     def do_click(self, g):
         self.a.set_clickthrough(bool(g.get("v")))
+
+    def do_click_art(self, g):
+        self.a.set_click_art(str(g.get("v")))
+
+    def do_zeit(self, g):
+        self.a.zeit_setz(bool(g.get("utc")))
+
+    def do_cal_hide(self, g):
+        """Event-Art ueberall aus- oder einblenden (Kalender, Liste, Events-Overlay)."""
+        k, ov = str(g.get("k")), self.a.cfg["overlay"]
+        if k in self.R.CAL_KINDS:
+            off = [x for x in ov.get("cal_off") or [] if x != k]
+            ov["cal_off"] = off + [k] if g.get("v") else off
+            self.R.save_cfg(self.a.cfg); self.a.calwin.draw(True)
+
+    def do_ark_woche(self, g):
+        t = re.fullmatch(r"(\d{1,2}):(\d{2})", str(g.get("time") or ""))
+        if g.get("weg"):
+            return self.a.ark_woche_weg()
+        if not t or int(t.group(1)) > 23 or int(t.group(2)) > 59 or int(g.get("wd")) not in (5, 6):
+            raise ValueError("Uhrzeit")
+        self.a.ark_woche_setz(int(g["wd"]), "%02d:%s" % (int(t.group(1)), t.group(2)), max(0, min(1440, int(g.get("pre") or 0))))
 
     def do_ovn(self, g):
         self.a.set_ovn(bool(g.get("v")))
@@ -1452,7 +1476,7 @@ def ui_test(out):
     h.publish({"app": {"lang": "de", "lead": True, "dialog": None, "flash": None},
                "side": {"conn": True, "user": "Test", "gid": "1", "pilot": None, "status": "", "alarm": False, "focus": "auto", "accs": [["auto", "Auto", "", "auto"]]},
                "upd": {"st": "", "text": "", "pct": 0, "ver": None, "info": "", "err": "", "old": "", "msg": False},
-               "home": {"setup": True, "mode": "fight", "mode_auto": False, "ark_auto": True, "sound": True, "vol": 80, "ov_on": True, "click": False, "rows": [],
+               "home": {"setup": True, "mode": "fight", "mode_auto": False, "ark_auto": True, "sound": True, "vol": 80, "ov_on": True, "click": False, "ca": "weich", "rows": [],
                         "pilot_on": False, "pilot_gid": "", "pilots": []},
                "ovs": {"neu": True, "style": "big", "box": "none", "size": 11, "alpha": 0.85, "cal": True, "cn": 5, "cs": "next", "csz": 11, "ck": ["egg"], "aon": True, "alay": "cast", "apan": {"ob": True}, "aat": "b",
                        "asz": 1.0, "aal": 0.84, "arun": False, "apos": True, "ark_nf": 6, "ark_nb": 3, "ark_nr": 7},

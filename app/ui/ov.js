@@ -31,7 +31,7 @@ function drawOv(d) {
   text(head, d.head); clk.hidden = !d.clock;
   part('tm', d.tm.length ? [d.tm, d.tmc] : null, ([L, c]) => { const r = L.map((t) => { const v = h('span'), b = h('i'); return { t, v, b, e: h('div', { class: 'ln tm' }, h('span', {}, t[0] + ' ' + t[1]), v, b) }; }); ticks.set('tm', () => r.forEach((x) => timer(x, c))); return r.map((x) => x.e); });
   if (!d.tm.length) ticks.delete('tm');
-  part('kb', d.kb.concat(d.lines), (L) => { const run = []; const o = L.map(([a, b, c]) => { const v = h('span'), e = h('div', { class: 'ln' }, h('span', {}, a), v); e.style.color = col(c); if (typeof b === 'number') run.push([v, b]); else text(v, b); return e; }); ticks.set('kb', () => run.forEach(([v, b]) => { const s = Math.max(0, Math.floor((b - Date.now()) / 1000)); text(v, Math.floor(s / 3600) + ':' + two(Math.floor(s % 3600 / 60)) + ' h'); })); return o; });
+  part('kb', d.kb.concat(d.lines), (L) => { const run = []; const o = L.map(([a, b, c]) => { const v = h('span'), e = h('div', { class: 'ln' }, h('span', {}, a), v); e.style.color = col(c); if (typeof b === 'number') run.push([v, b]); else text(v, b); return e; }); ticks.set('kb', () => run.forEach(([v, b]) => { const s = Math.max(0, Math.floor((b - Date.now()) / 1000)); text(v, s < 3600 ? Math.ceil(s / 60) + (lang === 'de' ? ' Min' : ' min') : Math.floor(s / 3600) + ':' + two(Math.floor(s % 3600 / 60)) + ' h'); })); return o; });
   goals(d.goals);
   part('al', d.al, (L) => { const bl = []; const o = L.map((a) => { const e = h('div', { class: 'al' }, h('b', {}, (a.i + '  ' + a.t).trim()), a.s ? a.s.split('\n').map((x) => h('span', {}, x)) : null); e.style.setProperty('--c', a.c); bl.push([e, a]); return e; }); ticks.set('al', () => bl.forEach(([e, a]) => { e.classList.toggle('bl', !!a.b && Date.now() - a.b < 60000); e.hidden = Date.now() > a.u; })); return o; });
   part('mk', d.mk, (m) => { const run = []; const o = h('div', { class: 'mk' }, h('h2', {}, m.h), m.r.map((r) => { const v = h('span'), e = h('div', { class: 'mr' }, h('i'), h('b', {}, r[0]), r[1] ? h('span', {}, r[1]) : null, v); run.push([e, v, r]); return e; })); o.firstChild.style.color = m.all ? 'var(--gold)' : 'var(--bad)'; ticks.set('mk', () => run.forEach(([e, v, r]) => { const s = (Date.now() - r[2]) / 1000; e.style.color = r[3] || (s < 60 ? 'var(--good)' : s < 120 ? 'var(--warn)' : 'var(--bad)'); text(v, s < 60 ? '<1 Min' : Math.floor(s / 60) + ' Min'); })); return o; });
@@ -89,8 +89,8 @@ function drawCal(d) {
     q.rot.forEach(([x, m], i) => { if (i) n.push(m || q.rot[i - 1][1] ? ' ' : ', '); n.push(m ? h('em', {}, x) : x); });
     if (q.you) n.push(' ', h('u', {}, q.you)); if (q.cost) n.push((n.length ? ' · ' : '') + q.cost + ' Gems'); if (q.miss) n.push(' ', h('s', {}, '−' + q.miss));
     const e = h('div', { class: d.st === 'next' && !nr ? 'ev gross' : 'ev' }, h('span', { class: 'ic' }, svg(q.k === 'rem' ? 'clock' : q.k)), h('b', {}, q.n), t, h('p', {}, n),
-      h('span', { class: 'd' }, !d.date ? '' : q.k === 'baul' || q.k === 'rem' ? new Date(q.a).toLocaleString(loc, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : new Date(q.a).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' })));
-    e.style.setProperty('--c', 'var(--ev-' + (/^(egg|hammer|mtg|mge|house|baul|craft|rem)$/.test(q.k) ? q.k : 'own') + ')'); run.push([e, t, q]); return e;
+      h('span', { class: 'd' }, !d.date ? '' : q.k === 'baul' || q.k === 'rem' || q.k === 'ark' ? new Date(q.a).toLocaleString(loc, Object.assign({ weekday: 'short', hour: '2-digit', minute: '2-digit' }, S.all && S.all.utc ? { timeZone: 'UTC' } : {})) + (S.all && S.all.utc ? ' UTC' : '') : new Date(q.a).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' })));
+    e.style.setProperty('--c', 'var(--ev-' + (/^(egg|hammer|mtg|mge|house|baul|ark|craft|rem)$/.test(q.k) ? q.k : 'own') + ')'); run.push([e, t, q]); return e;
   }));
   part('no', d.r.length ? null : 1, () => h('p', { class: 'leer' }, T('cw_none')));
   ticks.set('cal', () => run.forEach(([e, t, q]) => { const n = Date.now(); text(t, when(q, n)); e.dataset.run = q.a <= n ? '1' : '0'; }));
@@ -99,8 +99,8 @@ function drawCal(d) {
 
 /* ---------- Takt, Größe, Aussehen ---------- */
 function tick() {
-  const n = new Date();
-  text(clk, n.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) + ' · ' + two(n.getHours()) + ':' + two(n.getMinutes()));
+  const n = new Date(), u = !!(S.all && S.all.utc);
+  text(clk, n.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', Object.assign({ weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }, u ? { timeZone: 'UTC' } : {})) + ' · ' + two(u ? n.getUTCHours() : n.getHours()) + ':' + two(u ? n.getUTCMinutes() : n.getMinutes()) + (u ? ' UTC' : ''));
   for (const f of ticks.values()) f();
 }
 (function beat() { setTimeout(() => { if (ready) tick(); beat(); }, 1000 - Date.now() % 1000 + 5); })();
@@ -125,7 +125,17 @@ onState = (n) => {
 };
 if (HOST) HOST.addEventListener('message', (e) => {
   if (e.data === 'zu') { root.classList.remove('da'); setTimeout(() => tell({ k: 'weg' }), 200); } else if (e.data === 'da') root.classList.add('da');
+  else if (e.data === 'fort') root.classList.add('fort'); else if (e.data === 'her') requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('fort')));
+  else if (e.data === 'spiegel') spiegel();
 });
+/* „Maus geht durch“: Windows zeigt nur ein Bild dieser Seite. Bei jeder Änderung Bescheid sagen, solange sich etwas bewegt auch zwischendurch. */
+let sp = false;
+function spiegel() {
+  if (sp) return; sp = true; root.classList.add('sp'); let z = 0;
+  const neu = () => { tell({ k: 'neu' }); clearTimeout(z); z = setTimeout(() => { if (document.getAnimations().some((a) => a.playState === 'running')) neu(); else tell({ k: 'neu' }); }, 110); };
+  new MutationObserver(neu).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+  document.addEventListener('load', neu, true); if (document.fonts) document.fonts.ready.then(neu); neu();
+}
 
 /* ---------- Maus: ziehen, Rechtsklick, Doppelklick ---------- */
 const lock = () => !!(S[ID] && S[ID].lock);

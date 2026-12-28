@@ -26,7 +26,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog, simpledialog
 import tkinter.font as tkfont
 
-APP_VERSION = "2.5"
+APP_VERSION = "2.6"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -294,12 +294,12 @@ TXT = {
 }
 METRICS = ["m_kp", "m_kp_all", "m_kp_trade", "m_loss_trade", "m_power_trade", "m_dead", "m_severe",
            "m_enemy_dead", "m_pvp", "m_kph", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_barb", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
-           "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_kahar", "m_barb_all",
+           "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_kahar", "m_barb_all", "m_barb_echt", "m_barb_echt_all",
            "m_gems_loot_all", "m_gems_sum_all", "m_ap_gain", "m_ap_net", "m_ap_trade", "m_ap_mine",
            "m_ap_diff_w", "m_ap_diff_d", "m_ap_diff_m"]
 M_FIGHT = ["m_kp", "m_kp_trade", "m_kp_all", "m_acclaim", "m_acc_all", "m_dead", "m_severe", "m_enemy_dead", "m_loss_trade", "m_power_trade",
            "m_kph", "m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches", "m_frenzy"]
-M_OFF = ["m_barb", "m_barb_all", "m_chain_avg", "m_forts", "m_forts_all", "m_forts_main", "m_forts_farms", "m_forts_tot", "m_kahar", "m_ap_diff_w", "m_ap_diff_d", "m_ap_diff_m", "m_boss", "m_boss_all", "m_ap_mine", "m_ap_used", "m_ap_waste", "m_ap_gain", "m_ap_net", "m_ap_trade",
+M_OFF = ["m_barb", "m_barb_all", "m_barb_echt", "m_barb_echt_all", "m_chain_avg", "m_forts", "m_forts_all", "m_forts_main", "m_forts_farms", "m_forts_tot", "m_kahar", "m_ap_diff_w", "m_ap_diff_d", "m_ap_diff_m", "m_boss", "m_boss_all", "m_ap_mine", "m_ap_used", "m_ap_waste", "m_ap_gain", "m_ap_net", "m_ap_trade",
          "m_gems", "m_gems_all", "m_gems_boss", "m_gems_loot_all", "m_gems_sum", "m_gems_sum_all", "m_rss", "m_speed"]
 # Werte-Auswahl in kleinen Bloecken (zusammengehoerige Werte kurz untereinander): (Modus, Titel-Schluessel, Werte)
 # v1.8.4: in jedem Block steht der Gesamt-Wert (seit Beginn) oben, darunter der Zeitraum-Wert
@@ -309,7 +309,7 @@ M_GROUPS = [("fight", "mg_kp", ["m_kp_all", "m_kp", "m_kph"]),
             ("fight", "mg_loss", ["m_dead", "m_severe", "m_enemy_dead"]),
             ("fight", "mg_enemy", ["m_pvp", "m_last_enemy", "m_enemy_marches", "m_last_marches"]),
             ("fight", "mg_frenzy", ["m_frenzy"]),
-            ("off", "mg_barb", ["m_barb_all", "m_barb", "m_chain_avg"]),
+            ("off", "mg_barb", ["m_barb_all", "m_barb", "m_barb_echt_all", "m_barb_echt", "m_chain_avg"]),
             ("off", "mg_forts", ["m_forts", "m_kahar"]),
             ("off", "mg_baulur", ["m_boss_all", "m_boss"]),
             ("off", "mg_gems", ["m_gems_sum_all", "m_gems_sum", "m_gems_all", "m_gems", "m_gems_loot_all", "m_gems_boss"]),
@@ -329,13 +329,31 @@ def parse_since(txt):
     return None
 
 
+ZEIT = {"utc": False}                       # v2.6: Uhrzeiten und Tage in UTC (Reset im Spiel) oder in der eigenen Zeit
+
+
+def tag_von(ts):
+    """Unix-Zeit -> Tag in der gewaehlten Zeit."""
+    return (datetime(1970, 1, 1) + timedelta(seconds=ts)).date() if ZEIT["utc"] else date.fromtimestamp(ts)
+
+
+def tag_heute():
+    return tag_von(time.time())
+
+
+def tag_ts(d=None):
+    """Beginn eines Tages (ohne Angabe: heute) als Unix-Zeit."""
+    x = datetime.combine(d or tag_heute(), datetime.min.time())
+    return float(calendar.timegm(x.timetuple())) if ZEIT["utc"] else x.timestamp()
+
+
 def range_since_ts(rng, since_txt, session_start, now=None):
     """Zeitraum-Schluessel -> Start-Zeitstempel (Stunden, Tage, Heute, Session, seit Datum + Uhrzeit, alles)."""
     now = now or time.time()
     if rng == "r_session":
         return session_start
     if rng == "r_today":
-        return datetime.combine(date.today(), datetime.min.time()).timestamp()
+        return tag_ts()
     m = re.match(r"r_(\d+)h$", str(rng))
     if m:
         return (now - int(m.group(1)) * 3600) // 60 * 60
@@ -598,6 +616,32 @@ def _parent_of(mail, content):
     return None
 
 
+def barb_x(c):
+    """v2.6: je Barbar im Bericht [Nummer auf der Karte, Beginn (s ab Bericht), x, y] – in derselben Reihenfolge wie in „fights“.
+    Greifen mehrere Maersche denselben Barbaren an, steht in jedem Bericht dieselbe Nummer."""
+    out, t0 = [], None
+    for oid, a in (c.get("Attacks") or {}).items():
+        if not isinstance(a, dict) or (a.get("CIdt") or {}).get("NpcBType") != 1:
+            continue
+        pos, ts = a.get("Pos") if isinstance(a.get("Pos"), dict) else {}, _n(a, "Bts") or _n(a, "TickStart")
+        out.append([str(oid), int(ts), round(_n(pos, "X") / 6.0, 2), round(_n(pos, "Y") / 6.0, 2)])
+    t0 = min([q[1] for q in out if q[1]] or [0])
+    for q in out:
+        q[1] = q[1] - t0 if q[1] else 0
+    return out
+
+
+def barb_atk(bx):
+    """Wie viele bezahlte Angriffe stecken in einem Bericht? Barbaren, die der Skill nur mittrifft, stehen am selben Fleck und kosten nichts.
+    Zieht der Marsch weiter und greift spaeter den naechsten an, war das ein neuer Angriff (an echten Berichten ausgemessen, Schaetzung)."""
+    L = sorted(bx, key=lambda q: q[1])
+    n, g = 1, L[0]
+    for q in L[1:]:
+        if q[1] - g[1] >= 15 and abs(q[2] - g[2]) + abs(q[3] - g[3]) > 0 and ((q[2] - g[2]) ** 2 + (q[3] - g[3]) ** 2) ** 0.5 >= 0.6:
+            n, g = n + 1, q
+    return n
+
+
 def summarize(mail):
     """Kleine Zusammenfassung eines Kampfberichts fuer das Overlay (oder None)."""
     if not isinstance(mail, dict) or mail.get("type") != "Battle":
@@ -633,6 +677,9 @@ def summarize(mail):
                               _n(own, "Cnt"), _n(opp, "Cnt"),                                            # Resttruppen (Sieg/Niederlage)
                               _n(own, "Contribute") or _n(own, "WarExploits")])                          # Acclaim (Verdienst), wie im Uploader
         out["init"] = max(out.get("init", 0), _n(own, "InitMax"))
+    bx = barb_x(c)
+    if bx:
+        out["bx"] = bx
     for a in (c.get("Attacks") or {}).values():          # Ort des Kampfes (fuer „Flagge brennt“ mit Koordinaten)
         pos = a.get("Pos") if isinstance(a, dict) else None
         if isinstance(pos, dict) and pos.get("X"):
@@ -2404,6 +2451,29 @@ class Scanner:
                 log("scan:\n" + traceback.format_exc())
             self.wait_change(5)
 
+    def bx_once(self, n=120):
+        """v2.6: Nummern der Barbaren in schon bekannten Berichten nachtragen, neueste zuerst. Gibt es die Mail nicht mehr, wird geschaetzt (siehe _pve_rows)."""
+        with self.lock:
+            L = [b for b in self.battles.values() if "bx" not in b and any(len(f) > 14 and not f[0] and f[14] == NPC_BARB for f in b["fights"])]
+        L.sort(key=lambda b: -b["t"])
+        for b in L[:n]:
+            bx = []
+            try:
+                m = read_mail(b.get("file") or "")
+                bx = barb_x((m.get("body") or {}).get("content") or {}) if isinstance(m, dict) else []
+            except Exception:
+                pass
+            if len(bx) != sum(1 for f in b["fights"] if len(f) > 18 and not f[0] and f[14] == NPC_BARB):
+                bx = []
+            with self.lock:
+                b["bx"] = bx
+            time.sleep(0.004)
+        if L:
+            with self.lock:
+                self.ver += 1
+            self.dirty = True
+        return len(L) > n
+
     # ---------- Heatmap-Punkte: jede Mail einmal, fest in der Website gespeichert ----------
     def heat_loop(self):
         """Eigener Hintergrund-Thread: liest Kampf- und Boss-Mails und schickt nur die Orte (rok_heat_points).
@@ -2427,6 +2497,11 @@ class Scanner:
                     wait = 3
             except Exception as e:
                 log("beute lokal: %s" % e)
+            try:
+                if self.bx_once():
+                    wait = min(wait, 3)
+            except Exception as e:
+                log("barbaren: %s" % e)
             try:
                 ar = self.app.cfg.get("archive") or {}
                 if ar.get("on") and time.time() - getattr(self, "_arch_t", 0) > 1800:
@@ -3035,7 +3110,7 @@ def compute(battles, ids, rng, since_ts, pvp_only, lang):
     out["m_gems_loot_all"] = fmt_num(sum(v for k, v in la_["gems"].items() if k in GEM_SRCS), lang)
     out["m_gems_sum_all"] = fmt_num(gems_total(ids, 0), lang)
     out["m_speed"] = speed_text(ls_["sp"])
-    day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+    day = tag_ts()
     out["m_frenzy"] = fmt_hm(frenzy_state(frenzy_ivs(battles, ids, day - 3600), time.time(), day)[2]) + " h"
     acc = sum(f[19] for b in own if b["t"] >= since_ts for f in b["fights"] if len(f) > 19)
     out["m_acclaim"] = fmt_num(acc, lang)
@@ -3120,6 +3195,34 @@ def ap_diff(battles, ids, since_ts):
 _PVE_ROWS = {"b": None, "k": None, "rows": [], "ts": []}
 
 
+def _barb_echt(da, t, b, barbs):
+    """v2.6: Welche Barbaren waren das? -> Kennzeichen je besiegtem Barbar; greifen 5 Maersche denselben an, ist es 5x dasselbe.
+    Neue Berichte: Nummer des Barbaren auf der Karte. Alte ohne Nummer: gleiche Art, gleiches Level, gleicher Ort und gleiche Zeit bei einem anderen Marsch = derselbe."""
+    bx, out = b.get("bx") or [], []
+    nr = len(bx) == len(barbs)
+    mo, xy = b.get("mo") or tuple(b.get("h") or ()), b.get("xy")
+    for n, f in enumerate(barbs):
+        if not _npc_dead(f):
+            continue
+        L = da.setdefault((b["pid"], f[12], f[15]), [])
+        del L[:-40]
+        q = None
+        for c in reversed(L):
+            if t - c["t"] > 300:
+                break
+            if nr and c["nr"]:
+                if c["nr"] == bx[n][0]:
+                    q = c; break
+            elif xy and c["xy"] and mo not in c["mo"] and abs(t - c["t"]) <= 45 and max(abs(xy[0] - c["xy"][0]), abs(xy[1] - c["xy"][1])) <= 4:
+                q = c; break
+        if q is None:
+            q = {"nr": bx[n][0] if nr else None, "t": t, "xy": xy, "mo": set(), "k": "%s_%s_%d" % (b["pid"], b["id"], n)}
+            L.append(q)
+        q["mo"].add(mo)
+        out.append(q["k"])
+    return tuple(out)
+
+
 def _pve_rows(battles):
     """v1.9.1: Barbaren-/Kahar-/Fort-Berichte einmal je Aenderung vorsortieren (vorher ~45x je Auswertung ueber alle Berichte)."""
     k = (len(battles), AP_COST["barb"], AP_COST["step"], AP_COST["min"])
@@ -3134,19 +3237,22 @@ def _pve_rows(battles):
         if bb:
             raw.append((b["t"], b, bb))
     raw.sort(key=lambda r: r[0])
-    runs, rows = {}, []
+    runs, rows, da = {}, [], {}
     for t, b, bb in raw:
         rk = (b["pid"], b.get("mo") or tuple(b.get("h") or ()))
         barbs = [f for f in bb if _is_barb(f)]
         mix = _barb_mix(b["fights"]) if barbs else ""
-        cost, nxt = 0.0, AP_COST["barb"]
+        cost, nxt, na = 0.0, AP_COST["barb"], 1
         if barbs and mix != "fort":
-            i = runs.get(rk, 0); runs[rk] = i + 1            # wievielter Angriff dieses Marsches (ohne Heimkehr)
-            cost = max(AP_COST["min"], AP_COST["barb"] - AP_COST["step"] * i)
-            nxt = max(AP_COST["min"], AP_COST["barb"] - AP_COST["step"] * (i + 1))
+            bx = b.get("bx") or []
+            na = barb_atk(bx) if len(bx) == len(barbs) and len(bx) > 1 else 1      # v2.6: Folgeangriffe im selben Bericht
+            i = runs.get(rk, 0); runs[rk] = i + na           # wievielter Angriff dieses Marsches (ohne Heimkehr)
+            cost = float(sum(max(AP_COST["min"], AP_COST["barb"] - AP_COST["step"] * j) for j in range(i, i + na)))
+            nxt = max(AP_COST["min"], AP_COST["barb"] - AP_COST["step"] * (i + na))
         kah = [f for f in bb if f[14] == NPC_KAHAR]
+        echt = _barb_echt(da, t, b, barbs) if barbs else ()
         rows.append((t, b["pid"], rk, tuple(b.get("h") or ()), len(barbs), sum(1 for f in barbs if _npc_dead(f)), cost, nxt,
-                     bool(kah), sum(1 for f in kah if _npc_dead(f)), [f[15] for f in bb if f[14] == NPC_FORT and f[18] == 0 and f[6] > 0], mix))
+                     bool(kah), sum(1 for f in kah if _npc_dead(f)), [f[15] for f in bb if f[14] == NPC_FORT and f[18] == 0 and f[6] > 0], mix, echt, na))
     c.update(b=battles, k=k, rows=rows, ts=[r[0] for r in rows])
     return rows, c["ts"]
 
@@ -3156,9 +3262,11 @@ def pve_ap(battles, ids, since_ts):
     AP-Waste = AP fuer Barbaren, die NICHT gestorben sind (Anteil am Angriff). Liefert Summen + je Marsch."""
     out = {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "kahar": 0, "forts": 0, "gain": 0.0, "per": {}, "outs": set(), "ch_n": 0, "ch_k": 0}
     rows, ts = _pve_rows(battles)
-    for t, pid, rk, k, nb, dead, cost, nxt, kah, kdead, fts, mix in rows[bisect.bisect_left(ts, since_ts):]:
+    ec = set()                                                 # verschiedene Barbaren (jeder nur einmal, egal wie viele Maersche)
+    for t, pid, rk, k, nb, dead, cost, nxt, kah, kdead, fts, mix, echt, na in rows[bisect.bisect_left(ts, since_ts):]:
         if ids is not None and pid not in ids:
             continue
+        ec.update(echt)
         p = out["per"].get(k)
         if p is None:
             p = out["per"][k] = {"ap": 0.0, "waste": 0.0, "atk": 0, "kills": 0, "forts": 0, "rk": None, "t0": 0, "run_ap": 0.0, "next": AP_COST["barb"]}
@@ -3173,7 +3281,7 @@ def pve_ap(battles, ids, since_ts):
             p["next"] = nxt
             w = cost * (nb - dead) / nb
             for d in (out, p):
-                d["ap"] += cost; d["waste"] += w; d["atk"] += 1; d["kills"] += dead
+                d["ap"] += cost; d["waste"] += w; d["atk"] += na; d["kills"] += dead
             out["outs"].add(rk)                                # Ausflug (Marsch-ID) = eine Kette
         if kah:
             out["ap"] += AP_COST["kahar"]; p["ap"] += AP_COST["kahar"]
@@ -3183,6 +3291,7 @@ def pve_ap(battles, ids, since_ts):
             out["ap"] += AP_COST.get("fort", 150) * len(fts)     # v2.0: Forts kosten auch AP (fehlte bisher in „AP verbraucht“ und „AP-Differenz“)
             for lv in fts:
                 out["gain"] += fort_gain_of(lv)
+    out["echt"] = len(ec)
     return out
 
 
@@ -3240,7 +3349,7 @@ def npc_counts(battles, ids, since_ts, lang):
         fz += pve_ap(battles, g_, t0f)["forts"] + fort_extra(g_, t0f)
     extra["_tone2"] = tone
     return dict(extra, **{"m_barb": F(barb), "m_barb_hits": F(hits), "m_barb_lvl": str(mx) if mx else "–", "m_forts": F(fz),
-            "m_forts_all": F(ap_all["forts"] + ex_a), "m_kahar": F(ap["kahar"]), "m_barb_all": F(ap_all["kills"]),
+            "m_forts_all": F(ap_all["forts"] + ex_a), "m_kahar": F(ap["kahar"]), "m_barb_all": F(ap_all["kills"]), "m_barb_echt": F(ap["echt"]), "m_barb_echt_all": F(ap_all["echt"]),
             "m_ap_used": F(round(ap["ap"])), "m_ap_waste": F(round(ap["waste"])),
             "m_ap_gain": F(round(ap["gain"])), "m_ap_net": ("+" if ap["gain"] - ap["ap"] > 0 else "") + F(round(ap["gain"] - ap["ap"])),
             "m_ap_trade": ("%d %%" % round(ap["gain"] / ap["ap"] * 100)) if ap["ap"] else "–",
@@ -3952,7 +4061,7 @@ def web_vals(st, local, lang):
             v[k] = x
     for k in ("m_kp_last", "m_last_enemy", "m_enemy_marches", "m_last_marches", "_marches", "_enemy",
               "m_barb", "m_barb_hits", "m_barb_lvl", "m_forts", "m_acclaim", "m_acc_all", "m_ap_used", "m_ap_waste", "m_chain_avg", "m_gems", "m_gems_all", "m_rss",
-              "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar", "m_barb_all"):
+              "m_boss", "m_boss_all", "m_gems_boss", "m_gems_sum", "m_speed", "m_frenzy", "m_forts_all", "m_kahar", "m_barb_all", "m_barb_echt", "m_barb_echt_all"):
         v[k] = local.get(k, "–")
     v["_n"] = local.get("_n", 0)
     v["_src"] = "web"
@@ -4890,7 +4999,7 @@ ICONS = {"m_kp": "⚔", "m_kp_all": "Σ", "m_kp_last": "⚡", "m_kp_trade": "⚖
          "m_dead": "💀", "m_severe": "✚", "m_wounded": "🩹", "m_enemy_out": "☠", "m_enemy_dead": "✝", "m_pvp": "🗡",
          "m_pve": "🐗", "m_kph": "⏱", "m_last_enemy": "👤", "m_enemy_marches": "🛡", "m_last_marches": "⚑",
          "m_barb": "🪓", "m_barb_hits": "🪓", "m_barb_lvl": "⭐", "m_forts": "🏯", "m_acclaim": "★", "m_acc_all": "✪", "m_ap_used": "🧪", "m_ap_waste": "🗑", "m_chain_avg": "🔗", "m_gems": "💎", "m_gems_all": "💎", "m_rss": "🌾",
-         "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥", "m_forts_all": "🏯", "m_kahar": "👹", "m_barb_all": "🪓",
+         "m_boss": "👹", "m_boss_all": "👹", "m_gems_boss": "💎", "m_gems_sum": "💎", "m_speed": "⏩", "m_frenzy": "🔥", "m_forts_all": "🏯", "m_kahar": "👹", "m_barb_all": "🪓", "m_barb_echt": "🪓", "m_barb_echt_all": "🪓",
          "m_gems_loot_all": "💎", "m_gems_sum_all": "💎", "m_ap_gain": "➕", "m_ap_net": "🧪", "m_ap_trade": "🔁", "m_ap_mine": "🧪",
          "m_ap_diff_w": "±", "m_ap_diff_d": "±", "m_ap_diff_m": "±", "m_forts_main": "🏯", "m_forts_farms": "🏯", "m_forts_tot": "🏯"}
 OV_STYLES = ["tiles", "list", "bar"]
@@ -5145,6 +5254,10 @@ class Overlay:
         for _kn, ku in app.kbuff_active():
             lines.append(["💚 " + T("kb_heal"), ms(ku), "good"])
         lines += [[a, b, c] for a, b, c in app.ov_lines(now)]
+        if app.mod_on("baul"):                               # v2.6: der laufende oder naechste Baulur-Run mit Countdown
+            for a_, b_, i_, n_ in app.baulur_naechste(1, now):
+                if a_ - now < 86400:
+                    lines.append(["🗡 " + T("baul_z_lauf" if a_ <= now else "baul_z", i=i_, n=n_, t=app.zeit_text(a_)), ms(b_ if a_ <= now else a_), "good" if a_ <= now else "gold"])
         tms = app.timer_lines(full=True) if ov.get("show_timers", False) else []
         rules = app.cfg["markers"].get("rules", [])
         ri = rune_idx(rules)
@@ -6196,7 +6309,7 @@ class NotesWin(Float):
 
 
 CAL_STYLES = ["full", "slim", "next"]
-CAL_KINDS = ["egg", "hammer", "mtg", "mge", "house", "baul", "own", "craft", "rem"]
+CAL_KINDS = ["egg", "hammer", "mtg", "mge", "house", "baul", "ark", "own", "craft", "rem"]
 
 
 class CalWin(Float):
@@ -6244,6 +6357,9 @@ class CalWin(Float):
         if "baul" not in off:                                  # v2.5: der laufende oder naechste Baulur-Run
             for a_, b_, i_, n_ in app.baulur_naechste(1, now):
                 out.append({"k": "baul", "i": "🗡", "n": app.t("baul_n"), "a": int(a_ * 1000), "b": int(b_ * 1000), "rot": [[app.t("baul_lauf", i=i_, n=n_), 0]], "you": "", "cost": "", "miss": "", "ap": 1})
+        W_ = app.ark_woche(now)
+        if W_ and "ark" not in off:                            # v2.6: „Ark diese Woche“
+            out.append({"k": "ark", "i": "🏛", "n": "Ark of Osiris", "a": int(W_["ts"] * 1000), "b": int(W_["ts"] * 1000) + 3600000, "rot": [], "you": "", "cost": "", "miss": "", "ap": 1})
         if "craft" not in off and steps:
             st, t0 = steps[0], (sd.get("t") or now * 1000) / 1000.0
             if st.get("day") is not None:
@@ -7429,6 +7545,97 @@ TXT["en"].update({
     "pr_save": "Settings saved at {t}",
     "pr_save_err": "Settings not saved: {e}",
 })
+# v2.6
+TXT["de"].update({
+    "ca_weich": "Weicht aus",
+    "ca_durch": "Maus geht durch",
+    "ca_wie": "Wenn die Maus kommt",
+    "ca_info": "„Weicht aus“: Das Overlay blendet aus, solange die Maus darüber ist. „Maus geht durch“: Das Overlay bleibt stehen, Klicks landen im Spiel.",
+    "mod_baul_s": "Baulur-Run",
+    "baul_z": "Baulur-Run {i}/{n} · {t}",
+    "baul_z_lauf": "Baulur-Run {i}/{n} läuft noch",
+    "zeit_t": "Uhrzeiten",
+    "zeit_own": "Meine Uhrzeit",
+    "zeit_utc": "UTC (Spielzeit)",
+    "zeit_info": "Gilt für Baulur-Run, Kalender, Erinnerungen und das Overlay. Beim Umschalten rechnet die App alles um, deine Termine bleiben gleich. Mit UTC beginnt auch „heute“ um 0 Uhr UTC, also mit dem Reset im Spiel.",
+    "zeit_beide": "{u} UTC · {o} bei dir",
+    "zeit_bei": "Bei dir: {t}",
+    "zeit_in_utc": "In UTC: {t}",
+    "cal_k_ark": "Ark",
+    "cal_hide_t": "Events ein- und ausblenden",
+    "cal_hide": "Tippe auf ein Event, um es auszublenden. Es verschwindet im Kalender, in der Liste und im Events-Overlay. Nochmal tippen holt es zurück.",
+    "cal_hide_b": "{n} ausblenden",
+    "cal_hidden": "{n} ausgeblendet",
+    "ark_w_t": "Ark diese Woche",
+    "ark_w_sa": "Samstag",
+    "ark_w_so": "Sonntag",
+    "ark_w_add": "Eintragen",
+    "ark_w_del": "Ark-Termin löschen",
+    "ark_w_info": "Steht danach im Kalender und zählt im Events-Overlay herunter. Vorher erinnert dich die App.",
+    "ark_w_pre": "{n} Min vorher erinnern",
+    "off_heute": "Heute",
+    "off_1t": "1 Tag",
+    "off_kh": "Stunde",
+    "off_je_h": "pro Stunde",
+    "ap_fort_fest": "Forts zählen fest mit 150 AP. Was zurückkommt, liest die App aus den Belohnungs-Mails.",
+    "m_barb_echt": "Versch. Barbaren · Zeitraum",
+    "m_barb_echt_all": "Versch. Barbaren · seit Beginn",
+    "barb_info": "„Barbaren besiegt“ zählt wie das Spiel bei Events: Greifen 5 Märsche denselben Barbaren an, sind das 5. „Verschiedene Barbaren“ zählt ihn nur einmal.",
+    "kvk_ziel": "Ziel fürs ganze KvK",
+    "kvk_ziel_info": "Zählt ab dem Tag, an dem euer KvK begonnen hat, ohne Ark-Kämpfe. Im Overlay steht dafür ein eigener Balken. Gezählt werden die Kampfberichte, die diese App kennt.",
+    "kvk_start_fehlt": "Trag den ersten Tag vom KvK ein, z. B. 01.12.2026",
+    "off_m_echt": "Verschiedene Barbaren", "off_vor_h": "{n} % zu gestern um diese Zeit", "off_24h": "die letzten 24 Stunden",
+    "kvk_start": "KvK-Start",
+    "kvk_kp": "KP-Ziel KvK",
+    "kvk_acc": "Acclaim-Ziel KvK",
+    "goal_kvk_kp": "KP · KvK",
+    "goal_kvk_acc": "Acclaim · KvK",
+})
+TXT["en"].update({
+    "ca_weich": "Moves away",
+    "ca_durch": "Mouse goes through",
+    "ca_wie": "When the mouse comes",
+    "ca_info": "“Moves away”: the overlay fades out while the mouse is over it. “Mouse goes through”: the overlay stays, clicks land in the game.",
+    "mod_baul_s": "Baulur run",
+    "baul_z": "Baulur run {i}/{n} · {t}",
+    "baul_z_lauf": "Baulur run {i}/{n} still runs",
+    "zeit_t": "Times",
+    "zeit_own": "My time",
+    "zeit_utc": "UTC (game time)",
+    "zeit_info": "Used for Baulur run, calendar, reminders and the overlay. When you switch, the app converts everything and your dates stay the same. With UTC, “today” also starts at 0:00 UTC, which is the reset in the game.",
+    "zeit_beide": "{u} UTC · {o} your time",
+    "zeit_bei": "Your time: {t}",
+    "zeit_in_utc": "In UTC: {t}",
+    "cal_k_ark": "Ark",
+    "cal_hide_t": "Show and hide events",
+    "cal_hide": "Tap an event to hide it. It disappears from the calendar, the list and the events overlay. Tap again to bring it back.",
+    "cal_hide_b": "Hide {n}",
+    "cal_hidden": "{n} hidden",
+    "ark_w_t": "Ark this week",
+    "ark_w_sa": "Saturday",
+    "ark_w_so": "Sunday",
+    "ark_w_add": "Add",
+    "ark_w_del": "Delete Ark date",
+    "ark_w_info": "It then shows in the calendar and counts down in the events overlay. The app reminds you before it starts.",
+    "ark_w_pre": "Remind {n} min before",
+    "off_heute": "Today",
+    "off_1t": "1 day",
+    "off_kh": "Hour",
+    "off_je_h": "per hour",
+    "ap_fort_fest": "Forts always count 150 AP. What you get back is read from the reward mails.",
+    "m_barb_echt": "Different barbarians · range",
+    "m_barb_echt_all": "Different barbarians · since start",
+    "barb_info": "“Barbarians defeated” counts like the game does in events: if 5 marches attack the same barbarian, that is 5. “Different barbarians” counts it once.",
+    "kvk_ziel": "Goal for the whole KvK",
+    "kvk_ziel_info": "Counts from the day your KvK started, without Ark battles. The overlay shows its own bar for it. It counts the battle reports this app knows.",
+    "kvk_start_fehlt": "Enter the first day of the KvK, e.g. 01.12.2026",
+    "off_m_echt": "Different barbarians", "off_vor_h": "{n}% vs yesterday at this time", "off_24h": "the last 24 hours",
+    "kvk_start": "KvK start",
+    "kvk_kp": "KP goal KvK",
+    "kvk_acc": "Acclaim goal KvK",
+    "goal_kvk_kp": "KP · KvK",
+    "goal_kvk_acc": "Acclaim · KvK",
+})
 
 
 # ---------- v1.8.6: Ark-of-Osiris-Replays (save\abrecords) ----------
@@ -7586,10 +7793,32 @@ AOO_BLD = {26: ("Outpost of Iset", 30), 27: ("Outpost of Seth", 30), 28: ("Obeli
 AOO_CLOCK_OFF = 0                                  # v2.5: am echten Spiel nachgemessen (Eroberungs-Countdown und Restzeit im selben Bild): Dateizeit = Spielzeit. Vorher standen hier 1,5 s, dadurch lief das Overlay vor
 
 
+AOO_GES = {"s": 3600, "t": 0.0}                    # v2.6: Gesamtzeit, die gerade unten im Spiel steht. Laedt das Replay noch, ist sie kuerzer als 60:00, und die Restzeit oben im Spiel zaehlt bis dorthin
+
+
+def aoo_ges():
+    """Gesamtzeit laut Spiel in Sekunden (60:00, sobald alles geladen ist oder nichts mehr abgelesen wird)."""
+    return AOO_GES["s"] if time.time() - AOO_GES["t"] < 45 else 3600
+
+
 def aoo_uhr(t):
-    """Restzeit wie im Spiel: 60:00 minus vergangene Zeit, aufgerundet. t = Zehntelsekunden ab Start."""
-    s = max(0, int(math.ceil(3600 - (t - AOO_CLOCK_OFF) / 10.0 - 0.001)))
+    """Restzeit wie im Spiel: Gesamtzeit minus vergangene Zeit, aufgerundet. t = Zehntelsekunden ab Start."""
+    s = max(0, int(math.ceil(aoo_ges() - (t - AOO_CLOCK_OFF) / 10.0 - 0.001)))
     return "%02d:%02d" % (s // 60, s % 60)
+
+
+def uhr_norm(d):
+    """v2.6: Abgelesene Uhren auf ein volles Match umrechnen: left = 60:00 minus vergangene Zeit, egal wie viel das Spiel schon geladen hat.
+    Ist nur die Restzeit oben lesbar, hilft die Gesamtzeit von eben. Ist die auch unbekannt und das Replay laedt noch, lieber nichts glauben."""
+    now = time.time()
+    if d.get("ges"):
+        AOO_GES.update(s=3600 if d["ges"] >= 3597 else int(d["ges"]), t=now)      # fertig geladen steht unten 59:59
+    if d.get("el") is not None:
+        if d.get("left") is not None:
+            d["left"] = 3600 - d["el"]
+    elif d.get("left") is not None and AOO_GES["s"] < 3595 and now - AOO_GES["t"] < 600:
+        d["left"] = 3600 - max(0, AOO_GES["s"] - d["left"]) if now - AOO_GES["t"] < 15 else None
+    return d
 
 
 AOO_SKILL = {86: ("Energisch", "Energetic"), 55: ("Staub aufwirbeln", "Raise Dust"), 49: ("Wüstensturm", "Desert Storm"),
@@ -9559,7 +9788,7 @@ def replay_read(ocr, im, nur=None):
     B = replay_boxes(W, H)
     of = im.info.get("offen") or {}
     ks = tuple(k for k in (nur or ("l", "r", "c", "b")) if of.get(k, True))
-    out = {"el": None, "left": None, "tx": ["", ""], "box": None, "sure": False, "ok": False}
+    out = {"el": None, "left": None, "ges": None, "tx": ["", ""], "box": None, "sure": False, "ok": False}
     for bw in (False, True):
         ims = [clock_crop(im, B[k], 1100 if k in "lr" else 520, bw) for k in ks]
         if bw:                                               # gruene Schrift: der Gruen-Kanal ist der deutlichste
@@ -9586,13 +9815,13 @@ def replay_read(ocr, im, nur=None):
                     a, b, t1, t2 = (int(re.sub(r"\D", "", (x or "0").translate(_CT)) or 0) for x in (m.group(1), m.group(2), m.group(4), m.group(5)))
                     ges = t1 * 60 + t2 + 3600 * int(re.sub(r"\D", "", (m.group(3) or "0").translate(_CT)) or 0)
                     if a < 60 and b < 60 and 3000 <= ges <= 3700:      # Gesamtlaenge rund eine Stunde: das ist die Leiste eines Ark-Replays
-                        out["el"] = a * 60 + b
-        if out["el"] is not None and out["left"] is not None and abs(out["el"] + out["left"] - 3600) <= 2:
+                        out["el"], out["ges"] = a * 60 + b, ges
+        if out["el"] is not None and out["left"] is not None and abs(out["el"] + out["left"] - out["ges"]) <= 2:
             out["sure"] = True
         if (out["sure"] or nur and "b" not in ks and out["left"] is not None) and (nur or all(out["tx"])):
             break
     if out["el"] is not None and out["left"] is not None and not out["sure"]:      # widersprechen sich -> diesmal nichts glauben
-        out["el"] = out["left"] = None
+        out["el"] = out["left"] = out["ges"] = None
     out["box"] = B["b"] if out["el"] is not None else B["c"] if out["left"] is not None else None
     return out
 
@@ -9676,6 +9905,7 @@ class App:
         global FONT, MONO, TITLE, SCALE, CORE
         CORE = self
         self.cfg = load_cfg()
+        ZEIT["utc"] = self.cfg.get("zeit") == "utc"
         TRADE_FMT["lang"] = self.cfg.get("lang", "de")
         accent_from(self.cfg)                       # v1.9.5: eigene Farbe auch fuer Overlay und alte Seiten
         self.session_start = time.time()
@@ -10313,7 +10543,7 @@ class App:
     def backup_run(self, force=False):
         try:
             d = self.backup_dir(); os.makedirs(d, exist_ok=True)
-            tag = date.today().isoformat()
+            tag = tag_heute().isoformat()
             have = sorted(f for f in os.listdir(d) if f.startswith("backup_") and f.endswith(".zip"))
             if not force and any(tag in f for f in have):
                 return None
@@ -10697,7 +10927,7 @@ class App:
         acc_since_ = (self.cfg.get("acc_since") or {}).get(str(self.focus_id())) if self.focus_id() else None
         if acc_since_ and acc_since_ > since and not (test or getattr(self, "demo", False)):
             since = acc_since_
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         F = lambda v: fmt_num(v, lang)
         metric = getattr(self, "ovw_metric", None)
         if pve:
@@ -10972,7 +11202,7 @@ class App:
         self._march_all = ms
         ms_all = march_stats(bs, ids, 0, False, True)        # je Marsch seit Beginn (KP gesamt / Acclaim gesamt)
         gm_day = {}                                          # Edelsteine je Marsch heute (wenn die Sammel-Mail den Kommandanten nennt)
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         pve, self._chain_avg = pve_stats(bs, ids, 0, day)
         for c in self._feed:                                 # Feed: Barbaren-Karte zeigt die Kette dieses Ausflugs
             if not c["pvp"]:
@@ -11065,6 +11295,10 @@ class App:
                         gh[k] += pve_ap(bs, fs_, since)["forts"] + fort_extra(fs_, since)
             else:
                 gh[k] = gems_total(ids, since)
+        ks = self.kvk_seit() if self.mode() == "fight" else None
+        if ks and (ov.get("g2_kvk_kp") or ov.get("g2_kvk_acc")):
+            kb = [f for b in own_list(bs, ids) if b["t"] >= ks and not b.get("aoo") for f in b["fights"] if f[0]]
+            gh["kvk_kp"], gh["kvk_acc"] = sum(f[1] for f in kb), sum(f[19] for f in kb if len(f) > 19)
         self._goal_have = gh
         ln = next((x for x in self.cfg.get("links", []) if act and str(x["governor_id"]) == str(act)), None)
         if act and self.is_pilot(act):                        # gerade pilotierter Account (z. B. Saif): Bilanz heute – auch ohne Bindung
@@ -11338,7 +11572,7 @@ class App:
         with self.scanner.lock:
             bs = [b for b in self.scanner.battles.values() if tuple(b.get("h") or ()) == k and (ids is None or b["pid"] in ids) and not b.get("arch")]
         bs.sort(key=lambda b: (b["t"], b.get("mt", 0)))
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         order = {}                                       # Hauptbericht -> Bericht-Nr. (wie im Spiel: Teil-Berichte gehoeren dazu)
         sid = streak_ids(bs)
         gk = lambda b: sid.get(b["id"]) or b.get("par") or b["id"]
@@ -11426,6 +11660,13 @@ class App:
                 else:
                     f.style()
         self.flash(self.t("ct_on") if on else self.t("ct_off"))
+
+    def set_click_art(self, v):
+        """v2.6: Durchklicken: „weich“ = das Overlay weicht der Maus aus, „durch“ = es bleibt stehen und die Maus geht durch."""
+        self.cfg["overlay"]["click_art"] = "durch" if v == "durch" else "weich"
+        save_cfg(self.cfg)
+        if self.ovn is not None:
+            self.ovn.ca_neu()
 
     def hotkey(self, act):
         ov = self.cfg["overlay"]
@@ -11935,7 +12176,7 @@ class App:
             u_.pack(side="left", padx=(px(6), 0))
 
     # ---------- v2.5: Offseason als Diagramm – je Tag, nach Quelle oder nach Account ----------
-    OFF_M = ("gems", "barb", "fort", "baul", "kahar", "ap")
+    OFF_M = ("gems", "barb", "echt", "fort", "baul", "kahar", "ap")
     OFF_SRC = {"gems": ("gather", "barb", "fort", "baulur"), "ap": ("barb", "fort", "kahar")}
 
     def off_eigene(self):
@@ -11967,8 +12208,13 @@ class App:
         if m == "baul":
             return [(b["t"], b.get("pid"), "baulur", 1) for b in list(self.scanner.bosses.values()) if b["t"] >= t0 and any(x in str(b.get("n", "")) for x in BAULUR_NAMES)]
         rows, ts = _pve_rows(self.cur_battles())
-        for t, pid, _rk, _k, nb, dead, cost, _nx, kah, kdead, fts, mix in rows[bisect.bisect_left(ts, t0):]:
-            if m == "barb" and dead:
+        ec = set()
+        for t, pid, _rk, _k, nb, dead, cost, _nx, kah, kdead, fts, mix, echt, _na in rows[bisect.bisect_left(ts, t0):]:
+            if m == "echt":
+                neu = [x for x in echt if x not in ec]
+                if neu:
+                    ec.update(neu); out.append((t, pid, "barb", len(neu)))
+            elif m == "barb" and dead:
                 out.append((t, pid, "barb", dead))
             elif m == "fort" and fts:
                 out.append((t, pid, "fort", len(fts)))
@@ -11990,21 +12236,28 @@ class App:
         if o["who"] != "all" and o["who"] not in [str(x) for x in eig]:
             o["who"] = "all"
         by = o["by"] if o["m"] in self.OFF_SRC else "acc"
-        key = (self.scanner.ver, len(self.scanner.gather), len(self.scanner.lloot), len(self.scanner.bosses), date.today().toordinal(), o["m"], by, o["who"], o["rng"], tuple(eig), self.cfg.get("lang"), tuple(sorted(AP_COST.items())))
+        key = (self.scanner.ver, len(self.scanner.gather), len(self.scanner.lloot), len(self.scanner.bosses), tag_heute().toordinal(), self.zeit_utc(), int(time.time() / 300) if int(o["rng"]) < 7 else 0, o["m"], by, o["who"], o["rng"], tuple(eig), self.cfg.get("lang"), tuple(sorted(AP_COST.items())))
         c = self.__dict__.setdefault("_off_c", {})
         if c.get("key") == key:
             return dict(c["d"], art=o["art"])
         T = self.t
         roh = self.off_roh(o["m"])
-        heute, woche = date.today(), int(o["rng"]) >= 84
+        heute, woche, std, jetzt = tag_heute(), int(o["rng"]) >= 84, int(o["rng"]) < 7, time.time()
         n = 12 if woche else int(o["rng"])
-        if woche:
+        nu = None                                            # so viele Balken zaehlen fuer den Schnitt (heute: nur die Stunden bis jetzt)
+        if std:                                              # v2.6: je Stunde. 0 = heute seit 0 Uhr, 1 = die letzten 24 Stunden
+            h0 = tag_ts() if o["rng"] == 0 else jetzt // 3600 * 3600 - 86400
+            ab = h0 if o["rng"] == 0 else jetzt - 86400
+            n = max(23, round((tag_ts(heute + timedelta(days=1)) - h0) / 3600)) if o["rng"] == 0 else 25
+            X = [h0 + 3600 * i for i in range(n)]
+            nu = max(1, (jetzt - ab) / 3600.0)
+        elif woche:
             mo = heute - timedelta(days=heute.weekday())
             X = [mo - timedelta(days=7 * (n - 1 - i)) for i in range(n)]
         else:
             X = [heute - timedelta(days=n - 1 - i) for i in range(n)]
         pos = {x: i for i, x in enumerate(X)}
-        vor0 = X[0] - timedelta(days=(7 if woche else 1) * n)
+        vor0 = None if std else X[0] - timedelta(days=(7 if woche else 1) * n)
         R, ges, vor = {}, {}, 0
         for t, pid, src, v in roh:
             try:
@@ -12015,7 +12268,13 @@ class App:
                 continue
             k = src if by == "src" else pid
             ges[k] = ges.get(k, 0) + v
-            d = date.fromtimestamp(t)
+            if std:
+                if ab <= t <= jetzt + 60:
+                    R.setdefault(k, [0] * n)[min(n - 1, int((t - h0) // 3600))] += v
+                elif ab - 86400 <= t <= jetzt - 86400:          # Vergleich: gestern bis zur selben Uhrzeit
+                    vor += v
+                continue
+            d = tag_von(t)
             if woche:
                 d -= timedelta(days=d.weekday())
             i = pos.get(d)
@@ -12035,7 +12294,7 @@ class App:
             if rest:
                 S.append({"k": "rest", "n": T("off_rest", n=len(rest)), "f": 7, "v": [round(sum(R.get(p, [0] * n)[i] for p in rest)) for i in range(n)]})
         S = [s for s in S if any(s["v"])]
-        d = {"m": o["m"], "by": by, "who": o["who"], "rng": int(o["rng"]), "x": [x.isoformat() for x in X], "s": S, "sum": sum(sum(s["v"]) for s in S), "vor": round(vor),
+        d = {"m": o["m"], "by": by, "who": o["who"], "rng": int(o["rng"]), "nu": nu or n, "x": [int(x * 1000) if std else x.isoformat() for x in X], "s": S, "sum": sum(sum(s["v"]) for s in S), "vor": round(vor),
              "src": o["m"] in self.OFF_SRC, "whos": [["all", T("off_alle")]] + [[str(p), self.acc_name(p)] for p in eig]}
         c.update(key=key, d=d)
         return dict(d, art=o["art"])
@@ -12048,7 +12307,7 @@ class App:
             o["by"] = v
         elif k == "art" and v in ("bar", "line"):
             o["art"] = v
-        elif k == "rng" and v in (7, 14, 30, 84):
+        elif k == "rng" and v in (0, 1, 7, 14, 30, 84):
             o["rng"] = v
         elif k == "who":
             o["who"] = str(v)
@@ -12073,7 +12332,7 @@ class App:
             GATHER_REF["loot"] = dict(self.scanner.lloot)
             GATHER_REF["d"] = dict(self.scanner.gather)
             GATHER_REF["days"] = dict(self.scanner.gather_days)
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         cols = [(T("today_s"), day), (T("pv_7d"), day - 6 * 86400), (T("pv_30d"), day - 29 * 86400), (T("pv_all"), 0)]
 
         def table(c, rows):
@@ -12125,7 +12384,7 @@ class App:
     def frenzy_card(self, body):
         """War Frenzy (15 Min. nach dem letzten PvP-Kampf): Anzeige im Overlay + Warnung – steht unter Overlay → Display → Allgemein."""
         T, ac = self.t, self.cfg["alerts"]
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         o, c = card(body, "🔥 War Frenzy"); o.pack(fill="x", pady=(px(12), 0))
         tk.Label(c, text=T("fr_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(660), justify="left").pack(anchor="w", pady=(0, px(6)))
         left, run, today = frenzy_state(getattr(self, "_frenzy_iv", None) or [], time.time(), day)
@@ -13203,6 +13462,8 @@ class App:
         ck = Chip(mr, "🖱 " + T("sw_click") + (" · " + T("on_s") if self.sw_get("click") else ""), self.sw_get("click"), lambda: None)
         ck.cmd = lambda: (self.sw_set("click", not self.sw_get("click")), self.render())
         mr.add(ck, px(28))                                   # eigener, abgesetzter Schalter
+        if self.sw_get("click"):
+            mr.add(Seg(mr, [("weich", T("ca_weich")), ("durch", T("ca_durch"))], "durch" if self.cfg["overlay"].get("click_art") == "durch" else "weich", lambda v: (self.set_click_art(v), self.render()), small=True))
         dm = Chip(mr, "🧪 " + T("demo_mode"), bool(getattr(self, "demo", False)), lambda: None)
         dm.cmd = lambda: self.set_demo(not getattr(self, "demo", False))
         mr.add(dm, px(12))
@@ -13715,7 +13976,7 @@ class App:
             for k2, ch in mchips.items():
                 ch.set(k2 not in off)
             self.overlay._drawn = None; self.overlay.draw(); self.ov_blink("ov")
-        icons = {"markers": "🎯", "exp": "🪖", "buffs": "⏳", "kbuff": "💚", "hosp": "🏥", "scout": "🔭", "bld": "🏰", "frenzy": "🔥", "pilot": "🎮", "boss": "👹", "notes": "📝", "gear": "🛡"}
+        icons = {"baul": "🗡", "markers": "🎯", "exp": "🪖", "buffs": "⏳", "kbuff": "💚", "hosp": "🏥", "scout": "🔭", "bld": "🏰", "frenzy": "🔥", "pilot": "🎮", "boss": "👹", "notes": "📝", "gear": "🛡"}
         for i, k in enumerate(self.MODS):
             mchips[k] = r.add(Chip(r, icons[k] + " " + T("mod_" + k + "_s"), self.mod_on(k), lambda k=k: mt(k)))
         Toggle(c, "🧪 " + T("mod_test"), vtest, lambda: setattr(self, "mod_test", vtest.get())).pack(anchor="w", pady=(px(8), 0))
@@ -13763,7 +14024,7 @@ class App:
         """Testmodus 'Was anzeigen': ein Beispiel fuer dieses Modul kurz im Overlay zeigen."""
         T = self.t
         try:
-            icons = {"markers": "🎯", "exp": "🪖", "buffs": "⏳", "kbuff": "💚", "hosp": "🏥", "scout": "🔭", "bld": "🏰", "frenzy": "🔥", "pilot": "🎮", "boss": "👹", "notes": "📝", "gear": "🛡"}
+            icons = {"baul": "🗡", "markers": "🎯", "exp": "🪖", "buffs": "⏳", "kbuff": "💚", "hosp": "🏥", "scout": "🔭", "bld": "🏰", "frenzy": "🔥", "pilot": "🎮", "boss": "👹", "notes": "📝", "gear": "🛡"}
             a = {"icon": icons.get(k, "🧪"), "title": T("mod_" + k + "_s").upper(), "sub": T("demo_s"), "tone": "gold", "until": time.time() + 8}
             if k == "markers":
                 a.update(title="MIROX  X 512 · Y 384", sub=T("demo_marker"), tone="bad", xy=(512, 384), blink=True)
@@ -14117,6 +14378,27 @@ class App:
             r_ = float(ov.get("g2_%s_r" % k, 0) or 0)
             if r_ > self.goal_start(ov.get("g2_%s_p" % k, "d")):
                 pr.add(tk.Label(pr, text=T("goal_since") + " " + dts(r_, "%d.%m. %H:%M"), bg=C["card"], fg=C["gold"], font=(FONT, 8, "bold")))
+        if self.mode() == "fight":                             # v2.6: Ziel fuers ganze KvK
+            tk.Label(c, text=T("kvk_ziel"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(12), px(2)))
+            tk.Label(c, text=T("kvk_ziel_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(4)))
+            kr = Flow(c, C["card"], gap=8, vgap=4); kr.pack(fill="x")
+            kr.add(tk.Label(kr, text=T("kvk_start"), bg=C["card"], fg=C["muted"], font=(FONT, 9)))
+            vk = tk.StringVar(value=ov.get("g2_kvk_start") or "")
+            ek = entry(kr, vk, 11, center=True); kr.add(ek)
+            sk = tk.Label(kr, text="" if vk.get() else T("kvk_start_fehlt"), bg=C["card"], fg=C["dim"], font=(FONT, 8)); kr.add(sk)
+
+            def kvk_done(_e=None):
+                t_ = vk.get().strip()
+                ts_ = parse_since(t_ if len(t_.split(".")) != 3 or t_.split(".")[2] else t_ + str(date.today().year)) if t_ else None
+                if t_ and ts_ is None:
+                    sk.config(text="✖ " + T("since_bad"), fg=C["bad"]); return
+                neu = datetime.fromtimestamp(ts_).strftime("%d.%m.%Y") if ts_ else ""
+                vk.set(neu); sk.config(text="" if neu else T("kvk_start_fehlt"), fg=C["dim"])
+                if neu != (ov.get("g2_kvk_start") or ""):
+                    self.set_opt("g2_kvk_start", neu); self._sig_reset(); redraw()
+            ek.bind("<Return>", kvk_done); ek.bind("<FocusOut>", kvk_done)
+            for k, ico, _col, opts, cu in self.GOALS_KVK:
+                self.chips_row(c, "%s %s" % (ico, T(k)), "g2_" + k, [int(v) for v in opts], lambda v: T("off") if not v else fmt_num(v, lang), redraw, (T(cu[0]),) + cu[1:])
         if keys:
             br = tk.Frame(c, bg=C["card"]); br.pack(anchor="w", pady=(px(6), 0))
             self.reset_btn(br, "goal_all", "↺ " + T("goal_reset_all"), T("rs_w_goals"), lambda keys=tuple(keys): self.goal_reset(keys), [("ov", "g2_%s_r" % k) for k in keys]).pack(side="left")
@@ -14193,7 +14475,7 @@ class App:
         else:
             n = self.fort_week_app(gid)
             fx = (self.cfg.get("fort_fix") or {}).get(str(gid))
-            cur_fix = int(fx[1]) if fx and abs(float(fx[0]) - FORT_CTX["wk0"]) < 3700 else 0
+            cur_fix = int(fx[1]) if fx and abs(float(fx[0]) - FORT_CTX["wk0"]) < 50000 else 0
             r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w", fill="x")
             tk.Label(r, text=T("ff_line", n=self.acc_name(gid) or gid, a=n, g=n + cur_fix), bg=C["card"], fg=C["text"], font=(FONT, 10)).pack(side="left")
             r2 = tk.Frame(c, bg=C["card"]); r2.pack(anchor="w", pady=(px(6), 0))
@@ -14222,27 +14504,6 @@ class App:
         Toggle(c, T("ff_detail"), vd, lambda: (self.set_opt("fort_farm_detail", vd.get()), setattr(self, "_sig", None))).pack(anchor="w", pady=(px(8), 0))
         vg = tk.BooleanVar(value=ov.get("fort_goal_farms", False))
         Toggle(c, T("ff_goal"), vg, lambda: (self.set_opt("fort_goal_farms", vg.get()), setattr(self, "_goal_have", {}), setattr(self, "_sig", None))).pack(anchor="w", pady=(px(4), 0))
-        # AP je Fort-Level
-        tk.Label(c, text=T("ff_lv_title"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(10), px(2)))
-        tk.Label(c, text=T("ff_lv_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(4)))
-        apc = self.cfg.setdefault("ap_cost", dict(AP_COST))
-        lvt = apc.setdefault("fort_lv", {})
-        g = tk.Frame(c, bg=C["card"]); g.pack(anchor="w")
-        for i in range(10):
-            tk.Label(g, text="Lv %d" % (i + 1), bg=C["card"], fg=C["muted"], font=(FONT, 9)).grid(row=i // 5, column=(i % 5) * 2, sticky="w", padx=(0, px(4)), pady=px(2))
-            vv2 = tk.StringVar(value=str(lvt.get(str(i + 1), "") or ""))
-            e2 = entry(g, vv2, 5, center=True); e2.grid(row=i // 5, column=(i % 5) * 2 + 1, sticky="w", padx=(0, px(12)))
-            def done2(_e=None, k=str(i + 1), vv2=vv2):
-                t_ = vv2.get().strip()
-                try:
-                    if t_:
-                        lvt[k] = max(0, int(float(t_.replace(",", "."))))
-                    else:
-                        lvt.pop(k, None)
-                except ValueError:
-                    return
-                AP_COST["fort_lv"] = dict(lvt); save_cfg(self.cfg); self._sig = None
-            e2.bind("<Return>", done2); e2.bind("<FocusOut>", done2)
 
     def ap_card(self, body):
         T, ov = self.t, self.cfg["overlay"]
@@ -14250,7 +14511,7 @@ class App:
         tk.Label(c, text=T("ap_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w", pady=(0, px(6)))
         apc = self.cfg.setdefault("ap_cost", dict(AP_COST))
         g = tk.Frame(c, bg=C["card"]); g.pack(anchor="w")
-        for i, (k, lab) in enumerate((("barb", "ap_barb"), ("step", "ap_step"), ("min", "ap_min"), ("kahar", "ap_kahar"), ("fort", "ap_fort"), ("fort_gain", "ap_fort_gain"))):
+        for i, (k, lab) in enumerate((("barb", "ap_barb"), ("step", "ap_step"), ("min", "ap_min"), ("kahar", "ap_kahar"))):
             tk.Label(g, text=T(lab), bg=C["card"], fg=C["muted"], font=(FONT, 9)).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=(0, px(6)), pady=px(3))
             vv = tk.StringVar(value=str(apc.get(k, AP_COST.get(k, 0))))
             e = entry(g, vv, 6, center=True); e.grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", padx=(0, px(20)))
@@ -14259,11 +14520,11 @@ class App:
                     apc[k] = max(0, int(float(vv.get().replace(",", "."))))
                 except ValueError:
                     return
-                AP_COST.update(apc); save_cfg(self.cfg); self._sig = None
+                AP_COST[k] = apc[k]; save_cfg(self.cfg); self._sig = None
             e.bind("<Return>", done); e.bind("<FocusOut>", done)
         vw = tk.BooleanVar(value=ov.get("show_waste", True))
         Toggle(c, T("show_waste"), vw, lambda: (self.set_opt("show_waste", vw.get()), self.march.draw(True))).pack(anchor="w", pady=(px(8), 0))
-        tk.Label(c, text=T("ap_fort_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(6), 0))
+        tk.Label(c, text=T("ap_fort_fest"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(6), 0))
 
 
     def _ov_vals_main(self, body):
@@ -14458,6 +14719,9 @@ class App:
         r = tk.Frame(c, bg=C["card"]); r.pack(anchor="w")
         for code, lab in (("de", "Deutsch"), ("en", "English")):
             Chip(r, lab, self.cfg.get("lang", "de") == code, lambda code=code: self.set_lang(code)).pack(side="left", padx=(0, 6))
+        tk.Label(c, text=T("zeit_t"), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(12), px(4)))
+        Seg(c, [("own", T("zeit_own")), ("utc", T("zeit_utc"))], "utc" if self.zeit_utc() else "own", lambda v: (self.zeit_setz(v == "utc"), self.render()), small=True).pack(anchor="w")
+        tk.Label(c, text=T("zeit_info"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(300), justify="left").pack(anchor="w", pady=(px(4), 0))
 
     def capture_key(self, ev, vv, act, slot=0):
         """Ins Feld klicken und die gewuenschte Kombination druecken (z. B. Strg+Umschalt+F2). F1–F12 und Ziffernblock gehen auch allein."""
@@ -14740,7 +15004,7 @@ class App:
         if self.popup_on(kind):
             self.toast.show_msg(icon, title, sub, self.popup_col(kind, col or C["bad"]), kind)
 
-    MODS = ["markers", "exp", "buffs", "kbuff", "hosp", "scout", "bld", "frenzy", "pilot", "boss", "notes"]      # je Modus (PvP / PvE) ein-/ausschaltbar
+    MODS = ["baul", "markers", "exp", "buffs", "kbuff", "hosp", "scout", "bld", "frenzy", "pilot", "boss", "notes"]      # je Modus (PvP / PvE) ein-/ausschaltbar
 
     def mod_on(self, k):
         return k not in (self.cfg["overlay"].get("mod_off") or [])
@@ -14755,6 +15019,13 @@ class App:
                       ("fort", "👹", "#fb923c", [0, 50, 75, 100], ("", 1, 0, 100000)),
                       ("gems", "💎", "#f0abfc", [0, 1000, 2000, 5000], ("", 1, 0, 10000000))]}
     GOAL_PER = ["d", "w", "m", "y"]
+    # v2.6: ein Ziel fuers ganze KvK, zusaetzlich zu den Zielen je Tag/Woche/Monat (nur PvP, ohne Ark-Kaempfe)
+    GOALS_KVK = [("kvk_kp", "🏁", "#f3d98b", [0, 500e6, 1e9, 2e9, 5e9], ("u_mio", 1000000, 0, 100000)),
+                 ("kvk_acc", "★", "#d9b3ff", [0, 5e6, 10e6, 25e6, 50e6], ("u_mio", 1000000, 0, 100000))]
+
+    def kvk_seit(self):
+        ts = parse_since(self.cfg["overlay"].get("g2_kvk_start") or "")
+        return tag_ts(datetime.fromtimestamp(ts).date()) if ts else None
 
     def goals_migrate(self):
         """Alte Ziele (goal_kp, goal_kp_w …) einmalig ins neue Format (je Ziel Wert + Zeitraum)."""
@@ -14772,18 +15043,17 @@ class App:
 
     def goal_start(self, per):
         """Beginn des laufenden Ziel-Zeitraums. Woche: ab dem gewaehlten Reset-Tag 0:00 (z. B. Montag bis naechsten Montag)."""
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         if per in ("w", "_w"):
             wd = int(self.cfg["overlay"].get("goal_wday", 0) or 0) % 7
-            back = (date.today().weekday() - wd) % 7
-            return datetime.combine(date.today() - timedelta(days=back), datetime.min.time()).timestamp()
+            back = (tag_heute().weekday() - wd) % 7
+            return tag_ts(tag_heute() - timedelta(days=back))
         if per in ("m", "_m"):                               # Monat ab dem gewaehlten Tag (z. B. 1. oder 10.)
             md = min(28, max(1, int(self.cfg["overlay"].get("goal_mday", 1) or 1)))
-            td = date.today()
-            st = td.replace(day=md) if td.day >= md else (td.replace(day=1) - timedelta(days=1)).replace(day=md)
-            return datetime.combine(st, datetime.min.time()).timestamp()
+            td = tag_heute()
+            return tag_ts(td.replace(day=md) if td.day >= md else (td.replace(day=1) - timedelta(days=1)).replace(day=md))
         if per == "y":                                       # Jahr ab 1. Januar
-            return datetime.combine(date.today().replace(month=1, day=1), datetime.min.time()).timestamp()
+            return tag_ts(tag_heute().replace(month=1, day=1))
         if per == "3d":
             return day - 2 * 86400
         return day
@@ -14831,6 +15101,10 @@ class App:
             g = int(ov.get("g2_" + k, 0) or 0)
             if g:
                 out.append((g, gh.get(k, 0), "%s %s · %s" % (ico, T("gks_" + k), self.goal_per_txt(k)), col))
+        for k, ico, col, _o, _c in self.GOALS_KVK if self.mode() == "fight" and self.kvk_seit() else []:
+            g = int(ov.get("g2_" + k, 0) or 0)
+            if g:
+                out.append((g, gh.get(k, 0), "%s %s" % (ico, T("goal_" + k)), col))
         return out
 
     # =================== v1.8.4: Notizen, Erinnerungen, Kalender, Gear (von der Website) ===================
@@ -14920,8 +15194,108 @@ class App:
                                           "wd": [6], "time": "23:59", "pre": 60, "on": False, "ov": True}]
         return r
 
-    @staticmethod
-    def rem_next(r, now=None):
+    # ---------- v2.6: Uhrzeiten in eigener Zeit oder in UTC (Spielzeit) ----------
+    def zeit_utc(self):
+        ZEIT["utc"] = self.cfg.get("zeit") == "utc"
+        return ZEIT["utc"]
+
+    def zeit_ts(self, d, hhmm, utc=None):
+        """Tag + Uhrzeit, so wie sie eingetragen ist -> Unix-Zeit."""
+        h, m = [int(x) for x in str(hhmm).split(":")[:2]]
+        x = datetime(d.year, d.month, d.day, h, m)
+        return float(calendar.timegm(x.timetuple())) if (self.zeit_utc() if utc is None else utc) else x.timestamp()
+
+    def zeit_da(self, ts, utc=None):
+        """Unix-Zeit -> Datum und Uhrzeit in der gewaehlten Zeit."""
+        return datetime(1970, 1, 1) + timedelta(seconds=ts) if (self.zeit_utc() if utc is None else utc) else datetime.fromtimestamp(ts)
+
+    def zeit_text(self, ts):
+        return self.zeit_da(ts).strftime("%H:%M") + (" UTC" if self.zeit_utc() else "")
+
+    def zeit_setz(self, utc):
+        """Umschalten: alles Eingetragene wird umgerechnet, die Termine selbst bleiben genau gleich."""
+        utc, alt = bool(utc), self.zeit_utc()
+        if utc == alt:
+            return
+        heute = self.zeit_da(time.time(), alt).date()
+
+        def um(d, z):
+            x = self.zeit_da(self.zeit_ts(d, z, alt), utc)
+            return x.date(), x.strftime("%H:%M")
+        for r in self.reminders():
+            try:
+                if r.get("date"):
+                    d, z = um(datetime.strptime(r["date"], "%Y-%m-%d").date(), r.get("time") or "00:00")
+                    r.update(date=d.isoformat(), time=z)
+                else:
+                    d, z = um(heute, r.get("time") or "00:00")
+                    r["time"] = z
+                    if r.get("wd"):
+                        r["wd"] = sorted({(int(w) + (d - heute).days) % 7 for w in r["wd"]})
+            except ValueError:
+                continue
+        if self.cfg.get("baulur"):
+            B = self.baulur()
+            if not B.get("start"):
+                B["start"] = heute.isoformat()
+            tage = {heute + timedelta(days=i) for i in range(-2, 23)}
+            for k in B.get("ex") or {}:
+                try:
+                    tage |= {datetime.strptime(k, "%Y-%m-%d").date() + timedelta(days=i) for i in range(-2, 3)}
+                except ValueError:
+                    pass
+            soll = {}
+            for d in sorted(tage):
+                for z in self.baulur_tag(d, B):
+                    d2, z2 = um(d, z); soll.setdefault(d2, []).append(z2)
+            N = dict(B, ex={}, a=[], b=[])
+            for i, k in enumerate(("a", "b")):               # 00:30 bei uns ist 23:30 UTC am Tag davor -> gehoert dann zum anderen Tag im Wechsel
+                for z in self.uhrzeiten(B[k]):
+                    d2, z2 = um(heute, z)
+                    N["ab"[(i + (d2 - heute).days) % 2] if B["art"] == "wechsel" else k].append(z2)
+            N["a"], N["b"] = self.uhrzeiten(N["a"]), self.uhrzeiten(N["b"])
+            for d in sorted(tage):
+                if all(d + timedelta(days=i) in tage for i in (-1, 1)) and self.uhrzeiten(soll.get(d)) != self.baulur_tag(d, N):
+                    N["ex"][d.isoformat()] = self.uhrzeiten(soll.get(d))
+            self.cfg["baulur"] = N
+        W_ = self.cfg.get("ark_woche")
+        if isinstance(W_, dict) and W_.get("ts"):
+            x = self.zeit_da(W_["ts"], utc)
+            W_["time"], W_["wd"] = x.strftime("%H:%M"), x.weekday() if x.weekday() in (5, 6) else W_.get("wd", 5)
+        self.cfg["zeit"] = "utc" if utc else "own"
+        ZEIT["utc"] = utc
+        save_cfg(self.cfg)
+        self.__dict__.pop("_off_c", None)
+        self.calwin.draw(True); self._sig_reset()
+
+    # ---------- v2.6: Schnellknopf „Ark diese Woche“ ----------
+    def ark_woche(self, now=None):
+        """Eingetragenes Ark {ts, pre} oder None. Eine Stunde nach dem Start ist es vorbei und der Knopf wieder frei."""
+        W_ = self.cfg.get("ark_woche")
+        try:
+            return W_ if isinstance(W_, dict) and float(W_.get("ts") or 0) + 3600 > (now or time.time()) else None
+        except (TypeError, ValueError):
+            return None
+
+    def ark_woche_setz(self, wd, hhmm, pre=30):
+        """wd 5 = Samstag, 6 = Sonntag: der naechste solche Tag, an dem diese Uhrzeit noch kommt."""
+        now = time.time()
+        d0 = self.zeit_da(now).date()
+        for i in range(8):
+            d = d0 + timedelta(days=i)
+            if d.weekday() == wd and self.zeit_ts(d, hhmm) > now:
+                self.cfg["ark_woche"] = {"ts": self.zeit_ts(d, hhmm), "wd": wd, "time": hhmm, "pre": pre}
+                save_cfg(self.cfg); self.calwin.draw(True)
+                return True
+        return False
+
+    def ark_woche_weg(self):
+        W_ = self.cfg.get("ark_woche")
+        if isinstance(W_, dict):
+            W_["ts"] = 0
+            save_cfg(self.cfg); self.calwin.draw(True)
+
+    def rem_next(self, r, now=None):
         """Naechster Termin einer Erinnerung (Unix-Zeit) oder None."""
         now = now or time.time()
         try:
@@ -14931,15 +15305,16 @@ class App:
         wds = r.get("wd") or list(range(7))
         if r.get("date"):                                   # einmalig an einem Datum
             try:
-                d = datetime.strptime(r["date"], "%Y-%m-%d").replace(hour=hh, minute=mm)
-                return d.timestamp() if d.timestamp() > now - 60 else None
+                x = self.zeit_ts(datetime.strptime(r["date"], "%Y-%m-%d"), "%d:%d" % (hh, mm))
+                return x if x > now - 60 else None
             except ValueError:
                 return None
-        base = datetime.fromtimestamp(now).replace(hour=hh, minute=mm, second=0, microsecond=0)
+        base = self.zeit_da(now).date()
         for i in range(8):
             d = base + timedelta(days=i)
-            if d.weekday() in wds and d.timestamp() > now - 60:
-                return d.timestamp()
+            x = self.zeit_ts(d, "%d:%d" % (hh, mm))
+            if d.weekday() in wds and x > now - 60:
+                return x
         return None
 
     # ---------- v2.5: Baulur-Run – feste Uhrzeiten, jeden Tag gleich oder im Wechsel (z. B. einen Tag 2x, am naechsten 3x) ----------
@@ -14970,7 +15345,7 @@ class App:
         try:
             st = datetime.strptime(str(B.get("start") or ""), "%Y-%m-%d").date()
         except ValueError:
-            st = date.today()
+            st = tag_heute()
         return self.uhrzeiten(B["a"] if (d - st).days % 2 == 0 else B["b"])
 
     def baulur_naechste(self, n=6, now=None):
@@ -14979,12 +15354,12 @@ class App:
         if not B["on"]:
             return out
         dau = max(1, min(600, int(B.get("min") or 30))) * 60
-        d0 = datetime.fromtimestamp(now).date()
+        d0 = self.zeit_da(now).date()
         for k in range(-1, 16):
             d = d0 + timedelta(days=k)
             Z = self.baulur_tag(d, B)
             for i, z in enumerate(Z):
-                a = datetime.combine(d, datetime.strptime(z, "%H:%M").time()).timestamp()
+                a = self.zeit_ts(d, z)
                 if a + dau > now:
                     out.append((a, a + dau, i + 1, len(Z)))
             if len(out) >= n:
@@ -14998,6 +15373,9 @@ class App:
         if B["on"]:
             out += [({"id": "baul", "n": "%s · %s" % (self.t("baul_n"), self.t("baul_lauf", i=i, n=n)), "pre": B.get("pre", 10), "ov": B.get("ov", True)}, a_)
                     for a_, _b, i, n in self.baulur_naechste(3, now) if a_ > now - 60]
+        W_ = self.ark_woche(now)
+        if W_ and W_["ts"] > now - 60:
+            out.append(({"id": "ark", "n": "Ark of Osiris", "pre": W_.get("pre", 30), "ov": True}, W_["ts"]))
         return out
 
     def rem_check(self):
@@ -15209,7 +15587,7 @@ class App:
             if end <= now:
                 end = now + 60
             run.append({"p": pk, "n": e.get("name", ""), "i": self.CAL_ICONS.get(e.get("k"), "🎪"), "end": end, "len": max(1, end - now), "done": 0, "cal": 1})
-            lo = datetime.fromtimestamp(end)
+            lo = self.zeit_da(end)
             self.reminders().append({"id": "rc_" + pk, "n": e.get("name", ""), "wd": [], "date": lo.strftime("%Y-%m-%d"), "time": lo.strftime("%H:%M"), "pre": 60, "on": True, "ov": False})
             self.flash("⏰ " + self.t("cal_cd_on"))
         self.cfg["timers_run"] = run; save_cfg(self.cfg)
@@ -16527,7 +16905,7 @@ class App:
 
     # ---------- v2.0: neue Overlays (Grafikkarte) und Website-Overlay ueber dem Ark-Replay ----------
     def ovn_all(self):
-        return {"lang": self.cfg.get("lang", "de"), "look": self.cfg.get("ui_look") or None, "blink": self._ovn_blink}
+        return {"lang": self.cfg.get("lang", "de"), "look": self.cfg.get("ui_look") or None, "blink": self._ovn_blink, "utc": self.zeit_utc()}
 
     def ovn_moved(self, i, x, y):
         ov = self.cfg["overlay"]
@@ -16841,7 +17219,7 @@ class App:
         s_ = L.get("sync") or (time.time(), 0)
         n, mt, done = getattr(self, "_ark_n", (0, 0, False))
         o, ed = ov.get("ark_o") or {}, bool(getattr(self, "_ark_edit", False))
-        return {"id": str(L.get("id") or ""), "h": not ed and not L.get("vs") and (not L.get("sync") or bool(self._rp.get("weg"))), "umg": self.ark_platz(), "at": int(s_[0] * 1000), "t": round(s_[1] + (0 if L.get("vs") and not self.aool else self.ark_fein()), 2), "v": 0 if L.get("paused") else float(L.get("speed", 1)), "sp": float(L.get("speed", 1)),
+        return {"id": str(L.get("id") or ""), "ges": aoo_ges(), "h": not ed and not L.get("vs") and (not L.get("sync") or bool(self._rp.get("weg"))), "umg": self.ark_platz(), "at": int(s_[0] * 1000), "t": round(s_[1] + (0 if L.get("vs") and not self.aool else self.ark_fein()), 2), "v": 0 if L.get("paused") else float(L.get("speed", 1)), "sp": float(L.get("speed", 1)),
                 "n": n, "mt": mt, "done": done, "o": {k: bool(o.get(k, d)) for k, d in self.ARK_PAN}, "p": ov.get("ark_p") or {}, "sz": float(ov.get("ark_sz", 1)), "al": float(ov.get("ark_al", 0.84)),
                 "at_": ov.get("ark_at", "t"), "nf": int(ov.get("ark_nf", 6)), "nb": int(ov.get("ark_nb", 3)), "nr": int(ov.get("ark_nr", 7)), "np": int(ov.get("ark_np", 8)), "ne": int(ov.get("ark_ne", 8)),
                 "edit": ed, "fz": self.ark_kampf(L)[0], "fe": self.ark_kampf(L)[1]}
@@ -17189,9 +17567,9 @@ class App:
             if sv:
                 lk = K["lock"] = {"box": list(sv["box"]), "el": sv.get("el"), "new": True}
         if lk and lk.get("rp"):                              # v2.1.1: Replay-Leisten: genau so lesen wie beim Erkennen (Zeit unten + Restzeit oben)
-            d = LES.uhr(im, im.info.get("offen")) if LES else {"el": None, "left": None}
+            d = uhr_norm(LES.uhr(im, im.info.get("offen"))) if LES else {"el": None, "left": None}
             if d["el"] is None and d["left"] is None and not ocr.noocr and K.get("miss", 0) % 3 == 1:
-                d = replay_read(ocr, im, ("c", "b"))
+                d = uhr_norm(replay_read(ocr, im, ("c", "b")))
             if d["el"] is None and d["left"] is None:
                 K["miss"] = K.get("miss", 0) + 1
                 if K["miss"] == 2:
@@ -17336,7 +17714,7 @@ class App:
         Q, info, now = self._rp, [], time.time()
 
         def lesen(im, q):
-            d = LES.uhr(im, im.info.get("offen")) if LES else {"el": None, "left": None, "sure": False, "g": [0, 0], "t": ["", ""]}
+            d = uhr_norm(LES.uhr(im, im.info.get("offen"))) if LES else {"el": None, "left": None, "sure": False, "g": [0, 0], "t": ["", ""]}
             of = im.info.get("offen") or {}
             info.append("%s: %dx%d frei %s, Uhr oben %s (%.2f), unten %s (%.2f)%s" % (q, im.width, im.height, "".join(k for k in "lrcb" if of.get(k, True)) or "-", d["t"][0] if d["g"][0] > 0.4 else "-", d["g"][0],
                                                                                       d["t"][1] if d["g"][1] > 0.4 else "-", d["g"][1], ", schwarz" if replay_blind(im) else ""))
@@ -17428,7 +17806,7 @@ class App:
         if not d or (not ids and not any(tx)):               # Reserve: Texterkennung von Windows
             if (da or an) and not ocr.noocr and now - Q.get("win_t", 0) > 8:
                 Q["win_t"] = now
-                w = replay_read(ocr, im)
+                w = uhr_norm(replay_read(ocr, im))
                 if not d and (w["el"] is not None or w["left"] is not None):
                     d = w
                 if d and not ids:
@@ -17487,6 +17865,7 @@ class App:
 
     def replay_hand(self, mid):
         """v2.2: Match von Hand waehlen (None = wieder automatisch). Die App muss dann nur noch die Uhr lesen."""
+        AOO_GES.update(s=3600, t=0.0)
         Q = self._rp
         Q["hand"] = mid or None
         Q["id"], Q["weg"], Q["due"], Q["nein"] = None, None, 0, []
@@ -17587,7 +17966,7 @@ class App:
         L, lang = self.aool, self.cfg["lang"]
         t = self.aool_t(); S = aoo_live_at(L["R"], t)["score"]
         el = int(max(0, min(3600, (t - AOO_CLOCK_OFF) / 10.0)))
-        return "%02d:%02d" % divmod(3600 - el, 60), "%02d:%02d" % divmod(el, 60), "%s : %s" % (fmt_num_full(S[0], lang), fmt_num_full(S[1], lang))
+        return "%02d:%02d" % divmod(max(0, aoo_ges() - el), 60), "%02d:%02d" % divmod(el, 60), "%s : %s" % (fmt_num_full(S[0], lang), fmt_num_full(S[1], lang))
 
     def aool_card_upd(self):
         """Jede Sekunde: Zeit, Punkte und was die App gerade sieht (ohne Neuaufbau der Seite)."""
@@ -17668,7 +18047,7 @@ class App:
                 if not mm or int(mm.group(2)) > 59 or int(mm.group(1)) * 60 + int(mm.group(2)) > 3600:
                     self.flash("⚠ " + T("al_clock_bad")); return
                 x = int(mm.group(1)) * 60 + int(mm.group(2))
-                self.aool_sync(x if self._rp_art == "rest" else 3600 - x)
+                self.aool_sync(x + 3600 - aoo_ges() if self._rp_art == "rest" else 3600 - x)
                 self.flash("✔ " + T("rp_gesetzt"))
                 self._aoo_struct = None; self.render()
             e.bind("<Return>", go)
@@ -17887,7 +18266,7 @@ class App:
         T, ac, out = self.t, self.cfg["alerts"], []
         if self.mod_on("frenzy") and ac.get("frenzy_show", True):
             iv = getattr(self, "_frenzy_iv", None) or []
-            day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+            day = tag_ts()
             left, run, today = frenzy_state(iv, now, day)
             lim = float(ac.get("frenzy_h", 16)) * 3600
             if left > 0:
@@ -17915,19 +18294,19 @@ class App:
         if not iv:
             return
         now = time.time()
-        day = datetime.combine(date.today(), datetime.min.time()).timestamp()
+        day = tag_ts()
         left, _run, today = frenzy_state(iv, now, day)
         lim = float(ac.get("frenzy_h", 16)) * 3600
         pre = 60 * int(ac.get("frenzy_pre", 30) or 0)
         for lvl, th in (("lim", lim), ("pre", lim - pre)):
             if (lvl == "pre" and not pre) or today < th:
                 continue
-            k = "%s_%s" % (date.today().isoformat(), lvl)
+            k = "%s_%s" % (tag_heute().isoformat(), lvl)
             if k in self._fr_warned:
                 continue
             self._fr_warned.add(k)
             if lvl == "lim":
-                self._fr_warned.add("%s_pre" % date.today().isoformat())   # Grenze schon erreicht -> keine Vorwarnung mehr
+                self._fr_warned.add("%s_pre" % tag_heute().isoformat())   # Grenze schon erreicht -> keine Vorwarnung mehr
             ttl = self.t("fr_warn_lim" if lvl == "lim" else "fr_warn_pre", t=fmt_hm(today), l=int(lim / 3600))
             self.overlay.add_alert({"icon": "🔥", "title": ttl.upper(), "sub": "", "tone": "bad", "blink": True, "until": now + 300})
             self.alert_sound("frenzy")
@@ -18431,7 +18810,7 @@ class App:
 
     # ---------- Modus: Fight (KvK) / Offseason – je Modus ein eigenes, festes Overlay ----------
     SHARED_OV = ("ov_neu", "ov_art", "ov_box", "cal_win", "pos_cal", "cal_n", "cal_style", "ark_at", "ark_nf", "ark_nb", "ark_nr", "ark_np", "ark_ne", "aoof_ark", "cal_size", "alpha_cal", "cal_off", "cal_date", "lock_cal", "ark_fein", "ark_ruhe", "ark_ov", "ark_o", "ark_p", "ark_sz", "ark_al", "ark_rec",
-                 "focus", "all_on", "source", "calc_every", "clickthrough", "streak_gap", "trade_fmt", "trade_kind", "count_pilot", "aoo_count", "x", "y")
+                 "focus", "all_on", "source", "calc_every", "clickthrough", "click_art", "streak_gap", "trade_fmt", "trade_kind", "count_pilot", "aoo_count", "x", "y")
     SHARED_PRE = ("pos_", "lock_")                       # v2.5: Plaetze und Sperren gelten in jedem Modus – beim Umschalten springt kein Fenster mehr woanders hin
 
     def ov_shared(self, k):
@@ -18796,7 +19175,7 @@ class App:
             TRADE_FMT["v"], TRADE_FMT["lang"] = ov.get("trade_fmt", "pct"), self.cfg.get("lang", "de")
             TRADE_FMT["kind"] = ov.get("trade_kind", "loss")
             STREAK_GAP["v"] = int(ov.get("streak_gap", 1800) or 1800)
-            AP_COST.update(self.cfg.get("ap_cost") or {})
+            AP_COST.update({k: v for k, v in (self.cfg.get("ap_cost") or {}).items() if k not in ("fort", "fort_gain", "fort_lv")})      # v2.6: Forts kosten immer 150 AP, zurueck kommt, was in den Belohnungs-Mails steht
             self.fort_ctx()
             GEMS_SRC["v"], GEMS_SRC["speed"] = self.cfg.get("gems_src", "both"), self.cfg.get("speed_mode", "sep")
             nk = getattr(self, "new_karuak", None)
