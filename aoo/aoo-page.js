@@ -33,12 +33,12 @@
       }
       checkLead(); loadState(true);
     }
+    if (sub === 'plan' && !LS.get('aoo_sub', '') && canReplay()) sub = 'replay';   // Startseite: Replay, solange noch nichts anderes gewählt wurde
     if ((sub === 'lead' && !isLead) || (sub === 'admin' && !accInfo().admin)) { sub = 'plan'; LS.set('aoo_sub', sub); }
     const t = T();
     const btn = (k, l) => `<button type="button" data-aoo-sub="${k}" aria-pressed="${sub === k}" class="seg-btn rounded-lg px-3 sm:px-4 py-2 text-sm font-semibold transition whitespace-nowrap">${l}</button>`;
     const W = WX(), R5 = WX5(), area = sub === 'matches' ? wCat : sub === 'admin' ? 'admin' : sub === 'replay' ? 'replay' : sub === 'lead' ? 'lead' : PLAN_SUBS.includes(sub) ? 'plan' : 'stats', adm = accInfo().admin, rpOk = canReplay();
-    const acard = (k, ic, ti, de) => `<button type="button" data-aoo-area="${k}" aria-pressed="${area === k}" class="text-left rounded-2xl px-4 py-3 border transition ${area === k ? 'border-gold-300 shadow-lg shadow-gold-500/20' : 'bg-ink-950/60 border-ink-700 hover:border-gold-500/60'}" ${area === k ? 'style="background:linear-gradient(135deg,#f5c542,#c8941c)"' : ''}>
-        <div class="flex items-center gap-3"><span class="text-3xl">${ic}</span><div class="min-w-0"><div class="font-display text-xl ${area === k ? 'text-ink-950' : 'text-gold-200'}">${ti}</div><div class="text-[11px] ${area === k ? 'text-ink-900' : 'text-slate-400'}">${de}</div></div></div></button>`;
+    const acard = (k, ic, ti, de) => `<button type="button" data-aoo-area="${k}" aria-pressed="${area === k}" title="${esc(de)}" class="rounded-xl border transition flex items-center justify-center min-w-0 ${area === k ? 'border-gold-300 shadow-lg shadow-gold-500/20' : 'bg-ink-950/60 border-ink-700 hover:border-gold-500/60'}" style="gap:.5rem;padding:.6rem .55rem;${area === k ? 'background:linear-gradient(135deg,#f5c542,#c8941c)' : ''}"><span style="font-size:1.2rem;line-height:1" aria-hidden="true">${ic}</span><span class="font-display whitespace-nowrap ${area === k ? 'text-ink-950' : 'text-gold-200'}" style="font-size:clamp(.82rem,.62rem + .55vw,1.12rem);line-height:1.2">${ti}</span></button>`;
     const body = sub === 'replay' ? (rpOk ? '<div data-aoo-live></div>' : `<div class="panel rounded-2xl p-5 text-sm text-slate-300">🔒 ${lang() === 'de' ? 'Für Replays fehlt dir das Häkchen „AoO-Replay“ – frag den Admin.' : 'You need the “AoO Replay” tick for replays – ask the admin.'}</div>`) : sub === 'gather' ? gatherHtml() : sub === 'lead' ? leadHtml() : sub === 'admin' ? adminHtml() : sub === 'plan' ? planHtml(t) : sub === 'players' ? playersHtml(t) : sub === 'troops' ? troopsHtml(t) : sub === 'profile' ? profileHtml(t) : sub === 'map' ? mapHtml(t) : sub === 'fill' ? fillHtml(t) : sub === 'stats' ? statsHtml(t) : sub === 'matches' ? matchesHtml(t) : gamesHtml(t);
     rootEl.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -47,7 +47,7 @@
         ${adm ? `<button type="button" data-aoo-area="admin" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${sub === 'admin' ? 'border-gold-400 bg-gold-500/20 text-gold-200' : 'border-ink-600 text-slate-400 hover:text-gold-200'}">🛡️ Admin</button>` : ''}<button type="button" data-aoo-test class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${testMode ? 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200' : 'border-ink-600 text-slate-400 hover:text-fuchsia-200'}">🧪 ${t.testBtn}</button></div>
       </div>
       ${!testMode && mApp ? appBox() : ''}
-      <div class="mt-3 grid grid-cols-2 ${['lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6'][(isLead ? 1 : 0) + (rpOk ? 1 : 0)]} gap-2 p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40">${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${rpOk ? acard('replay', '🎬', 'Replay', lang() === 'de' ? 'Match als Video ansehen' : 'Watch a match like a video') : ''}${isLead ? acard('lead', '👑', 'Leadership', R5.aLeadD) : ''}</div>
+      <div class="mt-3 grid p-1.5 rounded-2xl border border-ink-700 bg-ink-950/40" style="grid-template-columns:repeat(auto-fit,minmax(min(9.2rem,46%),1fr));gap:.4rem">${rpOk ? acard('replay', '🎬', 'Replay', lang() === 'de' ? 'Matches ansehen, mit allen Statistiken' : 'Watch matches, with all statistics') : ''}${acard('plan', '📋', R5.aPlan, R5.aPlanD)}${acard('stats', '📈', R5.aStats, R5.aStatsD)}${acard('kark', '🏺', R5.aK, R5.aKD)}${acard('other', '🌍', R5.aO, R5.aOD)}${isLead ? acard('lead', '👑', 'Leadership', R5.aLeadD) : ''}</div>
       ${area === 'plan' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('plan', t.tPlan)}${btn('players', t.tPlayers)}${btn('troops', t.tTroops)}${btn('map', t.tMap)}${btn('gather', WXG().tab)}</div>` : ''}
       ${area === 'stats' ? `<div class="mt-2 flex flex-wrap gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 max-w-full" role="tablist">${btn('profile', t.tProfile)}${btn('fill', t.tFill)}${btn('stats', t.tStats)}${btn('games', t.tGames)}</div>` : ''}
       ${testMode ? `<div class="mt-3 rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 text-fuchsia-200 text-xs px-3 py-2">🧪 <b>${t.testOn}</b> – ${t.testInfo}</div>` : ''}
@@ -59,13 +59,13 @@
   }
   // 🎬 Replay: Teil aoo/aoo-live.js wird erst hier geladen; sein Bereich bleibt beim Neuzeichnen erhalten
   // Link „?aoo_rp=<id>&t=<Sek.>“ oder Sprung aus der Match-Ansicht → Replay direkt öffnen
-  var rpOpen = (() => { try { const q = new URLSearchParams(location.search); const id = q.get('aoo_rp'); if (!id) return null; const t = q.get('t'); return { id, t: t != null ? +t : null }; } catch (e) { return null; } })();
+  var rpOpen = (() => { try { const q = new URLSearchParams(location.search); const id = q.get('aoo_rp'); if (!id) return null; const t = q.get('t'); return { id, t: t != null ? +t : null, pl: q.get('p') || '' }; } catch (e) { return null; } })();   // &p=<Governor-ID> öffnet gleich die Karte dieses Spielers (Link aus Discord)
   function canReplay() { const a = accInfo(); return !!(a.admin || isLead || (window.RokAccess && window.RokAccess.arkRp && window.RokAccess.arkRp())); }   // Ark-Leader dürfen Replays auch ohne Häkchen (sie laden sie hoch)
   function goReplay(mid, pl, t) { rpOpen = { mid, t: t == null ? null : t, pl: pl || '' }; selM = ''; sub = 'replay'; LS.set('aoo_sub', sub); loadState(false); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function liveMount() {
     const ph = rootEl && rootEl.querySelector('[data-aoo-live]'); if (!ph) return;
     const plan = st ? { players: (st.players || []).map((p) => ({ name: p.name, team: p.team, mid: !!p.mid })), lanes: st.lanes || {}, mid: st.mid || [], etp: st.etp || null } : null;
-    const go = () => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2 && window.AooLive) { window.AooLive.panel(p2, { db: db(), kd: KD, lead: isLead, plan, box: st && st.box, open: rpOpen }); rpOpen = null; } };
+    const go = () => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2 && window.AooLive) { window.AooLive.panel(p2, { db: db(), kd: KD, lead: isLead, plan, box: st && st.box, open: rpOpen, mid: rpMid, full: rpFull, drop: dropFiles }); rpOpen = null; } };
     if (window.AooLive) { go(); return; }
     ph.innerHTML = `<div class="text-sm text-slate-500 text-center py-6">⏳ ${lang() === 'de' ? 'Replay wird geladen …' : 'Loading replay …'}</div>`;
     loadScript(LIVE_JS).then(go).catch(() => { const p2 = rootEl && rootEl.querySelector('[data-aoo-live]'); if (p2) p2.innerHTML = '<div class="text-sm text-red-300">⚠️ aoo/aoo-live.js fehlt.</div>'; });
