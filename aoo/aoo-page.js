@@ -87,7 +87,7 @@
       if (sub === 'gather' && !e.target.closest('[data-aoo-sub],[data-aoo-area]') && gatherClick(e)) return;
       const s = e.target.closest('[data-aoo-sub]');
       if (s) { sub = s.dataset.aooSub; LS.set('aoo_sub', sub); if (PLAN_SUBS.includes(sub)) LS.set('aoo_plansub', sub); else if (STAT_SUBS.includes(sub)) LS.set('aoo_statssub', sub); stopPb(); if (sub === 'players' || sub === 'map' || sub === 'troops' || sub === 'profile') loadState(false); render(); return; }
-      if (e.target.closest('[data-aoo-import]')) { const wr = String(KD) !== '1079' ? (EN() ? `\n\n⚠️ These old files belong to kingdom 1079 – are you sure you want them in ${KD}?` : `\n\n⚠️ Die alten Dateien gehören zu Kingdom 1079 – wirklich in ${KD} übernehmen?`) : ''; if (confirm((EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`) + wr)) importOldFiles(); return; }
+      if (e.target.closest('[data-aoo-import]')) { const wr = String(KD) !== '1079' ? (EN() ? `\n\n⚠️ These old files belong to kingdom 1079 – are you sure you want them in ${KD}?` : `\n\n⚠️ Die alten Dateien gehören zu Kingdom 1079 – wirklich in ${KD} übernehmen?`) : ''; UI.confirm((EN() ? `Copy the old files from the aoo/ folder into kingdom ${KD}?` : `Die alten Dateien aus dem Ordner aoo/ in Kingdom ${KD} übernehmen?`) + wr, { title: UI.t('Alte Dateien übernehmen', 'Copy old files'), ok: UI.t('Übernehmen', 'Copy'), cancel: UI.t('Abbrechen', 'Cancel') }).then((ok) => { if (ok) importOldFiles(); }); return; }
       if (e.target.closest('[data-aoo-planedit]')) { planEdit = !planEdit; render(); return; }
       if (e.target.closest('[data-aoo-dl]')) { dlDownload(); return; }
       if (e.target.closest('[data-aoo-dldel]') && accInfo().admin) { dlDelete(); return; }
@@ -122,7 +122,7 @@
       if (gd && isLead) { const [k, i] = gd.dataset.aooGdel.split(':'); const p = findP(k); if (p) { p.m[i] = { t: '', n: '', b: '' }; changed(); repaintMap(); } return; }
       // Spieler
       const d = e.target.closest('[data-aoo-del]');
-      if (d && isLead) { if (!confirm(T().delQ)) return; st.players = st.players.filter((p) => p.k !== d.dataset.aooDel); changed(); render(); return; }
+      if (d && isLead) { const k_ = d.dataset.aooDel, pl_ = st.players.find((p) => p.k === k_); UI.confirm(T().delQ, { title: (pl_ && (pl_.n || pl_.name)) || UI.t('Spieler entfernen', 'Remove player'), ok: T().del, cancel: UI.t('Behalten', 'Keep'), danger: true }).then((ok) => { if (!ok || !st) return; st.players = st.players.filter((p) => p.k !== k_); changed(); render(); }); return; }
       // Filling
       const fr = e.target.closest('[data-aoo-frep]'); if (fr) { fRep = fr.dataset.aooFrep; fSide = 'all'; LS.set('aoo_frep', fRep); render(); return; }
       const fs2 = e.target.closest('[data-aoo-fside]'); if (fs2) { fSide = fs2.dataset.aooFside; render(); return; }
@@ -139,8 +139,8 @@
       const orr = e.target.closest('[data-aoo-otpreset]'); if (orr && isLead && st) { (st.otp[orr.dataset.aooOtpreset] || []).forEach((x) => { delete x.x; delete x.y; }); changed(); repaintMap(); return; }
       const ml = e.target.closest('[data-aoo-mlay]'); if (ml) { mLay[ml.dataset.aooMlay] = !mLay[ml.dataset.aooMlay]; render(); return; }
       const mr = e.target.closest('[data-aoo-mroute]'); if (mr) { mRoute = mr.dataset.aooMroute; mTab = 'map'; mT = [0, 60]; render(); return; }
-      const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { if (!confirm(WX3().delSt)) return; delStatic(sdel.dataset.aooSdel); return; }
-      const md = e.target.closest('[data-aoo-mdel]'); if (md) { if (!confirm(MX().delQ)) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).select('id').then((q) => { if (q.error || !(q.data || []).length) { alert((lang() === 'de' ? 'Das Match konnte nicht gelöscht werden' : 'The match could not be deleted') + (q.error ? ': ' + q.error.message : lang() === 'de' ? ' (keine Berechtigung).' : ' (no permission).')); return; } selM = ''; mList = null; loadMatches(); }); return; }
+      const sdel = e.target.closest('[data-aoo-sdel]'); if (sdel) { UI.confirm(WX3().delSt, { title: UI.t('Match löschen', 'Delete match'), ok: UI.t('Löschen', 'Delete'), cancel: UI.t('Behalten', 'Keep'), danger: true }).then((ok) => { if (ok) delStatic(sdel.dataset.aooSdel); }); return; }
+      const md = e.target.closest('[data-aoo-mdel]'); if (md) { UI.confirm(MX().delQ, { title: UI.t('Match löschen', 'Delete match'), ok: UI.t('Löschen', 'Delete'), cancel: UI.t('Behalten', 'Keep'), danger: true }).then((ok) => { if (!ok) return; const sb = db(); if (sb) sb.from('aoo_matches').delete().eq('id', md.dataset.aooMdel).select('id').then((q) => { if (q.error || !(q.data || []).length) { UI.alert((lang() === 'de' ? 'Das Match konnte nicht gelöscht werden' : 'The match could not be deleted') + (q.error ? ': ' + q.error.message : lang() === 'de' ? ' (keine Berechtigung).' : ' (no permission).'), { title: UI.t('Nicht gelöscht', 'Not deleted') }); return; } selM = ''; mList = null; loadMatches(); }); }); return; }
       const ms = e.target.closest('[data-aoo-msel]'); if (ms) { stopPb(); pbT = null; wPl = ''; wPairs = null; wLife = -1; wT = null; wAll = false; wStart = false; wAfk = false; wExtra = ''; wFi = -1; wNoteP = ''; if (selM && NOTES[selM] && NOTES[selM].st === 'dirty') saveNote(selM); selM = ms.dataset.aooMsel; mTab = 'over'; mPl = ''; mAl = ''; mQ = ''; render(); window.scrollTo({ top: rootEl.offsetTop - 10 }); return; }
       if (e.target.closest('[data-aoo-appx]')) { mApp = false; mAppList = null; if (!(mUp && mUp.st)) mUp = null; render(); return; }
       if (e.target.closest('[data-aoo-appget]')) { appList(); return; }
@@ -253,15 +253,15 @@
     el.addEventListener('pointermove', (e) => { if (!e.target.closest) return; const sv = e.target.closest('[data-aoo-sc]'); if (sv) scHover(sv, e.clientX); const sp = e.target.closest('[data-aoo-sp]'); if (sp) spHover(sp, e.clientX); const mc_ = e.target.closest('[data-aoo-mcs]'); if (mc_) mcHover(mc_, e.clientX); });
     el.addEventListener('submit', (e) => {
       if (e.target.matches('[data-aoo-warkcf]')) { e.preventDefault(); if (!isLead || !st) return; const M = mList && mList.find((m) => m.id === selM); if (!M || wArkI < 0) return; const v = e.target.querySelector('[name="mc"]').value.trim();
-        let sec = null; if (v) { sec = clkToSec(M, v); if (sec == null) { alert(EN() ? 'Time like 21:30:05' : 'Uhrzeit wie 21:30:05'); return; } }
+        let sec = null; if (v) { sec = clkToSec(M, v); if (sec == null) { UI.alert(EN() ? 'Please enter the time like 21:30:05.' : 'Bitte die Uhrzeit so eingeben: 21:30:05', { title: UI.t('Uhrzeit nicht erkannt', 'Time not recognized') }); return; } }
         if (st.arkCall && st.arkCall[selM]) { const lc = Object.assign({}, st.arkCall[selM]); delete lc[wArkI]; st.arkCall[selM] = lc; }
         st.arkCfg = st.arkCfg || {}; const o = Object.assign({}, st.arkCfg[selM] || {}); o[wArkI] = Object.assign({}, o[wArkI] || {}, { call: sec }); if (sec == null) delete o[wArkI].call; st.arkCfg[selM] = o; changed(); render(); return; }
       if (e.target.matches('[data-aoo-wmcf]')) { e.preventDefault(); if (!isLead || !st) return; const M = mList && mList.find((m) => m.id === selM); if (!M || wFi < 0) return; const v = e.target.querySelector('[name="mc"]').value.trim();
-        st.midCall = st.midCall || {}; const o = Object.assign({}, st.midCall[selM] || {}); if (!v) delete o[wFi]; else { const sec = clkToSec(M, v); if (sec == null) { alert(EN() ? 'Time like 21:30:05' : 'Uhrzeit wie 21:30:05'); return; } o[wFi] = sec; } st.midCall[selM] = o; changed(); render(); return; }
+        st.midCall = st.midCall || {}; const o = Object.assign({}, st.midCall[selM] || {}); if (!v) delete o[wFi]; else { const sec = clkToSec(M, v); if (sec == null) { UI.alert(EN() ? 'Please enter the time like 21:30:05.' : 'Bitte die Uhrzeit so eingeben: 21:30:05', { title: UI.t('Uhrzeit nicht erkannt', 'Time not recognized') }); return; } o[wFi] = sec; } st.midCall[selM] = o; changed(); render(); return; }
       if (e.target.matches('[data-aoo-kdopen]')) { e.preventDefault(); const v = e.target.querySelector('[name="kd"]').value; switchKd(v); return; }
       if (e.target.matches('[data-aoo-planset]') && isLead && st) {
         e.preventDefault(); const id = planFromLink(e.target.querySelector('[name="plan"]').value);
-        if (!id) { alert(EN() ? 'That is not a Google Slides link.' : 'Das ist kein Google-Slides-Link.'); return; }
+        if (!id) { UI.alert(EN() ? 'That is not a Google Slides link.' : 'Das ist kein Google-Slides-Link.', { title: UI.t('Link nicht erkannt', 'Link not recognized') }); return; }
         st.planId = id; planText = null; planErr = false; planEdit = false; changed(); render(); return;
       }
       const f = e.target;

@@ -193,7 +193,7 @@
     if (gcClick(e)) return true;
     const t = e.target; let b; const keepN = () => rootEl.querySelectorAll('[data-aoo-gzn]').forEach((x) => { gZn[+x.dataset.aooGzn] = x.value.trim(); });
     if ((b = t.closest('[data-aoo-gtab]'))) { gTab = b.dataset.aooGtab; LS.set('aoo_gtab', gTab); if (gTab !== 'route') gDraw = null; gSpot = -1; gRender(); return true; }
-    if ((b = t.closest('[data-aoo-gcopy]'))) { const old = b.innerHTML; (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.aooGcopy) : Promise.reject()).then(() => { b.textContent = '✓ ' + gx('kopiert', 'copied'); }, () => { window.prompt(gx('Kopieren:', 'Copy:'), b.dataset.aooGcopy); }).then(() => setTimeout(() => { b.innerHTML = old; }, 1500)); return true; }
+    if ((b = t.closest('[data-aoo-gcopy]'))) { const old = b.innerHTML; (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.aooGcopy) : Promise.reject()).then(() => { b.textContent = '✓ ' + gx('kopiert', 'copied'); }, () => { return UI.prompt(gx('Text markieren und kopieren:', 'Select and copy the text:'), b.dataset.aooGcopy, { title: gx('Kopieren', 'Copy'), ok: 'OK', cancel: '', max: 9999 }); }).then(() => setTimeout(() => { b.innerHTML = old; }, 1500)); return true; }
     if ((b = t.closest('[data-aoo-ghalf]'))) { keepN(); LS.set('aoo_ghalf', b.dataset.aooGhalf); gRender(); return true; }
     if ((b = t.closest('[data-aoo-gspot]'))) { keepN(); const i = +b.dataset.aooGspot; gSpot = gSpot === i ? -1 : i; gRender(); return true; }
     if ((b = t.closest('[data-aoo-gcell]'))) { const i = +b.dataset.aooGcell, v = ((gW.s[i] || 0) + 1) % 3; if (v) gW.s[i] = v; else delete gW.s[i]; if (v && RSS_TWIN[i] != null) delete gW.s[RSS_TWIN[i]]; gW.neu = []; gWsave(); gRender(); return true; }
@@ -205,7 +205,7 @@
     if (t.closest('[data-aoo-gzsave]') && isLead && st) { keepN(); st.gZones = { h: gHalf0(), k: gZk, n: gZn.slice(0, gZk).map((x) => x || '') }; gZe = false; changed(); gRender(); return true; }
     if (t.closest('[data-aoo-gzedit]')) { const s = gZs(); if (s) { gZk = Math.max(1, Math.min(6, s.k | 0 || 2)); gZn = (s.n || []).slice(); LS.set('aoo_ghalf', s.h); } gZe = true; gZo = -1; gRender(); return true; }
     if (t.closest('[data-aoo-gzback]')) { gZe = false; gZo = -1; gRender(); return true; }
-    if (t.closest('[data-aoo-gzdel]') && isLead && st) { if (confirm(gx('Gespeicherte Sammel-Gebiete löschen?', 'Delete the saved gather areas?'))) { const s = gZs(); if (s) { gZk = s.k; gZn = (s.n || []).slice(); } delete st.gZones; changed(); gRender(); } return true; }
+    if (t.closest('[data-aoo-gzdel]') && isLead && st) { UI.confirm(gx('Danach gelten wieder die automatischen Gebiete.', 'The automatic areas apply again afterwards.'), { title: gx('Gespeicherte Sammel-Gebiete löschen?', 'Delete the saved gather areas?'), ok: gx('Gebiete löschen', 'Delete areas'), cancel: gx('Behalten', 'Keep'), danger: true }).then((ok) => { if (!ok || !st) return; const s = gZs(); if (s) { gZk = s.k; gZn = (s.n || []).slice(); } delete st.gZones; changed(); gRender(); }); return true; }
     if (t.closest('[data-aoo-gonly3]')) { const on = gLv !== 3; gLv = on ? 3 : 0; gSide = 'all'; gSpot = -1; gRender(); return true; }
     if ((b = t.closest('[data-aoo-gside]'))) { gSide = b.dataset.aooGside; gRender(); return true; }
     if ((b = t.closest('[data-aoo-glv]'))) { gLv = +b.dataset.aooGlv; gRender(); return true; }

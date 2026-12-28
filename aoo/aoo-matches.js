@@ -39,7 +39,7 @@
   let EQS = {}; const SLOTI = { 1: '⚔️', 2: '🪖', 3: '🦺', 4: '🧤', 5: '👖', 6: '👢', 7: '💍' };
   window.aooGearErr = (im) => { const T_ = ['_purple', '_blue', '_green'], k = +(im.dataset.f || 0); if (k < T_.length) { im.dataset.f = k + 1; im.src = im.src.replace(/(_purple|_blue|_green)?\.webp.*$/, T_[k] + '.webp'); return; } const b = document.createElement('span'); b.textContent = SLOTI[EQS[im.dataset.n]] || '•'; b.style.fontSize = '16px'; im.replaceWith(b); };
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
-  const LIVE_JS = '/aoo/aoo-live.js?v=11';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
+  const LIVE_JS = '/aoo/aoo-live.js?v=12';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -1157,7 +1157,7 @@
     const sb = db(), X = MX(); if (!sb) return false; M.cat = cat;
     const nid = KD + '_' + M.id, tg = M.al.map((a) => a.tag).sort().join('|');
     const dup = (mList || []).filter((o) => o.id !== nid && o.date === M.date && (o.al || []).map((a) => a.tag).sort().join('|') === tg);
-    if (dup.length && confirm(WX4().dup(M.al.map((a) => a.tag).join(' vs '), M.date))) { for (const o of dup) { try { if (o.dbBy) await sb.from('aoo_matches').delete().eq('id', o.id); else if (o.stat && isLead) { const d = (await kdFile('matches')) || {}; await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: (d.matches || []).filter((m) => m.id !== o.id) }), updated_at: new Date().toISOString() }); } } catch (er) { /* egal */ } } }
+    if (dup.length && await UI.confirm(WX4().dup(M.al.map((a) => a.tag).join(' vs '), M.date), { title: UI.t('Match ersetzen?', 'Replace match?'), ok: UI.t('Altes ersetzen', 'Replace old one'), cancel: UI.t('Beide behalten', 'Keep both'), danger: true })) { for (const o of dup) { try { if (o.dbBy) await sb.from('aoo_matches').delete().eq('id', o.id); else if (o.stat && isLead) { const d = (await kdFile('matches')) || {}; await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: (d.matches || []).filter((m) => m.id !== o.id) }), updated_at: new Date().toISOString() }); } } catch (er) { /* egal */ } } }
     const q = await sb.from('aoo_matches').upsert({ id: nid, kind: 'watched', title: M.title, data: M, kingdom: +KD });
     if (q.error) { mUp = { err: /aoo_matches|42P01|does not exist|schema cache/i.test(q.error.message || '') ? X.upNoTable : q.error.message }; return false; }
     return nid;
@@ -1165,7 +1165,7 @@
   async function moveCat(M, cat) {   // Match zwischen Kingdom Ark und Other Games verschieben
     const sb = db(); if (!sb || !M) return; const data = Object.assign({}, M); ['id', 'kind', 'dbBy', 'stat', 'xOld'].concat(Object.keys(data).filter((k) => k[0] === '_')).forEach((k) => delete data[k]); data.cat = cat;
     if (M.stat) { if (!isLead) return; const d = (await kdFile('matches')) || {}; const L = (d.matches || []).map((m) => (m.id === M.id ? Object.assign({}, m, { cat }) : m)); await sb.from('aoo_files').upsert({ kingdom: +KD, name: 'matches', data: Object.assign({}, d, { matches: L }), updated_at: new Date().toISOString() }); }
-    else { const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data, kingdom: +KD }); if (q.error) { alert(q.error.message); return; } }
+    else { const q = await sb.from('aoo_matches').upsert({ id: M.id, kind: 'watched', title: M.title, data, kingdom: +KD }); if (q.error) { UI.alert(q.error.message, { title: UI.t('Nicht verschoben', 'Not moved') }); return; } }
     M.cat = cat; wCat = cat; LS.set('aoo_cat', cat); render();
   }
   // ---------- ⏱️ Zeitleisten ----------

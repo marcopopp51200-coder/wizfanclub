@@ -45,7 +45,7 @@
   }
   async function dlUpload(file) {
     const X = DLX(), sb = db(); if (!file || !sb) return;
-    if (file.size > 50 * 1048576) { alert(X.big); return; }
+    if (file.size > 50 * 1048576) { UI.alert(X.big, { title: 'Ark Downloader' }); return; }
     dlBusy = X.upl; render();
     try {
       const name = String(file.name || 'ark-downloader').replace(/[^A-Za-z0-9._ -]+/g, '_').replace(/\s+/g, '_').slice(0, 80) || 'ark-downloader';
@@ -58,18 +58,18 @@
     dlBusy = ''; dlFile = undefined; render();
   }
   async function dlDelete() {
-    const sb = db(); if (!sb || !dlFile || !confirm(DLX().delQ)) return;
+    const sb = db(); if (!sb || !dlFile || !await UI.confirm(DLX().delQ, { title: 'Ark Downloader', ok: UI.t('Datei löschen', 'Delete file'), cancel: UI.t('Behalten', 'Keep'), danger: true })) return;
     const L = await dlList().catch(() => []); if (L.length) await sb.storage.from(DL_BUCKET).remove(L.map((o) => o.name));
     dlFile = undefined; render();
   }
   async function dlDownload() {   // kurzer, geheimer Link (5 Min.) – nur für freigegebene Spieler
     const X = DLX(), sb = db(); if (!sb) return;
     try {
-      const L = await dlList(); if (!L.length) { alert(X.noFile); return; }
+      const L = await dlList(); if (!L.length) { UI.alert(X.noFile, { title: 'Ark Downloader' }); return; }
       const r = await sb.storage.from(DL_BUCKET).createSignedUrl(L[0].name, 300, { download: L[0].name });
       if (r.error) throw r.error;
       const a = document.createElement('a'); a.href = r.data.signedUrl; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
-    } catch (e) { alert(X.fail + ((e && e.message) || e)); }
+    } catch (e) { UI.alert(X.fail + ((e && e.message) || e), { title: 'Ark Downloader' }); }
   }
 
   // ---------- ⚙️ Kommandanten-Liste ----------
