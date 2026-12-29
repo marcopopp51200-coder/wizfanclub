@@ -39,7 +39,7 @@
   let EQS = {}; const SLOTI = { 1: '⚔️', 2: '🪖', 3: '🦺', 4: '🧤', 5: '👖', 6: '👢', 7: '💍' };
   window.aooGearErr = (im) => { const T_ = ['_purple', '_blue', '_green'], k = +(im.dataset.f || 0); if (k < T_.length) { im.dataset.f = k + 1; im.src = im.src.replace(/(_purple|_blue|_green)?\.webp.*$/, T_[k] + '.webp'); return; } const b = document.createElement('span'); b.textContent = SLOTI[EQS[im.dataset.n]] || '•'; b.style.fontSize = '16px'; im.replaceWith(b); };
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
-  const LIVE_JS = '/aoo/aoo-live.js?v=15';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
+  const LIVE_JS = '/aoo/aoo-live.js?v=17';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -450,7 +450,10 @@
   const GAR2 = new Set(['Charles Martel', 'Choe Yeong', 'David IV', 'Eleanor of Aquitaine', 'Gorgo', 'Hayam Wuruk', 'Heraclius', 'Tokugawa Ieyasu', 'Zenobia']);   // reine Garnisons-Kommandanten zählen auch als Zweiter (z. B. Attila + David IV)
   const garIs = (n, n2) => { const T_ = cmdT(), r = (T_[n] || T_[String(n).replace(/ \(Prime\)$/, '')] || {}).r; return r ? r === 'g' : GAREN.has(n) || GAR2.has(n2); };
   const garSet = (n, on) => { if (!isLead || !st) return; st.cmdT = st.cmdT || {}; const o = Object.assign({}, st.cmdT[n] || {}); delete o.r; st.cmdT[n] = o; if (garIs(n) !== on) st.cmdT[n] = Object.assign(o, { r: on ? 'g' : 'x' }); if (!Object.keys(st.cmdT[n]).length) delete st.cmdT[n]; changed(); };
-  const garCtx = () => ({ is: garIs, set: garSet, can: !!(isLead && st), key: st ? JSON.stringify(Object.entries(cmdT()).filter((x) => x[1].r).map((x) => [x[0], x[1].r])) : '' });
+  // Wertung der Buffs je Kommandant (Replay, Reiter „Buffs & Debuffs“): 0 = zählt nicht, 0.5 = schwach, 1 = mittel (Standard), 3 = stark
+  const bufW = (n) => { const b = (cmdT()[n] || cmdT()[String(n).replace(/ \(Prime\)$/, '')] || {}).b; return b == null ? 1 : b; };
+  const bufSet = (n, v) => { if (!isLead || !st) return; st.cmdT = st.cmdT || {}; const o = Object.assign({}, st.cmdT[n] || {}); if (v === 1) delete o.b; else o.b = v; if (Object.keys(o).length) st.cmdT[n] = o; else delete st.cmdT[n]; changed(); };
+  const garCtx = () => ({ is: garIs, set: garSet, bw: bufW, bset: bufSet, can: !!(isLead && st), key: st ? JSON.stringify(Object.entries(cmdT()).filter((x) => x[1].r || x[1].b != null).map((x) => [x[0], x[1].r, x[1].b])) : '' });
   const AOEN = { 'Yi Seong-Gye': 5, 'William I': 3, 'Honda Tadakatsu': 3, 'Scipio Africanus': 3, 'Joan of Arc': 3, Heraclius: 5, 'Zhuge Liang': 5, 'Liu Che': 5, Ashurbanipal: 5, Hermann: 3, 'Gonzalo de Córdoba': 3, 'Arthur Pendragon': 3, 'Bai Qi': 5, Achilles: 5, 'David IV': 3, Ivar: 3, 'Ivan IV': 3, 'William Marshal': 3, 'Yi Do': 3, 'Prime Cleopatra VII': 5 };   // Ziele je Flächenskill, aus den Replays gemessen
   const aoeRef = (c1) => { const v = (cmdT()[c1] || {}).a; return v === 1 || v === 3 || v === 5 ? v : AOEN[c1] || 5; };
   const roleOf = (M, pl, c1) => { const own = (cmdT()[c1] || {}).r; if (own) return own; const x = M.x; const r = x && x.roles && x.roles[pl + '|' + c1]; return r || 'x'; };   // Admin-Einstellung geht vor
