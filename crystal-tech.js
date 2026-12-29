@@ -174,7 +174,7 @@
       levels: 'Alle Stufen', effect: 'Wirkung', req: 'Voraussetzung', newTag: 'NEU',
       unlocked: 'freigeschaltet', notYet: 'noch nicht frei', inPlan: 'im Plan',
       thisCost: 'Diese Forschung', soloCost: 'Nur dieses Ziel inkl. Voraussetzungen', close: 'Schließen',
-      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'reicht mit deinen 💎', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
+      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'gleiche Auswahl wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'reicht mit deinen 💎', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
       d: 'T', h: 'Std', m: 'Min', mio: 'Mio.',
       wTitle: 'Kristall-Konto', wHint: 'Trag ein, was du hast und was pro Tag reinkommt – die Seite zeigt, was du dir leisten kannst und wann dein Ziel erreicht ist.',
       wHave: 'Kristalle jetzt', wChests: 'Crystal Chests', wChestNote: 'je 100.000', wExtra: 'Einmalig (Bundles, Events)', wMine: 'Kristallmine Stufe', wNone: 'keine',
@@ -220,7 +220,7 @@
       levels: 'All levels', effect: 'Effect', req: 'Requirement', newTag: 'NEW',
       unlocked: 'unlocked', notYet: 'not unlocked yet', inPlan: 'in plan',
       thisCost: 'This research', soloCost: 'Only this goal incl. requirements', close: 'Close',
-      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'covered by your 💎', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
+      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Focus', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'same selection as in the KvK calculator – changes apply on both pages', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'covered by your 💎', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
       d: 'd', h: 'h', m: 'm', mio: 'M',
       wTitle: 'Crystal account', wHint: 'Enter what you have and what comes in per day – the page shows what you can afford and when your goal is reached.',
       wHave: 'Crystals now', wChests: 'Crystal Chests', wChestNote: '100,000 each', wExtra: 'One-time (bundles, events)', wMine: 'Crystal mine level', wNone: 'none',
@@ -287,6 +287,10 @@
       const s = c[v] = c[v] && typeof c[v] === 'object' ? c[v] : {};
       s.cur = s.cur && typeof s.cur === 'object' ? s.cur : {};
       s.tgt = s.tgt && typeof s.tgt === 'object' ? s.tgt : {};
+      if (!Array.isArray(s.goals)) s.goals = [['z5', 'Zone 5'], ['a1', 'Altar 1'], ['p7', 'Pass 7'], ['kl', 'Kingsland']].map(([id, name]) => ({ id, name, tgt: {}, day: 0 }));
+      s.goals = s.goals.filter((g) => g && g.id && typeof g.name === 'string').map((g) => ({ id: String(g.id), name: g.name.slice(0, 30), tgt: g.tgt && typeof g.tgt === 'object' ? g.tgt : {}, day: Math.max(0, Math.round(+g.day || 0)) }));
+      s.goal = s.goals.some((g) => g.id === s.goal) ? s.goal : '';
+      s.free = s.free && typeof s.free === 'object' ? s.free : {};
     });
     if (c.ver !== 'v2' && c.ver !== 'v3') c.ver = 'v2';
     return c;
@@ -473,7 +477,10 @@
       if (g) {
         g.sort((a, b) => BY[a].tr - BY[b].tr);
         const first = c.findIndex((id) => g.includes(id)), rest = c.filter((id) => !g.includes(id));
-        const before = rest.filter((id) => c.indexOf(id) < first), after = rest.filter((id) => c.indexOf(id) >= first);
+        // Einzelne Forschungen ober- und unterhalb der Gruppe verteilen (Abkürzungen oben, Führung unten)
+        const wgt = (id) => (BY[id].c === 'cc' ? -1 : BY[id].c === 'rally' ? 1 : 0);
+        rest.sort((x, y) => wgt(x) - wgt(y) || c.indexOf(x) - c.indexOf(y));
+        const up = Math.ceil(rest.length / 2), before = rest.slice(0, up), after = rest.slice(up);
         cols[ci] = [...before, ...g, ...after];
         g.forEach((id, i) => { PIN[id] = i - 1.5; });
       } else {
@@ -539,17 +546,20 @@
   }
 
   // ---- 🧪 Fortschritts-Röhre unter dem Baum: erforscht · reicht mit deinen Kristallen · Ziel ----
-  function progTube(cur, reach, P) {
+  function progTube(cur, reach, P, GS) {
     const SP = spentOf(cur);
     const L = T(), raw = (lv) => TECHS.reduce((a, t) => { let x = 0; for (let l = 1; l <= Math.min(t.max, lv[t.id] || 0); l++) x += t.L[l - 1][0]; return a + x; }, 0);
     const all = raw(Object.fromEntries(TECHS.map((t) => [t.id, t.max]))) || 1, d = raw(cur) / all, r = Math.max(d, raw(reach) / all), p = Math.max(r, raw(P.end) / all);
     const pc = (x) => (x * 100).toFixed(x < 0.1 && x > 0 ? 1 : 0).replace('.', ',') + '%';
     return `<div class="mt-3 rounded-2xl border border-sky-500/20 bg-ink-950/60 p-3">
       <div class="flex items-center justify-between text-xs mb-2"><span class="font-semibold text-sky-200">🧪 ${L.tubeT}</span><span class="tabular-nums text-slate-400">${short(raw(cur))} / ${short(all)} 💎 <span class="text-slate-600">(${L.base})</span></span></div>
+      ${(() => { const ms = (GS || []).filter((x) => x.n > 0).map((x) => ({ x, pos: raw(x.end) / all })).sort((a, b) => a.pos - b.pos); if (!ms.length) return '';
+        return `<div class="relative h-9">${ms.map((m, i) => { const ok = m.pos <= d + 1e-9, can = m.pos <= r + 1e-9, right = m.pos > 0.8;
+          return `<div class="absolute ${i % 2 ? 'top-0' : 'top-4'} text-[10px] font-semibold whitespace-nowrap ${ok ? 'text-sky-300' : can ? 'text-sky-100' : 'text-orange-300'}" style="${right ? `right:${(1 - m.pos) * 100}%;padding-right:5px` : `left:${m.pos * 100}%;padding-left:5px`}">${ok ? '✔' : '🎯'} ${esc(m.x.g.name)} · ${short(m.x.cost)}</div><div class="absolute w-0.5 ${ok ? 'bg-sky-300' : can ? 'bg-sky-100' : 'bg-orange-400'} z-10 rounded" style="left:calc(${m.pos * 100}% - 1px);top:${i % 2 ? 12 : 28}px;bottom:-36px"></div>`; }).join('')}</div>`; })()}
       <div class="ct-tube relative h-9 rounded-full overflow-hidden">
-        <div class="absolute inset-y-0 left-0 ct-tube-goal" style="width:${p * 100}%"></div>
-        <div class="absolute inset-y-0 left-0 ct-tube-reach" style="width:${r * 100}%"></div>
-        <div class="absolute inset-y-0 left-0 ct-tube-done" style="width:${d * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 ct-tube-goal" data-lq="tg" style="width:${p * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 ct-tube-reach" data-lq="tr" style="width:${r * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 ct-tube-done" data-lq="td" style="width:${d * 100}%"></div>
         ${[25, 50, 75].map((x) => `<div class="absolute inset-y-0 w-px bg-white/15" style="left:${x}%"></div>`).join('')}
         <div class="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tabular-nums" style="text-shadow:0 1px 3px #000">${pc(d)}${r > d ? ` <span class="font-semibold text-sky-100/90">&nbsp;→ ${pc(r)}</span>` : ''}${p > r ? ` <span class="font-semibold text-orange-200">&nbsp;→ ${pc(p)}</span>` : ''}</div>
         <div class="absolute inset-0 rounded-full pointer-events-none" style="box-shadow:inset 0 3px 4px rgba(255,255,255,.2),inset 0 -4px 8px rgba(0,0,0,.65)"></div>
@@ -564,10 +574,12 @@
         <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 mr-1"></span>${L.tubeGoal}<br><b class="tabular-nums text-orange-300">${short(raw(P.end))} 💎</b></span>
       </div></div>`;
   }
+  const MILE = ['cc', 'march', 'heal', 'rune', 'hosp'];
   const NOMO = (() => { try { return window.matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } })();
   // ---- Baum ----
-  function treeHTML(cur, P, rc, reach) {
-    reach = reach || cur;
+  function treeHTML(cur, P, rc, reach, purse, GS) {
+    reach = reach || cur; GS = GS || [];
+    const gTag = {}; GS.forEach((x) => Object.keys(x.tgt).forEach((k) => { if (BY[k] && (+x.tgt[k] || 0) > (cur[k] || 0)) (gTag[k] = gTag[k] || []).push(x.g.name); }));
     const L = T(), edges = [], dots = [], seen = {}, sel = +S().sel || 0;
     const hlId = +ct.hl || sel, HL = hlId && BY[hlId] ? needFor(hlId, Math.max((cur[hlId] || 0) + 1, +S().tgt[hlId] || 0), cur) : null;
     const inHL = (id) => HL && (id === HL.id || (HL.want[id] || 0) > (cur[id] || 0));
@@ -577,7 +589,7 @@
       let d = `M${pts[0][0]} ${pts[0][1]}`;
       for (let i = 1; i < pts.length - 1; i++) {
         const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
-        const r = Math.min(10, Math.abs(x1 - x0) / 2 || 10, Math.abs(y1 - y0) / 2 || 10, Math.abs(x2 - x1) / 2 || 10, Math.abs(y2 - y1) / 2 || 10);
+        const r = Math.min(18, Math.abs(x1 - x0) / 2 || 18, Math.abs(y1 - y0) / 2 || 18, Math.abs(x2 - x1) / 2 || 18, Math.abs(y2 - y1) / 2 || 18);
         const ax = x1 - Math.sign(x1 - x0) * r, ay = y1 - Math.sign(y1 - y0) * r, bx = x1 + Math.sign(x2 - x1) * r, by = y1 + Math.sign(y2 - y1) * r;
         d += ` L${ax} ${ay} Q${x1} ${y1} ${bx} ${by}`;
       }
@@ -607,32 +619,35 @@
       const d = path(pts), o = dim ? 0.18 : 1;
       let len = 0; for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
       const seg = (x, y) => `pathLength="1" stroke-dasharray="${Math.max(0.0001, y - x)} 2" stroke-dashoffset="${-x}"`;
-      let tube = `<g opacity="${o}"><path d="${d}" stroke="${hot ? '#7c8ba3' : fD ? '#3b5f8a' : fR ? '#34506e' : '#263246'}" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="${d}" stroke="#04070d" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
-      if (fP > fR) tube += `<path d="${d}" stroke="url(#ctOra)" stroke-opacity=".9" stroke-width="7" fill="none" stroke-linejoin="round" ${seg(fR, fP)}/>`;
-      if (fR > fD) tube += `<path d="${d}" stroke="#7dd3fc" stroke-opacity=".42" stroke-width="7" fill="none" stroke-linejoin="round" ${seg(fD, fR)}/>`;
-      if (fD > 0) tube += `<path d="${d}" stroke="url(#ctCry)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round" ${fD >= 1 ? 'filter="url(#ctGlow)"' : ''} ${seg(0, fD)}/>
-        <path d="${d}" stroke="#1e3a8a" stroke-opacity=".35" stroke-width="2.5" fill="none" stroke-linejoin="round" transform="translate(0,2)" ${seg(0, fD)}/>`;
-      tube += `<path d="${d}" stroke="#ffffff" stroke-opacity=".22" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round" transform="translate(0,-2.4)"/>`;
+      // Schichten: erst alle Glaswände, dann alle Innenräume, dann die Flüssigkeit → Kreuzungen verschmelzen ohne Rand
+      const A = `stroke-linejoin="round" stroke-linecap="round" fill="none" opacity="${o}"`;
+      const g1 = `<path d="${d}" stroke="${hot ? '#7c8ba3' : fD ? '#3b5f8a' : fR ? '#34506e' : '#2a374d'}" stroke-width="13" ${A}/>`;
+      const g2 = `<path d="${d}" stroke="#04070d" stroke-width="10" ${A}/>`;
+      let lo = '', lr = '', ld = '', top = '';
+      if (fP > fR) lo = `<path d="${d}" stroke="url(#ctOra)" stroke-width="7.5" fill="none" stroke-linejoin="round" opacity="${o * 0.9}" ${seg(fR, fP)}/>`;
+      if (fR > fD) lr = `<path d="${d}" stroke="#7dd3fc" stroke-width="7.5" fill="none" stroke-linejoin="round" opacity="${o * 0.42}" ${seg(fD, fR)}/>`;
+      if (fD > 0) ld = `<path d="${d}" stroke="url(#ctCry)" stroke-width="7.5" fill="none" stroke-linejoin="round" stroke-linecap="round" opacity="${o}" ${seg(0, fD)}/>`;
       // kleine Kristalle treiben durch den gefüllten Teil
       if (fR > 0.05 && !dim && !NOMO) {
         const run = len * fR, dur = Math.max(1.6, run / 38).toFixed(1), k = run > 150 ? 3 : run > 60 ? 2 : 1;
-        for (let i = 0; i < k; i++) tube += `<path d="M0 -3.2 L2.6 0 L0 3.2 L-2.6 0Z" fill="${i % 2 ? '#bae6fd' : '#f0f9ff'}" opacity=".95"><animateMotion dur="${dur}s" begin="-${((dur / k) * i).toFixed(2)}s" repeatCount="indefinite" calcMode="linear" keyPoints="0;${fR.toFixed(3)}" keyTimes="0;1" path="${d}"/></path>`;
+        for (let i = 0; i < k; i++) top += `<path d="M0 -3 L2.4 0 L0 3 L-2.4 0Z" fill="${i % 2 ? '#bae6fd' : '#f0f9ff'}" opacity=".9"><animateMotion dur="${dur}s" begin="-${((dur / k) * i).toFixed(2)}s" repeatCount="indefinite" calcMode="linear" keyPoints="0;${fR.toFixed(3)}" keyTimes="0;1" path="${d}"/></path>`;
       }
-      tube += '</g>';
-      edges.push({ z: flow ? 4 : hot ? 3 : fD || fR ? 2 : 1, s: tube + (flow ? `<path d="${d}" stroke="#fb923c" stroke-width="2.4" fill="none" stroke-linejoin="round" class="ct-flow"/>` : '') });
+      if (flow) top += `<path d="${d}" stroke="#fb923c" stroke-width="2.4" fill="none" stroke-linejoin="round" class="ct-flow"/>`;
+      edges.push({ z: flow ? 4 : hot ? 3 : fD || fR ? 2 : 1, g1, g2, lo, lr, ld, top });
     }));
     edges.sort((x, y) => x.z - y.z);
     TECHS.forEach((t) => {   // Sammelpunkt vor einer Forschung mit mehreren Voraussetzungen (◆ = eine davon reicht)
       if ((inCnt[t.id] || 0) < 2) return; const b = POS[t.id], x = b.x - GX / 2, y = b.y + NH / 2, any = t.L[0][6];
       const ok = reqOk(t.L[0], cur), dim = sel && sel !== t.id && !t.L[0][5].some((r) => r[0] === sel);
-      dots.push(any ? `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" transform="rotate(45 ${x} ${y})" rx="2" fill="${ok ? '#34d399' : '#1e293b'}" stroke="${ok ? '#34d399' : '#94a3b8'}" stroke-opacity="${dim ? 0.2 : 0.8}"><title>${esc(L.oneOf)}</title></rect>`
-        : `<circle cx="${x}" cy="${y}" r="4.5" fill="${ok ? '#34d399' : '#1e293b'}" stroke="${ok ? '#34d399' : '#94a3b8'}" stroke-opacity="${dim ? 0.2 : 0.8}"/>`);
+      dots.push(any ? `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" transform="rotate(45 ${x} ${y})" rx="2" fill="${ok ? '#34d399' : '#1e293b'}" stroke="${ok ? '#34d399' : '#94a3b8'}" stroke-opacity="${dim ? 0.2 : 0.8}"><title>${esc(L.oneOf)}</title></rect>`
+        : `<circle cx="${x}" cy="${y}" r="3.5" fill="${ok ? '#34d399' : '#1e293b'}" stroke="${ok ? '#34d399' : '#94a3b8'}" stroke-opacity="${dim ? 0.2 : 0.8}"/>`);
     });
     const nodes = TECHS.map((t) => {
       const p = POS[t.id], c0 = col(t), isSel = sel === t.id || (HL && HL.id === t.id), rel = sel && !isSel && (t.L[0][5].some((r) => r[0] === sel) || (BY[sel] && BY[sel].L[0][5].some((r) => r[0] === t.id)));
       const needLv = HL && t.id !== HL.id && (HL.want[t.id] || 0) > (cur[t.id] || 0) ? HL.want[t.id] : 0, have = HL && !needLv && direct.has(t.id);
-      const fade = HL ? (isSel || needLv || have ? '' : 'opacity:.28;filter:saturate(.2);') : sel && !isSel && !rel ? 'opacity:.45;' : '';
+      const offF = ct.focus && t.tr != null && t.tr !== PREF;
+      const fade = HL ? (isSel || needLv || have ? '' : 'opacity:.28;filter:saturate(.2);') : sel && !isSel && !rel ? 'opacity:.5;' : offF ? 'opacity:.3;filter:saturate(.2);' : '';
+      const gt = gTag[t.id] ? `<span class="ct-gtag">🎯 ${esc(gTag[t.id][0])}${gTag[t.id].length > 1 ? ' +' + (gTag[t.id].length - 1) : ''}</span>` : '';
       const mark = needLv ? `<span class="ct-badge ct-badge-need">${L.lvShort} ${needLv}</span>` : have ? '<span class="ct-badge ct-badge-have">✔</span>' : HL && HL.id === t.id ? `<span class="ct-badge ct-badge-goal">🎯 ${t.auto ? '🎁 ' + L.freeTag : L.lvShort + ' ' + HL.to}</span>` : '';
       if (t.auto) {
         const on = awOk(t.id, cur), onEnd = awOk(t.id, P.end), bc = on ? '#34d399' : onEnd ? '#f5c542' : '#334155';
@@ -650,13 +665,13 @@
         : maxed ? '<span class="ct-chip ct-chip-max">MAX</span>' : ready ? '<span class="ct-chip ct-chip-ready">🔓</span>' : '<span class="ct-chip">🔒</span>';
       return `<button type="button" data-ct-node="${t.id}" class="ct-node ct-${st} ${isSel ? 'ct-sel' : ''} ${needLv ? 'ct-need' : ''} ${have ? 'ct-have' : ''} ${HL && HL.id === t.id ? 'ct-goal' : ''} absolute text-left flex flex-col"
         style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--c:${c0};${fade}">
-        <span class="ct-liq">${n > (reach[t.id] || 0) ? `<span class="ct-liq-goal" style="bottom:${((reach[t.id] || 0) / t.max) * 100}%;height:${((n - (reach[t.id] || 0)) / t.max) * 100}%"></span>` : ''}${(reach[t.id] || 0) > c ? `<span class="ct-liq-reach" style="height:${((reach[t.id] || 0) / t.max) * 100}%"></span>` : ''}${c > 0 ? `<span class="ct-liq-done ${maxed ? 'ct-liq-full' : ''}" style="height:${(c / t.max) * 100}%"></span>` : ''}</span>
-        ${mark}<span class="relative flex items-start gap-2 min-w-0">
+        <span class="ct-liq">${n > (reach[t.id] || 0) ? `<span class="ct-liq-goal" style="bottom:${((reach[t.id] || 0) / t.max) * 100}%;height:${((n - (reach[t.id] || 0)) / t.max) * 100}%"></span>` : ''}${(reach[t.id] || 0) > c ? `<span class="ct-liq-reach" data-lq="r${t.id}" style="height:${((reach[t.id] || 0) / t.max) * 100}%"></span>` : ''}${c > 0 ? `<span class="ct-liq-done ${maxed ? 'ct-liq-full' : ''}" data-lq="d${t.id}" style="height:${(c / t.max) * 100}%"></span>` : ''}</span>
+        ${mark}${gt}<span class="relative flex items-start gap-2 min-w-0">
           <span class="ct-ico" style="--c:${c0}">${icon(t)}</span>
-          <span class="text-[11px] font-semibold leading-tight text-slate-100 ct-clamp pt-0.5">${esc(nm(t))}${t.nw ? ' <span class="text-[9px] text-gold-300">★</span>' : ''}</span>
+          <span class="text-[11px] font-semibold leading-tight text-slate-100 ct-clamp pt-0.5">${esc(nm(t))}${MILE.includes(t.c) ? ' 🚩' : ''}${t.nw ? ' <span class="text-[9px] text-gold-300">★</span>' : ''}</span>
         </span>
         <span class="relative mt-auto flex items-center justify-between">
-          <span class="ct-lv tabular-nums"><b>${c}</b><span class="text-slate-500">/${t.max}</span></span>${chip}
+          <span class="ct-lv tabular-nums"><b>${c}</b><span class="text-slate-400">/${t.max}</span></span>${nx ? `<span class="ct-pr ${purse >= Math.round(nx[0] * (1 - P.discNow / 100)) ? 'ct-pr-ok' : ''}">💎${short(Math.round(nx[0] * (1 - P.discNow / 100)))}</span>` : ''}${chip}
         </span>
       </button>`;
     }).join('');
@@ -668,12 +683,12 @@
       const bands = [...new Set(segs)].map((k) => k.split(',').map(Number)).map(([ra, rb]) => {
         const a = POS[ra], b = POS[rb], ya = a.y + NH / 2, yb = b.y + NH / 2;
         const [l, r] = a.col <= b.col ? [a, b] : [b, a];
-        if (r.col === l.col || (r.col - l.col > 1 && Math.abs(ya - yb) > 1)) return null;          // lange Sprünge nicht einrahmen
+        if (r.col - l.col !== 1) return null;          // nur direkte Nachbarn verbinden – nie quer über fremde Felder
         return [l.x + NW, Math.min(ya, yb), r.x, Math.max(ya, yb)];
       }).filter(Boolean);
       const shape = (pad, fill) => ids.map((id) => { const p = POS[id]; return `<rect x="${p.x - pad}" y="${p.y - pad}" width="${NW + pad * 2}" height="${NH + pad * 2}" rx="${16 + pad}" fill="${fill}"/>`; }).join('')
-        + bands.map(([x1, y1, x2, y2]) => { const h = pad + 2; return `<rect x="${x1 - 2}" y="${y1 - h}" width="${x2 - x1 + 4}" height="${y2 - y1 + h * 2}" rx="${h}" fill="${fill}"/>`; }).join('');
-      zone = `<g class="ct-zone">${shape(18, '#fb923c')}</g>${shape(15, '#160e08')}`;
+        + bands.map(([x1, y1, x2, y2]) => { const h = pad + 6; return `<rect x="${x1 - 2}" y="${y1 - h}" width="${x2 - x1 + 4}" height="${y2 - y1 + h * 2}" rx="${h}" fill="${fill}"/>`; }).join('');
+      zone = `<g class="ct-zone">${shape(8, '#fb923c')}</g>${shape(6, '#120c08')}`;
     }
     const nMiss = HL ? Object.keys(HL.want).filter((k) => HL.want[k] > (cur[k] || 0)).length : 0;
     const banner = ct.hl && HL ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 mb-2 text-sm">
@@ -683,7 +698,7 @@
         <div class="relative" style="width:${POS._w}px;height:${POS._h}px">
           <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}"><defs><linearGradient id="ctCry" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#38bdf8"/><stop offset=".33" stop-color="#60a5fa"/><stop offset=".66" stop-color="#22d3ee"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
       <linearGradient id="ctOra" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient>
-      <filter id="ctGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="${POS._w}" height="${POS._h}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${zone}${edges.map((e) => e.s).join('')}${dots.join('')}</svg>
+      <filter id="ctGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="${POS._w}" height="${POS._h}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${zone}${['g1', 'g2', 'lo', 'lr', 'ld', 'top'].map((k) => edges.map((e) => e[k]).join('')).join('')}${dots.join('')}</svg>
           ${nodes}
         </div>
       </div>
@@ -848,6 +863,76 @@
       const s = P.steps[i]; if (spentR + s.cost > have) { stop = true; break; }
       spentR += s.cost; reachLv[s.id] = Math.max(reachLv[s.id] || 0, s.lv); reachN++;
     }
+    // 🎯 Goals: Kosten und Lage je Goal
+    const GS = S().goals.map((g) => { const tg = g.id === S().goal ? S().tgt : g.tgt, Pg = g.id === S().goal ? P : plan(cur, tg, OPT()); return { g, tgt: tg, cost: Pg.cost + Pg.rcCost, end: Pg.end, n: Pg.steps.length }; });
+    const actG = S().goals.find((g) => g.id === S().goal);
+    const SPz = spentOf(cur);
+    const chipG = (id, label, sub, on, ok) => `<button type="button" data-ct-act="goalPick" data-id="${id}" class="rounded-xl border px-3 py-1.5 text-left leading-tight ${on ? 'border-orange-400 bg-orange-500/15' : 'border-ink-600 bg-ink-950/60 hover:border-orange-400/60'}"><span class="block text-xs font-semibold ${on ? 'text-orange-200' : 'text-slate-200'}">${label}</span><span class="block text-[10px] tabular-nums ${ok ? 'text-emerald-300' : 'text-slate-400'}">${sub}</span></button>`;
+    const goalBar = `<div class="rounded-2xl border border-orange-400/25 bg-ink-950/50 p-3 flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="flex flex-col gap-1 text-[11px] text-sky-200 w-44"><span>💎 ${L.ownCry}</span><input type="text" inputmode="decimal" autocomplete="off" data-ct-w="have" value="${num(W.have) ? fmt(num(W.have)) : ''}" placeholder="0" class="${INPUT} !text-base !py-2 !border-sky-500/50 font-bold text-sky-100"></label>
+          <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-[11px] leading-tight"><div class="text-emerald-300 font-semibold">✂️ ${L.discNow} ${fmt(P.discNow, 1)} %${P.discEnd > P.discNow ? ` → ${fmt(P.discEnd, 1)} %` : ''}</div><div class="text-slate-400 tabular-nums">${L.savedSoFar}: ${short(Math.max(0, SPz.base - SPz.res))} 💎${P.base > P.cost ? ` · ${L.planSave}: ${short(P.base - P.cost)} 💎` : ''}</div></div>
+          <button type="button" data-ct-act="focus" class="rounded-xl border px-3 py-1.5 text-xs font-semibold ${ct.focus ? 'border-gold-500 bg-gold-500/15 text-gold-300' : 'border-ink-600 text-slate-300'}">${troopSvg(PREF, 14)} ${L.focus}: ${L.troops[PREF]} ${ct.focus ? '✔' : ''}</button>
+        </div>
+        <div class="flex flex-wrap items-stretch gap-1.5">
+          <span class="self-center text-[11px] uppercase tracking-wider text-orange-300/80 mr-1">🎯 Goals</span>
+          ${chipG('', L.goalFree, L.goalFreeSub, !actG, false)}
+          ${GS.map((x) => chipG(x.g.id, esc(x.g.name) + (x.g.day ? ` <span class="font-normal text-slate-400">· ${L.dayS} ${x.g.day}</span>` : ''), x.n ? `${short(x.cost)} 💎 ${x.cost <= have ? '✔' : '· ' + L.wMiss + ' ' + short(x.cost - have)}` : Object.keys(x.tgt).length ? '✔ ' + L.goalDone : L.goalEmpty, x.g.id === S().goal, x.n > 0 && x.cost <= have)).join('')}
+          <span class="flex items-center gap-1"><input type="text" data-ct-gname maxlength="30" placeholder="${L.goalName}" class="${INPUT} !text-left !w-32"><button type="button" data-ct-act="goalAdd" class="rounded-lg border border-orange-400/60 text-orange-200 text-xs font-semibold px-2.5 py-1.5 whitespace-nowrap">+ Goal</button></span>
+        </div>
+        ${actG ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/40 bg-orange-500/5 px-3 py-2 text-[11px] text-orange-100">
+            <span>✏️</span><input type="text" data-ct-grename maxlength="30" value="${esc(actG.name)}" class="${INPUT} !text-left !w-36">
+            <label class="flex items-center gap-1">${L.goalDay}<input type="text" inputmode="numeric" data-ct-gday value="${actG.day || ''}" placeholder="–" class="${INPUT} !w-14 !text-center"></label>
+            <span class="flex-1 min-w-[10rem] text-slate-300">${L.goalHint}</span>
+            ${btn('goalClear', '🧹 ' + L.goalClear)}${btn('goalDel', '🗑 ' + L.goalDel, '', 'hover:!border-red-400 hover:!text-red-300')}
+          </div>` : ''}
+        ${ct.focus ? (() => { const tf = {}; TECHS.forEach((t) => { if (t.tr === PREF && !t.auto) tf[t.id] = t.max; }); const Pf = plan(cur, tf, OPT()), cf = Pf.cost + Pf.rcCost;
+          return `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-gold-500/40 bg-gold-500/5 px-3 py-2 text-[11px] text-slate-200">
+            <span class="text-gold-300 font-semibold">${troopSvg(PREF, 14)} ${L.troops[PREF]}</span>
+            <span class="flex-1 min-w-[10rem]">${L.focusTxt.replace('{n}', Object.keys(tf).length)} <b class="tabular-nums text-gold-300">${short(cf)} 💎</b> · ${cf <= have ? `<span class="text-emerald-300">✔ ${L.enough}</span>` : `<span class="text-orange-300">${L.wMiss} ${short(cf - have)}</span>`} · ${L.steps}: ${Pf.steps.length}</span>
+            ${btn('focusPlan', '🎯 ' + L.focusPlan, '', 'border-gold-500/60 text-gold-300')}</div>`; })() : ''}
+      </div>`;
+    // 🚩 Meilensteine: was kostet es von hier bis Max (mit allem davor)
+    const miles = TECHS.filter((t) => MILE.includes(t.c) && !t.auto && cur[t.id] < t.max).map((t) => { const Pm = plan(cur, { [t.id]: t.max }, OPT()); return { t, cost: Pm.cost + Pm.rcCost, n: Pm.steps.length }; }).sort((a, b) => a.cost - b.cost);
+    const mileBox = miles.length ? `<details data-ct-mi ${ct.miOpen === 0 ? '' : 'open'} class="mt-3 rounded-2xl border border-ink-700 bg-ink-950/50 p-3">
+        <summary class="text-sm font-semibold text-slate-100 cursor-pointer">🚩 ${L.miles} <span class="text-[11px] font-normal text-slate-400">· ${L.milesHint}</span></summary>
+        <div class="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">${miles.map((m) => `<button type="button" data-ct-jump="${m.t.id}" class="flex items-center gap-2 rounded-xl border ${m.cost <= have ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-ink-700 bg-ink-950/60'} px-2.5 py-2 text-left hover:border-gold-500/60">
+          <span class="ct-ico" style="--c:${col(m.t)}">${icon(m.t)}</span>
+          <span class="min-w-0 flex-1"><span class="block text-xs font-semibold text-slate-100 truncate">${esc(nm(m.t))}</span><span class="block text-[10px] text-slate-400">${L.lvShort} ${cur[m.t.id]} → ${m.t.max} · ${m.n} ${L.steps}</span></span>
+          <span class="text-right"><span class="block text-sm font-extrabold tabular-nums ${m.cost <= have ? 'text-emerald-300' : 'text-gold-300'}">${short(m.cost)}</span><span class="block text-[10px] ${m.cost <= have ? 'text-emerald-300' : 'text-orange-300'}">${m.cost <= have ? '✔ ' + L.enough : L.wMiss + ' ' + short(m.cost - have)}</span></span>
+        </button>`).join('')}</div></details>` : '';
+    // 💰 Preisliste
+    const own = (t, a, b) => { let x = 0; for (let l = a + 1; l <= b; l++) x += t.L[l - 1][0]; return Math.round(x * (1 - P.discNow / 100)); };
+    const priceBox = `<details data-ct-pl ${ct.plOpen ? 'open' : ''} class="mt-3 rounded-2xl border border-ink-700 bg-ink-950/50 p-3">
+        <summary class="text-sm font-semibold text-slate-100 cursor-pointer">💰 ${L.prices} <span class="text-[11px] font-normal text-slate-400">· ${L.pricesHint.replace('{d}', fmt(P.discNow, 1))}</span></summary>
+        ${ct.plOpen ? `<div class="overflow-x-auto mt-2"><table class="w-full text-[11px]"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left"><th class="py-1">${L.research}</th><th class="text-center">${L.lvShort}</th><th class="text-right">${L.plNext}</th><th class="text-right">${L.plGoal}</th><th class="text-right">${L.plMax}</th></tr></thead><tbody>
+          ${TECHS.filter((t) => !t.auto && (!ct.focus || t.tr == null || t.tr === PREF)).map((t) => { const c = cur[t.id], n = P.need[t.id], nxc = c < t.max ? own(t, c, c + 1) : 0;
+            return `<tr data-ct-jump="${t.id}" class="border-b border-ink-700/40 cursor-pointer hover:bg-ink-800/60"><td class="py-1 pr-2 text-slate-200">${icon(t)} ${esc(nm(t))}</td><td class="text-center tabular-nums text-slate-400">${c}/${t.max}</td><td class="text-right tabular-nums ${nxc && nxc <= have ? 'text-emerald-300' : 'text-slate-200'}">${nxc ? fmt(nxc) : '–'}</td><td class="text-right tabular-nums text-orange-300">${n > c ? fmt(own(t, c, n)) + ` <span class="text-slate-500">(${n})</span>` : '–'}</td><td class="text-right tabular-nums text-slate-300">${c < t.max ? fmt(own(t, c, t.max)) : '–'}</td></tr>`; }).join('')}
+          </tbody></table></div>` : ''}</details>`;
+    // 🛒 Bundles – dieselbe Auswahl wie im KvK-Rechner (gleicher Speicher)
+    const bundleBox = (() => {
+      const K = window.KvKCalc; if (!K || !K.bundles || !K.buyState) return '';
+      let bs, shop, passes; try { bs = K.buyState(); shop = K.shop(); passes = K.passes(); } catch (e) { return ''; }
+      const tx = (v) => (v && typeof v === 'object' ? v[lang()] || v.de : v), usd = (v) => '$' + fmt(v, 2);
+      const card = (b) => { const sum = b.tiers.reduce((a, tr) => a + (bs.buy[tr.id] || 0) * tr.cr, 0), su = b.tiers.reduce((a, tr) => a + (bs.buy[tr.id] || 0) * tr.usd, 0);
+        const body = b.id === 'mw' ? passes.map((p) => `<div class="flex items-center gap-2 px-2 py-1"><span class="w-20 shrink-0 text-xs text-slate-300">${L.passS} ${p.n}<span class="block text-[10px] text-slate-500">${p.date ? new Date(p.date).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit' }) : L.dayS + ' ' + p.day}</span></span>
+            <span class="flex flex-wrap gap-1">${[0, 1, 2, 3, 4, 5].map((lv) => `<button type="button" data-ct-mwp="${p.n}" data-lv="${lv}" class="rounded-md border px-1.5 py-1 text-[10px] ${p.mw === lv ? 'border-gold-500 bg-gold-500/15 text-gold-300' : 'border-ink-600 text-slate-400'}">${lv ? esc(tx(b.tiers[lv - 1].label)) : '–'}</button>`).join('')}</span>
+            <span class="ml-auto text-[10px] tabular-nums text-gold-300">${p.mw ? short(b.tiers.slice(0, p.mw).reduce((a, x) => a + x.cr, 0)) + ' 💎' : ''}</span></div>`).join('')
+          : b.tiers.map((tr) => { const q = bs.buy[tr.id] || 0;
+            return `<label class="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-ink-800/60 cursor-pointer ${q ? 'bg-gold-500/5' : ''}">
+              ${b.kind === 'repeat' ? `<input type="text" inputmode="numeric" data-ct-buy="${tr.id}" value="${q || ''}" placeholder="0" class="${INPUT} !w-14">` : `<input type="checkbox" data-ct-buy="${tr.id}" ${q ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">`}
+              <span class="min-w-0"><span class="block text-sm text-slate-200 truncate">${esc(tx(tr.label))}</span><span class="block text-[11px] text-slate-500 tabular-nums">${usd(tr.usd)} · ${tr.perDay ? short(tr.perDay) + '/' + L.dayS + ' · ' : ''}${short(tr.cr)} 💎</span></span>
+              <span class="text-[11px] tabular-nums text-slate-400">${usd(tr.usd / (tr.cr / 1e6))}/Mio</span></label>`; }).join('');
+        return `<div class="rounded-xl border border-ink-600 bg-ink-950/60"><div class="flex items-center justify-between gap-3 px-3 py-2"><span class="min-w-0"><span class="block text-sm font-semibold text-slate-100">${esc(b.name)}</span><span class="block text-[11px] text-slate-500">${esc(tx(b.info))}</span></span><span class="text-[11px] tabular-nums text-gold-300 whitespace-nowrap">${su ? usd(su) + ' · ' + short(sum) + ' 💎' : ''}</span></div><div class="px-1.5 pb-2">${body}</div></div>`; };
+      return `<section class="panel rounded-2xl p-4"><details data-ct-bu ${ct.buOpen ? 'open' : ''}>
+        <summary class="cursor-pointer flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-display text-xl text-gold-300">🛒 ${L.bundles}</span><span class="text-[11px] text-slate-400">${L.bundlesHint}</span>
+          <span class="ml-auto text-xs tabular-nums text-slate-200">${shop.items ? `${usd(shop.usd)} · <b class="text-gold-300">${short(shop.crNow)} 💎</b>${shop.supplyPerDay ? ` + ${short(shop.supplyPerDay)}/${L.dayS}` : ''}` : L.bundlesNone}</span></summary>
+        ${ct.buOpen ? `<div class="mt-3 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-2 rounded-xl border border-gold-500/30 bg-gold-500/5 px-3 py-2 text-xs"><span class="text-slate-200">${L.bundlesSum}: <b class="tabular-nums text-gold-300">${short(shop.crNow)} 💎</b> ${L.bundlesOnce}${shop.supplyPerDay ? ` · <b class="tabular-nums text-gold-300">${short(shop.supplyPerDay)}</b>/${L.dayS} Supply` : ''} · ${usd(shop.usd)}</span>
+            <span class="ml-auto">${btn('buToWallet', '➡️ ' + L.bundlesToWallet, '', 'border-gold-500/60 text-gold-300')}</span></div>
+          <div class="grid gap-3 lg:grid-cols-2 items-start">${K.bundles.map(card).join('')}</div></div>` : ''}
+      </details></section>`;
+    })();
 
     let rcOpts = ''; for (let l = 25; l >= 1; l--) rcOpts += `<option value="${l}" ${l === rc ? 'selected' : ''}>${l}</option>`;
     const inputs = `
@@ -1049,9 +1134,11 @@
           ${seg('tree', '🌳 ' + L.tree)}${seg('list', '📋 ' + L.list)}
           <span class="ml-auto flex flex-wrap gap-1.5">${btn('allMax', '⬆️ ' + L.allMax)}${btn('clearTgt', '🧹 ' + L.clearTgt)}${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
         </div>
-        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv) + progTube(cur, reachLv, P) : listHTML(cur, P)}
+        ${goalBar}
+        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + progTube(cur, reachLv, P, GS) + mileBox + priceBox : listHTML(cur, P)}
       </section>
       ${wallet}
+      ${bundleBox}
       ${gainBox}
       ${ccBox || road ? `<section class="panel rounded-2xl p-4 flex flex-col gap-3">${ccBox}${road}</section>` : ''}
       ${sheetHTML(cur, P, rc, spd)}`;
@@ -1066,7 +1153,12 @@
     const pan = rootEl.querySelector('[data-ct-pan]'), sx = pan ? pan.scrollLeft : ct._sx || 0, sy = pan ? pan.scrollTop : ct._sy || 0;
     const sheet = rootEl.querySelector('[data-ct-sheet]'), sheetY = sheet ? sheet.scrollTop : 0;
     setVer(ct.ver); PREF = cl(ct.troop, 0, 3);
+    const lq0 = {}; rootEl.querySelectorAll('[data-lq]').forEach((x) => { lq0[x.dataset.lq] = x.style.height || x.style.width; });
     rootEl.innerHTML = view(); ct._toast = '';
+    if (!NOMO) {   // Flüssigkeit steigt sichtbar vom alten auf den neuen Stand
+      const ch = []; rootEl.querySelectorAll('[data-lq]').forEach((x) => { const k = x.style.height ? 'height' : 'width', nw = x.style[k], old = lq0[x.dataset.lq] != null ? lq0[x.dataset.lq] : (Object.keys(lq0).length ? '0%' : nw); if (old !== nw) { x.style.transition = 'none'; x.style[k] = old; ch.push([x, k, nw]); } });
+      if (ch.length) { void rootEl.offsetHeight; ch.forEach(([x, k, nw]) => { x.style.transition = ''; x.style[k] = nw; }); }
+    }
     const p2 = rootEl.querySelector('[data-ct-pan]'); if (p2) { p2.scrollLeft = sx; p2.scrollTop = sy; }
     const s2 = rootEl.querySelector('[data-ct-sheet]'); if (s2 && sheet && +s2.dataset.id === +sheet.dataset.id) s2.scrollTop = sheetY;
     if (ct._focus && p2) {   // „Im Baum zeigen“: zum ersten fehlenden Feld (sonst zum Ziel) scrollen
@@ -1074,7 +1166,11 @@
       if (f) { p2.scrollTo({ left: Math.max(0, f.offsetLeft - 40), top: Math.max(0, f.offsetTop - p2.clientHeight / 2 + NH / 2), behavior: 'smooth' }); p2.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     }
   }
-  function commit() { saveState(); draw(); }
+  function commit() { const g = S().goals.find((x) => x.id === S().goal); if (g) g.tgt = { ...S().tgt }; else S().free = { ...S().tgt }; saveState(); draw(); }
+  function pickGoal(id) {
+    const s = S(), old = s.goals.find((g) => g.id === s.goal); if (old) old.tgt = { ...s.tgt }; else s.free = { ...s.tgt };
+    s.goal = id; const g = s.goals.find((x) => x.id === id); s.tgt = { ...(g ? g.tgt : s.free) };
+  }
 
   function bind(el) {
     // Ziehen mit der Maus (am Handy scrollt der Finger von selbst)
@@ -1094,7 +1190,7 @@
     el.addEventListener('click', (e) => {
       const jump = e.target.closest('[data-ct-jump]'); if (jump) { S().sel = +jump.dataset.ctJump; commit(); return; }
       const node = e.target.closest('[data-ct-node]');
-      if (node) { if (moved) return; S().sel = +node.dataset.ctNode; commit(); return; }
+      if (node) { if (moved) return; const nid = +node.dataset.ctNode; if (+S().sel === nid || (!S().sel && +ct.hl === nid)) { S().sel = 0; ct.hl = 0; } else S().sel = nid; commit(); return; }
       if (e.target.matches('[data-ct-sheet-bg]')) { S().sel = 0; commit(); return; }
       const mode = e.target.closest('[data-ct-mode]'); if (mode) { ct.mode = mode.dataset.ctMode; commit(); return; }
       const ver = e.target.closest('[data-ct-ver]'); if (ver) { ct.ver = ver.dataset.ctVer; const p = el.querySelector('[data-ct-pan]'); if (p) { p.scrollLeft = 0; p.scrollTop = 0; } commit(); return; }
@@ -1106,9 +1202,17 @@
         else S().tgt[id] = cl(Math.max(cur, +S().tgt[id] || 0) + d, cur, t.max);
         commit(); return;
       }
+      const mwp = e.target.closest('[data-ct-mwp]'); if (mwp) { try { window.KvKCalc.setMwPass(+mwp.dataset.ctMwp, +mwp.dataset.lv); } catch (er) { /* egal */ } draw(); return; }
       const b = e.target.closest('[data-ct-act]'); if (!b) return;
       const a = b.dataset.ctAct, id = +S().sel;
       if (a === 'close') S().sel = 0;
+      if (a === 'goalPick') { pickGoal(b.dataset.id === S().goal ? '' : b.dataset.id); saveState(); draw(); return; }
+      if (a === 'goalAdd') { const inp = el.querySelector('[data-ct-gname]'), name = ((inp && inp.value) || '').trim().slice(0, 30) || 'Goal ' + (S().goals.length + 1); const id = 'g' + Date.now().toString(36); const keep = S().goal ? {} : { ...S().tgt }; pickGoal(''); S().goals.push({ id, name, tgt: keep, day: 0 }); if (Object.keys(keep).length) S().free = {}; S().goal = id; S().tgt = { ...keep }; saveState(); draw(); return; }
+      if (a === 'goalDel') { const gid = S().goal; S().goals = S().goals.filter((g) => g.id !== gid); S().goal = ''; S().tgt = { ...S().free }; saveState(); draw(); return; }
+      if (a === 'goalClear') S().tgt = {};
+      if (a === 'focus') ct.focus = ct.focus ? 0 : 1;
+      if (a === 'focusPlan') TECHS.forEach((t) => { if (t.tr === PREF && !t.auto) S().tgt[t.id] = t.max; });
+      if (a === 'buToWallet') { try { ct.w = ct.w || {}; ct.w.extra = Math.round(window.KvKCalc.shop().crNow || 0); } catch (er) { /* egal */ } }
       if (a === 'awPlan') { const N = needFor(+b.dataset.id, 1, curMap()); if (N) Object.keys(N.want).forEach((k) => { S().tgt[k] = Math.max(+S().tgt[k] || 0, N.want[k]); }); commit(); return; }
       if (a === 'hlShow') { ct.hl = +b.dataset.id; S().sel = 0; ct.mode = 'tree'; ct._focus = ct.hl; }
       if (a === 'hlOff') ct.hl = 0;
@@ -1145,7 +1249,11 @@
         if (d.ctRng === 'cur') setCur(id, +x.value);
         else S().tgt[id] = cl(x.value, curOf(id), t.max);
         commit();
-      } else if (x.hasAttribute('data-ct-rc')) { ct.rc = +x.value; commit(); }
+      } else if (d.ctBuy) { try { window.KvKCalc.setBuy(d.ctBuy, x.type === 'checkbox' ? (x.checked ? 1 : 0) : parseInt(x.value, 10) || 0); } catch (er) { /* egal */ } draw(); }
+      else if (x.hasAttribute('data-ct-grename')) { const g = S().goals.find((q) => q.id === S().goal); if (g) { g.name = x.value.trim().slice(0, 30) || g.name; commit(); } }
+      else if (x.hasAttribute('data-ct-gday')) { const g = S().goals.find((q) => q.id === S().goal); if (g) { g.day = Math.max(0, Math.min(200, parseInt(x.value, 10) || 0)); commit(); } }
+      else if (x.hasAttribute('data-ct-gname')) { /* erst mit „+ Goal“ */ }
+      else if (x.hasAttribute('data-ct-rc')) { ct.rc = +x.value; commit(); }
       else if (x.hasAttribute('data-ct-troop')) { ct.troop = +x.value; commit(); }
       else if (x.hasAttribute('data-ct-wmine')) { ct.w = ct.w || {}; ct.w.mine = +x.value; commit(); }
       else if (x.hasAttribute('data-ct-link')) { ct.link = x.checked ? 1 : 0; if (ct.link) { KX.st = 'idle'; } commit(); }
@@ -1167,10 +1275,14 @@
     });
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-ct-num],[data-ct-w]')) e.target.blur(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ct && S().sel) { S().sel = 0; commit(); } });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-ct-gname]')) { e.preventDefault(); const bb = el.querySelector('[data-ct-act="goalAdd"]'); if (bb) bb.click(); } });
     el.addEventListener('toggle', (e) => {
       const x = e.target;
       if (x.matches && x.matches('[data-ct-tl]')) { const o = x.open ? 1 : 0; if ((ct.tlOpen !== 0 ? 1 : 0) !== o) { ct.tlOpen = o; saveState(); } }
       if (x.matches && x.matches('[data-ct-road]')) { if (!!ct.roadOpen !== x.open) { ct.roadOpen = x.open ? 1 : 0; saveState(); if (x.open) draw(); } }
+      if (x.matches && x.matches('[data-ct-mi]')) { const o = x.open ? 1 : 0; if ((ct.miOpen !== 0 ? 1 : 0) !== o) { ct.miOpen = o; saveState(); } }
+      if (x.matches && x.matches('[data-ct-pl]')) { if (!!ct.plOpen !== x.open) { ct.plOpen = x.open ? 1 : 0; saveState(); draw(); } }
+      if (x.matches && x.matches('[data-ct-bu]')) { if (!!ct.buOpen !== x.open) { ct.buOpen = x.open ? 1 : 0; saveState(); draw(); } }
       if (x.matches && x.matches('[data-ct-lv]')) { if (!!ct.lvOpen !== x.open) { ct.lvOpen = x.open ? 1 : 0; saveState(); if (x.open) draw(); } }
     }, true);
   }
@@ -1179,9 +1291,9 @@
     if (document.getElementById('ctech-css')) return;
     const s = document.createElement('style'); s.id = 'ctech-css';
     s.textContent = `.ct-pan{touch-action:pan-x pan-y;cursor:grab;-webkit-overflow-scrolling:touch;scrollbar-width:thin;background:radial-gradient(circle at 1px 1px,rgba(148,163,184,.10) 1px,transparent 0) 0 0/22px 22px,linear-gradient(180deg,#0a0e17,#070a11)}
-      .ct-node{border-radius:16px;padding:9px 10px 8px;background:linear-gradient(155deg,color-mix(in srgb,var(--c) 16%,transparent),rgba(13,18,29,.96) 58%);border:1px solid rgba(148,163,184,.16);box-shadow:0 6px 18px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.04);backdrop-filter:blur(2px)}
-      .ct-node.ct-off{filter:saturate(.35);opacity:.62}.ct-node.ct-part{border-color:rgba(52,211,153,.35)}
-      .ct-node.ct-ready{border-color:rgba(52,211,153,.6);box-shadow:0 0 0 1px rgba(52,211,153,.15),0 8px 20px -12px rgba(52,211,153,.6)}
+      .ct-node{border-radius:16px;padding:9px 10px 8px;background:linear-gradient(155deg,color-mix(in srgb,var(--c) 22%,#1a2438),#172033 58%);border:1px solid rgba(148,163,184,.32);box-shadow:0 6px 18px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.04);backdrop-filter:blur(2px)}
+      .ct-node.ct-off{filter:saturate(.6);opacity:.9}.ct-node.ct-off .ct-ico{opacity:.75}.ct-node.ct-part{border-color:rgba(52,211,153,.35)}
+      .ct-node.ct-ready{background:linear-gradient(155deg,color-mix(in srgb,var(--c) 30%,#1d2a40),#1b2740 58%);border-color:rgba(52,211,153,.8);box-shadow:0 0 0 1px rgba(52,211,153,.15),0 8px 20px -12px rgba(52,211,153,.6)}
       .ct-node.ct-plan{border-color:rgba(245,197,66,.65);box-shadow:0 0 0 1px rgba(245,197,66,.15),0 8px 22px -12px rgba(245,197,66,.6)}
       .ct-node.ct-max{border-color:rgba(245,197,66,.9);background:linear-gradient(155deg,rgba(245,197,66,.28),rgba(13,18,29,.96) 60%)}
       .ct-node.ct-sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25),0 10px 26px -10px rgba(255,255,255,.35)}
@@ -1200,13 +1312,16 @@
       .ct-badge{position:absolute;top:-9px;right:-6px;z-index:2;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;box-shadow:0 4px 10px -4px rgba(0,0,0,.8)}
       .ct-badge-need{background:#fb923c;color:#1a0d00}.ct-badge-have{background:#34d399;color:#03200f}.ct-badge-goal{background:#f5c542;color:#1c1300}.ct-badge-free{background:#a78bfa;color:#160b33}
       .ct-zone{animation:ctZone 2.4s ease-in-out infinite}
+      .ct-gtag{position:absolute;top:-9px;left:8px;z-index:2;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#fb923c;color:#1f0f02;box-shadow:0 4px 10px -4px rgba(0,0,0,.8)}
+      .ct-pr{font-size:9.5px;font-weight:700;color:#cbd5e1;background:rgba(2,6,23,.5);padding:1px 5px;border-radius:6px;white-space:nowrap}.ct-pr-ok{color:#6ee7b7}
+      .ct-liq>span{transition:height .7s cubic-bezier(.3,.9,.3,1)}.ct-tube>div{transition:width .7s cubic-bezier(.3,.9,.3,1)}
       .ct-toast{animation:ctToast .35s ease-out}@keyframes ctToast{from{opacity:0;transform:translateY(-4px)}}
       .ct-liq{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
       .ct-liq>span{position:absolute;left:0;right:0;bottom:0;transition:height .5s}
       .ct-liq-goal{background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 5px,transparent 5px 18px),linear-gradient(180deg,rgba(251,146,60,.34),rgba(234,88,12,.2));border-top:2px dashed rgba(253,186,116,.95)}
       .ct-liq-reach{background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 5px,transparent 5px 18px),linear-gradient(180deg,rgba(125,211,252,.26),rgba(56,189,248,.14));border-top:2px dashed rgba(186,230,253,.8)}
       .ct-liq-done{background:repeating-linear-gradient(115deg,rgba(255,255,255,.09) 0 5px,transparent 5px 19px),linear-gradient(180deg,rgba(34,211,238,.82),rgba(37,99,235,.8) 55%,rgba(30,58,138,.85));box-shadow:0 0 14px rgba(56,189,248,.35)}
-      .ct-liq-done::before{content:'';position:absolute;left:0;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5 V8 H0z' fill='%2322d3ee' fill-opacity='.82'/%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5' fill='none' stroke='%23e0f2fe' stroke-opacity='.8' stroke-width='1.2'/%3E%3C/svg%3E") 0 0/48px 8px repeat-x;animation:ctWave 2.6s linear infinite}
+      .ct-liq-done::before{content:'';position:absolute;left:0;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath d='M0 6 Q12 3.5 24 6 T48 6 V8 H0z' fill='%2322d3ee' fill-opacity='.8'/%3E%3Cpath d='M0 6 Q12 3.5 24 6 T48 6' fill='none' stroke='%23e0f2fe' stroke-opacity='.4' stroke-width='1'/%3E%3C/svg%3E") 0 0/48px 8px repeat-x;animation:ctWave 5s linear infinite}
       .ct-liq-full::before{display:none}
       .ct-liq-done::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 18% 70%,rgba(255,255,255,.5) 0 1.2px,transparent 1.8px),radial-gradient(circle at 62% 35%,rgba(255,255,255,.4) 0 1px,transparent 1.6px),radial-gradient(circle at 84% 80%,rgba(255,255,255,.45) 0 1.2px,transparent 1.8px);animation:ctTwinkle 2.4s ease-in-out infinite}
       @keyframes ctWave{to{background-position:48px 0}}@keyframes ctTwinkle{50%{opacity:.25}}

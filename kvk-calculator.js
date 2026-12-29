@@ -5322,6 +5322,22 @@
     openMapModal,                                   // KvKCalc.openMapModal(daten | null, { kingdom, startDate }) – Karte als Fenster
     mountMap,                                       // KvKCalc.mountMap(element, daten | null, { kingdom, onOpen }) – Karte im Profil; false = nichts zu zeigen
     getState: () => clone(state),
+    // 🛒 Bundle-Auswahl für andere Seiten (Crystal Tech): gleiche Daten, gleicher Speicher
+    bundles: BUNDLES,
+    passes: () => { if (!state || ns() !== loadedNs) state = load(); return MW_PASSES.map((n) => { const d = passDate(n); return { n, day: passDay(n), date: d ? d.getTime() : null, mw: state.mwPass[n] || 0 }; }); },
+    shop: () => { if (!state || ns() !== loadedNs) state = load(); return shopCalc(state.buy); },
+    buyState: () => { if (!state || ns() !== loadedNs) state = load(); return { buy: clone(state.buy), mwPass: clone(state.mwPass) }; },
+    setBuy(id, q) {
+      if (!state || ns() !== loadedNs) state = load();
+      q = Math.max(0, Math.floor(+q || 0));
+      const tr = ALL_TIERS.find((x) => x.id === id); if (!tr || tr.bundle.id === 'mw') return;
+      if (tr.bundle.kind !== 'repeat') q = q ? 1 : 0;
+      const setQ = (k, v) => { if (v) state.buy[k] = v; else delete state.buy[k]; };
+      setQ(id, q);
+      if (tr.bundle.sequential) tr.bundle.tiers.forEach((x, i) => { if (i < tr.idx) setQ(x.id, Math.max(state.buy[x.id] || 0, q)); if (i > tr.idx) setQ(x.id, Math.min(state.buy[x.id] || 0, q)); });
+      save(); rerender();
+    },
+    setMwPass(n, lv) { if (!state || ns() !== loadedNs) state = load(); if (!MW_PASSES.includes(+n)) return; state.mwPass[+n] = Math.max(0, Math.min(5, Math.round(+lv || 0))); mwToBuy(); save(); rerender(); },
     setState(obj) { loadedNs = ns(); state = mergeInto(freshState(), obj); save(); rerender(); },
     reset() { loadedNs = ns(); state = freshState(); save(); rerender(); }
   };
