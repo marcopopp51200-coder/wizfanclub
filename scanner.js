@@ -91,14 +91,14 @@ window.RokApp = () => {
   // EINE gemeinsame VIP-Tabelle für die ganze App (VIP-Rechner, Verlauf, Rangliste)
   const VIP_LEVELS = [
     { level: 0, points: 0 },
-    { level: 1, points: 10 },
-    { level: 2, points: 100 },
-    { level: 3, points: 300 },
-    { level: 4, points: 1000 },
-    { level: 5, points: 2500 },
-    { level: 6, points: 10000 },
-    { level: 7, points: 25000 },
-    { level: 8, points: 45000 },
+    { level: 1, points: 200 },
+    { level: 2, points: 400 },
+    { level: 3, points: 1200 },
+    { level: 4, points: 3500 },
+    { level: 5, points: 6000 },
+    { level: 6, points: 11500 },
+    { level: 7, points: 17500 },
+    { level: 8, points: 35000 },
     { level: 9, points: 75000 },
     { level: 10, points: 150000 },
     { level: 11, points: 250000 },
@@ -773,17 +773,107 @@ window.RokApp = () => {
   let histTab = 'resources', chartType = 'line', chart = null;
   R.onHistoryChange = null;   // wird vom Game Profil gesetzt (Live-Aktualisierung)
   const saveHistory = () => { if (!LS.set(HIST, JSON.stringify(R.history))) showError('Verlauf konnte nicht gespeichert werden (LocalStorage blockiert oder voll).'); if (R.onHistoryChange) R.onHistoryChange(); }; R.saveHistory = saveHistory;
+  // ---------- Verlauf prüfen: doppelte Scans und auffällige Sprünge ----------
+  if (!R.toast) R.toast = (msg) => {   // kleine Meldung unten (verschwindet nach 4 s)
+    try { const t = document.createElement('div'); t.className = 'fixed left-1/2 bottom-6 -translate-x-1/2 z-[95] panel !bg-ink-900 rounded-xl px-4 py-2.5 text-sm text-slate-100 shadow-2xl border border-gold-500/40';
+      t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10040;max-width:90vw'; t.textContent = window.I18N ? I18N.tr(msg) : msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4000); } catch {}
+  };
+  var HOK_KEY = 'rok_hist_ok', histChkT = {}, histAskQ = Promise.resolve();
+  function histOkSet() { try { return new Set(JSON.parse(LS.get(HOK_KEY, '[]')) || []); } catch { return new Set(); } }
+  function histOkAdd(id) { const s = histOkSet(); s.add(id); LS.set(HOK_KEY, JSON.stringify([...s].slice(-800))); }
+  function histSig(e) { return Object.keys(e).filter(k => !['id', 'ts', 'type', 'confidence', 'src'].includes(k)).sort().map(k => k + '=' + e[k]).join('|'); }
+  // gleicher Typ, gleiche Werte, höchstens 24 Std. auseinander = doppelt
+  function histDupOf(e) { const sg = histSig(e); return R.history.find(x => x.id !== e.id && x.type === e.type && Math.abs(x.ts - e.ts) < 864e5 && histSig(x) === sg) || null; }
+  function histMetric(e) {
+    switch (e.type) {
+      case 'gems': return e.gems; case 'ap': return e.total_ap; case 'resources': return e.total; case 'speedups': return e.total;
+      case 'materials': return e.total_leg; case 'passports': return e.passports;
+      default: return COUNTERS[e.type] ? cntTotal(e.type, e) : null;
+    }
+  }
+  const histFmt = (e, v) => e.type === 'materials' ? fmtLeg(v) : fmt(v);
+  const histPrev = (e) => R.history.filter(x => x.type === e.type && x.id !== e.id && x.ts < e.ts).sort((a, b) => b.ts - a.ts)[0] || null;
+  // Text, wenn der Scan zum vorherigen nicht passt (sonst null)
+  function histIssue(e) {
+    if (!e || e.type === 'governor') return null;
+    const p = histPrev(e); if (!p) return null;
+    const L = TYPE_LABEL[e.type] || e.type;
+    if (e.type === 'vip') {
+      if (+e.current > 0 && +p.current > 0 && +e.current < +p.current) return `VIP-Punkte (aktuell) sind gesunken: ${fmt(p.current)} → ${fmt(e.current)}. VIP-Punkte können eigentlich nicht weniger werden.`;
+      if (+e.after > 0 && +p.after > 0 && +e.after < +p.after * 0.995) return `VIP-Punkte gesamt sind gesunken: ${fmt(p.after)} → ${fmt(e.after)}.`;
+      if (+e.after > 0 && +p.after > 0 && +e.after > +p.after * 1.25) return `VIP-Punkte gesamt sind stark gestiegen: ${fmt(p.after)} → ${fmt(e.after)} (+${Math.round((e.after / p.after - 1) * 100)} %).`;
+      return null;
+    }
+    const v = histMetric(e), pv = histMetric(p); if (v == null || !(pv > 0)) return null;
+    const r = v / pv;
+    if (r < 0.5) return `${L} ist stark gesunken: ${histFmt(e, pv)} → ${histFmt(e, v)} (−${Math.min(99, Math.round((1 - r) * 100))} %).`;
+    if (r > 1.6) return `${L} ist stark gestiegen: ${histFmt(e, pv)} → ${histFmt(e, v)} (+${Math.round((r - 1) * 100)} %).`;
+    return null;
+  }
+  // nach dem Speichern kurz warten (Korrekturen beim Tippen), dann bei Auffälligkeit nachfragen
+  function histSchedule(id) { clearTimeout(histChkT[id]); histChkT[id] = setTimeout(() => { delete histChkT[id]; histAsk(id); }, 4000); }
+  function histAsk(id) {
+    histAskQ = histAskQ.then(async () => {
+      const e = R.history.find(x => x.id === id); if (!e || histOkSet().has(id)) return;
+      const why = histIssue(e); if (!why) return;
+      const when = new Date(e.ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+      const del = await UI.confirm(`${why}\n\nScan vom ${when}${e.confidence === 'App' ? ' (aus der App)' : ''}. Stimmt dieser Wert wirklich?`,
+        { title: 'Wert prüfen', ok: 'Scan löschen', cancel: 'Stimmt – behalten', danger: true, icon: '🔎' });
+      if (del) { deleteEntry(id); try { R.toast?.('Scan gelöscht'); } catch {} } else histOkAdd(id);
+    }).catch(() => {});
+  }
+  function histClearActive(id) {
+    try { if (activeGems && activeGems.id === id) activeGems = null; } catch {}
+    try { if (activeAp && activeAp.id === id) activeAp = null; } catch {}
+    try { if (activePass && activePass.id === id) activePass = null; } catch {}
+    try { if (activeMats && activeMats.id === id) activeMats = null; } catch {}
+    try { Object.keys(activeCnt).forEach(k => { if (activeCnt[k] && activeCnt[k].id === id) activeCnt[k] = null; }); } catch {}
+  }
+  // beim Start: doppelte Scans (z. B. zweimal aus der App übernommen) still entfernen
+  (() => {
+    const keep = [], drop = [];
+    R.history.slice().sort((a, b) => a.ts - b.ts).forEach(e => { const sg = histSig(e); if (keep.some(x => x.type === e.type && Math.abs(x.ts - e.ts) < 864e5 && histSig(x) === sg)) drop.push(e.id); else keep.push(e); });
+    if (drop.length) { try { RokAuth.markDeleted(drop); } catch {} R.history = R.history.filter(e => !drop.includes(e.id)); saveHistory(); }
+  })();
+  // Liste unter dem Diagramm: alle auffälligen und doppelten Scans des gewählten Diagramms
+  var histCheckOpen = false;
+  function renderHistCheck() {
+    const sec = $('historySection'); if (!sec) return;
+    let box = $('histCheck');
+    if (!box) { const anchor = sec.querySelector('.relative.h-72'); if (!anchor) return; anchor.insertAdjacentHTML('afterend', '<div id="histCheck" class="mt-3"></div>'); box = $('histCheck'); }
+    const ok = histOkSet(), list = R.history.filter(e => e.type === histTab).sort((a, b) => b.ts - a.ts);
+    const bad = list.map(e => ({ e, why: ok.has(e.id) ? null : histIssue(e) })).filter(x => x.why);
+    box.innerHTML = `<div class="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" id="histCheckBtn" class="px-3 py-1.5 rounded-lg border ${bad.length ? 'border-amber-500/60 text-amber-300' : 'border-ink-600 text-slate-300'} hover:border-gold-500/60">🧹 Verlauf prüfen${bad.length ? ` <span>(${bad.length} auffällig)</span>` : ''}</button>
+        ${!bad.length ? '<span class="text-slate-500">Keine auffälligen Scans.</span>' : ''}</div>
+      ${histCheckOpen && bad.length ? `<div class="mt-2 space-y-2">${bad.map(({ e, why }) => `<div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs flex flex-wrap items-center gap-2">
+          <span class="text-slate-400 tabular-nums">${new Date(e.ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span>
+          <span class="flex-1 min-w-[12rem] text-slate-200">${esc(why)}</span>
+          <button type="button" data-hcok="${esc(e.id)}" class="px-2 py-1 rounded border border-ink-600 hover:border-emerald-500/60">Stimmt</button>
+          <button type="button" data-hcdel="${esc(e.id)}" class="px-2 py-1 rounded border border-red-500/50 text-red-300 hover:bg-red-500/10">Löschen</button></div>`).join('')}</div>` : ''}`;
+    $('histCheckBtn').onclick = () => { histCheckOpen = !histCheckOpen; renderHistCheck(); };
+    box.querySelectorAll('[data-hcok]').forEach(b => b.onclick = () => { histOkAdd(b.dataset.hcok); renderHistCheck(); });
+    box.querySelectorAll('[data-hcdel]').forEach(b => b.onclick = async () => { if (await UI.confirm('Diesen Scan wirklich löschen?', { title: 'Scan löschen', ok: 'Löschen', danger: true })) deleteEntry(b.dataset.hcdel); });
+  }
   var appScanTs = 0;   // beim Übernehmen eines App-Scans: Zeit des Scans statt „jetzt“ (sonst fehlt alles, was zwischen Scan und Öffnen der Seite dazukam)
   function addHistory(entry) {
     if (appScanTs) entry = { ...entry, ts: appScanTs };
-    R.history.push(sanitize(entry)); if (appScanTs) R.history.sort((a, b) => a.ts - b.ts); saveHistory();
+    const ne = sanitize(entry), dup = histDupOf(ne);
+    if (dup) {   // gleicher Stand wie ein Scan kurz davor → nicht doppelt speichern (der alte Eintrag wird durch den neuen ersetzt)
+      RokAuth.markDeleted([dup.id]); R.history = R.history.filter(e => e.id !== dup.id); histOkAdd(ne.id);
+      try { R.toast?.(`${TYPE_LABEL[ne.type] || 'Scan'}: gleicher Stand wie der letzte Scan – nicht doppelt gespeichert`); } catch {}
+    }
+    R.history.push(ne); if (appScanTs) R.history.sort((a, b) => a.ts - b.ts); saveHistory();
     histTab = entry.type; syncTabs(); renderHistory();
+    if (!dup) histSchedule(ne.id);
   }
   function updateHistory(id, patch) {
     const i = R.history.findIndex(e => e.id === id); if (i < 0) return;
     R.history[i] = sanitize({ ...R.history[i], ...patch }); saveHistory(); renderHistory();
+    histSchedule(id);
   }
   function deleteEntry(id) {
+    histClearActive(id);
     RokAuth.markDeleted([id]);
     R.history = R.history.filter(e => e.id !== id);
     if (id === activeVipEntryId) activeVipEntryId = null;
@@ -828,6 +918,7 @@ window.RokApp = () => {
   }
 
   function renderHistory() {
+    try { renderHistCheck(); } catch (e) { console.warn('histCheck', e); }
     const list = R.history.filter(e => e.type === histTab).sort((a, b) => a.ts - b.ts);
     const labels = list.map(e => dateLabel(e.ts));
     const isLine = chartType === 'line';
@@ -1909,7 +2000,7 @@ window.RokApp = () => {
   const AP_SRC = [
     { k: 'daily', label: 'Daily', desc: '100 AP jeden Tag', perDay: () => 100 },
     { k: 'monday', label: 'Montags-Belohnung', desc: '3.000 AP – wird immer montags komplett eingesammelt', perDay: () => 3000 / 7, inc: (s, days) => 3000 * mondays(days), dayText: () => `+3.000 / Mo · nächster ${nextMonday()}` },
-    { k: 'afort', label: 'Allianz-Forts', desc: '100 % = 7.000 AP pro Woche', pct: true, perDay: (s) => 7000 * (s.pct || 100) / 100 / 7 },
+    { k: 'afort', label: 'Allianz-Forts', desc: '100 % = 7.500 AP pro Woche', pct: true, perDay: (s) => 7500 * (s.pct || 100) / 100 / 7 },
     { k: 'forts', label: 'Eigene Forts', desc: `Ø ${f1(AP_PER_FORT)} AP pro Fort (720 Forts ≈ 430×50er · 373 ≈ 237×50er)`, input: { label: 'Forts pro Woche (Ø)', ph: 'z. B. 35' }, perDay: (s) => (+s.w || 0) * AP_PER_FORT / 7 },
     { k: 'barbs', label: 'Baulurs', desc: `Ø ${f1(AP_PER_BARB)} AP pro Baulur (7.000 Baulurs = 915×100er = 91.500 AP)`, input: { label: 'Baulurs pro Tag', def: 108 }, kvkOpt: true, perDay: (s) => (s.n ?? 108) * AP_PER_BARB, inc: (s, days) => (s.n ?? 108) * AP_PER_BARB * baulurDays(s, days) },
     { k: 'bundle', label: 'Daily Bundle', desc: '500 AP pro Kauf', input: { label: 'Käufe pro Tag', def: 1 }, perDay: (s) => (s.n ?? 1) * 500 }
@@ -4163,6 +4254,14 @@ window.RokApp = () => {
     if (COUNTERS[m]) { const e = hubLast(m, () => true); return e ? fmt(cntTotal(m, e)) + ' ' + COUNTERS[m].unit : null; }
     return null;
   }
+  // „zuletzt gescannt“ je Bereich – ab 14 Tagen gelb, ab 30 Tagen rot
+  function hubAge(m) {
+    const t = m === 'mats' ? 'materials' : m; if (!['resources', 'vip', 'gems', 'speedups', 'ap', 'materials', 'passports', ...CNT_TYPES].includes(t)) return '';
+    const e = hubLast(t, () => true); if (!e) return '';
+    const d = Math.floor((dayPlus(0) - new Date(new Date(e.ts).toDateString())) / 864e5);
+    const txt = d <= 0 ? 'heute gescannt' : d === 1 ? 'gestern gescannt' : `gescannt vor ${d} Tagen`;
+    return `<span class="text-[10px] ${d >= 30 ? 'text-red-400' : d >= 14 ? 'text-amber-300' : 'text-slate-500'}">${d >= 14 ? '⚠ ' : ''}${txt}</span>`;
+  }
   function renderHub() {
     const grid = $('hubGrid'); if (!grid || !HUB) return;
     grid.innerHTML = HUB.map(h => {
@@ -4171,6 +4270,7 @@ window.RokApp = () => {
         <span class="w-16 h-16 rounded-2xl grid place-items-center text-4xl" style="background:linear-gradient(135deg,${h.c}33,${h.c}11);border:1px solid ${h.c}55">${ico(h, 'w-12 h-12')}</span>
         <span class="font-display text-base sm:text-lg text-white tracking-wide">${h.label}</span>
         <span class="text-xs tabular-nums ${v ? 'text-slate-300' : 'text-slate-500'}">${v || 'noch kein Scan'}</span>
+        ${hubAge(h.m)}
       </button>`;
     }).join('');
     grid.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => {
