@@ -5,7 +5,7 @@
   --bg: #07090f; --side: #0b0e16; --ink-900: #0c1019; --card: #111725; --card2: #161e2f; --line: #212b40; --line2: #2e3a55;
   --gold: #f5c542; --gold0: #fde68a; --gold2: #e0a91b; --gold3: #b7830f; --on-gold: #161002;
   --text: #e2e8f0; --muted: #a3b1c6; --dim: #7c8aa3; --good: #4ade80; --bad: #f87171; --warn: #fb923c; --pi: #c4b5fd; --shadow: rgba(0, 0, 0, .55);
-  --ev-egg: #37bcd9; --ev-hammer: #ee8a3e; --ev-mtg: #f0608f; --ev-mge: #a983f5; --ev-house: #35c587; --ev-baul: #f26a80; --ev-ark: #6ea2f5; --ev-craft: var(--gold); --ev-rem: var(--muted); --ev-own: var(--gold);
+  --ev-egg: #37bcd9; --ev-hammer: #ee8a3e; --ev-mtg: #f0608f; --ev-mge: #a983f5; --ev-house: #35c587; --ev-baul: #f26a80; --ev-ark: #6ea2f5; --ev-kvk: #a983f5; --ev-craft: var(--gold); --ev-rem: var(--muted); --ev-own: var(--gold);
   --fs: 14.7px; --ba: .85; --r: 16px; --sp: 7px;
 }
 * { box-sizing: border-box; margin: 0; }

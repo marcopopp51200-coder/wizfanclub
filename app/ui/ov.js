@@ -33,15 +33,16 @@ function drawOv(d) {
   if (!d.tm.length) ticks.delete('tm');
   part('kb', d.kb.concat(d.lines), (L) => { const run = []; const o = L.map(([a, b, c]) => { const v = h('span'), e = h('div', { class: 'ln' }, h('span', {}, a), v); e.style.color = col(c); if (typeof b === 'number') run.push([v, b]); else text(v, b); return e; }); ticks.set('kb', () => run.forEach(([v, b]) => { const s = Math.max(0, Math.floor((b - Date.now()) / 1000)); text(v, s < 3600 ? Math.ceil(s / 60) + (lang === 'de' ? ' Min' : ' min') : Math.floor(s / 3600) + ':' + two(Math.floor(s % 3600 / 60)) + ' h'); })); return o; });
   goals(d.goals);
-  part('al', d.al, (L) => { const bl = []; const o = L.map((a) => { const e = h('div', { class: 'al' }, h('b', {}, (a.i + '  ' + a.t).trim()), a.s ? a.s.split('\n').map((x) => h('span', {}, x)) : null); e.style.setProperty('--c', a.c); bl.push([e, a]); return e; }); ticks.set('al', () => bl.forEach(([e, a]) => { e.classList.toggle('bl', !!a.b && Date.now() - a.b < 60000); e.hidden = Date.now() > a.u; })); return o; });
+  part('al', d.al, (L) => { const bl = []; const o = L.map((a) => { const e = h('div', { class: 'al' }, h('b', {}, (a.i + '  ' + a.t).trim()), a.s ? a.s.split('\n').map((x) => h('span', {}, x)) : null); e.style.setProperty('--c', a.c); bl.push([e, a]); return e; }); ticks.set('al', () => bl.forEach(([e, a]) => { e.classList.toggle('bl', !!a.b && Date.now() - a.b < (S.all && S.all.bs != null ? S.all.bs : 10) * 1000); e.hidden = Date.now() > a.u; })); return o; });
   part('mk', d.mk, (m) => { const run = []; const o = h('div', { class: 'mk' }, h('h2', {}, m.h), m.r.map((r) => { const v = h('span'), e = h('div', { class: 'mr' }, h('i'), h('b', {}, r[0]), r[1] ? h('span', {}, r[1]) : null, v); run.push([e, v, r]); return e; })); o.firstChild.style.color = m.all ? 'var(--gold)' : 'var(--bad)'; ticks.set('mk', () => run.forEach(([e, v, r]) => { const s = (Date.now() - r[2]) / 1000; e.style.color = r[3] || (s < 60 ? 'var(--good)' : s < 120 ? 'var(--warn)' : 'var(--bad)'); text(v, s < 60 ? '<1 Min' : Math.floor(s / 60) + ' Min'); })); return o; });
   values(d);
   dot.dataset.on = d.fl > Date.now() ? '2' : String(d.ok); dot.title = d.live;
   tick();
 }
 function timer(x, c) {
-  const l = x.t[2] - Date.now(), fin = l <= 0;
-  text(x.v, fin ? '✔' : left(l)); x.e.classList.toggle('fin', fin);
+  const now = Date.now(), l = x.t[2] - now, fin = l <= 0, bs = (S.all && S.all.bs != null ? S.all.bs : 10) * 1000, lauf = fin && x.t[5] > now;   // lauf: Baulur-Run / Ark hat angefangen und läuft noch
+  text(x.v, lauf ? (lang === 'de' ? 'läuft · ' : 'running · ') + left(x.t[5] - now) : fin ? '✔' : left(l)); x.e.classList.toggle('fin', fin && -l < bs);
+  if (lauf) { x.e.style.color = 'var(--gold)'; x.b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (x.t[5] - now) / Math.max(1, x.t[5] - x.t[2]))) + ')'; return; }
   x.e.style.color = fin ? 'var(--good)' : !c[0] ? 'var(--gold)' : l <= c[2] * 1000 ? 'var(--bad)' : l <= c[1] * 1000 ? 'var(--warn)' : 'var(--good)';
   x.b.style.transform = 'scaleX(' + (fin || !x.t[4] ? 1 : Math.max(0, Math.min(1, l / 1000 / x.t[4]))) + ')';
 }
@@ -89,8 +90,8 @@ function drawCal(d) {
     q.rot.forEach(([x, m], i) => { if (i) n.push(m || q.rot[i - 1][1] ? ' ' : ', '); n.push(m ? h('em', {}, x) : x); });
     if (q.you) n.push(' ', h('u', {}, q.you)); if (q.cost) n.push((n.length ? ' · ' : '') + q.cost + ' Gems'); if (q.miss) n.push(' ', h('s', {}, '−' + q.miss));
     const e = h('div', { class: d.st === 'next' && !nr ? 'ev gross' : 'ev' }, h('span', { class: 'ic' }, svg(q.k === 'rem' ? 'clock' : q.k)), h('b', {}, q.n), t, h('p', {}, n),
-      h('span', { class: 'd' }, !d.date ? '' : q.k === 'baul' || q.k === 'rem' || q.k === 'ark' ? new Date(q.a).toLocaleString(loc, Object.assign({ weekday: 'short', hour: '2-digit', minute: '2-digit' }, S.all && S.all.utc ? { timeZone: 'UTC' } : {})) + (S.all && S.all.utc ? ' UTC' : '') : new Date(q.a).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' })));
-    e.style.setProperty('--c', 'var(--ev-' + (/^(egg|hammer|mtg|mge|house|baul|ark|craft|rem)$/.test(q.k) ? q.k : 'own') + ')'); run.push([e, t, q]); return e;
+      h('span', { class: 'd' }, !d.date ? '' : q.k === 'baul' || q.k === 'rem' || q.k === 'ark' || q.k === 'kvk' ? new Date(q.a).toLocaleString(loc, Object.assign({ weekday: 'short', hour: '2-digit', minute: '2-digit' }, S.all && S.all.utc ? { timeZone: 'UTC' } : {})) + (S.all && S.all.utc ? ' UTC' : '') : new Date(q.a).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' })));
+    e.style.setProperty('--c', 'var(--ev-' + (/^(egg|hammer|mtg|mge|house|baul|ark|kvk|craft|rem)$/.test(q.k) ? q.k : 'own') + ')'); run.push([e, t, q]); return e;
   }));
   part('no', d.r.length ? null : 1, () => h('p', { class: 'leer' }, T('cw_none')));
   ticks.set('cal', () => run.forEach(([e, t, q]) => { const n = Date.now(); text(t, when(q, n)); e.dataset.run = q.a <= n ? '1' : '0'; }));

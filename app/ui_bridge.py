@@ -685,7 +685,7 @@ class AppUi(Host):
             self.log("neue Oberflaeche, Zustand: " + traceback.format_exc()[-900:])
 
     # ---- Seiten aus dem Baukasten (ui_seiten.py)
-    EIGEN = ("home", "cal", "gear", "look", "plan", "baul")          # diese Seiten haben eine eigene Datei in app/ui
+    EIGEN = ("home", "cal", "gear", "look", "plan", "baul", "kvk")          # diese Seiten haben eine eigene Datei in app/ui
 
     def neu_bauen(self):
         self._soll = True
@@ -983,7 +983,7 @@ class AppUi(Host):
         bau["next"] = [[int(x * 1000), int(y * 1000), i, n] for x, y, i, n in a.baulur_naechste(8)]
         W_ = a.cfg.get("ark_woche") if isinstance(a.cfg.get("ark_woche"), dict) else {}
         ark = {"ts": int(W_["ts"] * 1000) if a.ark_woche() else 0, "wd": W_.get("wd", 5), "time": W_.get("time") or "20:00", "pre": int(W_.get("pre", 30))}
-        return {"utc": a.zeit_utc(), "off": [k for k in a.cfg["overlay"].get("cal_off") or []], "ark": ark, "baul": bau, "t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
+        return {"kvk": a.kvk_daten(), "utc": a.zeit_utc(), "off": [k for k in a.cfg["overlay"].get("cal_off") or []], "ark": ark, "baul": bau, "t": sd.get("t") or 0, "cal": sd.get("cal") or [], "gems": sd.get("gems"), "plan": sd.get("plan"), "sets": sd.get("sets") or [], "ov": list(a.cfg.get("gear_ov") or []), "ed": sorted(str(x) for x in a.__dict__.get("_gear_open") or ()),
                 "cd": ["%s|%s" % (e.get("k"), e.get("date")) for e in sd.get("cal") or [] if a.cal_pk(e) in run], "rem": rem}
 
     def init_data(self):
@@ -994,7 +994,8 @@ class AppUi(Host):
         at = {n["k"]: i for i, n in enumerate(nav)}             # Seiten, die es nur in der neuen Oberflaeche gibt
         nav.insert(at["set"], {"k": "look", "lab": "look_tab", "sub": "look_sub", "grp": R.IN_GROUP.get("set"), "hide": False})
         nav.insert(at["cal"] + 1, {"k": "baul", "lab": "baul_tab", "sub": "baul_sub", "grp": R.IN_GROUP.get("cal"), "hide": False})
-        nav.insert(at["gear"] + 2, {"k": "plan", "lab": "plan_tab", "sub": "plan_sub", "grp": R.IN_GROUP.get("gear"), "hide": False})
+        nav.insert(at["cal"] + 2, {"k": "kvk", "lab": "kvk_tab", "sub": "kvk_sub", "grp": R.IN_GROUP.get("cal"), "hide": False})
+        nav.insert(at["gear"] + 3, {"k": "plan", "lab": "plan_tab", "sub": "plan_sub", "grp": R.IN_GROUP.get("gear"), "hide": False})
         return {"ver": R.APP_VERSION + (" Test" if R.UPD_BRANCH == "test" else ""), "lang": lang, "txt": R.TXT.get(lang) or R.TXT["de"], "nav": nav, "grp": grp}
 
     # ---- Rueckfragen (alt: Meldungsfenster, neu: im Fenster selbst)
@@ -1179,6 +1180,14 @@ class AppUi(Host):
     def do_off(self, g):
         self.a.off_setz(str(g.get("k")), g.get("v"))
 
+    def do_kvk_edit(self, g):
+        self.a.kvk_edit(g.get("v") or {})
+
+    def do_kvk_sync(self, g):
+        """Seite ist offen: Stand der Website holen (hoechstens alle 45 s)."""
+        if time.time() - getattr(self.a, "_sync_at", 0) > 45:
+            self.a.sync_fetch(True)
+
     def do_baul_set(self, g):
         """Baulur-Run einstellen (alles gepruefte Werte)."""
         a, B = self.a, self.a.baulur()
@@ -1216,6 +1225,7 @@ class AppUi(Host):
     def _baul_speichern(self, B):
         heute = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
         B["ex"] = {k: v for k, v in (B.get("ex") or {}).items() if k >= heute}      # vorbei: weg damit
+        B["v27"] = 1
         self.a.cfg["baulur"] = B
         self.R.save_cfg(self.a.cfg)
         self.a.calwin.draw(True)

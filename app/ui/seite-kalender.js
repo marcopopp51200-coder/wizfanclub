@@ -5,7 +5,7 @@ const PLANER = (() => {                                              // gemeinsa
     'Blaue Mats': 'Blue mats', 'Lila Mats': 'Purple mats', 'Eigener Kauf': 'Own purchase', 'Eigenes Event': 'Own event' };
   const tr = (s) => (UI.lang() === 'en' ? String(s || '').split(', ').map((x) => EN[x] || x).join(', ') : String(s || ''));
   const KIND = ['egg', 'hammer', 'mtg', 'mge', 'house'];
-  const color = (k) => (KIND.includes(k) || k === 'ark' ? 'var(--ev-' + k + ')' : 'var(--line2)');
+  const color = (k) => (KIND.includes(k) || k === 'ark' || k === 'kvk' ? 'var(--ev-' + k + ')' : 'var(--line2)');
   const MAT = { leather: 'leather', iron: 'stone', ebony: 'wood', bone: 'bones' };
   const matPic = (k) => UI.pic(k === 'choice' ? '/icons/mats/choicematchest.png' : k === 'gold' ? '/icons/ressourcen/gold.png' : k === 'bp' ? '/icons/ressourcen/blueprint.webp' : k === 'crystal' ? '/icons/ressourcen/iconic_crystal.webp' : '/icons/mats/mat' + MAT[k] + 'orange.png');
   const cost = (c) => UI.h('div', { class: 'cost' }, ['leather', 'iron', 'ebony', 'bone', 'bp', 'crystal', 'gold'].filter((k) => c && c[k] > 0).map((k) => UI.h('span', { title: UI.T('mat_' + k) }, matPic(k), k === 'gold' ? UI.fmt.short(c[k]) : UI.fmt.num(c[k], 2))));
@@ -27,6 +27,8 @@ UI.page('cal', (body, extra) => {
   const off = new Set();                                             // ausgeblendete Arten: gelten auch in der Liste und im Events-Overlay, der Kern merkt sie sich
   const aus = (k, v) => { v ? off.add(k) : off.delete(k); send('cal_hide', { k, v }, { 'sync.off': [...off] }); };
   const ark = () => { const q = get('sync', 'ark'); return q && q.ts && q.ts + 36e5 > Date.now() ? { k: 'ark', name: 'Ark of Osiris', a: q.ts, b: q.ts + 36e5, uhr: 1 } : null; };
+  /* Termine mit Uhrzeit, die nicht von der Website-Liste kommen: Ark diese Woche, nächster Pass und Altar aus dem KvK-Kalender */
+  const mehr = () => [off.has('ark') ? null : ark(), ...(off.has('kvk') ? [] : KVK.bald())].filter(Boolean);
   let month = 0, sel = '';
 
   /* ---- alles, was an einem Tag passiert ---- */
@@ -39,7 +41,7 @@ UI.page('cal', (body, extra) => {
   const nIc = h('span', { class: 'ic' }), nB = h('b'), nS = h('small'), nT = h('span'), nE = h('em'), nTime = h('time', {}, nT, nE);
   const pNext = panel(null, h('div', { class: 'next' }, nIc, nB, nS, nTime));
   function drawNext() {
-    const now = Date.now(), A = off.has('ark') ? null : ark(), L = evs().filter((e) => e.b > now).concat(A || []).sort((x, y) => x.a - y.a), run = L.find((e) => e.uhr && e.a <= now) || L.find((e) => e.a <= now), e = run || L[0];
+    const now = Date.now(), L = evs().filter((e) => e.b > now).concat(mehr()).sort((x, y) => x.a - y.a), run = L.find((e) => e.uhr && e.a <= now) || L.find((e) => e.a <= now), e = run || L[0];
     show(pNext, !!e); if (!e) return;
     nIc.style.setProperty('--c', P.color(e.k)); nIc.replaceChildren(icon(e.k));
     text(nB, e.name + (run ? ' ' + T('cal_runs') : '')); text(nS, [P.tr(e.rot), (e.uhr ? fmt.dayz(e.a) : fmt.day(e.date, { weekday: 'long', day: 'numeric', month: 'long' })) + ', ' + fmt.uhr(e.a), e.cost ? T('cal_cost', { n: fmt.num(e.cost) }) : ''].filter(Boolean).join(' · '));
@@ -49,7 +51,7 @@ UI.page('cal', (body, extra) => {
   /* ---- Monat ---- */
   const mName = h('h2'), prev = h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_prev'), onclick: () => { month--; draw(); } }, icon('prev')), next = h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_next'), onclick: () => { month++; draw(); } }, icon('chevron'));
   const weeks = h('div'), dow = h('div', { class: 'dow' }, [4, 5, 6, 7, 8, 9, 10].map((d) => h('span', {}, fmt.day('2026-01-' + String(d + 1).padStart(2, '0'), { weekday: 'short' }))));
-  const legB = {}, nAus = h('span', { class: 'note' }), leg = h('div', { class: 'leg' }, [...P.KIND, 'baul', 'ark', 'own', 'craft', 'rem'].map((k) => {
+  const legB = {}, nAus = h('span', { class: 'note' }), leg = h('div', { class: 'leg' }, [...P.KIND, 'baul', 'ark', 'kvk', 'own', 'craft', 'rem'].map((k) => {
     const p = h('i', { class: 'pip' + (k === 'craft' ? ' sq' : '') }); p.style.setProperty('--c', k === 'own' ? 'var(--line2)' : 'var(--ev-' + k + ')');
     return (legB[k] = h('button', { type: 'button', 'aria-pressed': 'true', onclick: () => aus(k, !off.has(k)) }, p, T('cal_k_' + k)));
   }));
@@ -109,9 +111,9 @@ UI.page('cal', (body, extra) => {
   const list = h('div', { class: 'list' }), none = h('p', { class: 'empty' }, T('cal_none2')), pList = panel(T('cal_list'), list, none, UI.sw(T('ui_cal_ov'), T('ui_cal_ov_s'), 'home', 'cov', 'cal_ov'), h('div', { class: 'row wrap' }, UI.btn(T('baul_tab'), 'baul', () => UI.go('baul')), UI.btn(T('ovl_cn'), 'ovl', () => UI.spring('calw', 'calg'))));
   function drawList() {
     const now = Date.now(), cd = new Set(get('sync', 'cd') || []), G = get('sync', 'gems'), left = new Map((G && G.list || []).map((x) => [x.k + '|' + x.date, x.left]));
-    const weg = (e) => h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_hide_b', { n: T('cal_k_' + e.k) }), title: T('cal_hide_b', { n: T('cal_k_' + e.k) }), onclick: () => aus(e.k, true) }, icon('e_eye_off')), A = off.has('ark') ? null : ark();
-    const L = evs().filter((e) => e.b > now).concat(A || []).sort((x, y) => x.a - y.a).slice(0, 8).map((e) => {
-      if (e.uhr) return h('div', { class: 'li' }, ic('ark', P.color('ark')), h('div', {}, h('b', {}, e.name), h('small', {}, fmt.dayz(e.a, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmt.uhr(e.a))), h('div', { class: 'r' }, e.a > now ? T('u_in_z', { t: fmt.left(e.a - now) }) : T('cal_runs')), h('span'), weg(e));
+    const weg = (e) => h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_hide_b', { n: T('cal_k_' + e.k) }), title: T('cal_hide_b', { n: T('cal_k_' + e.k) }), onclick: () => aus(e.k, true) }, icon('e_eye_off'));
+    const L = evs().filter((e) => e.b > now).concat(mehr()).sort((x, y) => x.a - y.a).slice(0, 8).map((e) => {
+      if (e.uhr) return h('div', { class: 'li' }, ic(e.k, P.color(e.k)), h('div', {}, h('b', {}, e.name), h('small', {}, fmt.dayz(e.a, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmt.uhr(e.a))), h('div', { class: 'r' }, e.a > now ? T('u_in_z', { t: fmt.left(e.a - now) }) : T('cal_runs')), h('span'), weg(e));
       const n = Math.round((e.a - fmt.ms(fmt.today())) / D), id = e.k + '|' + e.date, on = cd.has(id), lf = left.get(id);
       return h('div', { class: 'li' }, ic(e.k, P.color(e.k)),
         h('div', {}, h('b', {}, e.name), h('small', {}, [fmt.day(e.date) + ' – ' + fmt.day(fmt.iso(e.b - D)), P.tr(e.rot)].filter(Boolean).join(' · '))),
@@ -148,8 +150,8 @@ UI.page('cal', (body, extra) => {
   const pNo = panel(T('pl_none_t'), h('p', { class: 'note' }, T('pl_none')), h('div', { class: 'row' }, btn(T('ui_site'), 'globe', () => send('site'), 'main'))); pNo.classList.add('gold');
   pRem.append(BAUL.zeitwahl()); body.append(pNo, pNext, pMonth, pDay, pList, pRem);
   bind('sync', 'off', (L) => { off.clear(); (L || []).forEach((k) => off.add(k)); for (const k in legB) attr(legB[k], 'aria-pressed', !off.has(k)); const n = Object.keys(legB).filter((k) => off.has(k)).length; text(nAus, n ? T('cal_hidden', { n }) : ''); if (get('sync', 'cal')) { drawNext(); draw(); drawList(); } });
-  bind('sync', 'cal plan rem baul ark utc', (c, p, r) => { show(pNo, !(c || []).length); show(pMonth, true); drawNext(); draw(); drawRem(r); drawArk(); });
-  bind('sync', 'cal cd gems ark utc', drawList);
+  bind('sync', 'cal plan rem baul ark kvk utc', (c, p, r) => { show(pNo, !(c || []).length); show(pMonth, true); drawNext(); draw(); drawRem(r); drawArk(); });
+  bind('sync', 'cal cd gems ark kvk utc', drawList);
   setInterval(() => { if (body.hidden) return; drawNext(); drawArk(); }, 20000);
   let dayNow = fmt.today(); setInterval(() => { if (fmt.today() !== dayNow) { dayNow = fmt.today(); draw(); drawList(); } }, 60000);
 });
