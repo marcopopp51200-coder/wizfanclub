@@ -3,6 +3,283 @@
 window.RokMods = window.RokMods || {};
 window.RokMods.showcase = (R) => {
   R.gearIconFor = gearIconFor; R.scanRefs = scanRefs; R.renderShowcase = renderShowcase; R.goScan = goScan; R.renderProfileCharts = renderProfileCharts;
+  // Englische Texte des Showcase-Bereichs (Deutsch → Englisch); alles andere steht in i18n.js
+  if (window.I18N && I18N.translations) {
+    const have = I18N.translations.en.texts, add = {
+      'Showcase bearbeiten': 'Edit showcase', 'Bearbeiten': 'Edit', 'Fertig': 'Done', 'Abbrechen': 'Cancel', 'Zwischenspeichern': 'Save checkpoint', 'Leiste ausblenden': 'Hide bar',
+      'Rückgängig (Strg+Z)': 'Undo (Ctrl+Z)', 'Wiederholen (Strg+Y)': 'Redo (Ctrl+Y)', 'Rückgängig': 'Undo', '↩ Rückgängig': '↩ Undo',
+      'Aktuellen Stand merken – „Abbrechen“ springt hierher zurück': 'Remember the current state – “Cancel” returns to it', 'Änderungen seit dem letzten Zwischenstand verwerfen': 'Discard changes since the last checkpoint',
+      'Elemente': 'Elements', 'Einstellungen': 'Settings', 'Hintergrund': 'Background', 'Aus deinem Profil': 'From your profile', 'Texte und Skins': 'Texts and skins', 'Einblenden': 'Show', 'Ausblenden': 'Hide', 'Sichtbar': 'Visible', 'Garnison': 'Garrison', 'Rally': 'Rally', 'Neues Showcase': 'New showcase',
+      'Herauszoomen': 'Zoom out', 'Ganzes Bild zeigen': 'Show whole image', 'Hineinzoomen': 'Zoom in', 'Hineinzoomen (oder Mausrad über dem Bild)': 'Zoom in (or mouse wheel over the image)', 'Hand: Bild verschieben, ohne etwas zu verändern': 'Hand: pan the image without changing anything',
+      'Raster': 'Grid', 'Raster anzeigen und daran einrasten': 'Show grid and snap to it', 'Frei bewegen': 'Move freely', 'Ohne Raster, Einrasten und Sync verschieben – geht auch mit gedrückter Alt-Taste': 'Move without grid, snapping or sync – also works while holding Alt',
+      'Bild als PNG speichern': 'Save image as PNG', 'Ziehen verschiebt · Pfeiltasten schieben genau · Mausrad zoomt': 'Drag to move · arrow keys for fine steps · mouse wheel to zoom', 'Ziehen = Größe ändern': 'Drag to resize',
+      'Tippe im Bild oder in der Liste auf ein Element, um es zu bearbeiten.': 'Tap an element in the image or in the list to edit it.', 'Dieses Showcase': 'This showcase', 'Umbenennen': 'Rename', 'Duplizieren': 'Duplicate', 'Duplizieren (Strg+D)': 'Duplicate (Ctrl+D)', 'Löschen': 'Delete', 'Löschen (Entf)': 'Delete (Del)',
+      'Sicherungen': 'Backups', 'Frühere Stände ansehen und zurückholen': 'View and restore earlier versions', 'Neu laden': 'Reload', 'Prüfen, ob auf einem anderen Gerät etwas Neueres gespeichert wurde': 'Check whether another device has saved something newer',
+      'Im Profil': 'In profile', 'Alle Showcases zeigen': 'Show all showcases', 'Für alle sichtbar': 'Visible to everyone', '🔒 Keinen – privat': '🔒 None – private', 'Details für andere zeigen': 'Show details to others', 'Aus: andere sehen nur das Bild, nicht Sets und Ausrüstung darunter': 'Off: others only see the image, not the sets and gear below',
+      'Bildfläche': 'Canvas', 'Höhe': 'Height', 'Rasterfarbe': 'Grid colour', 'Hilfslinien beim Ziehen': 'Guides while dragging', 'Alles anordnen': 'Arrange everything', 'Überlappungen lösen': 'Resolve overlaps', 'Symmetrisch anordnen': 'Arrange symmetrically',
+      '„Überlappungen lösen“ rückt Kopfzeile, Sets und Werte auseinander. „Symmetrisch anordnen“ setzt alles auf die Standard-Plätze. Beides lässt sich mit ↩ zurücknehmen.': '“Resolve overlaps” moves header, sets and stats apart. “Arrange symmetrically” puts everything in its default place. Both can be undone with ↩.',
+      'Automatisch gleich halten': 'Keep aligned automatically', 'Ausrichten': 'Align', 'Farbverläufe': 'Gradients', 'Deine Bilder': 'Your images', 'Helligkeit und Kontrast': 'Brightness and contrast', 'Helligkeit': 'Brightness', 'Kontrast': 'Contrast',
+      'Eigene Bilder werden verkleinert gespeichert und sind für alle sichtbar, die dein Showcase sehen.': 'Your own images are stored in a smaller size and are visible to everyone who can see your showcase.',
+      'Im Bild heranzoomen': 'Zoom to this element', 'Auswahl aufheben (Esc)': 'Clear selection (Esc)', 'Set löschen': 'Delete set', 'Ganzes Set': 'Whole set', 'Kommandanten': 'Commanders', 'Namen': 'Names', 'Ausrüstung': 'Gear', 'Rüstung': 'Armament', 'Werte': 'Stats', 'Position': 'Position',
+      'Größe': 'Size', 'Drehung': 'Rotation', 'Kleiner': 'Smaller', 'Größer': 'Larger', 'Größe in Prozent': 'Size in percent', 'Drehung in Grad': 'Rotation in degrees', 'Gerade stellen': 'Straighten',
+      'Größe gilt für das ganze Set. Einzelne Teile ändern: „Position“ → „Auswahl zusammen“ oder „Jedes Teil einzeln“.': 'Size applies to the whole set. To change single parts: “Position” → “Selection together” or “Each part on its own”.',
+      '✥ Frei platziert – wird nicht automatisch verschoben.': '✥ Placed freely – never moved automatically.', 'Einrasten': 'Snap', 'Ausgeblendet. „Einblenden“ holt es an seinen alten Platz zurück.': 'Hidden. “Show” brings it back to its old place.',
+      'Dein Text': 'Your text', 'Eigener Text': 'Own text', 'Weiterer City-Skin': 'Additional city skin', 'Anderen Skin wählen': 'Choose another skin', 'Rahmen': 'Frame', 'Anderer Rahmen': 'Another frame', 'Rahmen wählen': 'Choose frame', 'Rahmen entfernen': 'Remove frame', 'Bild darin': 'Image inside', 'Rund': 'Round',
+      'Aussehen': 'Appearance', 'Schrift': 'Text', 'Standardfarbe': 'Default colour', 'Füllung': 'Fill', 'Rand': 'Border', 'Deckkraft': 'Opacity', 'Stärke': 'Thickness', 'keine': 'none', 'keiner': 'none', 'Schatten': 'Shadow', 'Symbol 🏰 zeigen': 'Show 🏰 icon', 'VIP-Symbol zeigen': 'Show VIP icon', 'Aussehen zurücksetzen': 'Reset appearance',
+      'Was bewegt sich zusammen?': 'What moves together?', 'Alles zusammen': 'Everything together', 'Full Sync: das ganze Set bewegt sich als Einheit': 'Full sync: the whole set moves as one', 'Auswahl zusammen': 'Selection together', 'Partial Sync: nur angehakte Teile bewegen sich gemeinsam': 'Partial sync: only the ticked parts move together',
+      'Jedes Teil einzeln': 'Each part on its own', 'Free Mode: alles frei verschiebbar': 'Free mode: move everything freely', 'Untereinander ausrichten': 'Stack neatly', 'Kommandanten, Namen, Ausrüstung, Rüstung, Formation und Werte wieder zentriert untereinander setzen': 'Stack commanders, names, gear, armament, formation and stats centred again',
+      'Standard-Position': 'Default position', 'Alle Teile dieses Sets auf 100 % und an ihren Standard-Platz': 'Set all parts of this set to 100 % and their default place', 'Mit anderen Sets verbinden': 'Link with other sets', 'Verbundene Sets bewegen sich gemeinsam.': 'Linked sets move together.',
+      'Verbundene Sets bewegen sich gemeinsam – im Modus „Jedes Teil einzeln“ pausiert das.': 'Linked sets move together – paused in “Each part on its own” mode.', 'Alle Sets': 'All sets', 'Alle lösen': 'Unlink all', 'Alle Verbindungen lösen – nichts verschiebt sich': 'Remove all links – nothing moves', 'Alles auf eine Größe': 'One size for everything', 'Dieses Set': 'This set',
+      'Name des Sets': 'Set name', 'Name des Sets, z. B. Infanterie Marsch': 'Set name, e.g. infantry march', 'Abstand': 'Spacing', 'für alle Sets': 'for all sets', 'Ausrüstung scannen': 'Scan gear', 'Slot antippen, um Item, Tier und Refine zu ändern.': 'Tap a slot to change item, tier and refine.',
+      'Im Bild zeigen': 'Show in image', 'Namen der Kommandanten': 'Commander names', 'Namensfarbe': 'Name colour', 'Leere Slots': 'Empty slots', 'Set leeren': 'Empty set', 'Leeren': 'Empty', 'Nur dieses Set leeren: Kommandanten, Ausrüstung, Rüstung und Werte – Position und Größe bleiben': 'Empty only this set: commanders, gear, armament and stats – position and size stay',
+      'Für alle Sets gleich': 'Same for all sets', 'Rahmen, Partikel, Orange-Ton, Refine- und Iconic-Symbol': 'Frames, particles, orange tone, refine and iconic icons', 'Glitzer-Partikel bei Gold-Rahmen': 'Sparkle particles on gold frames', 'Auf alle Showcases übertragen': 'Apply to all showcases', 'Voll': 'Full', 'Fragmente': 'Fragments', 'BP-Kisten': 'BP chests', 'Fragm.-Kisten': 'Fragm. chests',
+      'Rüstung scannen': 'Scan armament', 'Inschriften im Bild zeigen': 'Show inscriptions in image', 'Spalten': 'Columns', '1 Spalte': '1 column', '2 Spalten': '2 columns', 'Lage': 'Placement', 'Über': 'Above', 'Unter': 'Below', 'Aus': 'Off', 'Formation einzeln verschieben': 'Move formation separately', 'Inschriften': 'Inscriptions', 'Weiße Inschriften': 'White inscriptions', 'Sonstige': 'Other',
+      'Werte im Bild zeigen': 'Show stats in image', 'Erscheinen, sobald unten eine Zahl steht': 'Appear as soon as a number is entered below', 'Links': 'Left', 'Mitte': 'Centre', 'Rechts': 'Right', 'Truppentyp mitschreiben': 'Include troop type', 'z. B. „Archer Attack“ statt „Attack“': 'e.g. “Archer Attack” instead of “Attack”',
+      'Charakter-Bild mit Hintergrund und Runensäulen: oben im Reiter „🧍 Charakter Showcase“.': 'Character image with background and rune pillars: see the “🧍 Character showcase” tab.',
+      'Vor jedem Bearbeiten und vor jedem Löschen wird dein Showcase automatisch gesichert – nur in diesem Browser. Beim Wiederherstellen wird der jetzige Stand vorher ebenfalls gesichert.': 'Your showcase is backed up automatically before every edit and every deletion – in this browser only. Restoring also backs up the current state first.',
+      'Noch keine Sicherungen – die erste entsteht beim nächsten Bearbeiten.': 'No backups yet – the first one is created the next time you edit.', 'Wiederherstellen': 'Restore', 'Stand beim Öffnen': 'State when opened', 'Unlesbarer Stand': 'Unreadable state', 'Vor dem Bearbeiten': 'Before editing', 'Zwischengespeichert': 'Checkpoint', 'Vor dem Abbrechen': 'Before cancelling', 'Vor dem Wiederherstellen': 'Before restoring',
+      'Vor dem Löschen eines Sets': 'Before deleting a set', 'Vor dem Löschen eines Showcase': 'Before deleting a showcase', 'Vor dem Leeren eines Sets': 'Before emptying a set', 'Vor dem Übernehmen eines Sets': 'Before copying a set', 'Vor dem Übertragen aus Craft': 'Before the transfer from Craft', 'Vor dem Laden vom anderen Gerät': 'Before loading from another device', 'Stand vom anderen Gerät': 'State from another device',
+      'Diese Sicherung ist nicht lesbar.': 'This backup cannot be read.', 'Sicherung wiederhergestellt': 'Backup restored', 'Neueren Stand von einem anderen Gerät geladen.': 'Loaded a newer version from another device.', 'Du hast schon den neuesten Stand.': 'You already have the latest version.', 'Neueren Stand laden': 'Load newer version', 'Meinen behalten': 'Keep mine',
+      'Auf einem anderen Gerät wurde dein Showcase inzwischen geändert.\n\nDen neueren Stand laden? Dein jetziger Stand bleibt unter „Sicherungen“ erhalten.': 'Your showcase has been changed on another device.\n\nLoad the newer version? Your current state stays available under “Backups”.',
+      'Änderungen verwerfen?\n\nAlles seit dem letzten Zwischenspeichern wird zurückgenommen. Der jetzige Stand bleibt unter „Sicherungen“ erhalten.': 'Discard changes?\n\nEverything since the last checkpoint is reverted. The current state stays available under “Backups”.', 'Verwerfen': 'Discard', 'Weiter bearbeiten': 'Keep editing', 'Letzter Zwischenstand wiederhergestellt': 'Last checkpoint restored',
+      'Zwischengespeichert – „Abbrechen“ springt hierher zurück.': 'Checkpoint saved – “Cancel” returns to it.', 'Das letzte Set kann nicht gelöscht werden – stattdessen „Set leeren“ nutzen.': 'The last set cannot be deleted – use “Empty set” instead.', 'Name des neuen Showcase:': 'Name of the new showcase:', 'Neuer Name für das Showcase:': 'New name for the showcase:', 'Showcase löschen': 'Delete showcase',
+      'Set gelöscht': 'Set deleted', 'Set geleert': 'Set emptied', 'Set hinzugefügt': 'Set added', 'Set dupliziert': 'Set duplicated', 'Set ausgerichtet': 'Set aligned', 'Set auf Standard-Position gesetzt': 'Set moved to its default position', 'Gelöscht': 'Deleted', 'Ausgeblendet': 'Hidden', 'City-Skin gespeichert': 'City skin saved', 'City-Skin entfernt': 'City skin removed',
+      'Alles symmetrisch angeordnet': 'Everything arranged symmetrically', 'Überlappungen gelöst': 'Overlaps resolved', 'Neu ausgerichtet': 'Realigned', 'Größen und Höhen wurden angeglichen': 'Sizes and heights were matched', 'Passt nicht mehr ganz ins Bild.': 'No longer fits the image completely.', 'Bild wird erstellt …': 'Creating image …', 'Bild heruntergeladen': 'Image downloaded',
+      'Maximal 12 eigene Texte pro Showcase.': 'Maximum of 12 own texts per showcase.', 'Maximal 6 weitere City-Skins.': 'Maximum of 6 additional city skins.', 'Maximal 12 Inschriften.': 'Maximum of 12 inscriptions.',
+      'Hinzufügen': 'Add', 'Entfernen': 'Remove', 'Frei bewegen ist an – Elemente bleiben genau dort liegen, wo du sie loslässt.': 'Move freely is on – elements stay exactly where you drop them.', 'Frei bewegen aus – Raster und Sync gelten wieder.': 'Move freely is off – grid and sync apply again.'
+    };
+    Object.keys(add).forEach(k => { if (have[k] == null) have[k] = add[k]; });   // vorhandene Übersetzungen der übrigen Seite nicht ändern
+    I18N.translations.en.patterns.unshift(
+      [/^„(.+)“ löschen\?$/, 'Delete “$1”?'], [/^Showcase „(.+)“ löschen\?\n\nEine Kopie bleibt [\s\S]+$/, 'Delete showcase “$1”?\n\nA copy stays in this browser under “Backups”.'],
+      [/^„(.+)“ leeren\?\n\nKommandanten, [\s\S]+$/, 'Empty “$1”?\n\nCommanders, gear, armament and stats of this set are removed. Other sets, position and size stay.'],
+      [/^(\d+) Inschrift(?:en)? passten? nicht zu (.+) und wurden? entfernt$/, '$1 inscription(s) did not match $2 and were removed'], [/^Mehr als (\d+) Sets passen nicht in ein Showcase\.$/, 'A showcase holds no more than $1 sets.'],
+      [/^Weitere(?:r)? City-Skin (\d+)$/, 'City skin $1'], [/^City-Skin (\d+)$/, 'City skin $1'], [/^Größe (\d+) % übernommen$/, 'Size $1 % applied'], [/^Nur „(.+)“$/, 'Only “$1”']);
+  }
+  // ================= Aufbau + Aussehen des Showcase-Bereichs =================
+  // Alles, was zum Showcase gehört (Ansicht UND Editor), steht hier – der Inhalt von #profShowcase in index.html wird dadurch ersetzt.
+  // Klasse „sce“ an #profShowcase = Editor offen (Vollbild): links Liste, Mitte Bild, rechts Einstellungen · sce-only = nur im Editor · sce-view = nur in der Ansicht
+  const SC_CSS = `
+#profShowcase:not(.sce) .sce-only,#profShowcase.sce .sce-view{display:none!important}
+#profShowcase.sce{position:fixed;inset:0;z-index:58;margin:0!important;border:0;border-radius:0;box-shadow:none;background:#07090f;font-size:13px}
+.sce #scBody{height:100%;display:grid;grid-template:auto minmax(0,1fr)/212px minmax(0,1fr) 392px;padding:0}
+.sce-top{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0}
+.sce .sce-top{padding:8px 12px;background:#0c1019;border-bottom:1px solid #212b40}
+#profShowcase:not(.sce) .sce-top:has(#scListBar:not(.hidden)){margin-bottom:12px}
+.sce-ttl{font-size:17px;white-space:nowrap;margin-right:4px}
+#scListBar{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+#scListBar.hidden{display:none}
+.sce #scListBar{flex:1 1 auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px}
+.sce-act{display:flex;align-items:center;gap:6px;flex:none}
+#scSync{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sce-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:4px 11px;border:1px solid #2e3a55;border-radius:8px;background:rgba(17,23,37,.6);color:#e2e8f0;font-size:12.5px;line-height:1.25;white-space:nowrap;cursor:pointer;transition:border-color .12s,color .12s,background .12s}
+.sce-b:hover:not(:disabled){border-color:rgba(245,197,66,.65);color:#fde68a}
+.sce-b:disabled{opacity:.38;cursor:not-allowed}
+.sce-b.ico{width:34px;padding:0;flex:none}
+.sce-b.pri{background:#e0a91b;border-color:#e0a91b;color:#07090f;font-weight:700}
+.sce-b.pri:hover:not(:disabled){background:#f5c542;color:#07090f}
+.sce-b.dng{color:#fca5a5}
+.sce-b.dng:hover:not(:disabled){border-color:rgba(248,113,113,.7);color:#fecaca;background:rgba(239,68,68,.1)}
+.sce-b.add{border-style:dashed;border-color:rgba(245,197,66,.5);color:#fde68a}
+.sce-b[aria-pressed=true]{background:rgba(245,197,66,.18);border-color:#f5c542;color:#fdeca6}
+#profShowcase.sce :is(button,label,input,select,summary):focus-visible{outline:2px solid #f5c542;outline-offset:1px}
+.sce-rail{overflow-y:auto;padding:10px 8px 20px;border-right:1px solid #212b40;background:#0c1019;scrollbar-width:thin}
+.sce-rh{display:flex;justify-content:space-between;gap:6px;padding:14px 8px 5px;color:#94a3b8;font-size:12px;font-weight:600}
+.sce-row{display:flex;align-items:center;border-radius:8px;color:#cbd5e1}
+.sce-row:hover{background:#161e2f}
+.sce-row.on{background:rgba(245,197,66,.18);color:#fdeca6}
+.sce-row.off .sce-rb{color:#64748b}
+.sce-rb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:32px;padding:3px 8px;text-align:left}
+.sce-rb .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sce-rb .tg{margin-left:auto;font-size:11px;color:#94a3b8;flex:none}
+.sce-eye{width:32px;height:32px;display:grid;place-items:center;flex:none;color:#94a3b8;border-radius:8px}
+.sce-eye:hover{color:#fde68a}
+.sce-eye[aria-pressed=false]{color:#475569}
+.sce-radd{display:flex;flex-wrap:wrap;gap:5px;padding:6px 6px 2px}
+.sce-radd .sce-b{min-height:30px;padding:3px 9px;font-size:12px}
+.sce-mid{position:relative;min-width:0}
+.sce .sce-mid{display:flex;flex-direction:column;min-height:0;background:radial-gradient(circle at 50% 38%,#131a2a,#07090f 75%)}
+.sce .sce-wrap{flex:1;min-height:0;margin:12px;container-type:size;display:grid;place-items:center}
+.sce #scStage{width:min(100cqw,calc(100cqh * 100 / var(--sch,75)));touch-action:none;border-color:rgba(245,197,66,.4)}
+.sce-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:0 12px 10px}
+.sce-grp{display:inline-flex}
+.sce-grp>*{border-radius:0;margin-left:-1px}
+.sce-grp>:first-child{border-radius:8px 0 0 8px;margin-left:0}
+.sce-grp>:last-child{border-radius:0 8px 8px 0}
+.sce-grp>:only-child{border-radius:8px}
+.sce-grp>[aria-pressed=true]{z-index:1}
+#scMsg.hidden{display:none}
+#scMsg{margin-bottom:12px;font-size:12px}
+.sce #scMsg{position:absolute;z-index:60;left:50%;bottom:86px;transform:translateX(-50%);width:max-content;max-width:min(560px,92%);margin:0;padding:9px 14px;display:flex;align-items:center;gap:12px;border-radius:10px;border:1px solid #2e3a55;background:#111725;box-shadow:0 12px 30px rgba(0,0,0,.6);font-size:13px}
+.sce #scMsg.hidden{display:none}
+.sce .sce-insp{overflow-y:auto;border-left:1px solid #212b40;background:#0c1019;padding:12px 14px 28px;scrollbar-width:thin}
+.sce-ih{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.sce-ih .nm{flex:1;min-width:0;font-size:15px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sce-sec{padding:12px 0;border-top:1px solid #212b40}
+.sce-sec:first-child,.sce-sec.nl{border-top:0}
+.sce-sec:empty{display:none}
+.sce-sec h4{margin-bottom:8px;font-size:13px;font-weight:700;color:#e2e8f0}
+.sce-note{color:#94a3b8;font-size:12px;line-height:1.45}
+.sce-fx{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.sce-ln{display:flex;align-items:center;gap:8px;min-height:36px}
+.sce-ln>.lb{width:78px;flex:none;color:#94a3b8}
+.sce-ln>input[type=range]{flex:1;min-width:0}
+.sce-insp input[type=range]{accent-color:#e0a91b}
+.sce-in{min-width:0;height:34px;padding:0 9px;border:1px solid #2e3a55;border-radius:8px;background:#07090f;color:#f1f5f9;font-size:13px}
+.sce-in:focus{outline:none;border-color:#e0a91b}
+.sce-in.num{width:62px;text-align:right;font-variant-numeric:tabular-nums}
+.sce-col{width:38px;height:34px;padding:2px;border:1px solid #2e3a55;border-radius:8px;background:none;cursor:pointer}
+.sce-col:disabled{opacity:.35;cursor:not-allowed}
+.sce-sw{display:flex;align-items:center;gap:10px;min-height:34px;padding:3px 0;cursor:pointer;color:#e2e8f0}
+.sce-sw.dis{opacity:.45;cursor:not-allowed}
+.sce-sw>span:first-of-type{flex:1;min-width:0}
+.sce-sw small{display:block;color:#94a3b8;font-size:11.5px;line-height:1.35}
+.sce-sw input{appearance:none;-webkit-appearance:none;flex:none;order:2;width:36px;height:20px;border-radius:20px;background:#2e3a55;position:relative;cursor:inherit;transition:background .15s}
+.sce-sw input::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#cbd5e1;transition:transform .15s}
+.sce-sw input:checked{background:#e0a91b}
+.sce-sw input:checked::after{transform:translateX(16px);background:#07090f}
+.sce-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:4px -14px 0;border-bottom:1px solid #212b40}
+.sce-tabs button{min-height:40px;padding:0 4px;color:#94a3b8;font-weight:600;border-bottom:2px solid transparent}
+.sce-tabs button:hover{color:#e2e8f0}
+.sce-tabs button[aria-selected=true]{color:#fde68a;border-bottom-color:#f5c542}
+.sce-chip{min-height:30px;padding:3px 10px;border:1px solid #2e3a55;border-radius:30px;color:#cbd5e1;font-size:12px}
+.sce-chip:hover{border-color:rgba(245,197,66,.6);color:#fde68a}
+.sce-chip[aria-pressed=true]{border-color:#f5c542;background:rgba(245,197,66,.18);color:#fdeca6}
+.sce-chip.lnk[aria-pressed=true]{border-color:#34d399;background:rgba(16,185,129,.18);color:#d1fae5}
+.sce-mode{display:grid;gap:6px}
+.sce-mode button{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #2e3a55;border-radius:10px;text-align:left;color:#cbd5e1}
+.sce-mode button:hover{border-color:rgba(245,197,66,.6)}
+.sce-mode button[aria-pressed=true]{border-color:#f5c542;background:rgba(245,197,66,.13)}
+.sce-mode b{display:block;color:#f1f5f9}
+.sce-mode small{color:#94a3b8;font-size:11.5px;line-height:1.35;display:block}
+.sce #scDetail{margin:0;padding:0;border:0;border-radius:0;background:none}
+.sce details>summary{cursor:pointer;user-select:none;font-weight:600;color:#fde68a;min-height:34px;display:flex;align-items:center;gap:6px}
+.sce details>summary::before{content:"▸";transition:transform .15s}
+.sce details[open]>summary::before{transform:rotate(90deg)}
+.sce #scStage:not(.sc-exp) [data-el]{outline:1px dashed rgba(245,197,66,.22);outline-offset:1px;border-radius:6px;cursor:move;touch-action:none}
+.sce #scStage:not(.sc-exp) [data-el]:hover{outline:1px solid rgba(253,230,138,.8)}
+.sce #scStage:not(.sc-exp) [data-el].sc-on{outline:2px solid #fde68a;z-index:20!important}
+.sce #scStage.sc-hand{cursor:grab}
+.sce #scStage.sc-hand #scEls{pointer-events:none}
+#scHandle{position:absolute;z-index:45;width:16px;height:16px;margin:-5px;border-radius:6px;border:2px solid #07090f;background:#fde68a;cursor:nwse-resize;touch-action:none;box-shadow:0 0 0 1px rgba(253,230,138,.6)}
+#scHandle::after{content:"";position:absolute;inset:-9px}
+.sc-exp{position:fixed!important;left:-30000px!important;top:0!important;width:1100px!important;max-width:none!important}
+@media (max-width:1080px){.sce #scBody{grid-template-columns:176px minmax(0,1fr) 336px}.sce-t{display:none}#scSync{max-width:120px}}
+@media (max-width:860px){
+.sce #scBody{display:flex;flex-direction:column}
+.sce-ttl,.sce #scSync{display:none}
+.sce .sce-top{padding:6px 8px;flex:none}
+.sce-act{margin-left:auto}
+.sce .sce-mid{flex:none}
+.sce .sce-wrap{flex:none;margin:6px;height:min(calc((100vw - 12px) * var(--sch,75) / 100),44vh);height:min(calc((100vw - 12px) * var(--sch,75) / 100),44dvh)}
+.sce-bar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:0 8px 6px;scrollbar-width:none}
+.sce-bar>*{flex:none}
+.sce-tip{display:none}
+.sce #scMsg{bottom:auto;top:10px}
+.sce-rail{flex:none;display:flex;align-items:center;gap:4px;overflow:auto hidden;padding:5px 8px;border:solid #212b40;border-width:1px 0;scrollbar-width:none}
+.sce-rh,.sce-eye{display:none}
+.sce-row{flex:none;border:1px solid #2e3a55}
+.sce-rb{min-height:36px;max-width:150px}
+.sce-radd{flex-wrap:nowrap;flex:none;padding:0}
+.sce-radd .sce-b{min-height:36px}
+.sce .sce-insp{flex:1;min-height:0;border:0}
+}
+@media (prefers-reduced-motion:reduce){#profShowcase *{transition:none!important}}`;
+  const SC_HTML = `
+<button id="scBarBtn" type="button" aria-expanded="false" title="Showcase bearbeiten" aria-label="Showcase bearbeiten"
+  class="sce-view absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink-600 bg-ink-950/70 backdrop-blur-sm hover:border-gold-500/60 hover:text-gold-300 text-xs sm:text-sm">
+  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+  <span id="scBarLbl" class="hidden sm:inline">Bearbeiten</span>
+</button>
+<div id="scHead" class="sce-view flex flex-wrap items-center justify-between gap-3 px-5 py-4 pr-16 sm:pr-40">
+  <button id="scToggle" type="button" aria-expanded="true" aria-controls="scBody" class="flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 rounded-lg" title="Aufklappen / zuklappen">
+    <svg id="scChevron" class="w-5 h-5 text-gold-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+    <h3 class="font-display text-xl gold-text">Showcase</h3><span id="scCount" class="text-xs text-slate-500"></span></button>
+  <button id="scImgOnly" type="button" aria-pressed="false" title="Nur das Showcase-Bild anzeigen, ohne Sets und Details darunter" class="sce-b">🖼 Nur Bild</button>
+</div>
+<div id="scBody" class="px-5 pb-6">
+  <div id="scTop" class="sce-top">
+    <span class="sce-ttl sce-only font-display gold-text">Showcase bearbeiten</span>
+    <div id="scListBar"></div>
+    <div class="sce-act sce-only">
+      <span id="scSync" class="text-[11px] text-slate-500"></span>
+      <button id="scUndo" type="button" class="sce-b ico" title="Rückgängig (Strg+Z)" aria-label="Rückgängig (Strg+Z)">↩</button>
+      <button id="scRedo" type="button" class="sce-b ico" title="Wiederholen (Strg+Y)" aria-label="Wiederholen (Strg+Y)">↪</button>
+      <button id="scCkSave" type="button" class="sce-b" title="Aktuellen Stand merken – „Abbrechen“ springt hierher zurück" aria-label="Zwischenspeichern">💾 <span class="sce-t">Zwischenspeichern</span></button>
+      <button id="scCkUndo" type="button" class="sce-b dng" title="Änderungen seit dem letzten Zwischenstand verwerfen" aria-label="Abbrechen">✖ <span class="sce-t">Abbrechen</span></button>
+      <button id="scDone" type="button" class="sce-b pri">✓ <span>Fertig</span></button>
+    </div>
+  </div>
+  <nav id="scRail" class="sce-rail sce-only" aria-label="Elemente"></nav>
+  <div class="sce-mid">
+    <div class="sce-wrap">
+      <div id="scStage" class="relative rounded-2xl overflow-hidden border border-ink-700 select-none" style="container-type:inline-size;aspect-ratio:100/75">
+        <div id="scStageBg" class="absolute inset-0 bg-cover bg-center"></div>
+        <div id="scStageShade" class="hidden absolute inset-0 bg-gradient-to-b from-ink-950/35 via-ink-950/5 to-ink-950/60"></div>
+        <div id="scGridOv" class="hidden absolute inset-0 pointer-events-none"><div class="absolute inset-y-0 left-1/2 w-px bg-gold-400/60"></div></div>
+        <div id="scEls" class="absolute inset-0"></div>
+        <div id="scGuides" class="absolute inset-0 pointer-events-none z-40"></div>
+        <div id="scHandles" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </div>
+    <div id="scMsg" class="hidden" role="status"></div>
+    <div class="sce-bar sce-only">
+      <span class="sce-grp">
+        <button id="scZoomOut" type="button" class="sce-b ico" title="Herauszoomen" aria-label="Herauszoomen">−</button>
+        <button id="scZoomReset" type="button" class="sce-b" title="Ganzes Bild zeigen" style="width:62px;font-variant-numeric:tabular-nums">100 %</button>
+        <button id="scZoomIn" type="button" class="sce-b ico" title="Hineinzoomen (oder Mausrad über dem Bild)" aria-label="Hineinzoomen">＋</button>
+        <button id="scViewBtn" type="button" aria-pressed="false" class="sce-b ico" title="Hand: Bild verschieben, ohne etwas zu verändern" aria-label="Hand: Bild verschieben, ohne etwas zu verändern">🖐</button>
+      </span>
+      <button id="scGridOn" type="button" aria-pressed="true" class="sce-b" title="Raster anzeigen und daran einrasten">▦ Raster</button>
+      <button id="scFreeBtn" type="button" aria-pressed="false" class="sce-b" title="Ohne Raster, Einrasten und Sync verschieben – geht auch mit gedrückter Alt-Taste">✥ Frei bewegen</button>
+      <button id="scDl" type="button" class="sce-b" title="Bild als PNG speichern">⬇ Download</button>
+      <span class="sce-tip sce-note">Ziehen verschiebt · Pfeiltasten schieben genau · Mausrad zoomt</span>
+    </div>
+  </div>
+  <aside id="scInsp" class="sce-insp">
+    <div id="scSetBar" class="sce-view mt-4 flex flex-wrap items-center gap-2"></div>
+    <div id="scProps" class="sce-only"></div>
+    <div id="scPageBox" class="sce-only hidden">
+      <section class="sce-sec nl"><h4>Dieses Showcase</h4><div id="scDocBtns" class="sce-fx"></div><div id="scDocShow" class="mt-3"></div></section>
+      <section class="sce-sec"><h4>Bildfläche</h4>
+        <label class="sce-ln"><span class="lb">Höhe</span><select id="scHeight" class="sce-in" style="flex:1"></select></label>
+        <label class="sce-ln"><span class="lb">Rasterfarbe</span><select id="scGridC" class="sce-in" style="flex:1"></select></label>
+        <label class="sce-sw"><span>Hilfslinien beim Ziehen</span><input id="scGuidesOn" type="checkbox"></label></section>
+      <section class="sce-sec"><h4>Alles anordnen</h4>
+        <div class="sce-fx"><button id="scFit" type="button" class="sce-b">⇕ Überlappungen lösen</button><button id="scAuto" type="button" class="sce-b">⊞ Symmetrisch anordnen</button></div>
+        <p class="sce-note mt-2">„Überlappungen lösen“ rückt Kopfzeile, Sets und Werte auseinander. „Symmetrisch anordnen“ setzt alles auf die Standard-Plätze. Beides lässt sich mit ↩ zurücknehmen.</p></section>
+      <section class="sce-sec"><h4>Automatisch gleich halten <span id="scSyncN" class="text-gold-300"></span></h4>
+        <div id="scSyncList"></div>
+        <label class="sce-ln"><span class="lb">Ausrichten</span><select id="scSyncA" class="sce-in" style="flex:1"><option value="top">⬆ Oben</option><option value="center">↕ Mitte</option><option value="bottom">⬇ Unten</option><option value="none">– nur Größe</option></select></label></section>
+    </div>
+    <div id="scBgPick" class="sce-only hidden">
+      <div id="scBgList"></div><input id="scBgFile" type="file" accept="image/*" class="hidden">
+      <section class="sce-sec"><h4>Helligkeit und Kontrast</h4>
+        <label class="sce-ln"><span class="lb">Helligkeit</span><input id="scBgB" type="range" min="20" max="160" step="5" value="100"><span id="scBgBv" class="tabular-nums whitespace-nowrap text-right" style="width:44px">100 %</span></label>
+        <label class="sce-ln"><span class="lb">Kontrast</span><input id="scBgC" type="range" min="40" max="200" step="5" value="100"><span id="scBgCv" class="tabular-nums whitespace-nowrap text-right" style="width:44px">100 %</span></label>
+        <button type="button" id="scBgR" class="sce-b mt-2">↺ Zurücksetzen</button></section>
+    </div>
+    <div id="scDetail" class="mt-3 rounded-2xl border border-ink-700 bg-ink-950/40 p-4">
+      <div id="scDetailHead"></div>
+      <div id="scDetailBody" class="flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12">
+        <div id="scMain" class="min-w-0 w-full lg:w-[320px] shrink-0">
+          <div id="scCmds" class="flex justify-center items-end"></div>
+          <div id="scCgBar" class="mt-2 flex justify-center"></div>
+          <div id="scGearTools" class="sce-only"><div id="scGearBtns" class="sce-fx" style="margin:16px 0 4px;justify-content:center"></div></div>
+          <div class="mt-3 mx-auto w-full max-w-[260px]" id="scGearWrap"><div id="scGearBoard" class="relative w-full aspect-[1/2]"></div></div>
+          <p id="scGearHint" class="sce-only sce-note mt-2 text-center">Slot antippen, um Item, Tier und Refine zu ändern.</p>
+          <div id="scGearEdit" class="sce-only mt-3"></div>
+          <div id="scOptGear" class="sce-only sce-sec" style="margin-top:14px"></div>
+          <div id="scGearFx" class="sce-only sce-sec"></div>
+          <div id="scGearEnd" class="sce-only sce-sec"></div>
+        </div>
+        <div id="scSide" class="min-w-0"><div id="scArmSide" class="sce-view hidden"></div><div id="scArm" class="sce-only"></div></div>
+      </div>
+    </div>
+  </aside>
+  <input id="scFile" type="file" accept="image/*" multiple class="hidden">
+  <input id="scArmFile" type="file" accept="image/*" class="hidden">
+</div>`;
+  { const st = document.createElement('style'); st.id = 'scCss'; st.textContent = SC_CSS; document.head.appendChild(st); R.$('profShowcase').innerHTML = SC_HTML; }
   // ================= Showcase: mehrere Showcases, je bis zu 7 Sets frei auf einer Bühne =================
   // Kommandanten-Katalog – Bilder: /icons/comander/<id>.webp · mit Expertise: /icons/comanderexpertise/<id>.webp
   // ex: 1 = Expertise-Bild vorhanden · nb: 1 = es gibt nur das Expertise-Bild · Namen dürfen frei geändert werden
@@ -428,8 +705,12 @@ window.RokMods.showcase = (R) => {
     order: [...new Set((Array.isArray(p?.order) ? p.order : []).filter(k => ['flag', 'emblem', 'scroll', 'instrument'].includes(k)))],   // Säulen links → rechts
     hidden: !!p?.hidden,   // im Charakter Showcase entfernt (ausgeblendet)
     gfx: p?.gfx && typeof p.gfx === 'object' ? { ...(typeof p.gfx.fr === 'string' ? { fr: p.gfx.fr.slice(0, 60) } : {}), ...(typeof p.gfx.fp === 'string' ? { fp: p.gfx.fp.slice(0, 60) } : {}), ...(typeof p.gfx.pt === 'boolean' ? { pt: p.gfx.pt } : {}) } : {} });   // eigene Rahmen/Partikel nur für dieses Bild
-  const scSetNorm = (x) => scStMigrate(x, { id: String(x?.id || R.newId()), name: String(x?.name || '').trim().slice(0, 30), mode: 'manual',
-    shot: scImgOk(x?.shot) ? x.shot : '', cmd: [0, 1].map(i => scCmdNorm(x?.cmd?.[i])), gear: scGearNorm(x?.gear),
+  // Kommandant, den diese Version (noch) nicht kennt: Slot wirkt leer, der Eintrag bleibt aber gespeichert
+  const scCmdKeep = (x, i) => { const c = x?.cmd?.[i]; return scCmdNorm(c) ? null : c?.id ? { ...c } : x?.cmdKeep?.[i] || null; };
+  const scSetNorm = (x) => { const o = scSetNorm0(x); [0, 1].forEach(i => { if (!o.cmd[i] && o.cmdKeep[i]) { const c = scCmdNorm(o.cmdKeep[i]); if (c) { o.cmd[i] = c; o.cmdKeep[i] = null; } } }); return scKeep(x, o, SC_SET_OLD); };
+  const SC_SET_OLD = new Set(['cmd', 'gear', 'arm', 'st', 'parts']);
+  const scSetNorm0 = (x) => scStMigrate(x, { id: String(x?.id || R.newId()), name: String(x?.name || '').trim().slice(0, 30), mode: 'manual',
+    shot: scImgOk(x?.shot) ? x.shot : '', cmd: [0, 1].map(i => scCmdNorm(x?.cmd?.[i])), cmdKeep: [0, 1].map(i => scCmdKeep(x, i)), gear: scGearNorm(x?.gear),
     x: scPos(x?.x, 100), y: scPos(x?.y, 200), s: scScale(x?.s), r: scRot(x?.r), arm: scArmNorm(x?.arm), priv: false, cg: scInt(x?.cg, 0, 70, 32),
     st: scStNorm(x?.st, x?.arm), gfx: scGfxNorm(x?.gfx), free: !!x?.free,
     heads: !!x?.heads, hideEmpty: !!x?.hideEmpty, gearOn: !!x?.gearOn,
@@ -482,11 +763,6 @@ window.RokMods.showcase = (R) => {
     return [f(wh[0]), f(wh[1])];
   }
   function scSnapObj(key, o) { if (o?.x == null || o?.y == null) return; const [w, h] = scCells(key, o); o.x = scSnapC(o.x, w, 50); o.y = scSnapC(o.y, h, 0); }
-  function scSnapAll(d) {
-    d.sets.forEach((x, i) => { scSnapObj('set:' + i, x); if (x.arm.on) scSnapObj('arm:' + i, x.arm); if (x.st.on) scSnapObj('st:' + i, x.st); });
-    Object.entries(d.els).forEach(([k, w]) => { if (w.on) scSnapObj('w:' + k, w); });
-    (d.xskins || []).forEach(x => scSnapObj('xs:' + x.id, x));
-  }
   // Rüstung direkt unter ihr Set, gleich breit wie das Set (4 Kästchen)
   function scArmShow(x) {                                   // Rüstung einblenden → gleich groß wie das Set, direkt darunter (Werte darunter)
     x.arm.on = true; x.arm.s = x.s; x.arm.r = 0; drawStage(); scArmUnder(x); drawStage();
@@ -509,28 +785,9 @@ window.RokMods.showcase = (R) => {
   function scStUnder(x, keep) {                             // Werte direkt unter die Rüstung (ohne Rüstung: 1 Kästchen unter das Set)
     const i = sc.doc ? D().sets.indexOf(x) : -1, armOn = scArmBlk(x.arm);
     if (!keep) x.st.s = x.s;
-    const sb = i >= 0 ? scSetBox(x, i) : null; x.st.x = armOn ? x.arm.x : sb ? sb.cx : x.x; const _u = 0, ab = i >= 0 && armOn ? scBox('arm:' + i, x.arm) : null, tb = i >= 0 ? scBox('st:' + i, x.st) : null;
+    const sb = i >= 0 ? scSetBox(x, i) : null; x.st.x = armOn ? x.arm.x : sb ? sb.cx : x.x; const ab = i >= 0 && armOn ? scBox('arm:' + i, x.arm) : null, tb = i >= 0 ? scBox('st:' + i, x.st) : null;
     const top = armOn ? (ab ? ab.b : x.arm.y + scArmH(x.arm) * x.arm.s / 2) + SC_G * x.s / 2 : (sb ? sb.b : x.y + scSetH(x) * x.s / 2) + SC_G * x.s;
     x.st.y = scLineUp(top, 0) + (tb ? tb.h : scStH(x) * x.st.s) / 2;
-  }
-  // Reihenfolge immer: Kommandanten → Gear (Set) → Rüstung → Werte. Überlappt etwas, wird es darunter gesetzt (Größe bleibt).
-  function scFixStacks(d) {
-    const hit = (a, b) => a && b && a.r > b.l + 0.2 && a.l < b.r - 0.2;
-    let ch = false;
-    d.sets.forEach((x, i) => { if (x.kind && !x.gearOn) return;
-      if (scArmBlk(x.arm) && !x.arm.free && !x.free && !x.split && scBound(x, 'arm')) { const sb = scBox('set:' + i, x), ab = scBox('arm:' + i, x.arm);
-        if (sb && ab && hit(ab, sb) && ab.t < sb.b - 0.1) { scArmUnder(x, true); ch = true; } } });
-    if (ch) drawStage();
-    let ch2 = false;
-    d.sets.forEach((x, i) => { if ((x.kind && !x.gearOn) || !x.st.on || !scStHas(x.arm) || x.st.free || x.free || x.split || x.arm.free || !scBound(x, 'st')) return;
-      const tb = scBox('st:' + i, x.st), armOn = scArmBlk(x.arm), ob = armOn ? scBox('arm:' + i, x.arm) : scBox('set:' + i, x);
-      if (tb && ob && hit(tb, ob) && tb.t < ob.b - 0.1) { scStUnder(x, true); ch2 = true; } });
-    if (ch2) drawStage();
-    {                                                        // passt ein Set / eine Rüstung / Werte nicht mehr auf die Bühne → Bühne automatisch höher
-      const maxB = Math.max(...d.sets.flatMap((x, i) => [scBox('set:' + i, x), x.arm.on ? scBox('arm:' + i, x.arm) : null, x.st.on ? scBox('st:' + i, x.st) : null]).filter(Boolean).map(b => b.b));
-      if (false && maxB > scH(d) - 0.2) { /* Höhe springt nicht mehr automatisch – bleibt wie gewählt */ }
-    }
-    return ch || ch2;
   }
   function scArmCols(x, n) {                                // Inschriften in 1 oder 2 Spalten – obere Kante bleibt, Werte rücken nach
     if (!x) return; const i = D().sets.indexOf(x), b0 = scBox('arm:' + i, x.arm);
@@ -542,7 +799,7 @@ window.RokMods.showcase = (R) => {
   function scStack(x) { if (x.arm.on) scArmUnder(x); if (x.st.on) { drawStage(); scStUnder(x); } }   // Rüstung + Werte unter ihr Set
   function scArmUnder(x, keep) {                           // keep = eigene Größe der Rüstung behalten
     if (!keep) x.arm.s = x.s;
-    const i = sc.doc ? D().sets.indexOf(x) : -1, sb = i >= 0 ? scSetBox(x, i) : null; x.arm.x = sb ? sb.cx : x.x; const _u = 0, ab = i >= 0 ? scBox('arm:' + i, x.arm) : null;
+    const i = sc.doc ? D().sets.indexOf(x) : -1, sb = i >= 0 ? scSetBox(x, i) : null; x.arm.x = sb ? sb.cx : x.x; const ab = i >= 0 ? scBox('arm:' + i, x.arm) : null;
     const top = (sb ? sb.b : x.y + scSetH(x) * x.s / 2) + SC_G * x.s;                  // 1 Kästchen unter dem Set
     x.arm.y = scLine(top, 0) + (ab ? ab.h : scArmH({ ...x.arm, on: true }) * x.arm.s) / 2;   // obere Kante auf einer Linie
   }
@@ -595,11 +852,12 @@ window.RokMods.showcase = (R) => {
     for (let r = 0; r * SC_COLS < NS.length; r++) {
       const l = NS.slice(r * SC_COLS, (r + 1) * SC_COLS);
       const off = keep && l.includes(keep) ? keep.x - (50 + (scRowX(l.length, l.indexOf(keep)) - 50) * (keep.s || 1)) : 0;
-      l.forEach((x, k) => { const nx = 50 + off + (scRowX(l.length, k) - 50) * (x.s || 1);
-        if (x.arm.x != null && Math.abs(x.arm.x - x.x) < 0.5) x.arm.x = nx; if (x.st.x != null && Math.abs(x.st.x - x.x) < 0.5) x.st.x = nx; x.x = nx; });
+      l.forEach((x, k) => { const nx = 50 + off + (scRowX(l.length, k) - 50) * (x.s || 1), dx = nx - x.x, seen = new Set([x]);   // alle Teile des Sets wandern mit (auch aufgeteilte und die einzelne Formation)
+        scSetObjs(x).forEach(o => { if (o && o.x != null && !o.free && !seen.has(o)) { seen.add(o); o.x += dx; } }); x.x = nx; });
     }
   }
-  function scAutoLayout(d, onlyMissing) {
+  function scAutoLayout(d, onlyMissing) {                    // onlyMissing: nur Elemente ohne Position bekommen einen Platz – gespeicherte Positionen bleiben unangetastet
+    const neu = d.sets.flatMap(x => [['arm:', x.arm], ['st:', x.st]]).filter(([, o]) => !onlyMissing || o.x == null || o.y == null);
     const L = scLayoutPos(d, scH(d));                        // gewählte Höhe bleibt – Sets/Rüstungen werden bei Bedarf kleiner
     const pick = (o, p) => onlyMissing ? { x: p.x, y: p.y } : p;
     d.sets.forEach((x, i) => {
@@ -609,7 +867,7 @@ window.RokMods.showcase = (R) => {
     });
     Object.entries(L.wp).forEach(([k, p]) => { const w = d.els[k]; if (!onlyMissing || w.x == null || w.y == null) { Object.assign(w, p); if (L.anch['w:' + k]) scPendingAnch['w:' + k] = L.anch['w:' + k]; } });
     if (!onlyMissing) (d.xskins || []).forEach((x, i) => Object.assign(x, scSkinPos(i + (d.els.skin.on && d.skin ? 1 : 0), x.s)));
-    d.sets.forEach(x => { if (x.arm.x != null) scSnapObj('arm:', x.arm); if (x.st.x != null) scSnapObj('st:', x.st); });
+    neu.forEach(([k, o]) => { if (o.x != null) scSnapObj(k, o); });
   }
   // ---- Maße aus der Bühne (cqw, ohne Größe/Drehung) → exakte Kanten fürs Raster ----
   let scPendingAnch = {};
@@ -764,99 +1022,192 @@ window.RokMods.showcase = (R) => {
     all.forEach(([k, o]) => { const b = scBox(k, o); if (b) o.y = scLine(b.t, 0) + b.h / 2; });
     drawStage();
   }
+  // Unbekannte Felder behalten (z. B. von einer neueren Version der Seite in einem anderen Tab) – beim Speichern geht nichts verloren
+  const SC_OLD_KEYS = new Set(['cmd', 'gear', 'widgets', 'sync', 'v', 'pub', 'list', 'show', 'detPriv', 'gallery', 'active', 'updated', 'ids']);
+  function scKeep(raw, out, skip) {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (!(k in out) && !(skip && skip.has(k)) && raw[k] !== undefined) out[k] = raw[k]; });
+    return out;
+  }
+  const scFresh = new WeakSet();                            // Showcases ohne gespeicherte Positionen (ganz neu / sehr altes Format) – nur die werden nach dem Laden automatisch eingepasst
   function scNorm(d, i = 0, allowEmpty = false) {
     let sets = Array.isArray(d?.sets) ? d.sets : (d?.cmd || d?.gear ? [{ cmd: d.cmd, gear: d.gear }] : []);   // ganz altes Format = 1 Set
     if (!sets.length && !allowEmpty) sets = [{}];
+    const fresh = sets.length > 0 && sets.every(x => x?.x == null || x?.y == null);
     const old = d?.widgets || {};                                                                            // Format v2
+    // Obergrenzen gelten nur beim Hinzufügen im Editor – vorhandene Daten werden beim Laden nie abgeschnitten (die hohen Werte hier sind nur ein Schutz vor kaputten Dateien)
     const o = { id: String(d?.id || R.newId()), title: String(d?.title || `Showcase ${i + 1}`).trim().slice(0, 30) || `Showcase ${i + 1}`,
-      sets: sets.slice(0, 21).map(scSetNorm).filter((x, i, a) => !x.kind || a.slice(0, i).filter(y => y.kind === x.kind).length < SC_KIND_MAX), bg: scBgNorm(d?.bg), h: SC_HEIGHTS[d?.h] ? d.h : 'normal', grid: d?.grid !== false,
+      sets: sets.slice(0, 60).map(scSetNorm), bg: scBgNorm(d?.bg), h: SC_HEIGHTS[d?.h] ? d.h : 'normal', grid: d?.grid !== false,
       gridC: SC_GRID_C[d?.gridC] ? d.gridC : 'gold', syncs: d?.syncV === 2 ? scSyncsNorm(d) : Object.fromEntries(Object.keys(SC_SYNCS).map(k => [k, false])), syncV: 2, gfxAll: d?.gfxAll !== false, syncA: ['top', 'center', 'bottom', 'none'].includes(d?.syncA) ? d.syncA : 'top', guides: d?.guides !== false, bgB: scInt(d?.bgB, 20, 160, 100), bgC: scInt(d?.bgC, 40, 200, 100),
       els: Object.fromEntries(Object.keys(SC_ELS).map(k => [k, scElNorm(k === 'kd' && d?.els?.ally?.on && !d?.els?.kd?.on ? { ...d.els.ally, text: '' } : (d?.els?.[k] || old[k]))])),   // altes Allianz-Feld → Königreich
-      texts: (Array.isArray(d?.texts) ? d.texts : []).slice(0, 12).map(scTxNorm),
-      xskins: (Array.isArray(d?.xskins) ? d.xskins : []).map(x => ({ ...x, src: scSkinFix(x?.src) })).filter(x => scSkinOk(x?.src)).slice(0, 6).map(x => ({ ...scElNorm({ ...x, on: true }), id: String(x.id || R.newId()), src: x.src })), skin: scSkinOk(scSkinFix(d?.skin)) ? scSkinFix(d.skin) : '' };
+      texts: (Array.isArray(d?.texts) ? d.texts : []).slice(0, 60).map(scTxNorm),
+      xskins: (Array.isArray(d?.xskins) ? d.xskins : []).map(x => ({ ...x, src: scSkinFix(x?.src) })).filter(x => scSkinOk(x?.src)).slice(0, 30).map(x => ({ ...scElNorm({ ...x, on: true }), id: String(x.id || R.newId()), src: x.src })), skin: scSkinOk(scSkinFix(d?.skin)) ? scSkinFix(d.skin) : '' };
     if (d?.gfxAll == null && o.sets.length > 1) { const g = o.sets.find(x => !x.kind)?.gfx || o.sets[0].gfx; o.sets.forEach(x => { x.gfx = { ...g }; }); }   // bisher pro Set → einmalig vereinheitlichen
-    scAutoLayout(o, true);
-    return o;
+    scAutoLayout(o, true); if (fresh) scFresh.add(o);
+    return scKeep(d, o, SC_OLD_KEYS);
   }
   // show: 'all' = alle Showcases im Profil, '<id>' = nur dieser, 'none' = alles privat · set.priv = Set nur für mich
   function scDocNorm(raw) {
     const pub = !!raw?.pub;                                   // öffentliche Fassung aus der Rangliste (private Teile schon entfernt)
     let list = Array.isArray(raw?.list) ? raw.list : (raw && (raw.sets || raw.cmd || raw.gear) ? [raw] : []);
     if (!list.length) list = [{}];
-    list = list.slice(0, SC_MAX_LIST).map((x, i) => scNorm(x, i, pub));
+    list = list.slice(0, 40).map((x, i) => scNorm(x, i, pub));
     const show = raw?.show === 'none' ? 'none' : list.some(x => x.id === raw?.show) ? raw.show : 'all';   // im Profil: alle, nur einer oder keiner (privat)
     // eigene Hintergrundbilder (max. 10) – bleiben gespeichert, auch wenn gerade ein anderer Hintergrund gewählt ist
     const gallery = (Array.isArray(raw?.gallery) ? raw.gallery : []).filter(g => scImgOk(g?.src)).map(g => ({ id: String(g.id || R.newId()), src: g.src, t: +g.t || 0 }));
     if (!pub) list.forEach(x => { if (x.bg.type === 'img' && !gallery.some(g => g.src === x.bg.src)) gallery.push({ id: R.newId(), src: x.bg.src, t: 0 }); });   // bisher genutzte eigene Bilder übernehmen
-    return { v: 3, pub, show, detPriv: !!raw?.detPriv, list, gallery: gallery.slice(0, SC_GAL_MAX), active: list.some(x => x.id === raw?.active) ? raw.active : list[0].id, updated: +raw?.updated || 0 };
+    return { ...(pub || !raw?.list ? {} : scKeep(raw, {}, SC_OLD_KEYS)), v: 3, pub, show, detPriv: !!raw?.detPriv, list, gallery: gallery.slice(0, 60), active: list.some(x => x.id === raw?.active) ? raw.active : list[0].id, updated: +raw?.updated || 0 };
   }
   // Was andere sehen dürfen: nur gewählte Showcases, ohne private Sets. null = gar nichts.
   function scPublicDoc(doc) {                               // show: alle / nur einer / keiner · detPriv: andere sehen nur das Bild
     if (doc.show === 'none') return null;
     const list = doc.list.filter(x => doc.show === 'all' || !doc.show || x.id === doc.show).map(x => ({ ...x, sets: x.sets.map(s => ({ ...s, priv: false })) }));
     if (!list.length) return null;
-    return { v: 3, pub: true, detPriv: !!doc.detPriv, list, active: list.some(x => x.id === doc.active) ? doc.active : list[0].id, updated: doc.updated };
+    return { v: 3, pub: true, show: doc.show, ids: doc.list.map(x => x.id), detPriv: !!doc.detPriv, list, active: list.some(x => x.id === doc.active) ? doc.active : list[0].id, updated: doc.updated };
   }
   // Item für die Anzeige: aus dem Katalog, sonst aus der gespeicherten Kopie (Name/Icon) – wichtig für fremde Profile
   const scItem = (v) => R.gItem(v?.item) || (v?.name ? { name: v.name, icon: v.icon, rarity: v.rarity } : null);
   const scSnap = (v, it) => { v.name = it ? it.name : ''; v.icon = it ? scIconOk(it.icon) : ''; };
-  function ownShowcase() {
-    let loc = null; try { loc = JSON.parse(R.LS.get(SC_KEY, 'null')); } catch {}
-    const cloud = RokAuth.ownMeta().showcase;
-    const a = loc ? scDocNorm(loc) : null, b = cloud ? scDocNorm(cloud) : null;
-    return (a && (!b || b.pub || a.updated >= b.updated)) ? a : (b ? { ...b, pub: false } : scDocNorm(null));   // die öffentliche Fassung nie der vollständigen vorziehen
+  // Neuester Stand aus zwei Quellen: a = vollständige Fassung (Account), b = öffentliche Fassung (Rangliste).
+  // Ist b neuer (am Handy geändert, danach hat ein alter Tab den Account-Stand überschrieben), werden die Showcases aus b übernommen; private, die nur in a stehen, bleiben.
+  function scMergeDoc(a, rawB) {
+    const b = scDocNorm(rawB); if (!b.pub) return b;
+    const gone = Array.isArray(rawB.ids) ? a.list.filter(x => !rawB.ids.includes(x.id)).map(x => x.id) : [];   // auf dem anderen Gerät gelöscht
+    const list = [...b.list, ...a.list.filter(x => !b.list.some(y => y.id === x.id) && !gone.includes(x.id))];
+    return scDocNorm({ ...a, list, pub: false, active: b.active, detPriv: b.detPriv, show: rawB.show ?? a.show, updated: b.updated });
   }
-  let scRepub = false;
-  let sc = { own: false, doc: null, si: 0, gsel: null, sel: null, busy: false, edit: false, exporting: false, stats: {} };
+  function ownShowcase() {
+    const raw = R.LS.get(SC_KEY, 'null'); let loc = null; try { loc = JSON.parse(raw); } catch { scBakPut('Unlesbarer Stand', raw); }
+    const cloud = RokAuth.ownMeta().showcase, a = loc ? scDocNorm(loc) : null;
+    if (!cloud) return a || scDocNorm(null);
+    if (!a) return { ...scDocNorm(cloud), pub: false };
+    return (+cloud.updated || 0) > a.updated ? scMergeDoc(a, cloud) : a;
+  }
+  // ---- Sicherungen: jeder Stand vor einer größeren Änderung bleibt in diesem Browser gespeichert und lässt sich zurückholen ----
+  const SC_BAK_MAX = 60;
+  const scBakDb = () => scBakDb.p || (scBakDb.p = new Promise((ok, no) => { const q = indexedDB.open('wfc_showcase', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('v', { keyPath: 'id', autoIncrement: true }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }));
+  const scBakTx = async (mode, fn) => { const db = await scBakDb(); return new Promise((ok, no) => { const t = db.transaction('v', mode), rq = fn(t.objectStore('v')); t.oncomplete = () => ok(rq?.result); t.onerror = t.onabort = () => no(t.error); }); };
+  const scBakList = async () => ((await scBakTx('readonly', s => s.getAll())) || []).filter(v => v.uid === (RokAuth.userId?.() || 'local')).sort((x, y) => y.id - x.id);
+  let scBakQ = Promise.resolve();
+  function scBakPut(why, doc) {                             // gleiche Stände werden nicht doppelt gesichert
+    const j = typeof doc === 'string' ? doc : JSON.stringify(doc), sig = j.replace(/"updated":\d+/g, ''), uid = RokAuth.userId?.() || 'local';
+    scBakQ = scBakQ.then(async () => { const l = await scBakList(); if (l[0]?.sig === sig || l[0]?.j === j) return;
+      let sum = ''; try { const o = JSON.parse(j); sum = o.list.map(x => `${x.title} (${x.sets.length})`).join(', '); } catch {}
+      await scBakTx('readwrite', s => s.add({ uid, t: Date.now(), why, sum, j, sig: sig === j ? '' : sig }));
+      if (l.length >= SC_BAK_MAX) await scBakTx('readwrite', s => { l.slice(SC_BAK_MAX - 1).forEach(v => s.delete(v.id)); });
+    }).catch(e => console.warn('Sicherung nicht möglich', e));
+    return scBakQ;
+  }
+  let scBakOnceDone = false;
+  const scBakOnce = () => { if (scBakOnceDone) return; scBakOnceDone = true; const raw = R.LS.get(SC_KEY, 'null'); if (raw && raw !== 'null') scBakPut('Stand beim Öffnen', raw); };
+  async function scVersions() {                             // Fenster mit allen Sicherungen
+    await scBakQ; let l = []; try { l = await scBakList(); } catch {}
+    const en = I18N.lang?.() === 'en', root = document.createElement('div'), prevOv = document.body.style.overflow;
+    root.className = 'fixed inset-0 overflow-y-auto bg-ink-950/85 backdrop-blur-sm ui-fade'; root.style.zIndex = 85; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+    root.innerHTML = `<div data-bd class="min-h-full grid place-items-center p-4"><div class="panel !bg-ink-900 w-full max-w-2xl rounded-2xl p-5 ui-pop">
+      <div class="flex items-center justify-between gap-3 mb-2"><h3 class="font-display text-xl gold-text">Sicherungen</h3><button type="button" data-x class="sce-b ico" title="Schließen">✕</button></div>
+      <p class="sce-note mb-3">Vor jedem Bearbeiten und vor jedem Löschen wird dein Showcase automatisch gesichert – nur in diesem Browser. Beim Wiederherstellen wird der jetzige Stand vorher ebenfalls gesichert.</p>
+      <div class="max-h-[60vh] overflow-y-auto pr-1">${l.length ? l.map(v => `<div class="flex items-center gap-3 py-2 border-t border-ink-700"><div class="min-w-0 flex-1">
+        <div class="text-sm font-semibold"><span translate="no">${new Date(v.t).toLocaleString(en ? 'en-GB' : 'de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span> <span class="font-normal text-slate-400">${R.esc(v.why)}</span></div>
+        <div class="sce-note truncate" translate="no">${R.esc(v.sum)}</div></div><button type="button" data-ver="${v.id}" class="sce-b">Wiederherstellen</button></div>`).join('') : '<p class="py-6 text-center text-sm text-slate-400">Noch keine Sicherungen – die erste entsteht beim nächsten Bearbeiten.</p>'}</div></div></div>`;
+    const close = () => { document.removeEventListener('keydown', key, true); root.remove(); document.body.style.overflow = prevOv; };
+    const key = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+    root.addEventListener('click', async (ev) => { if (ev.target.matches('[data-bd]') || ev.target.closest('[data-x]')) return close();
+      const b = ev.target.closest('[data-ver]'), v = b && l.find(q => q.id === +b.dataset.ver); if (!v) return;
+      let doc = null; try { doc = scDocNorm(JSON.parse(v.j)); } catch {} if (!doc) { UI.alert('Diese Sicherung ist nicht lesbar.'); return; }
+      close(); scBakPut('Vor dem Wiederherstellen', sc.doc);
+      sc.doc = { ...doc, pub: false }; sc.si = 0; sc.sel = null; sc.gsel = null; sc.ck = {}; sc.H = {}; scCkStore(true); scHistReset(); drawShowcase(); scSave('✓ Sicherung wiederhergestellt'); });
+    document.addEventListener('keydown', key, true); document.body.appendChild(root); document.body.style.overflow = 'hidden';
+  }
+  // ---- Wurde inzwischen auf einem anderen Gerät oder in einem anderen Tab gespeichert? → neueren Stand laden, statt ihn zu überschreiben ----
+  let scChkT = Date.now(), scChkP = null;
+  function scCheckRemote(force) {
+    if (scChkP) return scChkP;
+    if (!force && Date.now() - scChkT < 60000) return Promise.resolve(false);
+    if (scDirty) return Promise.resolve(false);              // eigene Änderungen sind noch unterwegs
+    return (scChkP = (async () => {
+      const db = RokAuth.db?.(), uid = RokAuth.userId?.(); if (!db || !uid) return false;
+      const before = sc.own && sc.doc ? sc.doc : ownShowcase(), q = await db.from('leaderboard').select('u:showcase->>updated').eq('user_id', uid).maybeSingle();   // erst nur den Zeitstempel holen
+      if (q.error) return false; if (before.show === 'all' && (+q.data?.u || 0) <= before.updated) { scChkT = Date.now(); return false; }
+      const [st, lb] = await Promise.all([db.from('user_state').select('s:data->>showcase').eq('user_id', uid).maybeSingle(), db.from('leaderboard').select('showcase').eq('user_id', uid).maybeSingle()]);
+      if (st.error || lb.error) return false; scChkT = Date.now();
+      let a = null; try { a = JSON.parse(st.data?.s || 'null'); } catch {}
+      const pub = lb.data?.showcase || null, cur = sc.own && sc.doc ? sc.doc : ownShowcase(), nA = +a?.updated || 0, nB = +pub?.updated || 0;
+      if (Math.max(nA, nB) <= cur.updated || scDirty) return false;
+      const neu = nB > nA ? scMergeDoc(a ? scDocNorm(a) : cur, pub) : { ...scDocNorm(a), pub: false };
+      if (sc.edit && scHist().undo.length && !(await UI.confirm('Auf einem anderen Gerät wurde dein Showcase inzwischen geändert.\n\nDen neueren Stand laden? Dein jetziger Stand bleibt unter „Sicherungen“ erhalten.', { ok: 'Neueren Stand laden', cancel: 'Meinen behalten' }))) { scBakPut('Stand vom anderen Gerät', neu); return false; }
+      scBakPut('Vor dem Laden vom anderen Gerät', cur);
+      R.LS.set(SC_KEY, JSON.stringify(neu));
+      if (sc.own && sc.doc) scTakeDoc(neu);
+      return true;
+    })().catch(e => { console.warn('Abgleich nicht möglich', e); return false; }).finally(() => { scChkP = null; }));
+  }
+  function scTakeDoc(neu) {                                  // neueren Stand anzeigen (gleiches Showcase bleibt offen)
+    const act = sc.doc.active; sc.doc = neu; if (neu.list.some(x => x.id === act)) neu.active = act;
+    sc.si = Math.min(sc.si, Math.max(0, D().sets.length - 1)); sc.sel = null; sc.gsel = null; sc.ck = {}; sc.H = {};
+    if (sc.edit) { scCkStore(true); if (D().sets.length) scSelect(scSetKey(sc.si), true); } scHistReset(); drawShowcase(); scMsg('✓ Neueren Stand von einem anderen Gerät geladen.', 'ok');
+  }
+  window.addEventListener('storage', (ev) => {              // zweiter Tab im selben Browser hat gespeichert → hier übernehmen, sonst würde dieser Tab es beim nächsten Speichern überschreiben
+    if (!sc.own || !sc.doc || scDirty || !ev.newValue || ev.key !== RokAuth.nsOf(RokAuth.userId()) + SC_KEY.slice('rok_scanner_'.length) || (sc.edit && scHist().undo.length)) return;
+    let n = null; try { n = JSON.parse(ev.newValue); } catch {} if (n && (+n.updated || 0) > sc.doc.updated) scTakeDoc({ ...scDocNorm(n), pub: false });
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - scChkT > 300000) scCheckRemote(); });   // alter Tab wieder vorn → zuerst abgleichen
+  let sc = { own: false, doc: null, si: 0, gsel: null, sel: null, tab: 'gear', pg: 'doc', busy: false, edit: false, exporting: false, stats: {}, H: {}, ck: {}, free: false, zoom: { on: false, hand: false, z: 1, x: 0, y: 0 } };
   const D = () => sc.doc.list.find(x => x.id === sc.doc.active) || sc.doc.list[0];
   const scSet = () => { const d = D(); return d.sets.length ? d.sets[Math.min(sc.si, d.sets.length - 1)] : null; };
   let scOpen = (() => { try { return localStorage.getItem('rok_showcase_open') !== '0'; } catch { return true; } })();
   function renderShowcase(own, row, stats) {
-    if (!own && !row?.showcase) { R.$('profShowcase').classList.add('hidden'); sc = { ...sc, own, doc: null }; return; }   // Showcase privat / keiner freigegeben
+    if (sc.own && sc.doc && !own) { if (scDirty) scSave(null, true); scSetEdit(false); }   // anderes Profil geöffnet → letzte Änderung vorher sichern
+    if (!own && !row?.showcase) { R.$('profShowcase').classList.add('hidden'); sc = Object.assign(sc, { own, doc: null }); return; }   // Showcase privat / keiner freigegeben
     const keep = own && sc.own && sc.doc;                    // eigenes Profil neu gezeichnet → laufende Bearbeitung behalten
-    sc = { ...sc, own, stats: stats || {}, doc: keep ? sc.doc : (own ? ownShowcase() : scDocNorm(row?.showcase)),
-           si: keep ? sc.si : 0, gsel: keep ? sc.gsel : null, sel: keep ? sc.sel : null, edit: keep ? sc.edit : false };
+    if (own && !keep) scBakOnce();
+    Object.assign(sc, { own, stats: stats || {}, doc: keep ? sc.doc : (own ? ownShowcase() : scDocNorm(row?.showcase)),
+           si: keep ? sc.si : 0, gsel: keep ? sc.gsel : null, sel: keep ? sc.sel : null, edit: keep ? sc.edit : false });
+    if (!keep) { sc.H = {}; sc.ck = {}; sc.hl = null; scBar = false; }
     if (sc.si >= D().sets.length) sc.si = 0;
-    drawShowcase();
-    if (!keep) scFitOnLoad();
-    if (own && !keep && !scRepub) { scRepub = true; setTimeout(() => scSave(null, true), 1500); }   // öffentliche Fassung einmal neu hochladen (frühere Privat-Einstellungen aufheben)
-    if (R.gearDbState === 'idle') R.loadGearDb().then(() => { if (R.view === 'profile') drawShowcase(); });
+    drawShowcase(); scFitOnLoad();
+    if (own && !keep) { const c = RokAuth.ownMeta().showcase, doc = sc.doc;   // öffentliche Fassung nur neu hochladen, wenn sie fehlt oder älter ist
+      if (doc.updated && (doc.show === 'none' ? !!c : (!c || (+c.updated || 0) < doc.updated))) setTimeout(() => { if (sc.doc === doc) scSave(null, true); }, 1500);
+      scCheckRemote(); }
+    if (R.gearDbState === 'idle') R.loadGearDb().then(() => { if (sc.doc && R.$('scStage').getClientRects().length) drawShowcase(); });
   }
-  function scFitOnLoad() {                                   // nach dem Sichtbarwerden der Bühne messen (zwei Frames später)
+  function scFitOnLoad() {                                   // nur ganz neue Showcases einpassen, sobald die Bühne messbar ist – eine eigene Anordnung wird beim Öffnen nie verändert
+    if (!sc.doc || !scFresh.has(D())) return;
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!sc.doc || R.$('scBody').classList.contains('hidden') || !R.$('scStage').getBoundingClientRect().width) return;
-      if (scFitSets(D(), true)) { drawShowcase(); if (sc.own) scSaveSoon(); }
+      if (!sc.doc || !scFresh.has(D()) || !R.$('scStage').getBoundingClientRect().width) return;
+      const d = D(); scFresh.delete(d); drawStage(); scFixAnchors(); scFlowRows(d); scFitSets(d, true); drawShowcase(); scHistReset();
     }));
   }
-  // Showcase-Leiste (Titel, Knöpfe, Liste) standardmäßig aus → nur das Bild; Mini-Knopf ✎ oben rechts blendet sie ein
+  // Bühne wird sichtbar oder ändert ihre Größe → gemessene Teile (Formation, Griff) neu setzen
+  new ResizeObserver(() => { if (sc.doc && !sc.exporting) { scFmOverlay(D()); scHandlePos(); } }).observe(R.$('scStage'));
+  // Ansicht: nur das Bild + kleiner Knopf oben rechts. Eigenes Showcase → Knopf öffnet den Editor, fremdes → Leiste mit Sets und Details
   let scBar = false;
-  const scBarEff = () => scBar || !!sc.edit;
+  const scBarEff = () => sc.own ? !!sc.edit : scBar;
   function scApplyBar() {
-    const on = scBarEff();
+    const on = scBarEff(), root = R.$('profShowcase'), ed = sc.own && sc.edit;
+    root.classList.toggle('sce', ed); root.classList.toggle('overflow-hidden', !ed);
     R.$('scHead').classList.toggle('hidden', !on);
-    R.$('scListBar').classList.toggle('hidden', !on);
-    if (!on) { R.$('scBgPick').classList.add('hidden'); R.$('scHint').classList.add('hidden'); }
+    R.$('scListBar').classList.toggle('hidden', !on || (!sc.own && sc.doc.list.length < 2));
     R.$('scBody').classList.toggle('pt-5', !on);
     R.$('scBarBtn').setAttribute('aria-expanded', String(on));
-    R.$('scBarBtn').classList.toggle('hidden', !!sc.edit);                 // im Bearbeitungsmodus gibt es „✓ Fertig“
     R.$('scBarLbl').textContent = on ? 'Schließen' : (sc.own ? 'Bearbeiten' : 'Optionen');
     R.$('scBarBtn').title = on ? 'Leiste ausblenden' : (sc.own ? 'Showcase bearbeiten' : 'Showcase-Optionen');
   }
-  R.$('scBarBtn').onclick = () => { scBar = !scBar; drawShowcase(); if (!scBarEff()) scFitOnLoad(); };
+  R.$('scBarBtn').onclick = () => { if (sc.own) { scStartEdit(); return; } scBar = !scBar; drawShowcase(); };
   function scApplyOpen() {
     scApplyBar();
-    if (!scBarEff()) { R.$('scBody').classList.remove('hidden'); return; }   // ohne Leiste kein Zuklappen → Bild immer sichtbar
+    if (!scBarEff() || sc.own) { R.$('scBody').classList.remove('hidden'); return; }   // ohne Leiste kein Zuklappen → Bild immer sichtbar
     R.$('scBody').classList.toggle('hidden', !scOpen);
     R.$('scToggle').setAttribute('aria-expanded', String(scOpen));
     R.$('scChevron').classList.toggle('-rotate-90', !scOpen);
   }
-  R.$('scToggle').onclick = () => { scOpen = !scOpen; try { localStorage.setItem('rok_showcase_open', scOpen ? '1' : '0'); } catch {} scApplyOpen(); if (scOpen) scFitOnLoad(); };
-  function scMsg(t, tone) {
-    const el = R.$('scMsg'); el.textContent = t;
-    el.className = 'mb-3 text-xs ' + ({ ok: 'text-emerald-400', warn: 'text-amber-300', err: 'text-red-300', busy: 'text-slate-300' }[tone] || 'text-slate-300');
-    clearTimeout(el._t); if (tone !== 'busy') el._t = setTimeout(() => el.classList.add('hidden'), 8000);
+  R.$('scToggle').onclick = () => { scOpen = !scOpen; try { localStorage.setItem('rok_showcase_open', scOpen ? '1' : '0'); } catch {} scApplyOpen(); };
+  function scMsg(t, tone, act) {                            // Meldung (im Editor unten über dem Bild) · act = [Beschriftung, Funktion]
+    const el = R.$('scMsg'); el.innerHTML = '<span></span>'; el.firstChild.textContent = t;
+    if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sce-b'; b.textContent = act[0]; b.onclick = () => { el.classList.add('hidden'); act[1](); }; el.appendChild(b); }
+    el.className = { ok: 'text-emerald-400', warn: 'text-amber-300', err: 'text-red-300', busy: 'text-slate-300' }[tone] || 'text-slate-300';
+    clearTimeout(el._t); if (tone !== 'busy') el._t = setTimeout(() => el.classList.add('hidden'), act ? 9000 : tone === 'ok' ? 3500 : 8000);
   }
-  const scSkillSquares = (skills, cls = 'w-7 h-7 text-xs') => skills.map((s, i) => `<span title="Skill ${i + 1}" class="${cls} rounded-md grid place-items-center font-bold tabular-nums border ${s >= 5 ? 'text-ink-950 border-gold-400' : 'text-slate-200 border-ink-600 bg-ink-900'}"${s >= 5 ? ' style="background:linear-gradient(180deg,#fde68a,#e0a91b)"' : ''}>${s}</span>`).join('');
 
   // ---- Kommandanten-Plätze: Primär groß vorne, Sekundär kleiner und leicht dahinter (wie im Spiel) ----
   const SC_CG = [8, 20, 32, 44, 56];                        // Abstand-Stufen 1 (weit) … 5 (eng) = Überlappung in %
@@ -984,10 +1335,7 @@ window.RokMods.showcase = (R) => {
   const gHasFrame = (v, it, rr, fx) => { const f = gfFor(it, v, rr, fx); return !!f && typeof f === 'object'; };
   // Gear-Brett im Detail: Rauten oder rund um den Charakter (Umschalter gilt überall)
   function scDrawGearBoard(x) {
-    const co = { name: x.name || '' }, on = false, el = R.$('scGearBoard');   // Charakter-Ansicht nur im „🧍 Charakter-Profil“ unten
-    R.charFrame?.(el, on); const w = R.$('scGearWrap'); if (w) w.style.maxWidth = on ? '320px' : '';
-    el.innerHTML = scGearBoard(x.gear, false, false, x.gfx, on ? co : false);
-    const bar = R.$('scViewBar'); if (bar) bar.innerHTML = '';
+    R.$('scGearBoard').innerHTML = scGearBoard(x.gear, false, false, x.gfx);
   }
   function scGearBoard(g, mini = false, hideEmpty = false, fxIn = null, ch = false) {
     const fx = fxIn || SC_GFX_DEF, box = (sl) => ch ? R.charBox(sl.k, ch === true ? {} : ch) : `left:${(sl.x + 1) * 25}%;top:${sl.y * 12.5}%;width:50%;height:25%`;
@@ -1061,19 +1409,13 @@ window.RokMods.showcase = (R) => {
       return `<div class="relative group"><button type="button" data-gal="${R.esc(g.id)}" aria-pressed="${on}" title="Eigenes Bild" class="${sw} block ${on ? 'border-gold-400' : 'border-ink-600 hover:border-gold-500/60'}" style="background:url('${g.src}') center/cover"></button>
         <button type="button" data-galdel="${R.esc(g.id)}" title="Bild löschen" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-ink-950 border border-red-500/60 text-red-300 text-[10px] leading-none grid place-items-center hover:bg-red-500/20">✕</button></div>`; }).join('');
     const add = gal.length < SC_GAL_MAX ? `<label for="scBgFile" title="Eigenes Bild hochladen" class="cursor-pointer ${sw} border-dashed border-gold-500/60 hover:border-gold-400 grid place-items-center bg-ink-900 text-[10px] text-gold-300 font-semibold">📷 Hochladen</label>` : '';
-    R.$('scBgList').innerHTML = `<div class="w-full">
-        <div class="mb-1.5 text-[10px] uppercase tracking-widest text-slate-500">Farbverläufe</div>
+    R.$('scBgList').innerHTML = `<section class="sce-sec nl" style="padding-top:0"><h4>Farbverläufe</h4>
         <div class="flex flex-wrap gap-2">${presets}</div>
-        <div class="mt-3 mb-1.5 text-[10px] uppercase tracking-widest text-slate-500">Deine Bilder · ${gal.length}/${SC_GAL_MAX}</div>
+        </section><section class="sce-sec"><h4>Deine Bilder <span class="text-slate-400 font-normal">${gal.length}/${SC_GAL_MAX}</span></h4>
         <div class="flex flex-wrap gap-2 pt-1.5">${own}${add}</div>
         ${gal.length >= SC_GAL_MAX ? '<p class="mt-1 text-[11px] text-amber-300">Maximal 10 Bilder – zum Hochladen erst eins löschen (✕).</p>' : ''}
-      </div>`;
+        <p class="sce-note mt-2">Eigene Bilder werden verkleinert gespeichert und sind für alle sichtbar, die dein Showcase sehen.</p></section>`;
   }
-  R.$('scBgBtn').onclick = () => {
-    const open = R.$('scBgPick').classList.toggle('hidden') === false;
-    R.$('scBgBtn').setAttribute('aria-expanded', String(open));
-    if (open) { scOpen = true; scApplyOpen(); drawBgPick(); }
-  };
   R.$('scBgList').addEventListener('click', async (ev) => {
     if (!sc.own) return;
     const del = ev.target.closest('[data-galdel]');
@@ -1090,12 +1432,12 @@ window.RokMods.showcase = (R) => {
     const f = ev.target.files?.[0]; ev.target.value = '';
     if (!f || !f.type.startsWith('image/') || !sc.own) return;
     sc.doc.gallery = sc.doc.gallery || [];
-    if (sc.doc.gallery.length >= SC_GAL_MAX) { scMsg('Maximal 10 eigene Bilder – bitte erst eins löschen.', 'warn'); return; }
+    const d0 = D(); if (sc.doc.gallery.length >= SC_GAL_MAX) { scMsg('Maximal 10 eigene Bilder – bitte erst eins löschen.', 'warn'); return; }
     scMsg('Lade Hintergrund hoch …', 'busy');
     try {
       const id = R.newId(), src = await scStoreImage(f, `bg_${id}`.replace(/\./g, '_'), 2560, 1440, 1500000);   // eigener Dateiname je Bild → nichts wird überschrieben
       sc.doc.gallery.push({ id, src, t: Date.now() });
-      D().bg = { type: 'img', src }; scApplyBg(); drawBgPick(); scSave('✓ Bild gespeichert und als Hintergrund gesetzt');
+      d0.bg = { type: 'img', src }; scApplyBg(); drawBgPick(); scSave('✓ Bild gespeichert und als Hintergrund gesetzt');
     } catch (e) { scMsg(e.message || 'Bild konnte nicht gelesen werden.', 'err'); }
   };
 
@@ -1168,8 +1510,8 @@ window.RokMods.showcase = (R) => {
     if (!cn(0) && !cn(1)) return '';
     const c = x.nc ? `color:${x.nc};` : '';
     return `<div class="flex flex-col items-center text-center leading-tight [text-shadow:0_1px_3px_#000]">
-      ${cn(0) ? `<div class="font-bold ${x.nc ? '' : 'text-white'} whitespace-nowrap" style="${c}font-size:max(7px,1.05cqw)">${R.esc(cn(0))}</div>` : ''}
-      ${cn(1) ? `<div class="${x.nc ? '' : 'text-slate-300'} whitespace-nowrap" style="${c}${x.nc ? 'opacity:.85;' : ''}font-size:max(6px,.88cqw)">${R.esc(cn(1))}</div>` : ''}</div>`;
+      ${cn(0) ? `<div class="font-bold ${x.nc ? '' : 'text-white'} whitespace-nowrap" style="${c}font-size:max(4.5px,1.05cqw)">${R.esc(cn(0))}</div>` : ''}
+      ${cn(1) ? `<div class="${x.nc ? '' : 'text-slate-300'} whitespace-nowrap" style="${c}${x.nc ? 'opacity:.85;' : ''}font-size:max(4px,.88cqw)">${R.esc(cn(1))}</div>` : ''}</div>`;
   }
   const scGearShown = (x) => !(x.heads || (x.kind && !x.gearOn));
   const scPartGear = (x) => `<div class="relative" style="width:${2.9 * SC_G}cqw;aspect-ratio:1/2">${scGearBoard(x.gear, true, x.hideEmpty, x.gfx)}</div>`;
@@ -1230,19 +1572,8 @@ window.RokMods.showcase = (R) => {
     if (a.fsep && a.fpos !== 'hidden') { scFmPlace(x, i); drawStage(); }
     drawArm(); drawProps(); scSaveSoon();
   }
-  function scFmCtlHtml(a, sm) {
-    if (!a?.formation) return '';
-    return `<span class="basis-full h-0"></span><span class="text-slate-400">Formation</span>
-      <span class="inline-flex rounded-lg border border-ink-600 overflow-hidden">${[['above', '⬆ Über'], ['below', '⬇ Unter']].map(([v, l], n) => `<button type="button" data-armfpos="${v}" aria-pressed="${a.fpos === v}" class="${sm ? 'px-2.5 py-1 text-xs' : 'px-2.5 py-1.5'} ${a.fpos === v ? 'bg-gold-500/25 text-gold-200' : 'hover:text-gold-300'} ${n ? 'border-l border-ink-600' : ''}">${l}</button>`).join('')}</span>
-      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-fsep ${a.fsep ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">Formation einzeln (frei bewegen)</label>`;
-  }
   const scSetLabel = (d, x) => x.kind ? SC_KIND[x.kind] + (d.sets.filter(y => y.kind === x.kind).length > 1 ? ' ' + (scKindNo(d, x) + 1) : '')
     : (x.name || 'Set ' + (scNormal(d).findIndex(([y]) => y === x) + 1));
-  function scSelSet(i) {                                     // Set auswählen → Einstellungen unten
-    const x = D().sets[i]; if (!x) return;
-    sc.sel = x.split && x.mode !== 'shot' ? (x.cm ? 'pc:' : x.cn ? 'pn:' : 'pg:') + i : 'set:' + i;
-    sc.si = i; sc.gsel = null; drawStage(); drawProps(); drawSetBar(); drawDetail();
-  }
   // Welche Teile eines Sets zusammengehören (Auswahl „Sync Set“) – [Schlüssel, Objekt]
   function scMemberKeys(y, j) {
     const l = [], sy = y.syncMode === 'full' ? scSyNorm({}) : y.syncMode === 'free' ? {} : y.sy;   // Full = alles, Free = nichts
@@ -1358,7 +1689,7 @@ window.RokMods.showcase = (R) => {
       x.lock = false;
     } else {
       if (mode === 'partial') { scDecouple(x, i); scDockRestore(x, i); }   // Partial: nichts springt, nur gemerkte Positionen
-      else { scSyncSet(x, i); scFitSets(D(), false, true); }                                  // Full: alles schnappt zentriert untereinander zusammen
+      else scSyncSet(x, i);                                  // Full: alles schnappt zentriert untereinander zusammen
       x.lock = true;
     }
     drawStage();
@@ -1395,12 +1726,12 @@ window.RokMods.showcase = (R) => {
   function scMiniSet(x, i) {
     const sel = !sc.edit && !sc.exporting && i === sc.hl;          // oranger Rahmen nur, solange das Set angetippt ist
     const lock = sc.own && x.priv && !sc.exporting ? '<span class="absolute -top-1 -right-1 z-10 rounded-full bg-ink-950/90 border border-amber-400/60 leading-none" style="font-size:max(9px,1.1cqw);padding:.25cqw" title="Privat – nur für dich sichtbar">🔒</span>' : '';
-    const name = '' + (false ? `<div class="w-full truncate text-center font-semibold text-white [text-shadow:0_1px_3px_#000]" style="font-size:max(9px,1.15cqw)" translate="no">${R.esc(x.name)}</div>` : '');
+    const name = '';
     if (x.mode === 'shot') return `<div class="relative flex flex-col items-center rounded-lg ${sc.own && x.priv && !sc.exporting ? 'opacity-60' : ''} ${sel ? 'ring-2 ring-gold-400/80 bg-gold-500/10' : ''}" style="padding:.4cqw">${name}
       ${x.shot ? `<img src="${x.shot}" alt="" draggable="false" class="w-full rounded-md border border-gold-500/40 shadow-[0_4px_14px_rgba(0,0,0,.6)]">`
                : '<div class="w-full aspect-[4/3] rounded-md border border-dashed border-ink-600 grid place-items-center text-slate-500" style="font-size:max(9px,1.2cqw)">📷</div>'}</div>`;
     return `<div class="relative flex flex-col items-center ${x.heads || x.kind ? 'justify-center' : ''} rounded-lg overflow-visible ${sel ? 'ring-2 ring-gold-400/80 bg-gold-500/10' : ''}" style="height:${scSetH(x)}cqw;padding:.35cqw 0">${name}
-      ${x.kind ? `<div class="font-display font-bold gold-text whitespace-nowrap" style="font-size:max(8px,1.2cqw);margin-bottom:.2cqw">${SC_KIND[x.kind]}</div>` : ''}
+      ${x.kind ? `<div class="font-display font-bold gold-text whitespace-nowrap" style="font-size:max(4.5px,1.2cqw);margin-bottom:.2cqw">${SC_KIND[x.kind]}</div>` : ''}
       ${x.cm ? `<div data-part="c">${scPartCmd(x)}</div>` : ''}
       ${x.cn && scPartNames(x) ? `<div data-part="n" style="margin-top:.35cqw">${scPartNames(x)}</div>` : ''}
       ${scGearShown(x) ? `<div data-part="g" style="margin-top:.4cqw">${scPartGear(x)}</div>` : ''}
@@ -1410,7 +1741,7 @@ window.RokMods.showcase = (R) => {
   const scBoxSt = (w) => (w.fill === 'none' ? '' : `background:${scRgba(w.fill || '#07090f', w.fillO / 100)};`) + (w.border === 'none' ? '' : `border:${w.bw || 1}px solid ${w.border || 'rgba(224,169,27,.4)'};`);
   function scTxHtml(o) {                                    // eigener Text
     const box = scBoxSt(o);
-    return `<div class="rounded-lg font-bold whitespace-pre text-center" style="color:${o.color || '#ffffff'};${o.shadow ? 'filter:drop-shadow(0 2px 3px rgba(0,0,0,.85));' : ''}${box ? box + 'padding:.5cqw 1.2cqw;' : ''}font-size:max(11px,2.2cqw)">${R.esc(o.text) || '&nbsp;'}</div>`;
+    return `<div translate="no" class="rounded-lg font-bold whitespace-pre text-center" style="color:${o.color || '#ffffff'};${o.shadow ? 'filter:drop-shadow(0 2px 3px rgba(0,0,0,.85));' : ''}${box ? box + 'padding:.5cqw 1.2cqw;' : ''}font-size:max(5px,2.2cqw)">${R.esc(o.text) || '&nbsp;'}</div>`;
   }
   // Avatar-Rahmen aus /icons/avatar/ – je Rahmen: Mitte x, Mitte y, Radius (in % der Bildbreite) – aus dem Bild gemessen, sodass das Foto das Loch ganz ausfüllt (keine Lücken)
   const AV_FRAMES = {"a-heros-ways":[50.2,52.4,23.8],"ace-in-the-hole":[49.6,53.3,22.6],"aegean-origins":[49.9,50.3,22.3],"all-out-rumble":[50.8,48.8,26.5],"amun-ra-the-supreme":[49.7,47.6,25.0],"ancient-city-fireworks":[49.8,48.2,22.7],"ancient-torc":[50.6,49.5,23.7],"angkor-dreams":[47.5,47.2,27.1],"anniversary-letter":[49.7,47.2,26.2],"asgard":[50.3,51.0,19.5],"autumnal-bounty":[51.8,50.2,23.3],"autumnal-splendor":[51.2,51.0,27.1],"avatar-of-bast":[49.7,53.5,24.9],"babylonian-gardens":[48.0,48.7,26.6],"banquet-regalia":[49.7,53.1,25.8],"barbarian-incursion":[49.7,49.8,23.0],"beneath-a-starry-night":[48.6,47.7,23.0],"beneath-autumns-eternal-moon":[51.1,50.7,24.3],"birthday-bash":[51.3,45.6,24.1],"black-falcon":[50.1,46.8,21.0],"blazing-star":[48.0,50.2,24.7],"bon-voyage":[50.6,48.6,25.2],"briar-rose":[50.5,56.2,19.8],"brilliant-dome":[49.7,50.2,18.7],"bronze-face":[49.9,50.1,19.2],"bronze-lotus":[48.8,48.7,22.9],"bucolic-poetry":[50.9,50.0,26.3],"bunny-bash":[48.4,48.9,26.5],"bunny-blessed":[47.4,41.9,24.1],"bunny-bonnet":[50.6,51.7,24.2],"capitoline-wolf":[46.9,47.0,28.5],"celestial-sea":[51.4,49.5,25.4],"champions-wreath":[50.8,48.4,23.7],"champions-wreath (2)":[50.8,48.4,23.7],"city-of-angels":[50.1,48.5,18.7],"cloud-palace":[49.3,48.8,23.3],"cloudpiercing-plumes":[50.5,47.4,21.5],"clouds-rise-like-dragons":[50.4,51.3,22.8],"colossus-of-rhodes":[48.7,48.8,26.6],"cranes-cry":[49.5,43.9,26.3],"d-y-nt":[53.4,51.3,27.9],"deer-friends":[47.6,47.7,23.9],"desert-eagle":[48.0,46.0,27.9],"dionysian-crown":[51.3,53.4,22.3],"divine-favor":[50.0,48.8,23.1],"divine-laurels":[48.5,47.7,28.2],"dome-carvings":[49.9,49.7,24.6],"down-am-main-street":[51.6,47.1,22.5],"dragon-boat-drumroll":[52.5,48.2,27.0],"dragon-dance":[51.4,52.0,25.0],"drifting-down-a-river-of-stars":[49.9,49.8,25.2],"dust-devil":[50.5,49.2,22.1],"easter-egg":[50.7,48.0,23.8],"egyptian-blue":[50.5,48.3,26.2],"eight-golden-blossoms":[51.0,48.5,24.7],"emerging-phantoms":[50.6,50.7,24.2],"enchanted-pumpkin":[51.7,52.4,24.5],"endless-melody":[48.0,46.6,26.3],"entrancing-witch":[46.7,49.1,27.2],"eventide-witch":[50.2,49.4,23.7],"ever-changing-world":[51.0,52.3,26.1],"eye-incarnadine":[49.8,51.4,22.5],"eye-of-power":[48.6,49.9,23.8],"face-changer":[50.8,50.7,22.3],"fall-of-troy":[49.6,48.5,24.9],"fearless-charger":[50.0,50.0,25.3],"festival-of-spring":[50.4,52.4,19.0],"fireworks-festival":[49.3,49.3,23.7],"flames-of-apollo":[50.0,49.0,21.6],"flames-of-rebirth":[49.7,49.3,23.8],"flames-of-xibalba":[48.4,47.5,21.8],"fleur-de-lys":[47.7,46.7,27.8],"floral-aurora":[50.7,49.7,25.6],"flowers-and-scriptures":[49.0,48.7,25.7],"founder":[49.8,49.8,27.1],"fragrant-waters":[50.7,48.4,23.8],"frightful-night":[49.0,47.9,24.6],"frostborn-legend":[49.0,49.4,24.9],"frozen-treats":[50.5,48.1,22.7],"gae-gyeongbok":[50.3,49.9,26.4],"garden-grove":[53.6,49.4,22.7],"gate-of-all-nations":[49.6,49.8,26.1],"gemmed-crown":[49.8,46.0,28.5],"gilded-ruyi-scepter":[50.0,50.6,24.2],"gilded-wings":[50.1,47.8,21.8],"glittering-sparkles":[50.7,46.9,24.3],"gobbled-up":[50.6,47.9,21.2],"goddess-of-joy":[50.3,49.2,24.1],"golden-anubis":[50.5,52.2,21.3],"golden-dragon":[49.8,47.1,23.4],"golden-eye-of-ra":[48.1,49.7,26.3],"golden-laurels":[50.5,47.7,27.3],"golden-pyramidions":[49.0,47.5,25.1],"golden-sunbird":[50.2,50.3,20.2],"golden-war-helm":[50.6,53.4,22.9],"golden-window-art":[50.0,50.3,23.1],"goldwood-frame":[50.8,50.0,25.6],"governor-of-the-year-2024":[49.7,49.3,23.4],"governors-gambit":[51.8,47.2,23.5],"grand-ball":[47.0,45.8,28.7],"guqin-melody":[49.3,47.2,22.2],"happy-chorus":[51.0,49.5,24.9],"harmonic-radiance":[51.8,47.9,24.0],"harvest-wreath":[50.7,48.0,25.1],"heart-of-the-north":[50.1,47.6,24.4],"high-sea-legend":[49.8,50.8,20.6],"horn-of-victory":[48.6,47.7,27.2],"immortal-legacy":[49.4,52.0,21.0],"imperial-impression":[47.9,49.2,24.6],"imperial-terrace":[49.1,48.7,25.3],"imperium-sine-fine":[49.9,50.9,21.6],"ink-of-eons":[51.6,49.4,26.6],"ink-wine-and-song":[51.8,49.2,25.4],"iridescent-ice":[50.3,50.7,24.0],"janggu-in-the-wind":[47.0,47.7,27.8],"journey-together":[51.9,50.8,24.3],"judgement-of-maat":[50.5,49.6,23.7],"karakus-treasure":[49.4,50.2,23.5],"key-of-kingship":[50.6,50.5,17.4],"killer-kunoichi":[49.6,55.5,21.5],"knife-of-khnum":[52.2,50.7,21.1],"lampshadow-evening":[53.5,52.0,23.8],"legendary-arms":[49.2,49.3,24.7],"legendary-dancer":[50.4,54.7,24.6],"leonine-crown":[50.2,53.0,22.2],"living-infinite":[53.1,47.8,25.4],"lotus-lake":[46.9,44.9,23.7],"lotus-of-life":[49.6,50.1,21.6],"love-after-dusk":[53.5,47.9,27.5],"loveliest-of-trees":[50.6,48.8,24.8],"luck-of-the-lion":[51.7,46.8,24.5],"lucky-koilligraphy":[49.2,48.8,23.6],"lunar-longing":[46.9,48.0,23.2],"lyrical-lilies":[52.4,47.8,24.8],"magpie-branches":[50.3,49.3,22.8],"maritime-tidings":[50.4,47.7,23.2],"mark-of-shu":[48.4,49.2,25.6],"matadors-regalia":[48.4,47.0,26.6],"mayan-secrets":[49.8,49.9,20.9],"meow-moneymaker":[50.5,51.6,23.1],"metropolis-melodies":[49.3,48.0,24.2],"moment-of-celebration":[50.4,47.4,26.5],"moonlit-teatime":[49.3,49.6,26.8],"moonstone-crown":[49.8,48.2,25.7],"morning-mist":[50.2,50.9,24.3],"mycenaean-pottery":[50.6,50.0,23.7],"nautical-compass":[50.9,48.5,24.1],"nehebkaus-ward":[50.5,50.2,20.8],"neon-memories":[49.3,48.7,22.7],"nilotic-memories":[48.9,50.8,21.9],"oer-the-fields":[48.6,49.1,25.8],"olympia":[47.5,47.7,28.0],"onward-and-upward":[51.5,49.9,26.8],"origarland":[48.5,53.0,25.9],"out-with-the-old":[50.8,49.8,20.5],"p-s-i-love-you":[50.0,49.8,24.0],"paper-dragon":[48.8,48.7,24.6],"paths-of-the-stars":[49.7,47.1,24.6],"pavilion-serenity":[50.1,48.5,25.2],"pawsome-protection":[50.0,51.9,22.8],"pearl-of-the-far-east":[51.1,49.4,24.2],"pesky-pumpkin":[50.2,48.4,25.0],"phantasmagoria":[49.9,48.2,25.1],"porcelain-pusher":[46.9,48.8,24.6],"prismatic-kaleidoscope":[48.2,48.1,28.2],"quill-pals":[51.1,48.2,26.4],"quinquennial-crown":[49.7,48.1,20.8],"ramadan-mubarak":[49.8,49.9,25.4],"remnants-of-time":[50.9,51.3,22.5],"resonant-dawn":[51.8,47.9,24.0],"rheinische-sinfonie":[52.7,49.2,26.8],"rhythm-of-bamboo":[49.7,49.1,27.0],"riddle-of-the-desert":[51.9,49.9,22.5],"rising-phoenix":[50.7,50.4,21.2],"rites-of-kings":[50.4,47.0,26.2],"rose-petals":[47.5,46.1,27.8],"royal-respite":[50.6,47.0,24.6],"royal-respite (1)":[50.6,47.0,24.6],"sacred-garden":[50.7,49.7,25.6],"sakura-fantasy":[49.0,48.6,26.9],"samurai-headgear":[49.6,58.1,21.6],"sanguine-favor":[48.2,49.2,23.9],"santa-claus":[50.3,47.9,26.2],"scent-of-sakura":[50.3,49.0,23.7],"scroll-of-the-stars":[49.2,48.8,24.9],"sea-of-distant-dreams":[50.6,47.3,25.4],"sea-scion":[51.3,49.9,25.0],"seaside-rendezvous":[49.3,48.3,25.9],"senet-or":[50.4,50.5,23.5],"sharkpunk":[52.0,44.6,23.8],"sharp-bites":[52.0,44.6,23.8],"silver-anubis":[50.3,50.0,20.5],"silver-eye-of-ra":[50.6,50.6,25.8],"skyward-spires":[52.6,48.0,23.1],"solar-barque":[50.1,48.2,22.3],"sphinx":[49.9,52.0,21.9],"spirit-of-the-age":[48.6,48.2,23.9],"splendid-foresight":[49.2,49.9,20.7],"springs-birdsong":[50.7,48.5,24.5],"star-crossed-lovers":[51.0,49.3,23.7],"steadfast-oath":[50.2,49.0,24.8],"steelborne-song":[51.2,47.9,26.4],"steelborne-spring":[51.2,47.9,26.4],"strength-of-the-gods":[50.3,51.8,26.5],"sumerian-memories":[49.7,47.5,24.1],"summer-lilies":[50.1,48.5,23.7],"summer-nights":[50.9,50.7,24.4],"swallows-return":[49.5,49.8,24.0],"swan-love":[49.8,48.5,26.7],"sweet-meeting":[49.9,45.7,25.9],"sweet-summer":[51.6,49.7,23.5],"sweetest-dreams":[48.7,45.6,23.0],"take-a-turn":[49.7,49.0,24.2],"tasseled-crown":[50.3,54.6,27.9],"tempered-flame":[53.2,48.5,26.4],"temple-of-artemis":[46.5,47.6,29.5],"thanksgiving-dinner":[47.3,47.7,25.5],"thanksgiving-harvest":[50.3,45.8,25.0],"the-great-wall":[47.2,48.6,27.2],"theater-of-muses":[51.1,49.4,24.6],"thistles-and-thorns":[49.8,49.9,23.2],"time-flies":[51.5,49.9,26.8],"tis-the-season":[46.3,48.6,28.4],"tumi":[50.1,49.9,22.8],"turquoise-comforts":[49.8,49.2,25.5],"turquoise-invocation":[49.7,48.7,25.9],"undersea-kingdom":[50.8,51.5,23.8],"unequalled-glory":[51.3,47.5,24.5],"vile-witch":[46.4,49.1,26.8],"wanderer-of-duat":[52.0,49.0,24.6],"war-incarnate":[48.2,49.2,23.7],"warmth-of-spring-49":[49.7,47.8,23.5],"wave-warlord":[51.3,49.9,25.0],"wavedancer":[51.4,47.6,25.4],"waveglimmer":[53.2,47.3,24.8],"wild-spirit":[46.3,47.3,27.1],"will-of-the-empire":[49.9,49.1,22.8],"wind-of-the-andes":[50.1,47.5,25.0],"wings-of-iset":[50.7,47.9,22.5],"wings-of-tasi":[49.9,45.8,25.3],"winter-warmth":[51.2,50.8,20.6],"words-of-love":[48.3,48.9,22.1],"wormwood-and-wine":[49.9,48.0,26.4],"wrath-of-anubis":[50.7,53.8,26.7],"year-of-the-rat":[49.7,47.7,27.6]};
@@ -1434,7 +1765,7 @@ window.RokMods.showcase = (R) => {
     if (k === 'skin') {
       const src = D().skin;
       return src ? `<img src="${src}" alt="" draggable="false" class="block max-w-none object-contain" style="box-sizing:border-box;width:${3 * SC_G}cqw;height:${3 * SC_G}cqw;border-radius:1cqw;${w.border === 'none' ? '' : `border:${w.bw || 2}px solid ${w.border || 'rgba(245,197,66,.8)'};`}${w.fill === 'none' ? '' : `background:${scRgba(w.fill || '#07090f', w.fillO / 100)};`}${w.shadow ? 'filter:drop-shadow(0 6px 10px rgba(0,0,0,.6));' : ''}">`
-        : `<div class="rounded-lg border border-dashed border-gold-500/60 bg-ink-950/60 grid place-items-center text-center text-gold-300" style="width:${3 * SC_G}cqw;height:${3 * SC_G}cqw;font-size:max(9px,1.1cqw)">🏯<br>City-Skin</div>`;
+        : `<div class="rounded-lg border border-dashed border-gold-500/60 bg-ink-950/60 grid place-items-center text-center text-gold-300" style="width:${3 * SC_G}cqw;height:${3 * SC_G}cqw;font-size:max(5px,1.1cqw)">🏯<br>City-Skin</div>`;
     }
     if (k === 'avatar') {
       const av = st.avatar, letter = String(st.name || '?').charAt(0).toUpperCase();
@@ -1453,53 +1784,28 @@ window.RokMods.showcase = (R) => {
     const col = w.color ? `color:${w.color};` : (goldTxt ? '' : `color:${SC_DEF_COLOR[k]};`);
     const pad = (boxSt || '') + `box-sizing:border-box;display:flex;align-items:center;height:${k === 'name' ? 1.5 * SC_G : 0.86 * SC_G}cqw;padding:0 ${boxSt ? 1.1 : 0}cqw;`;   // Höhe = 1 Kästchen (Name 1,5)
     const gold = (t) => goldTxt ? `<span class="gold-text">${t}</span>` : t;
-    if (k === 'name') return `<div class="${box} font-display font-extrabold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(10px,2.5cqw)" translate="no">${gold(R.esc(st.name || ''))}</div>`;
-    if (k === 'tag') return `<div class="${box} font-bold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(8px,1.65cqw)" translate="no">${own(`[${R.esc(st.tag || '–')}]`)}</div>`;
-    if (k === 'kd') return `<div class="${box} font-bold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(8px,1.55cqw)">${own(`${w.ni ? '' : '🏰 '}Königreich ${R.esc(st.kd || '–')}`)}</div>`;
-    if (k === 'vip') return `<div class="${box} font-display font-extrabold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(8px,1.7cqw)">${w.ni ? '' : scVipIcon(st.vip)}${gold(st.vip != null ? R.vipName(st.vip) : 'VIP –')}</div>`;
+    if (k === 'name') return `<div class="${box} font-display font-extrabold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(5px,2.5cqw)" translate="no">${gold(R.esc(st.name || ''))}</div>`;
+    if (k === 'tag') return `<div class="${box} font-bold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(4.5px,1.65cqw)" translate="no">${own(`[${R.esc(st.tag || '–')}]`)}</div>`;
+    if (k === 'kd') return `<div class="${box} font-bold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(4.5px,1.55cqw)">${own(`${w.ni ? '' : '🏰 '}Königreich ${R.esc(st.kd || '–')}`)}</div>`;
+    if (k === 'vip') return `<div class="${box} font-display font-extrabold whitespace-nowrap" style="${col}${shadow}${pad}font-size:max(4.5px,1.7cqw)">${w.ni ? '' : scVipIcon(st.vip)}${gold(st.vip != null ? R.vipName(st.vip) : 'VIP –')}</div>`;
     const v = st[k];
     return `<div class="${box} text-center flex flex-col justify-center" style="width:${5 * SC_G}cqw;height:${2 * SC_G}cqw;box-sizing:border-box;${boxSt}${shadow}padding:0 .8cqw">
-      <div class="uppercase tracking-widest whitespace-nowrap overflow-hidden text-ellipsis ${w.color ? '' : 'text-slate-400'}" style="${w.color ? `color:${w.color};opacity:.8;` : ''}font-size:max(7px,.95cqw)">${W.icon} ${W.label}</div>
-      <div class="font-extrabold tabular-nums whitespace-nowrap" style="${col}font-size:max(10px,2cqw)">${own(v != null ? R.short(v) : '–')}</div></div>`;
+      <div class="uppercase tracking-widest whitespace-nowrap overflow-hidden text-ellipsis ${w.color ? '' : 'text-slate-400'}" style="${w.color ? `color:${w.color};opacity:.8;` : ''}font-size:max(3.5px,.95cqw)">${W.icon} ${W.label}</div>
+      <div class="font-extrabold tabular-nums whitespace-nowrap" style="${col}font-size:max(5px,2cqw)">${own(v != null ? R.short(v) : '–')}</div></div>`;
   }
   const scTf = (o) => `translate(-50%,-50%) rotate(${o.r || 0}deg) scale(${o.s})`;
-  // ---- Live-Vorschau des Sets, das gerade bearbeitet wird (Kopie der Bühnen-Elemente, auf das Set gezoomt) ----
-  let scPrevRaf = 0;
-  const scPreviewSoon = () => { if (!scPrevRaf) scPrevRaf = requestAnimationFrame(() => { scPrevRaf = 0; scDrawPreview(); }); };
-  function scDrawPreview() {
-    const box = R.$('scPrev'); if (!box) return;
-    const x = sc.doc && sc.sel ? scSetOfSel() : null, st = R.$('scStage'), els = R.$('scEls');
-    if (!x || !st || !els) { box.innerHTML = ''; return; }
-    const d = D(), i = d.sets.indexOf(x), SW = st.offsetWidth, SH = st.offsetHeight, f = SW / 100, a = x.arm;
-    const keys = [...(x.split ? [['pc:' + i, x.parts.c, x.cm], ['pn:' + i, x.parts.n, x.cn], ['pg:' + i, x.parts.g, scGearShown(x)]] : [['set:' + i, x, true]]),
-      ['arm:' + i, a, scArmBlk(a)], ['st:' + i, x.st, x.st.on && scStHas(a)], ['fm:' + i, a.fm, a.fsep && !!a.formation && a.fpos !== 'hidden']];
-    const bs = keys.filter(([k, , on]) => on && els.querySelector(`[data-el="${k}"]`)).map(([k, o]) => scBox(k, o)).filter(Boolean);
-    const inner = document.createElement('div');
-    inner.style.cssText = `position:absolute;left:0;top:0;width:${SW}px;height:${SH}px;container-type:inline-size;transform-origin:0 0;pointer-events:none`;
-    [...keys.map(([k]) => `[data-el="${k}"]`), `[data-fma="${i}"]`].forEach(q => { const e = els.querySelector(q); if (!e || getComputedStyle(e).visibility === 'hidden') return;
-      const c = e.cloneNode(true); [c, ...c.querySelectorAll('*')].forEach(n => { n.removeAttribute('id'); [...n.attributes].forEach(at => { if (at.name.startsWith('data-')) n.removeAttribute(at.name); }); });
-      c.style.zIndex = ''; inner.appendChild(c); });
-    box.innerHTML = '';
-    if (!bs.length) { box.innerHTML = '<div class="absolute inset-0 grid place-items-center text-slate-500 text-xs">Alles ausgeblendet</div>'; return; }
-    const l = Math.min(...bs.map(b => b.l)) * f, r = Math.max(...bs.map(b => b.r)) * f, t = Math.min(...bs.map(b => b.t)) * f, b2 = Math.max(...bs.map(b => b.b)) * f;
-    const BW = box.clientWidth, BH = box.clientHeight, pad = 14, k = Math.min((BW - 2 * pad) / Math.max(1, r - l), (BH - 2 * pad) / Math.max(1, b2 - t), 3);
-    inner.style.transform = `translate(${(BW - (r - l) * k) / 2 - l * k}px,${(BH - (b2 - t) * k) / 2 - t * k}px) scale(${k})`;
-    box.appendChild(inner);
-  }
   function drawStage() {
-    scPreviewSoon();
     const d = D(), st = R.$('scStage'), pfsAll = scArmFsAll(d);
-    st.style.aspectRatio = `100 / ${scH(d)}`;
+    st.style.aspectRatio = `100 / ${scH(d)}`; R.$('scBody').style.setProperty('--sch', scH(d));
     scApplyBg();
-    R.$('scGridOv').classList.toggle('hidden', !(sc.edit && d.grid));
+    R.$('scGridOv').classList.toggle('hidden', !(sc.edit && d.grid && !sc.exporting));
     { const gc = SC_GRID_C[d.gridC] || SC_GRID_C.gold, ov = R.$('scGridOv');
       ov.style.backgroundImage = `linear-gradient(to right, ${gc.c} 1px, transparent 1px),linear-gradient(to bottom, ${gc.c} 1px, transparent 1px)`;
       ov.style.backgroundSize = `${SC_G}cqw ${SC_G}cqw`; ov.style.backgroundPosition = `calc(50cqw - ${Math.floor(50 / SC_G) * SC_G}cqw) 0`;
-      ov.firstElementChild.style.background = gc.m; ov.children[1].classList.add('hidden'); }
-    ['ring-2', 'ring-gold-500/60'].forEach(k => st.classList.toggle(k, sc.edit));
-    const ed = (key) => sc.edit ? ` cursor-move touch-none rounded-md ${sc.sel === key ? 'outline outline-2 outline-gold-300' : 'outline-dashed outline-1 outline-gold-400/70 hover:outline-2'}` : '';
+      ov.firstElementChild.style.background = gc.m; }
+    const ed = (key) => sc.edit && !sc.exporting && sc.sel === key ? ' sc-on' : '';
     const pos = (o) => `left:${o.x}cqw;top:${o.y}cqw;transform:${scTf(o)}`;
-    R.$('scEls').innerHTML = d.sets.map((x, i) => `<div data-el="set:${i}" class="absolute${ed('set:' + i)}${!sc.edit && d.sets.length > 1 ? ' cursor-pointer' : ''}" style="${pos(x)};${i === sc.si && !sc.exporting ? 'z-index:5;' : ''}width:${x.mode === 'shot' ? SC_SHOT_W : SC_SET_W}cqw${x.split && x.mode !== 'shot' ? ';visibility:hidden;pointer-events:none' : ''}" title="${R.esc(x.name || 'Set ' + (i + 1))}">${scMiniSet(x, i)}</div>`).join('')
+    R.$('scEls').innerHTML = d.sets.map((x, i) => `<div data-el="set:${i}" class="absolute${ed('set:' + i)}${!sc.edit && d.sets.length > 1 ? ' cursor-pointer' : ''}" style="${pos(x)};${i === sc.si && !sc.exporting ? 'z-index:5;' : ''}width:${x.mode === 'shot' ? SC_SHOT_W : SC_SET_W}cqw${x.split && x.mode !== 'shot' ? ';visibility:hidden;pointer-events:none' : ''}" title="${R.esc(scSetLabel(d, x))}">${scMiniSet(x, i)}</div>`).join('')
       + d.sets.map((x, i) => {                                // Freies Set: Teile einzeln
           if (!x.split || x.mode === 'shot') return '';
           const P = (k, t, h) => { if (!h) return ''; const p = x.parts[k]; if (p.x == null) { p.x = x.x; p.y = x.y; p.s = x.s; }
@@ -1515,47 +1821,49 @@ window.RokMods.showcase = (R) => {
       + (d.texts || []).map(t => `<div data-el="tx:${t.id}" class="absolute${ed('tx:' + t.id)}" style="${pos(t)}">${scTxHtml(t)}</div>`).join('')
       + (d.xskins || []).map(x => `<div data-el="xs:${x.id}" class="absolute${ed('xs:' + x.id)}" style="${pos(x)}">${scSkinHtml(x.src, x)}</div>`).join('')
       + d.sets.map((x, i) => scFmAuto(x.arm) && !(x.kind && !x.gearOn) ? `<div data-fma="${i}" class="absolute pointer-events-none" style="left:0;top:0;visibility:hidden">${scFmHtml(x.arm)}</div>` : '').join('');
-    scFmOverlay(d);
+    scFmOverlay(d); scHandlePos();
   }
   function drawListBar() {
-    const doc = sc.doc, many = doc.list.length > 1, b = 'text-xs px-3 py-1.5 rounded-lg border';
-    R.$('scListBar').classList.toggle('hidden', !sc.own && !many);
-    R.$('scListBar').innerHTML = doc.list.map(x => `<button type="button" data-scl="${R.esc(x.id)}" aria-pressed="${x.id === doc.active}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-700 transition" translate="no">${R.esc(x.title)}</button>`).join('')
-      + (sc.own ? (doc.list.length < SC_MAX_LIST ? `<button type="button" id="scNewList" class="${b} border-dashed border-gold-500/60 text-gold-300 hover:border-gold-400">+ Neuer Showcase</button>` : '')
-        + (doc.list.length < SC_MAX_LIST ? `<button type="button" id="scDupList" class="${b} border-ink-600 hover:border-gold-500/60 hover:text-gold-300">⧉ Duplizieren</button>` : '')
-        + `<button type="button" id="scRefresh" title="Aus der Cloud neu laden und Überlappungen oben/unten auflösen" class="${b} border-ink-600 hover:border-gold-500/60 hover:text-gold-300">⟳ Aktualisieren</button>`
-        + `<button type="button" id="scRenList" class="${b} border-ink-600 hover:border-gold-500/60 hover:text-gold-300">✎ Umbenennen</button>`
-        + (many ? `<button type="button" id="scDelList" class="${b} border-red-500/40 text-red-300 hover:bg-red-500/10">🗑 Showcase löschen</button>` : '')
-        + `<div class="ml-auto flex flex-wrap items-center gap-2">
-            <label class="inline-flex items-center gap-2 text-xs text-slate-300">👁 Im Profil zeigen
-            <select id="scShow" class="bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-gold-500">
-              ${many ? `<option value="all"${doc.show === 'all' ? ' selected' : ''}>Alle Showcases</option>` : `<option value="all"${doc.show !== 'none' ? ' selected' : ''}>Öffentlich</option>`}
-              ${many ? doc.list.map(x => `<option value="${R.esc(x.id)}"${doc.show === x.id ? ' selected' : ''}>Nur „${R.esc(x.title)}“</option>`).join('') : ''}
-              <option value="none"${doc.show === 'none' ? ' selected' : ''}>🔒 Keinen – privat</option>
-            </select></label>
-            <button type="button" id="scDetPriv" role="switch" aria-checked="${!!doc.detPriv}" ${doc.show === 'none' ? 'disabled' : ''} title="Andere sehen nur das Showcase-Bild – Sets, Ausrüstung und Details darunter bleiben privat"
-              class="${b} ${doc.detPriv ? 'border-amber-400/70 bg-amber-500/15 text-amber-200' : 'border-ink-600 text-slate-300 hover:border-gold-500/60 hover:text-gold-300'} disabled:opacity-40">${doc.detPriv ? '🔒 Details privat' : '🔓 Details öffentlich'}</button>
-          </div>`
-        : '');
-    if (sc.own) R.$('scListBar').insertAdjacentHTML('beforeend', `<div class="w-full text-[11px] text-slate-500"><span>${doc.show === 'none' ? '🔒 Dein Showcase ist privat – andere Spieler sehen ihn nicht.'
-      : (doc.show === 'all' ? (many ? '👁 Andere Spieler sehen alle deine Showcases in deinem Profil.' : '👁 Andere Spieler sehen deinen Showcase in deinem Profil.') : '👁 Andere Spieler sehen nur den ausgewählten Showcase.')
-        }</span>${doc.detPriv ? ' <span>Details sind privat – andere sehen nur das Bild.</span>' : ''}</div>`);
+    const doc = sc.doc, many = doc.list.length > 1;
+    R.$('scListBar').innerHTML = doc.list.map(x => `<button type="button" data-scl="${R.esc(x.id)}" aria-pressed="${x.id === doc.active}" class="${sc.edit ? 'sce-b' : 'seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-700 transition'}" translate="no">${R.esc(x.title)}</button>`).join('')
+      + (sc.own && sc.edit && doc.list.length < SC_MAX_LIST ? '<button type="button" id="scNewList" class="sce-b add ico" title="Neues Showcase" aria-label="Neues Showcase">＋</button>' : '');
+    if (!sc.own || !sc.edit) return;
+    R.$('scDocBtns').innerHTML = `<button type="button" id="scRenList" class="sce-b">✎ Umbenennen</button>
+      ${doc.list.length < SC_MAX_LIST ? '<button type="button" id="scDupList" class="sce-b">⧉ Duplizieren</button>' : ''}
+      <button type="button" id="scVers" class="sce-b" title="Frühere Stände ansehen und zurückholen">🕘 Sicherungen</button>
+      <button type="button" id="scRefresh" class="sce-b" title="Prüfen, ob auf einem anderen Gerät etwas Neueres gespeichert wurde">⟳ Neu laden</button>
+      ${many ? '<button type="button" id="scDelList" class="sce-b dng">🗑 Löschen</button>' : ''}`;
+    R.$('scDocShow').innerHTML = `<label class="sce-ln"><span class="lb">Im Profil</span><select id="scShow" class="sce-in" style="flex:1">
+        ${many ? `<option value="all"${doc.show === 'all' ? ' selected' : ''}>Alle Showcases zeigen</option>` : `<option value="all"${doc.show !== 'none' ? ' selected' : ''}>Für alle sichtbar</option>`}
+        ${many ? doc.list.map(x => `<option value="${R.esc(x.id)}"${doc.show === x.id ? ' selected' : ''}>Nur „${R.esc(x.title)}“</option>`).join('') : ''}
+        <option value="none"${doc.show === 'none' ? ' selected' : ''}>🔒 Keinen – privat</option></select></label>
+      <label class="sce-sw ${doc.show === 'none' ? 'dis' : ''}"><span>Details für andere zeigen<small>Aus: andere sehen nur das Bild, nicht Sets und Ausrüstung darunter</small></span><input id="scDetPriv" type="checkbox" ${doc.detPriv ? '' : 'checked'} ${doc.show === 'none' ? 'disabled' : ''}></label>`;
   }
-  function drawWidgetOpts(d) {
-    R.$('scWidgetOpts').innerHTML = Object.entries(SC_ELS).map(([k, w]) =>
-      `<button type="button" data-wsel="${k}" aria-pressed="${sc.sel === 'w:' + k}" title="${d.els[k].on ? 'Sichtbar' : 'Ausgeblendet'} – antippen zum Einstellen"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition ${d.els[k].on ? 'border-gold-400/70 bg-gold-500/15 text-gold-100' : 'border-ink-600 text-slate-500 hover:text-slate-200'} ${sc.sel === 'w:' + k ? 'ring-2 ring-gold-300 ring-offset-1 ring-offset-ink-950' : 'hover:border-gold-500/60'}">${d.els[k].on ? '👁' : '<span class="opacity-60">⊘</span>'} ${w.icon} ${w.label}</button>`).join('')
-      + (() => { const cx = scSetOfSel(); return '<span class="self-center w-px h-6 bg-ink-600 mx-1"></span>' + d.sets.map((x, j) => `<button type="button" data-wset="${j}" title="Set antippen zum Einstellen"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition ${x === cx ? 'border-gold-400 bg-gold-500/25 text-gold-100 ring-2 ring-gold-300 ring-offset-1 ring-offset-ink-950' : 'border-sky-500/50 bg-sky-500/10 text-sky-100 hover:border-gold-500/60'}" translate="no">${x.kind ? '' : '🛡 '}${R.esc(scSetLabel(d, x))}${({ partial: ' ⇅', free: ' ✥' })[x.syncMode] || ''}</button>`).join(''); })();
+  const SC_EYE = (on) => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>${on ? '' : '<path d="M4 4l16 16"/>'}</svg>`;
+  function drawRail() {                                     // linke Liste: alles, was im Bild liegt – antippen wählt aus, Auge blendet ein/aus
+    const d = D(), el = R.$('scRail'); if (!sc.own || !sc.edit) { el.innerHTML = ''; return; }
+    const cx = scSetOfSel(), top = el.scrollTop, left = el.scrollLeft, nN = scNormal(d).length;
+    const row = (attr, on, ic, tx, { off, tg = '', eye, no } = {}) => `<div class="sce-row${on ? ' on' : ''}${off ? ' off' : ''}"><button type="button" ${attr} aria-pressed="${!!on}" class="sce-rb"><span>${ic}</span><span class="tx"${no ? ' translate="no"' : ''}>${tx}</span>${tg ? `<span class="tg">${tg}</span>` : ''}</button>${eye ? `<button type="button" data-weye="${eye}" class="sce-eye" aria-pressed="${!off}" title="${off ? 'Einblenden' : 'Ausblenden'}" aria-label="${off ? 'Einblenden' : 'Ausblenden'}">${SC_EYE(!off)}</button>` : ''}</div>`;
+    const MD = { partial: '⇅', free: '✥' }, add = (attr, t) => `<button type="button" ${attr} class="sce-b add">＋ ${t}</button>`;
+    el.innerHTML = row('data-pg="doc"', !sc.sel && sc.pg !== 'bg', '⚙', 'Einstellungen') + row('data-pg="bg"', !sc.sel && sc.pg === 'bg', '🖼', 'Hintergrund')
+      + `<div class="sce-rh"><span>Sets</span><span>${nN}/${SC_MAX}</span></div>`
+      + d.sets.map((x, j) => row(`data-wset="${j}"`, x === cx, x.kind ? SC_KIND[x.kind].split(' ')[0] : '⚔️', R.esc(x.kind ? scSetLabel(d, x).replace(/^\S+ /, '') : scSetLabel(d, x)), { no: !x.kind, tg: x.kind ? '' : MD[x.syncMode] || '' })).join('')
+      + `<div class="sce-radd">${nN < SC_MAX ? add('id="scAddSet"', 'Set') : ''}${['garrison', 'rally'].filter(k => d.sets.filter(x => x.kind === k).length < SC_KIND_MAX).map(k => add(`data-addkind="${k}"`, SC_KIND[k].replace(/^\S+ /, ''))).join('')}</div>`
+      + '<div class="sce-rh"><span>Aus deinem Profil</span></div>'
+      + Object.entries(SC_ELS).map(([k, w]) => row(`data-wsel="${k}"`, sc.sel === 'w:' + k, w.icon, w.label, { off: !d.els[k].on, eye: k })).join('')
+      + '<div class="sce-rh"><span>Texte und Skins</span></div>'
+      + (d.texts || []).map(t => row(`data-osel="tx:${R.esc(t.id)}"`, sc.sel === 'tx:' + t.id, '✏️', R.esc(t.text) || '–', { no: 1 })).join('')
+      + (d.xskins || []).map((x, n) => row(`data-osel="xs:${R.esc(x.id)}"`, sc.sel === 'xs:' + x.id, '🏯', `City-Skin ${n + 2}`)).join('')
+      + `<div class="sce-radd">${(d.texts || []).length < 12 ? add('id="scAddText"', 'Text') : ''}${(d.xskins || []).length < 6 ? add('id="scAddSkin"', 'City-Skin') : ''}</div>`;
+    el.scrollTop = top; el.scrollLeft = left;
+    if (sc.railSel !== sc.sel) { sc.railSel = sc.sel; const r = el.querySelector('.sce-row.on'); if (r) { const a = r.getBoundingClientRect(), b = el.getBoundingClientRect(); if (a.right > b.right || a.left < b.left) el.scrollLeft += a.left - b.left - 40; if (a.bottom > b.bottom || a.top < b.top) el.scrollTop += a.top - b.top - 60; } }
   }
   function drawEditBar() {
-    const d = D(), on = sc.own && sc.edit;
-    R.$('scEditBar').classList.toggle('hidden', !on);
-    if (!on) return;
-    R.$('scGridOn').checked = d.grid; R.$('scSyncA').value = d.syncA || 'top'; drawSyncMenu(d); R.$('scGuidesOn').checked = d.guides !== false;
+    const d = D(); if (!sc.own || !sc.edit) return;
+    R.$('scGridOn').setAttribute('aria-pressed', String(!!d.grid)); R.$('scFreeBtn').setAttribute('aria-pressed', String(sc.free));
+    R.$('scSyncA').value = d.syncA || 'top'; R.$('scGuidesOn').checked = d.guides !== false; drawSyncMenu(d);
     R.$('scGridC').innerHTML = Object.entries(SC_GRID_C).map(([k, v]) => `<option value="${k}"${k === d.gridC ? ' selected' : ''}>${v.label}</option>`).join('');
     R.$('scHeight').innerHTML = Object.entries(SC_HEIGHTS).map(([k, v]) => `<option value="${k}"${k === d.h ? ' selected' : ''}>${v.label}</option>`).join('');
-    drawWidgetOpts(d);
     drawProps();
   }
   function scSelObj(key = sc.sel) {
@@ -1570,188 +1878,114 @@ window.RokMods.showcase = (R) => {
     if (t === 'xs') return (d.xskins || []).find(x => x.id === k) || null;
     return d.els[k] || null;
   }
-  function drawProps() {                                     // festes Bearbeitungsfenster: Seite springt nie, gleiches Set → Scroll im Fenster bleibt
-    const el = R.$('scProps'), wy = window.scrollY;
-    el.style.minHeight = (el.__minH || 0) + 'px';             // Fenster wird nie kleiner → die Seite darunter rutscht nicht hoch
-    drawPropsInner();
-    el.__minH = Math.max(el.__minH || 0, el.offsetHeight); el.style.minHeight = el.__minH + 'px';
-    if (Math.abs(window.scrollY - wy) > 1) window.scrollTo({ top: wy, behavior: 'instant' });   // Mausrad scrollt ganz normal die Seite
+  const scSetKey = (i) => { const x = D().sets[i]; return !x ? null : x.split ? (x.cm ? 'pc:' : x.cn ? 'pn:' : 'pg:') + i : 'set:' + i; };
+  // Element auswählen: Bild, Liste links und Einstellungen rechts zeigen immer dasselbe
+  function scSelect(key, quiet) {
+    if (key && !scSelObj(key)) key = null;
+    sc.sel = key; const x = scSetOfSel();
+    if (x) { const i = D().sets.indexOf(x), t = key.split(':')[0]; if (sc.si !== i) { sc.si = i; sc.gsel = null; }
+      if (sc.tab !== 'pos') sc.tab = ['arm', 'st', 'fm'].includes(t) ? 'arm' : 'gear'; }
+    else if (key) sc.gsel = null;
+    if (!quiet) { drawStage(); drawProps(); drawDetail(); }
   }
-  function drawPropsInner() {
-    if (sc.doc) drawWidgetOpts(D());
-    const o = scSelObj(), el = R.$('scProps');
-    { const rb = R.$('scRemoveSel'); if (rb) rb.disabled = !o; }
-    if (!o) { el.innerHTML = '<span class="text-xs text-slate-500">Element auf der Bühne oder oben antippen, um es einzustellen. Ziehen verschiebt es – mit Raster rastet es symmetrisch ein.</span>'; return; }
-    const [t, k] = sc.sel.split(':'), d = D();
-    const PL = { pc: '👤 Kommandanten', pn: '🔤 Namen', pg: '🛡 Ausrüstung', fm: '🔰 Formation' }, sx = scSetOfSel(), sxc = sx;
-    const label = t === 'set' ? (d.sets[+k].name || `Set ${+k + 1}`) : PL[t] ? `${PL[t]} · ${d.sets[+k].name || 'Set ' + (+k + 1)}` : t === 'arm' ? `⚔ Rüstung · ${d.sets[+k].name || 'Set ' + (+k + 1)}` : t === 'st' ? `📊 Werte · ${d.sets[+k].name || 'Set ' + (+k + 1)}` : t === 'tx' ? '✏️ Eigener Text' : t === 'xs' ? '🏯 Weiterer City-Skin' : `${SC_ELS[k].icon} ${SC_ELS[k].label}`;
-    const textual = t === 'tx' || (t === 'w' && k !== 'avatar' && k !== 'skin'), boxy = t === 'w' || t === 'tx' || t === 'xs', frame = t === 'xs' || (t === 'w' && (k === 'avatar' || k === 'skin'));
-    const fillable = boxy && k !== 'avatar', defBw = frame ? 2 : 1;
-    const btn = 'px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 transition';
-    const sw = 'w-9 h-8 p-0 bg-transparent border border-ink-600 rounded-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
-    const card = (title, body, cls = '') => `<div class="rounded-xl border border-ink-700 bg-ink-950/50 p-3 ${cls}">
-        <div class="text-[10px] uppercase tracking-widest text-slate-500 mb-2">${title}</div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">${body}</div></div>`;
-    const chk = (id, on, txt) => `<label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="${id}" type="checkbox" ${on ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">${txt}</label>`;
-    const ck = (f, on, txt) => `<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-setopt="${f}" ${on ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">${txt}</label>`;
-    const ncHtml = sxc ? `<span class="text-slate-400">Namen-Farbe</span><input type="color" data-setcol value="${sxc.nc || '#ffffff'}" class="${sw}"><button type="button" data-setact="ncreset" class="${btn}">Standardfarbe</button>` : '';
-    const MODE_UI = { full: ['🔒', 'Full Sync', 'Full Sync: alle Teile fest in einer Einheit, ein Ziehen bewegt alles', 'bg-gold-500 text-ink-950 shadow-[0_0_14px_rgba(245,197,66,.45)]'],
-      partial: ['⇅', 'Partial Sync', 'Partial Sync: angehakte Teile bewegen sich zusammen, der Rest frei', 'bg-emerald-500 text-ink-950 shadow-[0_0_14px_rgba(16,185,129,.45)]'],
-      free: ['✥', 'Free Mode', 'Free Mode: jedes Teil einzeln und völlig frei', 'bg-sky-500 text-ink-950 shadow-[0_0_14px_rgba(56,189,248,.45)]'] };
-    const splitHtml = sxc ? `<span class="inline-flex items-center gap-1 p-1 rounded-xl border border-ink-600 bg-ink-950" role="radiogroup" aria-label="Modus">${SC_MODES.map(m2 => { const [ic, l, tt, on] = MODE_UI[m2], act = sxc.syncMode === m2;
-        return `<button type="button" role="radio" data-setact="${m2}" aria-checked="${act}" aria-pressed="${act}" title="${tt}" class="px-3 py-1.5 rounded-lg font-semibold transition ${act ? on : 'text-slate-300 hover:bg-ink-800 hover:text-white'}">${ic} ${l}</button>`; }).join('')}</span>` : '';
-    const syncHtml = sxc ? (() => { const others = d.sets.filter(y => y !== sxc), lk = new Set(scLinked(d, sxc).map(y => y.id)), anyLink = d.sets.some(y => (y.link || []).length), all = others.length > 1 && others.every(y => lk.has(y.id));
-      const live = sxc.syncMode === 'partial', full = sxc.syncMode === 'full';
-      return `<div class="sm:col-span-2 lg:col-span-3 rounded-lg border ${live ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-ink-700 bg-ink-900/40'} p-2.5">
-        <div class="mb-1.5 text-[10px] uppercase tracking-widest ${live ? 'text-emerald-300/80' : 'text-slate-500'}">⇅ Sync Set – was wird zusammengepackt</div>
-        ${full ? `<div class="mb-1.5 text-[11px] text-amber-300/90">🔒 Im Full Sync ist alles fest verbunden – für eine eigene Auswahl auf Partial Sync wechseln.</div>
-          <div class="mb-2 flex flex-wrap items-center gap-2">
-            <button type="button" data-setact="align" title="Kommandanten, Namen, Ausrüstung, Rüstung, Formation und Werte wieder sauber zentriert untereinander packen" class="px-3 py-1.5 rounded-lg border border-gold-500/60 text-gold-200 hover:bg-gold-500/15 transition">⇕ Ausrichten</button>
-            <button type="button" data-setact="std" title="Alles, was zum Gear gehört, auf Standard zurücksetzen (100 %, Standard-Position, Formation in der Rüstung)" class="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-200 hover:bg-rose-500/15 transition">↺ Standard</button>
-          </div>` : ''}
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          ${sxc.syncMode === 'free' ? '' : SY_KEYS.map(([k2, l]) => `<label class="inline-flex items-center gap-1.5 ${live ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'}"><input type="checkbox" data-sy="${k2}" ${(full || (live && sxc.sy[k2])) ? 'checked' : ''} ${live ? '' : 'disabled'} class="w-4 h-4 accent-emerald-500 disabled:cursor-not-allowed">${l}</label>`).join('')}
-          ${others.length ? `${sxc.syncMode === 'free' ? '' : '<span class="basis-full h-0"></span>'}<span class="text-slate-400">🔗 Mit Set syncen</span>
-            ${others.map(y => `<button type="button" data-link="${d.sets.indexOf(y)}" aria-pressed="${lk.has(y.id)}" class="px-3 py-1 rounded-full border transition ${lk.has(y.id) ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100' : 'border-ink-600 hover:border-emerald-400/60 hover:text-emerald-200'}" translate="no">${lk.has(y.id) ? '✓ ' : ''}${R.esc(scSetLabel(d, y))}</button>`).join('')}
-            ${others.length > 1 ? `<button type="button" data-linkall aria-pressed="${all}" class="px-3 py-1 rounded-full border transition ${all ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100' : 'border-ink-600 hover:border-emerald-400/60 hover:text-emerald-200'}">${all ? '✓ ' : ''}Alle Sets</button>` : ''}
-            ${anyLink ? `<button type="button" data-linkreset class="px-3 py-1 rounded-full border border-rose-500/50 text-rose-200 hover:bg-rose-500/15 transition" title="Alle Verknüpfungen lösen – nichts verschiebt sich">⨯ Syncs zurücksetzen</button>` : ''}` : ''}
-        </div>
-        <p class="mt-1.5 text-[10px] text-slate-500">${sxc.syncMode === 'free' ? 'Free Mode: jedes Teil bewegt sich einzeln. Verknüpfungen bleiben gespeichert und greifen wieder im Full / Partial Sync.' : ''}${sxc.syncMode === 'free' ? '' : `Full Sync: das ganze Set und alle verknüpften Sets bewegen sich komplett. Partial Sync: nur die angehakten Teile bewegen sich – in diesem Set und in jedem verknüpften Set. Nicht angehakte Teile bleiben frei beweglich.`}</p>
-      </div>`; })() : '';
-    const sec = (title, body) => `<div class="rounded-lg border border-ink-700 bg-ink-900/50 p-2.5"><div class="mb-1.5 text-[10px] uppercase tracking-widest text-slate-500">${title}</div><div class="flex flex-wrap items-center gap-x-3 gap-y-2">${body}</div></div>`;
-    const seg = (items, cur, attr) => `<span class="inline-flex rounded-lg border border-ink-600 overflow-hidden">${items.map(([v, l], n) => `<button type="button" ${attr}="${v}" aria-pressed="${cur === v}" class="px-2.5 py-1 ${cur === v ? 'bg-gold-500/25 text-gold-200' : 'hover:text-gold-300'} ${n ? 'border-l border-ink-600' : ''}">${l}</button>`).join('')}</span>`;
-    const scanB = (f, l) => `<label for="${f}" data-scanset="${k}" class="cursor-pointer px-3 py-1.5 rounded-lg border border-gold-500/50 text-gold-300 hover:border-gold-400">📷 ${l}</label>`;
-    const BR = '<span class="basis-full h-0"></span>';
-    const setCard = sxc ? (() => { const a = sxc.arm, st = sxc.st;
-      return `<div class="sm:col-span-2 xl:col-span-3 rounded-xl border border-gold-500/30 bg-ink-950/50 p-3 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[10px] uppercase tracking-widest text-slate-500">🛡 Set-Einstellungen</div>${sxc.kind ? '' : splitHtml}</div>
-        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          ${syncHtml}
-          ${sec('👤 Kommandanten', ck('cm', sxc.cm, 'Kommandanten anzeigen') + (sxc.kind ? '' : ck('heads', sxc.heads, 'Nur Kommandanten')))}
-          ${sec('🔤 Namen', ck('cn', sxc.cn, 'Kommandanten-Namen anzeigen') + BR + ncHtml)}
-          ${sec('🛡 Ausrüstung', (sxc.kind ? ck('gearOn', sxc.gearOn, 'Gear anzeigen') : '') + ck('hideEmpty', sxc.hideEmpty, 'Leere Slots ausblenden') + BR + scanB('scFile', 'Ausrüstung scannen'))}
-          ${sec('⚔ Rüstung', ck('armOn', a.on, 'Rüstung anzeigen') + BR + '<span class="text-slate-400">Anordnung</span>' + seg([[1, '▤ 1 Spalte'], [2, '▥ 2 Spalten']], a.cols || 1, 'data-armcols') + BR + scanB('scArmFile', 'Rüstung scannen'))}
-          ${sec('🔰 Formation', a.formation ? seg([['above', '⬆ Über'], ['below', '⬇ Unter'], ['hidden', '⊘ Aus']], a.fpos, 'data-armfpos')
-              + `<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-fsep ${a.fsep ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">Formation einzeln (frei bewegen)</label>`
-              : '<span class="text-slate-500">Formation im Rüstungs-Panel unten wählen</span>')}
-          ${sec('📊 Werte', ck('stOn', st.on, 'Werte anzeigen') + BR + '<span class="text-slate-400">Schrift</span>' + seg(Object.entries(SC_AL), st.al, 'data-stal') + BR + chk('scPNt', !st.nt, 'Truppentyp zeigen (z. B. „Archer Attack“)'))}
-        </div></div>`; })() : '';
-    const cards = [
-      card('📐 Größe &amp; Effekt', `<input id="scPS" type="range" min="30" max="400" step="5" value="${Math.round(o.s * 100)}" class="flex-1 min-w-[110px] accent-yellow-500"><span id="scPSv" class="tabular-nums w-11 text-right">${Math.round(o.s * 100)} %</span>
-        ${boxy ? chk('scPSh', o.shadow, 'Schatten') : ''}
-        <span class="basis-full h-0"></span>
-        <span class="text-slate-400">↻ Drehung</span><input id="scPRot" type="range" min="-180" max="180" step="1" value="${o.r || 0}" class="flex-1 min-w-[110px] accent-yellow-500"><span id="scPRotv" class="tabular-nums w-11 text-right">${o.r || 0}°</span>
-        <button type="button" id="scPRot0" class="${btn}">0°</button>
-        ${sx ? `<span class="basis-full h-0 border-t border-ink-700 mt-1"></span>
-          <span class="text-slate-400">Alle auf</span>
-          <input id="scPAll" type="number" min="30" max="400" step="5" value="${Math.round((sx.s || 1) * 100)}" class="w-20 bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm text-right tabular-nums focus:outline-none focus:border-gold-500"><span class="text-slate-400">%</span>
-          <button type="button" data-sizeall="set" class="px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 font-semibold">Dieses Set</button>
-          <button type="button" data-sizeall="all" class="${btn}">Alle Sets</button>` : ''}`, sxc ? 'sm:col-span-2 xl:col-span-4 order-last' : ''),
-      sxc ? `<div class="rounded-xl border border-gold-500/30 bg-ink-950/50 p-3 flex flex-col order-first">
-        <div class="text-[10px] uppercase tracking-widest text-slate-500 mb-2">👁 Vorschau · <span translate="no">${R.esc(scSetLabel(d, sxc))}</span></div>
-        <div id="scPrev" class="relative w-full flex-1 min-h-[260px] rounded-lg border border-ink-700 bg-[radial-gradient(circle_at_50%_40%,#1a2033,#07090f)] overflow-hidden" title="So sieht das Set gerade aus"></div></div>` : '',
-      setCard,
-      t === 'w' && k === 'avatar' ? card('🖼 Profilbild', `${o.frame ? '' : chk('scPRound', o.round, '◯ Rund')}
-        <button type="button" id="scPFrame" class="${btn}">🖼 ${o.frame ? 'Anderer Rahmen …' : 'Rahmen hinzufügen …'}</button>
-        ${o.frame ? `<span class="text-slate-400 truncate max-w-[10rem]">${R.esc(avFrameName(o.frame))}</span>
-          <button type="button" id="scPFrameOff" class="px-3 py-1.5 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10">▢ Rahmen entfernen</button>
-          <span class="basis-full h-0"></span><span class="text-slate-400">🔍 Bild im Rahmen</span><input id="scPFz" type="range" min="70" max="150" step="1" value="${o.fz || 100}" class="flex-1 min-w-[110px] accent-yellow-500"><span id="scPFzv" class="tabular-nums w-11 text-right">${o.fz || 100} %</span>` : ''}`) : '',
-      o.free ? card('✥ Frei platziert', `<span class="text-slate-400">Wird nicht automatisch verschoben.</span>
-        <button type="button" id="scPUnfree" class="${btn}">⊞ Wieder einrasten</button>`) : '',
-      t === 'w' && (k === 'kd' || k === 'vip') ? card('✦ Symbol', chk('scPNi', !o.ni, k === 'kd' ? '🏰 anzeigen' : '👑 anzeigen')) : '',
-      textual ? card('🎨 Schrift', `<input id="scPC" type="color" value="${o.color || (t === 'tx' ? '#ffffff' : SC_DEF_COLOR[k])}" class="${sw}">
-        <button type="button" id="scPCr" class="${btn}">Standardfarbe</button>`) : '',
-      fillable ? card('▦ Füllung', `<input id="scPF" type="color" value="${o.fill && o.fill !== 'none' ? o.fill : '#07090f'}" ${o.fill === 'none' ? 'disabled' : ''} class="${sw}">
-        <input id="scPFo" type="range" min="0" max="100" step="5" value="${o.fillO}" ${o.fill === 'none' ? 'disabled' : ''} title="Deckkraft" class="flex-1 min-w-[80px] accent-yellow-500 disabled:opacity-40"><span id="scPFov" class="tabular-nums w-9 text-right ${o.fill === 'none' ? 'opacity-40' : ''}">${o.fillO} %</span>
-        ${chk('scPFn', o.fill === 'none', 'keine')}`) : '',
-      boxy ? card(frame ? '▢ Rahmen' : '▢ Rand', `<input id="scPR" type="color" value="${o.border && o.border !== 'none' ? o.border : '#e0a91b'}" ${o.border === 'none' ? 'disabled' : ''} class="${sw}">
-        <input id="scPBw" type="range" min="1" max="10" step="1" value="${o.bw || defBw}" ${o.border === 'none' ? 'disabled' : ''} title="Stärke" class="flex-1 min-w-[80px] accent-yellow-500 disabled:opacity-40"><span id="scPBwv" class="tabular-nums w-10 text-right ${o.border === 'none' ? 'opacity-40' : ''}">${o.bw || defBw} px</span>
-        ${chk('scPRn', o.border === 'none', frame ? 'keiner' : 'kein')}`) : ''
-    ].filter(Boolean);
-    el.innerHTML = `<div class="space-y-3 text-xs">
-      <div class="flex flex-wrap items-center gap-2">
-        ${t === 'set' ? '' : `<span class="px-3 py-1.5 rounded-lg bg-gold-500/15 border border-gold-500/40 text-gold-200 font-semibold">${(() => { const nm = /^(pc|pn|pg|fm|arm|st)$/.test(t) ? (d.sets[+k].name || `Set ${+k + 1}`) : null;
-          return nm != null ? `<span>${R.esc(label.slice(0, label.length - nm.length - 3))}</span> · <span translate="no">${R.esc(nm)}</span>` : `<span>${R.esc(label)}</span>`; })()}</span>`}
-        ${(t === 'w' && k === 'skin') || t === 'xs' ? '<button type="button" id="scPSkin" class="px-3 py-1.5 rounded-lg border border-gold-500/60 text-gold-300 hover:border-gold-400">🏯 Skin wählen …</button><button type="button" id="scPSkinAdd" class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300">＋ Weiteren Skin</button>' : ''}
-        <div class="ml-auto flex flex-wrap gap-2">
-          ${boxy ? `<button type="button" id="scPBr" class="${btn}">↺ Standardwerte</button>` : ''}
-          ${t === 'tx' || t === 'xs' ? `<button type="button" id="scPDel" class="px-3 py-1.5 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10">🗑 ${t === 'xs' ? 'Skin entfernen' : 'Text löschen'}</button>`
-            : !['set', 'pc', 'pn', 'pg', 'fm', 'arm', 'st'].includes(t) ? `<span class="inline-flex rounded-lg border border-ink-600 overflow-hidden">
-                <button type="button" id="scPShow" ${o.on ? 'disabled' : ''} class="px-3 py-1.5 ${o.on ? 'bg-ink-800 text-slate-500 cursor-default' : 'hover:bg-gold-500/15 hover:text-gold-300'}">👁 Einblenden</button>
-                <button type="button" id="scPHide" ${o.on ? '' : 'disabled'} class="px-3 py-1.5 border-l border-ink-600 ${o.on ? 'hover:bg-red-500/10 hover:text-red-300' : 'bg-ink-800 text-slate-500 cursor-default'}">⊘ Ausblenden</button></span>` : ''}
-        </div>
-      </div>
-      ${t === 'tx' ? `<input id="scPT" maxlength="80" value="${R.esc(o.text || '')}" placeholder="Dein Text" class="w-full bg-ink-950 border border-ink-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-gold-500">` : ''}
-      <div class="grid gap-2 sm:grid-cols-2 ${cards.length > 2 || sxc ? 'xl:grid-cols-4' : ''}">${cards.join('')}</div>
-    </div>`;
-    scDrawPreview();
+  const scEmptySet = (x) => !x.cmd.some(Boolean) && !R.GEAR_SLOTS.some(sl => scItem(x.gear[sl.k])) && !scArmHas(x.arm);
+  function drawProps() {                                     // rechte Spalte neu zeichnen – Scroll-Stellung bleibt, solange dasselbe Element gewählt ist
+    if (!sc.doc) return;
+    const insp = R.$('scInsp'), el = R.$('scProps');
+    if (!sc.own || !sc.edit) { el.innerHTML = ''; return; }
+    const o = scSelObj(); if (!o) sc.sel = null;
+    const sx = scSetOfSel(), pg = sc.sel ? 'el' : sc.pg === 'bg' ? 'bg' : 'doc', id = pg + '|' + D().id + '|' + (sx ? sx.id + sc.tab : sc.sel || ''), top = insp.__id === id ? insp.scrollTop : 0;
+    drawRail();
+    R.$('scPageBox').classList.toggle('hidden', pg !== 'doc');
+    if (R.$('scBgPick').classList.toggle('hidden', pg !== 'bg') === false && insp.__id !== id) drawBgPick();
+    R.$('scDetail').classList.toggle('hidden', !sx || sc.tab === 'pos');
+    el.innerHTML = pg === 'el' ? scPropsHtml(o, sx) : `<div class="sce-ih"><div class="nm">${pg === 'bg' ? '🖼 Hintergrund' : '⚙ Einstellungen'}</div></div>${pg === 'doc' ? '<p class="sce-note" style="margin-bottom:10px">Tippe im Bild oder in der Liste auf ein Element, um es zu bearbeiten.</p>' : ''}`;
+    insp.__id = id; insp.scrollTop = top; scHandlePos();
   }
-  const scImgEff = () => scImgOnly || !scBarEff() || (!sc.own && !!sc.doc?.detPriv);   // ohne Leiste: nur das Bild   // „Nur Bild“: selbst gewählt oder vom Besitzer erzwungen
-  function drawSetBar() {
-    const d = D(), many = d.sets.length > 1;
-    R.$('scSetBar').classList.toggle('hidden', (!sc.own && !many) || scImgEff());
-    const nN = scNormal(d).length, nr = (i) => scNormal(d).findIndex(([, j]) => j === i) + 1;
-    R.$('scSetBar').innerHTML = d.sets.map((x, i) => `<button type="button" data-si="${i}" aria-pressed="${i === sc.si}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-700 transition" translate="no">${R.esc(x.kind ? SC_KIND[x.kind] + (d.sets.filter(y => y.kind === x.kind).length > 1 ? ' ' + (scKindNo(d, x) + 1) : '') : (x.name || 'Set ' + nr(i)))}${sc.own && x.priv ? ' 🔒' : ''}</button>`).join('')
-      + (sc.own && nN < SC_MAX ? '<button type="button" id="scAddSet" class="text-xs px-3 py-1.5 rounded-lg border border-dashed border-gold-500/60 text-gold-300 hover:border-gold-400">+ Set</button>' : '')
-      + (sc.own ? `<span class="text-[11px] text-slate-500">${nN}/${SC_MAX}</span>` : '')
-      + (sc.own ? ['garrison', 'rally'].filter(k => d.sets.filter(x => x.kind === k).length < SC_KIND_MAX).map(k => `<button type="button" data-addkind="${k}" class="text-xs px-3 py-1.5 rounded-lg border border-dashed border-sky-400/60 text-sky-300 hover:border-sky-300">+ ${SC_KIND[k]}</button>`).join('') : '')
-      + (sc.own && many ? '<button type="button" id="scDelSet" class="ml-auto text-xs px-3 py-1.5 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10">🗑 Set löschen</button>' : '');
-  }
-  function drawDetail() {
-    const x = scSet(), own = sc.own, segB = 'seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition';
-    R.$('scDetail').classList.toggle('hidden', !x || scImgEff());
-    if (!x || scImgEff()) return;
-    R.$('scDetailHead').innerHTML = own ? `
-      <div class="flex flex-wrap items-center gap-2 mb-3">
-        <input id="scSetName" maxlength="30" value="${R.esc(x.name)}" placeholder="Name des Sets (optional), z. B. Infanterie Marsch" class="order-1 flex-1 min-w-[200px] bg-ink-950 border border-ink-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-gold-500">
-        <button type="button" id="scSetReset" title="Nur dieses Set leeren: Kommandanten, Ausrüstung, Rüstung und Werte – Position und Größe bleiben" class="order-2 text-xs px-3 py-2 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10">↺ Set zurücksetzen</button>
-      </div>
-`
-      : (x.name ? `<div class="mb-2 text-center font-display text-lg gold-text" translate="no">${R.esc(x.name)}</div>` : '');
-    // Aufteilung: eigenes Profil = links Gear-Set, rechts Bearbeitung · andere = Gear-Set und Rüstung mittig nebeneinander
-    R.$('scDetailBody').className = own ? 'grid lg:grid-cols-[320px_minmax(0,1fr)] gap-6 lg:gap-8 items-start' : 'flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12';
-    R.$('scMain').className = own ? 'min-w-0 w-full' : 'min-w-0 w-full lg:w-[320px] shrink-0';
-    R.$('scSide').className = own ? 'min-w-0 w-full space-y-4' : 'min-w-0 space-y-4';
-    // Rüstungs-Vorschau: im eigenen Profil unter dem Gear (links), bei anderen rechts neben dem Gear
-    const armBox = R.$('scArmSide'), armHome = own ? R.$('scManual') : R.$('scSide');
-    if (armBox.parentElement !== armHome) { if (own) armHome.appendChild(armBox); else armHome.insertBefore(armBox, armHome.firstChild); }
-    armBox.style.marginTop = own ? '1.5rem' : '';
-    const noGear = !!x.kind && !x.gearOn;
-    R.$('scGearTools').classList.toggle('hidden', !(own && x.mode === 'manual') || noGear);
-    R.$('scGearBoard').parentElement.classList.toggle('hidden', noGear);
-    R.$('scGearBtns').innerHTML = own && x.mode === 'manual' ? `<label for="scFile" id="scScanLbl" class="cursor-pointer text-xs px-3 py-2 rounded-lg border border-gold-500/50 text-gold-300 hover:border-gold-400">📷 Ausrüstung scannen</label>
-      ${scCopyOptions(x)}` : '';
-    R.$('scGearHint').classList.toggle('hidden', !!sc.gsel || noGear);
-    R.$('scManual').classList.toggle('hidden', x.mode !== 'manual');
-    R.$('scShot').classList.toggle('hidden', x.mode !== 'shot');
-    if (x.mode === 'manual') {
-      R.$('scCmds').innerHTML = scCmdsHtml(x.cmd, x.cg);
-      const cgStep = SC_CG.reduce((b, v, i) => Math.abs(v - x.cg) < Math.abs(SC_CG[b] - x.cg) ? i : b, 0);
-      R.$('scCgBar').innerHTML = own && x.cmd[0] && x.cmd[1] ? `<div class="flex flex-wrap items-center justify-center gap-1.5 text-xs text-slate-400">
-        <span title="Abstand der beiden Kommandanten">↔ Abstand</span>
-        ${SC_CG.map((v, i) => `<button type="button" data-cg="${i}" aria-pressed="${i === cgStep}" title="Stufe ${i + 1}${i === 0 ? ' (weit)' : i === SC_CG.length - 1 ? ' (eng)' : ''}"
-          class="w-7 h-7 rounded-lg font-bold border ${i === cgStep ? 'border-gold-400 bg-gold-500/20 text-gold-200' : 'border-ink-600 hover:border-gold-500/60 hover:text-gold-300'}">${i + 1}</button>`).join('')}
-        ${D().sets.length > 1 ? '<button type="button" id="scCgAll" class="ml-1 px-2.5 h-7 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300">für alle Sets</button>' : ''}
-      </div>` : '';
-      scDrawGearBoard(x);
-      R.gearSel.sc = sc.gsel;
-      R.$('scGearEdit').innerHTML = own && sc.gsel ? R.gearEditor('sc', { sc: x.gear }, { rows: R.GEAR_SLOTS.map(sl => ({ sl, status: 'none' })) }) : '';
-      R.$('scGearFx').innerHTML = own ? scGearFxHtml(x) : '';
-      R.$('scGearTools').open = scGearOpen;
-    } else {
-      R.$('scShot').innerHTML = x.shot ? `<div class="flex flex-col items-center gap-3">
-          <img src="${x.shot}" alt="" class="max-w-full max-h-[70vh] rounded-xl border border-gold-500/40 shadow-[0_8px_24px_rgba(0,0,0,.6)]">
-          ${own ? `<div class="flex gap-2"><label for="scShotFile" class="cursor-pointer text-xs px-3 py-2 rounded-lg border border-gold-500/50 text-gold-300 hover:border-gold-400">📷 Anderen Screenshot wählen</label>
-            <button type="button" id="scShotDel" class="text-xs px-3 py-2 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10">✕ Entfernen</button></div>` : ''}</div>`
-        : (own ? `<label for="scShotFile" class="block cursor-pointer rounded-xl border-2 border-dashed border-ink-600 hover:border-gold-500/60 bg-ink-950/60 p-8 text-center">
-            <div class="text-3xl mb-1">📷</div><div class="font-semibold">Screenshot für dieses Set auswählen</div>
-            <div class="text-xs text-slate-400 mt-1">z. B. die Marsch-Ansicht aus dem Spiel · wird verkleinert gespeichert</div></label>`
-          : '<div class="py-6 text-center text-sm text-slate-500">Kein Screenshot.</div>');
+  const scSw = (attr, on, tx, sm, dis) => `<label class="sce-sw${dis ? ' dis' : ''}"><span>${tx}${sm ? `<small>${sm}</small>` : ''}</span><input type="checkbox" ${attr} ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}></label>`;
+  const scSeg = (items, cur, attr) => `<span class="sce-grp">${items.map(([v, l]) => `<button type="button" ${attr}="${v}" aria-pressed="${cur === v}" class="sce-b">${l}</button>`).join('')}</span>`;
+  const scSecH = (h, body, cls = '') => `<section class="sce-sec ${cls}">${h ? `<h4>${h}</h4>` : ''}${body}</section>`;
+  const SC_MODE_UI = { full: ['🔒', 'Alles zusammen', 'Full Sync: das ganze Set bewegt sich als Einheit'],
+    partial: ['⇅', 'Auswahl zusammen', 'Partial Sync: nur angehakte Teile bewegen sich gemeinsam'], free: ['✥', 'Jedes Teil einzeln', 'Free Mode: alles frei verschiebbar'] };
+  function scPropsHtml(o, sx) {
+    const [t, k] = sc.sel.split(':'), d = D(), full = sx && sx.syncMode === 'full' && !sx.kind, pct = Math.round(o.s * 100);
+    const PL = { set: 'Ganzes Set', pc: 'Kommandanten', pn: 'Namen', pg: 'Ausrüstung', arm: 'Rüstung', fm: 'Formation', st: 'Werte' };
+    const label = sx ? R.esc(scSetLabel(d, sx)) : t === 'tx' ? '✏️ Eigener Text' : t === 'xs' ? '🏯 Weiterer City-Skin' : `${SC_ELS[k].icon} ${SC_ELS[k].label}`;
+    const i = sx ? d.sets.indexOf(sx) : -1, isW = t === 'w', ib = (a, ic, tt, cls = '') => `<button type="button" ${a} class="sce-b ico ${cls}" title="${tt}" aria-label="${tt}">${ic}</button>`;
+    const head = `<div class="sce-ih"><div class="nm"${sx && !sx.kind ? ' translate="no"' : ''}>${label}</div>
+      ${ib('data-act="zoom"', '🔍', 'Im Bild heranzoomen')}
+      ${isW ? `<button type="button" data-weye="${k}" class="sce-b" aria-pressed="${!!o.on}">${SC_EYE(o.on)}${o.on ? 'Sichtbar' : 'Einblenden'}</button>` : ''}
+      ${(sx && !sx.kind && scNormal(d).length < SC_MAX) || t === 'tx' || t === 'xs' ? ib('data-act="dup"', '⧉', 'Duplizieren (Strg+D)') : ''}
+      ${sx ? (d.sets.length > 1 ? ib('data-act="delset"', '🗑', 'Set löschen', 'dng') : '') : isW ? '' : ib('data-act="del"', '🗑', 'Löschen (Entf)', 'dng')}
+      ${ib('data-act="back"', '✕', 'Auswahl aufheben (Esc)')}</div>`;
+    // Teile des Sets zum genauen Auswählen
+    const parts = sx ? [...(sx.split ? [['pc', sx.cm], ['pn', sx.cn], ['pg', scGearShown(sx)]] : [['set', true]]), ['arm', scArmBlk(sx.arm)], ['fm', sx.arm.fsep && !!sx.arm.formation && sx.arm.fpos !== 'hidden'], ['st', sx.st.on && scStHas(sx.arm)]].filter(([q, v]) => v && !((sx.kind && !sx.gearOn) && ['arm', 'fm', 'st'].includes(q))) : [];
+    const partRow = parts.length > 1 ? `<div class="sce-fx" style="margin-bottom:6px">${parts.map(([q]) => `<button type="button" data-part="${q}:${i}" aria-pressed="${sc.sel === q + ':' + i}" class="sce-chip">${PL[q]}</button>`).join('')}</div>` : '';
+    const size = (!isW || o.on) ? `<div class="sce-ln"><span class="lb">Größe</span>${ib('data-step="-5"', '−', 'Kleiner')}<input id="scPS" type="range" min="30" max="${Math.max(200, pct)}" step="1" value="${pct}" aria-label="Größe">${ib('data-step="5"', '＋', 'Größer')}<input id="scPSn" type="number" min="30" max="400" value="${pct}" class="sce-in num" aria-label="Größe in Prozent"><span>%</span></div>
+      <div class="sce-ln"><span class="lb">Drehung</span><input id="scPRot" type="range" min="-180" max="180" step="1" value="${o.r || 0}" aria-label="Drehung"><input id="scPRotn" type="number" min="-180" max="180" value="${o.r || 0}" class="sce-in num" aria-label="Drehung in Grad"><span>°</span>${ib('id="scPRot0"', '↺', 'Gerade stellen')}</div>
+      ${full && t !== 'set' ? '<p class="sce-note">Größe gilt für das ganze Set. Einzelne Teile ändern: „Position“ → „Auswahl zusammen“ oder „Jedes Teil einzeln“.</p>' : ''}
+      ${o.free ? '<div class="sce-ln"><span class="sce-note" style="flex:1">✥ Frei platziert – wird nicht automatisch verschoben.</span><button type="button" id="scPUnfree" class="sce-b">⊞ Einrasten</button></div>' : ''}` : '';
+    if (sx) {
+      const hasArm = !(sx.kind && !sx.gearOn), tabs = [['gear', '🛡 Gear'], ...(hasArm ? [['arm', '⚔ Rüstung']] : []), ['pos', '✥ Position']]; if (!hasArm && sc.tab === 'arm') sc.tab = 'gear';
+      return head + partRow + size + `<div class="sce-tabs" role="tablist">${tabs.map(([v, l]) => `<button type="button" role="tab" data-tab="${v}" aria-selected="${sc.tab === v}">${l}</button>`).join('')}</div>${sc.tab === 'pos' ? scPosHtml(d, sx, i) : ''}`;
     }
-    drawArm();
+    const textual = t === 'tx' || (isW && k !== 'avatar' && k !== 'skin'), frame = t === 'xs' || (isW && (k === 'avatar' || k === 'skin')), fillable = !(isW && k === 'avatar'), defBw = frame ? 2 : 1;
+    const noF = o.fill === 'none', noB = o.border === 'none';
+    if (isW && !o.on) return head + '<p class="sce-note">Ausgeblendet. „Einblenden“ holt es an seinen alten Platz zurück.</p>';
+    return head
+      + (t === 'tx' ? `<input id="scPT" maxlength="80" value="${R.esc(o.text || '')}" placeholder="Dein Text" class="sce-in" style="width:100%;margin-bottom:8px">` : '')
+      + ((isW && k === 'skin') || t === 'xs' ? '<div class="sce-fx" style="margin-bottom:6px"><button type="button" id="scPSkin" class="sce-b">🏯 Anderen Skin wählen</button></div>' : '')
+      + size
+      + (isW && k === 'avatar' ? scSecH('Rahmen', `<div class="sce-fx"><button type="button" id="scPFrame" class="sce-b">🖼 ${o.frame ? 'Anderer Rahmen' : 'Rahmen wählen'}</button>${o.frame ? '<button type="button" id="scPFrameOff" class="sce-b dng">Rahmen entfernen</button>' : ''}</div>
+        ${o.frame ? `<p class="sce-note mt-2" translate="no">${R.esc(avFrameName(o.frame))}</p><div class="sce-ln"><span class="lb">Bild darin</span><input id="scPFz" type="range" min="70" max="150" step="1" value="${o.fz || 100}"><span id="scPFzv" class="tabular-nums whitespace-nowrap text-right w-10">${o.fz || 100} %</span></div>` : scSw('id="scPRound"', o.round, 'Rund')}`) : '')
+      + scSecH('Aussehen', (textual ? `<div class="sce-ln"><span class="lb">Schrift</span><input id="scPC" type="color" value="${o.color || (t === 'tx' ? '#ffffff' : SC_DEF_COLOR[k])}" class="sce-col">${o.color ? '<button type="button" id="scPCr" class="sce-b">Standardfarbe</button>' : ''}</div>` : '')
+        + (fillable ? `<div class="sce-ln"><span class="lb">Füllung</span><input id="scPF" type="color" value="${!noF && o.fill ? o.fill : '#07090f'}" ${noF ? 'disabled' : ''} class="sce-col"><input id="scPFo" type="range" min="0" max="100" step="5" value="${o.fillO}" ${noF ? 'disabled' : ''} aria-label="Deckkraft"><span id="scPFov" class="tabular-nums whitespace-nowrap text-right w-10">${o.fillO} %</span><label class="inline-flex items-center gap-1.5"><input id="scPFn" type="checkbox" ${noF ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">keine</label></div>` : '')
+        + (isW && k === 'avatar' && o.frame ? '' : `<div class="sce-ln"><span class="lb">Rand</span><input id="scPR" type="color" value="${!noB && o.border ? o.border : '#e0a91b'}" ${noB ? 'disabled' : ''} class="sce-col"><input id="scPBw" type="range" min="1" max="10" step="1" value="${o.bw || defBw}" ${noB ? 'disabled' : ''} aria-label="Stärke"><span id="scPBwv" class="tabular-nums whitespace-nowrap text-right w-10">${o.bw || defBw} px</span><label class="inline-flex items-center gap-1.5"><input id="scPRn" type="checkbox" ${noB ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">keiner</label></div>`)
+        + scSw('id="scPSh"', o.shadow, 'Schatten') + (isW && (k === 'kd' || k === 'vip') ? scSw('id="scPNi"', !o.ni, k === 'kd' ? 'Symbol 🏰 zeigen' : 'VIP-Symbol zeigen') : '')
+        + '<button type="button" id="scPBr" class="sce-b mt-2">↺ Aussehen zurücksetzen</button>');
   }
-  let scArmOpen = true;
-  let scGearOpen = (() => { try { return localStorage.getItem('rok_sc_gear_open') !== '0'; } catch { return true; } })();
+  function scPosHtml(d, x, i) {                              // Reiter „Position“: Modus, Teile, Verknüpfung, alles auf eine Größe
+    const others = d.sets.filter(y => y !== x), lk = new Set(scLinked(d, x).map(y => y.id)), live = x.syncMode === 'partial', full = x.syncMode === 'full', all = others.length > 1 && others.every(y => lk.has(y.id));
+    return (x.kind ? '' : scSecH('Was bewegt sich zusammen?', `<div class="sce-mode">${SC_MODES.map(m => { const [ic, l, h] = SC_MODE_UI[m]; return `<button type="button" data-setact="${m}" aria-pressed="${x.syncMode === m}"><span>${ic}</span><span><b>${l}</b><small>${h}</small></span></button>`; }).join('')}</div>
+        ${live ? `<div class="mt-2">${SY_KEYS.map(([q, l]) => scSw(`data-sy="${q}"`, x.sy[q], l)).join('')}</div>` : ''}
+        <div class="sce-fx mt-2">${full ? '<button type="button" data-setact="align" class="sce-b" title="Kommandanten, Namen, Ausrüstung, Rüstung, Formation und Werte wieder zentriert untereinander setzen">⇕ Untereinander ausrichten</button>' : ''}
+          <button type="button" data-setact="std" class="sce-b dng" title="Alle Teile dieses Sets auf 100 % und an ihren Standard-Platz">↺ Standard-Position</button></div>`, 'nl'))
+      + (others.length ? scSecH('Mit anderen Sets verbinden', `<p class="sce-note" style="margin-bottom:8px">Verbundene Sets bewegen sich gemeinsam${x.syncMode === 'free' ? ' – im Modus „Jedes Teil einzeln“ pausiert das.' : '.'}</p><div class="sce-fx">${others.map(y => `<button type="button" data-link="${d.sets.indexOf(y)}" aria-pressed="${lk.has(y.id)}" class="sce-chip lnk" translate="no">${lk.has(y.id) ? '✓ ' : ''}${R.esc(scSetLabel(d, y))}</button>`).join('')}
+        ${others.length > 1 ? `<button type="button" data-linkall aria-pressed="${all}" class="sce-chip lnk">Alle Sets</button>` : ''}${d.sets.some(y => (y.link || []).length) ? '<button type="button" data-linkreset class="sce-chip" title="Alle Verbindungen lösen – nichts verschiebt sich">✕ Alle lösen</button>' : ''}</div>`) : '')
+      + scSecH('Alles auf eine Größe', `<div class="sce-fx"><input id="scPAll" type="number" min="30" max="400" step="5" value="${Math.round((x.s || 1) * 100)}" class="sce-in num" aria-label="Größe in Prozent"><span>%</span><button type="button" data-sizeall="set" class="sce-b">Dieses Set</button>${others.length ? '<button type="button" data-sizeall="all" class="sce-b">Alle Sets</button>' : ''}</div>`);
+  }
+  const scImgEff = () => scImgOnly || !scBarEff() || (!sc.own && !!sc.doc?.detPriv);   // ohne Leiste: nur das Bild · „Nur Bild“: selbst gewählt oder vom Besitzer erzwungen
+  function drawSetBar() {                                    // Set-Auswahl unter dem Bild – nur in der Ansicht fremder Showcases (im Editor steht links die Liste)
+    const d = D(), el = R.$('scSetBar'); el.classList.toggle('hidden', sc.own || d.sets.length < 2 || scImgEff());
+    el.innerHTML = sc.own ? '' : d.sets.map((x, i) => `<button type="button" data-si="${i}" aria-pressed="${i === sc.si}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-700 transition" translate="no">${R.esc(scSetLabel(d, x))}</button>`).join('');
+  }
+  function drawDetail() {                                    // Editor: Inhalt des gewählten Sets (Reiter „Gear“ / „Rüstung“) · Ansicht: Gear-Set und Rüstung nebeneinander
+    const x = scSet(), own = sc.own, ed = own && sc.edit, vis = ed ? !!scSetOfSel() && sc.tab !== 'pos' : !own && !!x && !scImgEff();
+    R.$('scDetail').classList.toggle('hidden', !vis); if (!vis) return;
+    const noGear = !!x.kind && !x.gearOn, armTab = ed && sc.tab === 'arm';
+    R.$('scDetailHead').innerHTML = ed ? (x.kind || armTab ? '' : `<input id="scSetName" maxlength="30" value="${R.esc(x.name)}" placeholder="Name des Sets, z. B. Infanterie Marsch" aria-label="Name des Sets" class="sce-in" style="width:100%;margin-top:12px">`)
+      : (x.name ? `<div class="mb-2 text-center font-display text-lg gold-text" translate="no">${R.esc(x.name)}</div>` : '');
+    R.$('scDetailBody').className = ed ? '' : 'flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12';
+    R.$('scMain').className = ed ? (armTab ? 'hidden' : 'pt-3') : 'min-w-0 w-full lg:w-[320px] shrink-0';
+    R.$('scSide').className = ed ? (armTab ? '' : 'hidden') : 'min-w-0 space-y-4';
+    if (armTab) { drawArm(); return; }
+    R.$('scCmds').innerHTML = scCmdsHtml(x.cmd, x.cg);
+    const cgStep = SC_CG.reduce((b, v, i) => Math.abs(v - x.cg) < Math.abs(SC_CG[b] - x.cg) ? i : b, 0);
+    R.$('scCgBar').innerHTML = ed && x.cmd[0] && x.cmd[1] ? `<div class="sce-fx" style="justify-content:center"><span class="sce-note">Abstand</span><span class="sce-grp">${SC_CG.map((v, i) => `<button type="button" data-cg="${i}" aria-pressed="${i === cgStep}" title="Stufe ${i + 1}${i === 0 ? ' (weit)' : i === SC_CG.length - 1 ? ' (eng)' : ''}" class="sce-b" style="min-height:30px;padding:2px 11px">${i + 1}</button>`).join('')}</span>
+        ${D().sets.length > 1 ? '<button type="button" id="scCgAll" class="sce-b" style="min-height:30px">für alle Sets</button>' : ''}</div>` : '';
+    R.$('scGearWrap').classList.toggle('hidden', noGear); if (!noGear) scDrawGearBoard(x);
+    if (!ed) { drawArmSide(); return; }
+    R.$('scGearTools').classList.toggle('hidden', noGear);
+    R.$('scGearBtns').innerHTML = noGear ? '' : `<label for="scFile" id="scScanLbl" class="sce-b">📷 Ausrüstung scannen</label>${scCopyOptions(x)}`;
+    R.$('scGearHint').classList.toggle('hidden', !!sc.gsel || noGear);
+    R.gearSel.sc = sc.gsel;
+    R.$('scGearEdit').innerHTML = !noGear && sc.gsel ? R.gearEditor('sc', { sc: x.gear }, { rows: R.GEAR_SLOTS.map(sl => ({ sl, status: 'none' })) }) : '';
+    R.$('scOptGear').innerHTML = '<h4>Im Bild zeigen</h4>' + scSw('data-setopt="cm"', x.cm, 'Kommandanten') + scSw('data-setopt="cn"', x.cn, 'Namen der Kommandanten')
+      + (x.cn ? `<div class="sce-ln"><span class="lb">Namensfarbe</span><input type="color" data-setcol value="${x.nc || '#ffffff'}" class="sce-col" aria-label="Namensfarbe">${x.nc ? '<button type="button" data-setact="ncreset" class="sce-b">Standardfarbe</button>' : ''}</div>` : '')
+      + (x.kind ? scSw('data-setopt="gearOn"', x.gearOn, 'Ausrüstung') : scSw('data-setopt="gearVis"', !x.heads, 'Ausrüstung')) + (noGear || x.heads ? '' : scSw('data-setopt="slotVis"', !x.hideEmpty, 'Leere Slots'));
+    R.$('scGearFx').innerHTML = noGear ? '' : scGearFxHtml(x);
+    R.$('scGearEnd').innerHTML = `<button type="button" id="scSetReset" class="sce-b dng" title="Nur dieses Set leeren: Kommandanten, Ausrüstung, Rüstung und Werte – Position und Größe bleiben" ${scEmptySet(x) ? 'disabled' : ''}>↺ Set leeren</button>`;
+  }
   // Expertise-Rahmen + Refine-/Iconic-Symbol für das ganze Set einstellen
   // Regler: [Schlüssel, Name, Minimum, Standard, Maximum, Gruppe] – der Regler steht beim Standardwert immer genau in der Mitte (50)
   const SC_GFX_SL = [['fh', '🎨 Orange-Ton', -100, 0, 100, 'f'], ['fs', '◇ Rahmen-Größe', 60, 100, 150, 'f'], ['fw', '◇ Rahmen-Dicke', 0, 50, 100, 'f'],
@@ -1773,134 +2007,80 @@ window.RokMods.showcase = (R) => {
     const row = (c, cur) => [...gfList(c).map(f => tile(f, cur === f.id, c, f.id)), tile('css', cur === 'css', c, 'css'), tile('none', cur === 'none', c, 'none')].join('');
     const sl = (z) => { const p = scGfxToPos(z, fx[z[0]]); return `<label class="flex items-center gap-2"><span class="w-28 shrink-0 text-slate-400">${z[1]}</span>
       <input type="range" data-gfx="${z[0]}" min="0" max="100" step="1" value="${p}" class="flex-1 min-w-[90px] accent-yellow-500"><span data-gfxv="${z[0]}" class="w-10 text-right tabular-nums ${p === 50 ? 'text-slate-500' : 'text-gold-300'}">${p}</span></label>`; };
-    return `<details id="scGfxBox" class="rounded-lg border border-ink-700 bg-ink-950/40 p-3" ${scGfxOpen ? 'open' : ''}>
-      <summary class="cursor-pointer select-none text-xs font-semibold text-gold-300">✨ Expertise-Rahmen &amp; Symbole</summary>
+    return `<details id="scGfxBox" ${scGfxOpen ? 'open' : ''}>
+      <summary>✨ Expertise-Rahmen &amp; Symbole</summary>
       <p class="mt-2 text-[11px] text-slate-500">Rahmen erscheinen bei Items mit Expertise (fertig refined).</p>
-      <label class="mt-2 flex items-center gap-2 rounded-lg border border-gold-500/40 bg-gold-500/10 px-3 py-2 text-xs cursor-pointer"><input type="checkbox" id="scGfxSync" ${D().gfxAll ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">
-        <span><span class="font-semibold text-gold-200">🔗 Für alle Sets gleich</span><span class="block text-[10px] text-slate-400">Rahmen, Partikel, Orange-Ton, rotes Refine-Symbol und Iconic gelten automatisch für alle Sets dieses Showcase</span></span></label>
-      <div class="mt-2 text-[10px] uppercase tracking-widest text-orange-300">Gold · legendäre Items</div>
+      ${scSw('id="scGfxSync"', D().gfxAll, 'Für alle Sets gleich', 'Rahmen, Partikel, Orange-Ton, Refine- und Iconic-Symbol')}
+      <div class="mt-2 text-xs font-semibold text-orange-300">Gold · legendäre Items</div>
       <div class="mt-1 flex flex-wrap gap-2">${row('gold', curG)}</div>
-      <label class="mt-2 inline-flex items-center gap-2 text-xs cursor-pointer"><input type="checkbox" id="scGfxPt" ${fx.pt ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">✨ Glitzer-Partikel bei allen Gold-Rahmen</label>
-      <div class="mt-3 text-[10px] uppercase tracking-widest text-purple-300">Lila · epische Items</div>
+      ${scSw('id="scGfxPt"', fx.pt, '✨ Glitzer-Partikel bei Gold-Rahmen')}
+      <div class="mt-3 text-xs font-semibold text-purple-300">Lila · epische Items</div>
       <div class="mt-1 flex flex-wrap gap-2">${row('purple', curP)}</div>
       <div class="mt-4 grid gap-2 text-xs">${SC_GFX_SL.filter(z => z[5] === 'f').map(sl).join('')}</div>
-      <button type="button" id="scGfxResetF" class="mt-2 px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300 text-xs">↺ Nur Rahmen zurücksetzen</button>
+      <button type="button" id="scGfxResetF" class="sce-b mt-2">↺ Nur Rahmen zurücksetzen</button>
       <div class="mt-4 grid gap-2 text-xs">${SC_GFX_SL.filter(z => z[5] === 's').map(sl).join('')}</div>
       <p class="mt-1 text-[10px] text-slate-500">50 = Standard (Regler in der Mitte).</p>
       <p class="mt-1 text-[10px] text-slate-500">🎨 Orange-Ton: nach links dunkler orange, nach rechts gelblicher (0 = Standard) – gilt für alle legendären Items dieses Sets.</p>
       <p class="mt-1 text-[10px] text-slate-500">Das rote Refine-Symbol bleibt immer innerhalb des Rahmens.</p>
       <div class="mt-3 flex flex-wrap gap-2 text-xs">
-        <button type="button" id="scGfxReset" class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300">↺ Refine &amp; Iconic zurücksetzen</button>
-        <button type="button" id="scGfxAll" class="px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300" title="Einmalig auf alle Sets aller Showcases übertragen">⧉ Auf alle Sets aller Showcases übertragen</button>
+        <button type="button" id="scGfxReset" class="sce-b">↺ Refine &amp; Iconic zurücksetzen</button>
+        <button type="button" id="scGfxAll" class="sce-b" title="Einmalig auf alle Sets aller Showcases übertragen">⧉ Auf alle Showcases übertragen</button>
       </div>
     </details>`;
   }
-  let scGfxOpen = true;
-  // Rüstung rechts neben Ausrüstung bzw. Screenshot (für alle sichtbar, sobald etwas eingetragen ist)
-  // ---- 🧍 Charakter-Profil: Set als Bild mit Charakter, Hintergrund und Runensäulen (Armaments) ----
-  let scProfOpen = false;
-  const scProfCtx = (x) => ({ pick: x.prof.char, name: x.name, bg: { k: x.prof.bg }, arm: { ...x.arm, flip: x.prof.flip, scene: x.prof.stones } });
-  function drawProf() {
-    const box = R.$('scProf'); if (!box) return; const x = scSet();
-    box.innerHTML = x && R.charBoardHTML ? '<div class="mt-4 rounded-xl border border-gold-500/30 bg-ink-950/40 px-3 py-2 text-xs text-slate-300">🧍 Charakter-Bild mit Hintergrund und Runensäulen: oben im Reiter <b class="text-gold-200">„🧍 Charakter Showcase“</b>.</div>' : ''; return;
-    if (!x || (x.kind && !x.gearOn) || !R.charBoardHTML || !R.GEAR_SLOTS.some(sl => x.gear?.[sl.k]?.item)) { box.innerHTML = ''; return; }
-    const ctx = scProfCtx(x), own = sc.own, fi = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-gold-500';
-    const parts = ['flag', 'emblem', 'scroll', 'instrument'].filter(k => ARM_BY_ID[x.arm.arms?.[k]]);
-    box.innerHTML = `<details id="scProfBox" class="mt-4 rounded-xl border border-gold-500/40 bg-ink-950/50 p-3" ${scProfOpen ? 'open' : ''}>
-      <summary class="cursor-pointer select-none font-semibold text-gold-300">🧍 Charakter-Profil <span class="text-[11px] font-normal text-slate-400">· Bild mit Charakter, Hintergrund und Runensäulen</span></summary>
-      <div class="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_220px] items-start">
-        <div class="relative mx-auto w-full max-w-[460px] aspect-square">${R.charBoardHTML(x.gear, ctx)}</div>
-        ${own ? `<div class="space-y-2 text-xs">
-          <label class="block text-slate-400">Charakter<select data-prof="char" class="${fi} mt-1 w-full"><option value="">🔄 automatisch</option>${(R.charList?.() || []).map(c => `<option value="${R.esc(c.id)}"${x.prof.char === c.id ? ' selected' : ''}>🧍 ${R.esc(c.name)}</option>`).join('')}</select></label>
-          <label class="block text-slate-400">Hintergrund<select data-prof="bg" class="${fi} mt-1 w-full">${(R.charBgList?.() || []).map(([k, l]) => `<option value="${k}"${x.prof.bg === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="flex items-center gap-2 text-slate-300 cursor-pointer"><input type="checkbox" data-prof="stones" ${x.prof.stones ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">🪨 Runensäulen (Armaments) zeigen</label>
-          ${parts.length ? `<div class="text-slate-400">Säulen neigen:</div><div class="grid grid-cols-2 gap-1">${parts.map(k => `<button type="button" data-prof-flip="${k}" class="px-2 py-1 rounded-md border ${x.prof.flip[k] ? 'border-gold-400 text-gold-200' : 'border-ink-600 text-slate-300'}">${ARM_TYPES[k].icon} ${x.prof.flip[k] < 0 ? '↖' : x.prof.flip[k] > 0 ? '↗' : '⬆'}</button>`).join('')}</div>`
-            : '<div class="text-slate-500">Für Runensäulen oben unter „Rüstung“ Armaments wählen.</div>'}
-          <button type="button" data-prof-feed class="w-full mt-1 px-3 py-2 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 font-semibold">📰 Im Feed posten</button>
-          <div data-prof-msg class="text-[11px]"></div></div>` : ''}
-      </div></details>`;
-  }
-  R.boardStyleHooks = R.boardStyleHooks || []; R.boardStyleHooks.push(() => { try { drawProf(); } catch {} });
-  function drawArmSide() {
-    const a = scSet()?.arm, has = !!a && scArmHas(a);
+  let scGfxOpen = false;
+  function drawArmSide() {                                   // Rüstung neben dem Gear-Set (Ansicht fremder Showcases)
+    const x = scSet(), a = x?.arm, has = !!a && scArmHas(a) && !(x.kind && !x.gearOn);
     R.$('scArmSide').classList.toggle('hidden', !has);
-    R.$('scArmSide').innerHTML = has ? `<div class="rounded-2xl bg-ink-900/60 border border-ink-700 px-5 py-4 ${sc.own ? '' : 'w-fit mx-auto'}">
-      ${sc.own ? '<div class="mb-3 text-[11px] uppercase tracking-widest text-slate-500">Vorschau Rüstung</div>' : ''}
-      <div class="flex justify-center">${scArmHtml(a, n => n * 9 + 'px')}</div></div>` : '';
+    R.$('scArmSide').innerHTML = has ? `<div class="rounded-2xl bg-ink-900/60 border border-ink-700 px-5 py-4 w-fit mx-auto"><div class="flex justify-center">${scArmHtml(a, n => n * 9 + 'px')}</div></div>` : '';
   }
-  // Formation → je Typ eine Rüstung wählen → Inschriften antippen (Farbe kommt automatisch)
+  // Formation → Inschriften antippen (Farbe kommt automatisch) · weiße Inschriften je Typ eingeklappt, solange keine gewählt ist
+  const scInscOpen = new Set();
   function scArmPickHtml(a) {
     const form = ARM_FORMATIONS[a.formation] ? a.formation : '';
     const arms = form ? ARM_FORMATIONS[form] : Object.values(ARM_FORMATIONS).flat();
     const has = new Set(a.insc.map(i => i.t.toLowerCase()));
     const chip = (t, c, title) => { const st = SC_INSC[c], on = has.has(t.toLowerCase());
-      return `<button type="button" data-ins="${R.esc(t)}" data-c="${c}" aria-pressed="${on}" title="${R.esc(title || (on ? 'Entfernen' : 'Hinzufügen'))}"
-        class="px-2.5 py-1 rounded-md text-[11px] font-extrabold border transition ${on ? 'ring-2 ring-gold-400 scale-[1.03]' : 'opacity-55 hover:opacity-100'}"
+      return `<button type="button" data-ins="${R.esc(t)}" data-c="${c}" aria-pressed="${on}" title="${R.esc(title || (on ? 'Entfernen' : 'Hinzufügen'))}" translate="no"
+        class="px-2.5 py-1 rounded-md text-[11px] font-extrabold border transition ${on ? 'ring-2 ring-gold-400' : 'opacity-55 hover:opacity-100'}"
         style="background:${st.bg};color:${st.fg};border-color:${st.bd}">${on ? '✓ ' : ''}${R.esc(t)}</button>`; };
-    const row = (lbl, html) => html ? `<div class="flex flex-wrap items-center gap-1.5"><span class="w-12 shrink-0 text-[10px] uppercase tracking-widest text-slate-500">${lbl}</span>${html}</div>` : '';
-    const own = a.insc.filter(i => !scInscKnown(i.t));
-    return `<div class="rounded-lg border border-ink-700 bg-ink-950/40 p-3 space-y-3">
-      <label class="flex items-center gap-2"><span class="text-slate-400">Formation</span>
-        <select data-arm="formsel" class="bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-gold-500">
-          <option value="">– keine –</option>${Object.keys(ARM_FORMATIONS).map(f => `<option value="${f}"${f === form ? ' selected' : ''}>${f}</option>`).join('')}
-          ${a.formation && !form ? `<option value="${R.esc(a.formation)}" selected>${R.esc(a.formation)}</option>` : ''}
-        </select>
-        <span class="ml-auto text-[11px] text-slate-500">${a.insc.length}/12 gewählt</span></label>
-      ${Object.entries(ARM_TYPES).map(([k, ty]) => {
-        const list = arms.filter(x => x.type === k);
-        return `<div class="rounded-lg border border-ink-700 p-2.5 space-y-1.5">
-          <div class="font-semibold text-slate-200">${ty.icon} ${ty.label}</div>
-          ${row('Gold', list.map(x => chip(x.gold, 'gold', x.name)).join(''))}
-          ${row('Blau', list.map(x => chip(x.blue, 'blue', x.name)).join(''))}
-          ${row('Weiß', ARM_POOL[k].map(t => chip(t, 'gray')).join(''))}
-        </div>`; }).join('')}
-      ${own.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] uppercase tracking-widest text-slate-500">Sonstige</span>${own.map(i => chip(i.t, i.c)).join('')}</div>` : ''}
-    </div>`;
+    const own = a.insc.filter(i => i.t && !scInscKnown(i.t));
+    return Object.entries(ARM_TYPES).map(([k, ty]) => { const list = arms.filter(x => x.type === k), nW = ARM_POOL[k].filter(t => has.has(t.toLowerCase())).length;
+      return `<div class="py-2"><div class="mb-1.5 font-semibold text-slate-200">${ty.icon} ${ty.label}</div>
+        <div class="flex flex-wrap gap-1.5">${list.map(x => chip(x.gold, 'gold', x.name)).join('')}${list.map(x => chip(x.blue, 'blue', x.name)).join('')}</div>
+        <details data-white="${k}" ${scInscOpen.has(k) ? 'open' : ''}><summary>Weiße Inschriften${nW ? ` <span class="text-slate-400 font-normal">(${nW})</span>` : ''}</summary><div class="flex flex-wrap gap-1.5">${ARM_POOL[k].map(t => chip(t, 'gray')).join('')}</div></details></div>`; }).join('')
+      + (own.length ? `<div class="py-2"><div class="mb-1.5 font-semibold text-slate-200">Sonstige</div><div class="flex flex-wrap gap-1.5">${own.map(i => chip(i.t, i.c)).join('')}</div></div>` : '');
   }
-  function drawArm() {
-    const a = scSet().arm;
-    drawArmSide(); drawProf();
-    if (scSet().kind && !scSet().gearOn) { R.$('scArmSide').classList.add('hidden'); R.$('scArm').innerHTML = ''; return; }
-    if (!sc.own) { R.$('scArm').innerHTML = ''; return; }
-    const inp = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-gold-500';
-    R.$('scArm').innerHTML = `<details id="scArmBox" class="mt-4 rounded-xl border border-ink-700 bg-ink-950/50 p-3" ${scArmOpen ? 'open' : ''}>
-      <summary class="cursor-pointer font-semibold text-gold-300">⚔ Rüstung (Armaments)</summary>
-      <div class="mt-3">
-        <div class="space-y-3 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-[11px] text-slate-500">Die Vorschau steht direkt darüber. Alles lässt sich nach dem Scan von Hand ändern.</p>
-            <label for="scArmFile" id="scArmScanLbl" class="cursor-pointer text-xs px-3 py-2 rounded-lg border border-gold-500/50 text-gold-300 hover:border-gold-400">📷 Rüstung scannen</label>
-          </div>
-          ${scArmPickHtml(a)}
-          <div class="flex flex-wrap items-end gap-2">
-            <label><span class="text-slate-400">Truppe</span><select data-arm="troop" class="mt-1 block ${inp}">${Object.entries(SC_TROOPS).map(([k, l]) => `<option value="${k}"${k === a.troop ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-            ${SC_ARM_STATS.map(([k, l]) => `<label><span class="text-slate-400">${l} %</span><input data-arm="${k}" type="number" step="0.1" value="${a[k] ?? ''}" class="mt-1 block w-24 ${inp} text-right tabular-nums"></label>`).join('')}
-          </div>
-        </div>
-      </div>
-    </details>`;
+  function drawArm() {                                       // Editor-Reiter „Rüstung“: Inschriften, Formation, Werte
+    const x = scSet(), el = R.$('scArm'); if (!sc.own || !sc.edit) { drawArmSide(); return; }
+    if (!x || (x.kind && !x.gearOn) || sc.tab !== 'arm') { el.innerHTML = ''; return; }
+    const a = x.arm, st = x.st, form = ARM_FORMATIONS[a.formation] ? a.formation : '', opt = (l, cur) => l.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join('');
+    el.innerHTML = scSecH('', `<div class="sce-fx"><label for="scArmFile" class="sce-b">📷 Rüstung scannen</label></div>`, 'nl')
+      + scSecH('Rüstung', scSw('data-setopt="armOn"', a.on, 'Inschriften im Bild zeigen')
+        + `<div class="sce-ln"><span class="lb">Spalten</span>${scSeg([[1, '1 Spalte'], [2, '2 Spalten']], a.cols || 1, 'data-armcols')}</div>
+        <label class="sce-ln"><span class="lb">Formation</span><select data-arm="formsel" class="sce-in" style="flex:1"><option value="">– keine –</option>${opt(Object.keys(ARM_FORMATIONS).map(f => [f, f]), form)}${a.formation && !form ? `<option value="${R.esc(a.formation)}" selected>${R.esc(a.formation)}</option>` : ''}</select></label>`
+        + (a.formation ? `<div class="sce-ln"><span class="lb">Lage</span>${scSeg([['above', 'Über'], ['below', 'Unter'], ['hidden', 'Aus']], a.fpos, 'data-armfpos')}</div>` + (a.fpos === 'hidden' ? '' : scSw('data-setopt="fsep"', a.fsep, 'Formation einzeln verschieben')) : ''))
+      + scSecH(`Inschriften <span class="text-slate-400 font-normal">${a.insc.length}/12</span>`, scArmPickHtml(a))
+      + scSecH('Werte', scSw('data-setopt="stOn"', st.on, 'Werte im Bild zeigen', scStHas(a) ? '' : 'Erscheinen, sobald unten eine Zahl steht')
+        + `<label class="sce-ln"><span class="lb">Truppe</span><select data-arm="troop" class="sce-in" style="flex:1">${opt(Object.entries(SC_TROOPS), a.troop)}</select></label>
+        ${SC_ARM_STATS.map(([k, l]) => `<label class="sce-ln"><span class="lb" style="width:auto;flex:1">${l}</span><input data-arm="${k}" type="number" step="0.1" inputmode="decimal" value="${a[k] ?? ''}" class="sce-in num" style="width:84px"><span>%</span></label>`).join('')}
+        <div class="sce-ln"><span class="lb">Schrift</span>${scSeg([['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']], st.al, 'data-stal')}</div>`
+        + scSw('data-setopt="nt"', !st.nt, 'Truppentyp mitschreiben', 'z. B. „Archer Attack“ statt „Attack“'))
+      + scSecH('', '<p class="sce-note">Charakter-Bild mit Hintergrund und Runensäulen: oben im Reiter „🧍 Charakter Showcase“.</p>');
   }
   function drawShowcase() {
     if (!sc.doc) return;
     const d = D();
-    R.$('scTools').classList.toggle('hidden', !sc.own);
-    R.$('scHint').classList.toggle('hidden', !sc.own);
-    R.$('scDl').classList.toggle('hidden', !sc.own);                     // Download nur beim eigenen Showcase
-    R.$('scEditBtn').textContent = sc.edit ? '✓ Fertig' : '✎ Bearbeiten';
-    R.$('scEditBtn').setAttribute('aria-pressed', String(sc.edit));
     R.$('scCount').textContent = `${scNormal(d).length}/${SC_MAX} Sets`;
-    if (!sc.own) { R.$('scBgPick').classList.add('hidden'); R.$('scSync').textContent = ''; }
-    else if (!R.$('scBgPick').classList.contains('hidden')) drawBgPick();
-    drawListBar(); drawStage(); if (scFixStacks(d)) scSaveSoon(); drawEditBar(); drawSetBar(); drawDetail(); drawCk(); if (!sc.hLast || sc.hLast.id !== d.id) scHistReset(); else drawUndoBtn();
-    scApplyImgOnly(); scApplyOpen();
+    scApplyOpen(); drawListBar(); drawStage(); drawEditBar(); drawSetBar(); drawDetail(); scApplyImgOnly();
+    if (!sc.hLast || sc.hLast.id !== d.id) scHistReset(); else drawUndoBtn();
   }
-  // „Nur Bild“: Sets-Leiste und Details unter der Bühne ausblenden (pro Betrachter gemerkt)
+  // „Nur Bild“ (fremde Showcases): Sets-Leiste und Details unter dem Bild ausblenden (pro Betrachter gemerkt)
   let scImgOnly = (() => { try { return localStorage.getItem('rok_showcase_imgonly') === '1'; } catch { return false; } })();
   function scApplyImgOnly() {
     const btn = R.$('scImgOnly'), forced = !sc.own && !!sc.doc?.detPriv;
     btn.setAttribute('aria-pressed', String(scImgOnly)); btn.textContent = scImgOnly ? '☰ Details zeigen' : '🖼 Nur Bild';
     btn.classList.toggle('hidden', forced);
-    if (scImgEff()) { R.$('scSetBar').classList.add('hidden'); R.$('scDetail').classList.add('hidden'); }
   }
   // Klick irgendwo außerhalb eines Sets → oranger Rahmen weg
   document.addEventListener('click', (ev) => {
@@ -1922,7 +2102,7 @@ window.RokMods.showcase = (R) => {
   }
   async function scSave(okText, quiet) {
     if (!sc.own || !sc.doc) return;
-    scHistTrack();
+    scBakOnce(); if (sc.edit) scHistTrack();
     clearTimeout(scT); clearTimeout(scRetryT);
     sc.doc.updated = Date.now(); scDirty = true;
     R.LS.set(SC_KEY, JSON.stringify(sc.doc));                // Kopie im Account (user_state) – wird automatisch hochgeladen
@@ -1945,13 +2125,16 @@ window.RokMods.showcase = (R) => {
       scRetryT = setTimeout(() => scSave(null, true), 10000);
     } finally { scSaving = false; }
   }
-  const scSaveSoon = () => { if (!sc.own) return; scHistTrack(); scDirty = true; scSync('busy', '☁ ungespeichert …'); clearTimeout(scT); scT = setTimeout(() => scSave(null, true), 600); };
+  const scSaveSoon = () => { if (!sc.own || !sc.doc) return; if (sc.edit) scHistTrack(); scDirty = true; scSync('busy', '☁ ungespeichert …'); clearTimeout(scT); scT = setTimeout(() => scSave(null, true), 600); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && scDirty) scSave(null, true); });
   window.addEventListener('pagehide', () => { if (scDirty) scSave(null, true); });
   window.addEventListener('beforeunload', (e) => { if (scDirty) { scSave(null, true); e.preventDefault(); e.returnValue = ''; } });
 
-  // ---- Bearbeitungsmodus: auswählen, ziehen (Raster), Größe/Farbe ----
+  // ---- Bearbeiten: auswählen, ziehen (Raster), Größe/Farbe ----
   let scDrag = null;
+  const scPartRe = /^(set|arm|st|fm|pc|pn|pg):(\d+)$/;
+  const scSetObjs = (x) => [x, x.parts.c, x.parts.n, x.parts.g, x.arm, x.st, x.arm.fm];       // alles mit eigener Position in einem Set
+  const scAllObjs = (d) => [...d.sets.flatMap(scSetObjs), ...Object.values(d.els), ...(d.texts || []), ...(d.xskins || [])];
   // Was beim Ziehen mitwandert: Full Sync → alles (eigenes Set + alle verknüpften Sets).
   // Partial Sync → nur die oben angehakten Module – im eigenen Set UND in jedem verknüpften Set.
   function scDragPlan(d, x0, obj) {
@@ -1970,24 +2153,29 @@ window.RokMods.showcase = (R) => {
     });
     return { mv, ch };
   }
+  // alles, was gerade im Bild liegt: [Schlüssel, Objekt]
+  function scOnStage(d) {
+    return [...d.sets.flatMap((x, i) => [...(x.split ? [x.cm && ['pc:' + i, x.parts.c], x.cn && ['pn:' + i, x.parts.n], scGearShown(x) && ['pg:' + i, x.parts.g]] : [['set:' + i, x]]),
+      scArmBlk(x.arm) && ['arm:' + i, x.arm], x.arm.fsep && ['fm:' + i, x.arm.fm], x.st.on && ['st:' + i, x.st]]),
+      ...Object.entries(d.els).filter(([, w]) => w.on).map(([k, w]) => ['w:' + k, w]), ...(d.texts || []).map(t => ['tx:' + t.id, t]), ...(d.xskins || []).map(x => ['xs:' + x.id, x])].filter(Boolean);
+  }
+  const scMarkSel = () => { R.$('scEls').querySelectorAll('.sc-on').forEach(e => e.classList.remove('sc-on')); if (sc.sel) R.$('scEls').querySelector(`[data-el="${sc.sel}"]`)?.classList.add('sc-on'); };
   R.$('scEls').addEventListener('pointerdown', (ev) => {
-    if (!sc.edit || !sc.own) return;
-    const el = ev.target.closest('[data-el]');
-    if (!el) { if (sc.sel) { sc.sel = null; drawStage(); drawProps(); } return; }
-    ev.preventDefault();
+    if (!sc.edit || !sc.own || ev.button > 0 || scDrag) return;
+    const el = ev.target.closest('[data-el]'); if (!el) return;   // daneben getippt → Bühne kümmert sich darum (Auswahl aufheben / Bild verschieben)
+    ev.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     const key = el.dataset.el, obj = scSelObj(key); if (!obj) return;
-    sc.sel = key;
-    const d0 = D(), others = [...d0.sets.map((x, i) => ['set:' + i, x]).filter(([, x]) => !x.split), ...d0.sets.flatMap((x, i) => x.split ? [['pc:' + i, x.parts.c], ['pn:' + i, x.parts.n], ['pg:' + i, x.parts.g]] : []), ...d0.sets.map((x, i) => ['fm:' + i, x.arm.fm]).filter(([, f], i) => d0.sets[i].arm.fsep), ...d0.sets.map((x, i) => ['arm:' + i, x.arm]).filter(([, a]) => a.on), ...d0.sets.map((x, i) => ['st:' + i, x.st]).filter(([, a]) => a.on),
-      ...Object.entries(d0.els).filter(([, w]) => w.on).map(([k, w]) => ['w:' + k, w]), ...(d0.texts || []).map(t => ['tx:' + t.id, t]), ...(d0.xskins || []).map(x => ['xs:' + x.id, x])].filter(([k]) => k !== key);
-    scDrag = { el, obj, key, others, f: 100 / R.$('scStage').getBoundingClientRect().width, sx: ev.clientX, sy: ev.clientY, ox: obj.x, oy: obj.y, moved: false };
-    try { el.setPointerCapture(ev.pointerId); } catch {} el.style.zIndex = 30;
+    scDrag = { el, obj, key, id: ev.pointerId, others: scOnStage(D()).filter(([k]) => k !== key), f: 100 / R.$('scStage').getBoundingClientRect().width / sc.zoom.z, sx: ev.clientX, sy: ev.clientY, ox: obj.x, oy: obj.y, moved: false, go: false, th: ev.pointerType === 'touch' ? 9 : 4, was: sc.sel };
+    sc.sel = key; scMarkSel(); R.$('scHandles').innerHTML = '';
+    try { el.setPointerCapture(ev.pointerId); } catch {}
   });
   R.$('scEls').addEventListener('pointermove', (ev) => {
-    if (!scDrag) return;
-    if (!scDrag.plan) { const m0 = /^(set|arm|st|fm|pc|pn|pg):(\d+)$/.exec(scDrag.key), d0 = D();
+    if (!scDrag || ev.pointerId !== scDrag.id) return;
+    if (!scDrag.go) { if (Math.hypot(ev.clientX - scDrag.sx, ev.clientY - scDrag.sy) < scDrag.th) return; scDrag.go = true; }   // kleines Wackeln beim Antippen verschiebt nichts
+    if (!scDrag.plan) { const m0 = scPartRe.exec(scDrag.key), d0 = D();
       const p0 = m0 && !(sc.free || ev.altKey) ? scDragPlan(d0, d0.sets[+m0[2]], scDrag.obj) : { mv: new Set(), ch: false };
       scDrag.plan = p0.mv; scDrag.others = scDrag.others.filter(([, o]) => !p0.mv.has(o));   // nicht an mitwandernden Teilen einrasten
-      if (p0.ch) { drawStage(); const e2 = R.$('scEls').querySelector(`[data-el="${scDrag.key}"]`); if (e2) { scDrag.el = e2; e2.style.zIndex = 30; } } }
+      if (p0.ch) { drawStage(); const e2 = R.$('scEls').querySelector(`[data-el="${scDrag.key}"]`); if (e2) { scDrag.el = e2; try { e2.setPointerCapture(ev.pointerId); } catch {} } } }
     let x = scDrag.ox + (ev.clientX - scDrag.sx) * scDrag.f, y = scDrag.oy + (ev.clientY - scDrag.sy) * scDrag.f;
     const d = D(), guides = [];
     const free = sc.free || ev.altKey; scDrag.free = scDrag.free || free;   // frei bewegen: kein Raster, kein Einrasten, kein Sync (auch mit gedrückter Alt-Taste)
@@ -2007,24 +2195,76 @@ window.RokMods.showcase = (R) => {
     scDrag.obj.x = x; scDrag.obj.y = y; scDrag.moved = true;
     scDrag.el.style.left = x + 'cqw'; scDrag.el.style.top = y + 'cqw';
     // Sync: Set-Einheit (Set + Rüstung + Werte) und/oder ganze Reihe (Gear / Rüstungen / Werte) wandern mit
-    const S = d.syncs || {}, m = /^(set|arm|st|fm|pc|pn|pg):(\d+)$/.exec(scDrag.key);
+    const m = scPartRe.exec(scDrag.key);
     if (!free && m) {
-      const t = m[1], i0 = +m[2], x0 = d.sets[i0], gk = { set: 'gear', arm: 'arm', st: 'st' }[t], grp = !x0.kind && x0.syncMode !== 'free' && gk && S[gk];   // Free Mode: keine Reihen-Angleichung
-      const mv = new Set(scDrag.plan || []), linked = scLinked(d, x0);   // Plan: Full = alles, Partial = angehakte Module in allen verknüpften Sets
-      if (grp && !linked.length) scRowSets(d, i0).filter(([y]) => y !== x0 && scVisOf(y, t)).forEach(([y]) => { if (y.lock) scMembers(y).forEach(o => mv.add(o)); else mv.add(scObjOf(y, t)); });
-      mv.delete(scDrag.obj); mv.forEach(o => { if (o && o.x != null) { o.x += dx; o.y += dy; } });
+      const mv = new Set([...(scDrag.plan || []), ...scRowMates(d, m[1], +m[2])]); mv.delete(scDrag.obj);
+      mv.forEach(o => { if (o && o.x != null) { o.x += dx; o.y += dy; } });
       d.sets.forEach((x, i) => [['set', x], ['arm', x.arm], ['st', x.st], ['fm', x.arm.fm], ['pc', x.parts.c], ['pn', x.parts.n], ['pg', x.parts.g]].forEach(([tt, o]) => { if (!mv.has(o)) return;
         const e = R.$('scEls').querySelector(`[data-el="${tt}:${i}"]`); if (e) { e.style.left = o.x + 'cqw'; e.style.top = o.y + 'cqw'; } }));
     }
-    scFmOverlay(d); scPreviewSoon();
+    scFmOverlay(d);
   });
-  const scEndDrag = () => { if (!scDrag) return; const { moved, key, free, obj } = scDrag; scDrag = null;
-    { const sx = moved && scSetOfSel(key); if (sx) { const d1 = D(); [sx, ...scLinked(d1, sx)].forEach(y => { if (y.syncMode === 'partial') scDockSave(y, d1.sets.indexOf(y)); }); } } R.$('scGuides').innerHTML = ''; drawStage();
-    const d = D(); if (moved && free) obj.free = true; else if (moved) { const sx = scSetOfSel(key); if (!(sx && (sx.syncMode === 'free' || scLinked(d, sx).length))) scSyncAfter(d, key); }   // frei platziert → bleibt genau so liegen
-    drawProps(); if (moved) scSaveSoon(); };
+  // „Automatisch gleich halten“: Teile der anderen Sets in derselben Reihe, die mitwandern (Free Mode und verbundene Sets ausgenommen)
+  function scRowMates(d, t, i0) {
+    const S = d.syncs || {}, x0 = d.sets[i0], gk = { set: 'gear', arm: 'arm', st: 'st' }[t], l = [];
+    if (x0.kind || x0.syncMode === 'free' || !gk || !S[gk] || scLinked(d, x0).length) return l;
+    scRowSets(d, i0).filter(([y]) => y !== x0 && scVisOf(y, t)).forEach(([y]) => { if (y.lock) l.push(...scMembers(y)); else l.push(scObjOf(y, t)); });
+    return l;
+  }
+  function scAfterMove(key, obj, free) {                     // nach dem Verschieben: Abdock-Positionen merken, Sync-Regeln anwenden
+    const d = D(), x = scSetOfSel(key);
+    if (x) [x, ...scLinked(d, x)].forEach(y => { if (y.syncMode === 'partial') scDockSave(y, d.sets.indexOf(y)); });
+    drawStage();
+    if (free) obj.free = true;                               // frei platziert → bleibt genau so liegen
+    else if (!(x && (x.syncMode === 'free' || scLinked(d, x).length))) scSyncAfter(d, key);
+  }
+  function scDropDrag() {                                    // Ziehen verwerfen (zweiter Finger, Esc): alles zurück an den Anfang
+    if (!scDrag) return; const { moved, was } = scDrag; scDrag = null; R.$('scGuides').innerHTML = '';
+    if (moved && sc.hLast?.id === D().id) scRestore(sc.hLast.j); sc.sel = was; drawStage(); drawProps(); drawDetail();
+  }
+  const scEndDrag = (ev) => { if (!scDrag || (ev && ev.pointerId !== scDrag.id)) return; const { moved, key, free, obj } = scDrag; scDrag = null; R.$('scGuides').innerHTML = '';
+    if (moved) scAfterMove(key, obj, free);
+    scSelect(key); if (moved) scSaveSoon(); };
   R.$('scEls').addEventListener('pointerup', scEndDrag);
   R.$('scEls').addEventListener('pointercancel', scEndDrag);
-  R.$('scEls').addEventListener('click', (ev) => {                 // außerhalb des Bearbeitungsmodus: Set antippen = unten anzeigen
+  function scNudge(dx, dy) {                                 // Pfeiltasten: genau schieben – mit denselben Regeln wie beim Ziehen
+    const key = sc.sel, o = scSelObj(); if (!o || o.x == null) return; const d = D(), m = scPartRe.exec(key);
+    const mv = new Set(m && !sc.free ? [...scDragPlan(d, d.sets[+m[2]], o).mv, ...scRowMates(d, m[1], +m[2])] : []); mv.delete(o);
+    const nx = Math.min(100, Math.max(0, o.x + dx)), ny = Math.min(scH(d), Math.max(0, o.y + dy)); dx = nx - o.x; dy = ny - o.y; if (!dx && !dy) return;
+    [o, ...mv].forEach(q => { if (q && q.x != null) { q.x += dx; q.y += dy; } });
+    scAfterMove(key, o, sc.free); drawStage(); scHandlePos(); scSaveSoon();
+  }
+  // ---- Größe ändern: Regler, Zahl, −/＋ und Griff im Bild – überall dieselbe Regel (obere Kante bleibt stehen) ----
+  function scSizeTo(ns) {
+    const o = scSelObj(); if (!o) return; const d = D(), gx = scSetOfSel(); ns = scScale(Math.min(4, Math.max(0.3, ns)));
+    if (gx && gx.syncMode === 'full' && !gx.kind) scScaleGroup(gx, d.sets.indexOf(gx), (gx.s || 1) * ns / (o.s || 1));   // Full Sync: das ganze Set
+    else { const before = scBox(sc.sel, o); o.s = ns; if (before) { const nb = scBox(sc.sel, o); if (nb) o.y = before.t + nb.h / 2; } if (scSyncOn(d)) scSyncAfter(d, sc.sel); }
+    drawStage(); scShowNums(); scHandlePos(); scSaveSoon();
+  }
+  function scShowNums() {                                    // Regler + Zahlen an den aktuellen Wert anpassen, ohne die Spalte neu zu zeichnen
+    const o = scSelObj(), p = R.$('scPS'); if (!o || !p) return; const v = Math.round(o.s * 100), act = document.activeElement;
+    if (+p.max < v) p.max = v; p.value = v; const n = R.$('scPSn'); if (n && n !== act) n.value = v;
+    const r = R.$('scPRot'), rn = R.$('scPRotn'); if (r) r.value = o.r || 0; if (rn && rn !== act) rn.value = o.r || 0;
+  }
+  function scHandlePos() {                                   // Griff unten rechts am gewählten Element
+    const box = R.$('scHandles'), el = sc.edit && sc.sel ? R.$('scEls').querySelector(`[data-el="${sc.sel}"]`) : null;
+    if (!el || sc.zoom.hand) { box.innerHTML = ''; return; }
+    const s = R.$('scStage').getBoundingClientRect(), r = el.getBoundingClientRect(), Z = sc.zoom, f = 100 / s.width / Z.z;
+    if (!r.width || !s.width) { box.innerHTML = ''; return; }
+    let h = R.$('scHandle'); if (!h) { box.innerHTML = '<div id="scHandle" class="pointer-events-auto" title="Ziehen = Größe ändern"></div>'; h = R.$('scHandle'); }
+    const Hh = scH(D()); h.style.left = Math.min(99, (r.right - s.left - Z.x) * f) + 'cqw'; h.style.top = Math.min(Hh - 1, (r.bottom - s.top - Z.y) * f) + 'cqw'; h.style.transform = `scale(${1 / Z.z})`;
+  }
+  { const box = R.$('scHandles'); let g = null;
+    box.addEventListener('pointerdown', (ev) => { const h = ev.target.closest('#scHandle'), o = scSelObj(); if (!h || !o || ev.button > 0) return; ev.preventDefault(); ev.stopPropagation();
+      const r = R.$('scEls').querySelector(`[data-el="${sc.sel}"]`).getBoundingClientRect();
+      g = { id: ev.pointerId, s0: o.s, cx: r.left + r.width / 2, top: r.top, w: Math.max(8, ev.clientX - (r.left + r.width / 2)), h: Math.max(8, ev.clientY - r.top) }; try { box.setPointerCapture(ev.pointerId); } catch {} });
+    box.addEventListener('pointermove', (ev) => { if (!g || ev.pointerId !== g.id) return;
+      const k = ((ev.clientX - g.cx) * g.w + (ev.clientY - g.top) * g.h) / (g.w * g.w + g.h * g.h);   // Weg entlang der Diagonale
+      scSizeTo(Math.round(Math.max(0.05, k) * g.s0 * 100) / 100); });
+    const end = (ev) => { if (!g || ev.pointerId !== g.id) return; g = null; drawProps(); }; box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end); }
+
+  // ---- Ansicht: Set antippen = Details darunter zeigen ----
+  R.$('scEls').addEventListener('click', (ev) => {
     if (sc.edit) return;
     const el = ev.target.closest('[data-el^="set:"],[data-el^="pc:"],[data-el^="pn:"],[data-el^="pg:"]');
     if (!el) { if (sc.hl != null) { sc.hl = null; drawStage(); } return; }
@@ -2032,298 +2272,333 @@ window.RokMods.showcase = (R) => {
     if (sc.hl === i) { R.$('scDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }   // nochmal antippen → runter zum Set
     sc.hl = i; sc.si = i; sc.gsel = null; drawShowcase();
   });
+  // ---- Rechte Spalte: Eingaben (Regler, Farben, Text) ----
+  const scNumIn = (t, lo, hi) => { const n = Math.round(+t.value); return t.value !== '' && Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+  const scRotTo = (r) => { const o = scSelObj(); if (!o) return; o.r = scRot(r); drawStage(); scShowNums(); scHandlePos(); scSaveSoon(); };
   R.$('scProps').addEventListener('input', (ev) => {
-    if (ev.target.dataset.setcol != null) { const x = scSetOfSel(); if (x) { x.nc = scColor(ev.target.value); drawStage(); scSaveSoon(); } return; }
-    const o = scSelObj(); if (!o) return;
-    if (ev.target.id === 'scPS') {
-      const gx = scSetOfSel();
-      if (gx && gx.syncMode === 'full' && !gx.kind) {                // Full Sync: der Regler skaliert das ganze Set
-        const ns = scScale(+ev.target.value / 100); scScaleGroup(gx, D().sets.indexOf(gx), (gx.s || 1) * ns / (o.s || 1));
-        R.$('scPSv').textContent = Math.round(ns * 100) + ' %'; drawStage(); scSaveSoon(); return;
-      }
-      const before = scBox(sc.sel, o), d = D();
-      o.s = scScale(+ev.target.value / 100); R.$('scPSv').textContent = Math.round(o.s * 100) + ' %';
-      if (before) { const nb = scBox(sc.sel, o); if (nb) o.y = before.t + nb.h / 2; }   // obere Kante bleibt, wo sie ist
-      if (scSyncOn(d)) scSyncAfter(d, sc.sel);
-      { const el = R.$('scEls').querySelector(`[data-el="${sc.sel}"]`); if (el) { el.style.transform = scTf(o); el.style.top = o.y + 'cqw'; } scFmOverlay(D()); }
-      scSaveSoon();
-    } else if (ev.target.id === 'scPFz') {
-      o.fz = scInt(ev.target.value, 70, 150, 100); R.$('scPFzv').textContent = o.fz + ' %'; drawStage(); scSaveSoon();
-    } else if (ev.target.id === 'scPRot') {
-      o.r = scRot(ev.target.value); R.$('scPRotv').textContent = o.r + '°';
-      const el = R.$('scEls').querySelector(`[data-el="${sc.sel}"]`); if (el) el.style.transform = scTf(o); scFmOverlay(D());
-      scSaveSoon();
-    } else if (ev.target.id === 'scPC') { o.color = scColor(ev.target.value); drawStage(); scSaveSoon(); }
-    else if (ev.target.id === 'scPF') { o.fill = scColor(ev.target.value); drawStage(); scSaveSoon(); }
-    else if (ev.target.id === 'scPFo') { o.fillO = Math.min(100, Math.max(0, +ev.target.value || 0)); R.$('scPFov').textContent = o.fillO + ' %'; drawStage(); scSaveSoon(); }
-    else if (ev.target.id === 'scPR') { o.border = scColor(ev.target.value); drawStage(); scSaveSoon(); }
-    else if (ev.target.id === 'scPBw') { o.bw = Math.min(10, Math.max(1, +ev.target.value || 1)); R.$('scPBwv').textContent = o.bw + ' px'; drawStage(); scSaveSoon(); }
-    else if (ev.target.id === 'scPT') { o.text = ev.target.value.slice(0, 80); drawStage(); scSaveSoon(); }
+    const o = scSelObj(), t = ev.target; if (!o) return;
+    const put = (fn) => { fn(); drawStage(); scHandlePos(); scSaveSoon(); };
+    if (t.id === 'scPS') scSizeTo(+t.value / 100);
+    else if (t.id === 'scPSn') { const n = scNumIn(t, 30, 400); if (n) scSizeTo(n / 100); }
+    else if (t.id === 'scPRot') scRotTo(t.value);
+    else if (t.id === 'scPRotn') { const n = scNumIn(t, -180, 180); if (n != null) scRotTo(n); }
+    else if (t.id === 'scPFz') put(() => { o.fz = scInt(t.value, 70, 150, 100); R.$('scPFzv').textContent = o.fz + ' %'; });
+    else if (t.id === 'scPC') put(() => { o.color = scColor(t.value); });
+    else if (t.id === 'scPF') put(() => { o.fill = scColor(t.value); });
+    else if (t.id === 'scPFo') put(() => { o.fillO = Math.min(100, Math.max(0, +t.value || 0)); R.$('scPFov').textContent = o.fillO + ' %'; });
+    else if (t.id === 'scPR') put(() => { o.border = scColor(t.value); });
+    else if (t.id === 'scPBw') put(() => { o.bw = Math.min(10, Math.max(1, +t.value || 1)); R.$('scPBwv').textContent = o.bw + ' px'; });
+    else if (t.id === 'scPT') { put(() => { o.text = t.value.slice(0, 80); }); drawRail(); }
   });
   R.$('scProps').addEventListener('change', (ev) => {
-    if (ev.target.dataset.sy) { const x = scSetOfSel(); if (!x || x.syncMode !== 'partial') return; const i = D().sets.indexOf(x);
-      { const k2 = ev.target.dataset.sy, d2 = D(); [x, ...scLinked(d2, x)].forEach(y => { if (y.syncMode !== 'partial') return;   // Haken gelten für die ganze Gruppe
-        y.sy[k2] = ev.target.checked; if (ev.target.checked && y.dock) delete y.dock[k2]; if (y !== x) { const j = d2.sets.indexOf(y); scDecouple(y, j); scDockSave(y, j); } }); }   // alte Abdock-Position verwerfen        // Partial Sync: Haken ändert nur die Bindung – das Teil bleibt exakt stehen
-      scDecouple(x, i); scDockSave(x, i); drawStage(); drawProps(); scSaveSoon(); return; }
-    let o = scSelObj(); if (!o) return;
-    if (ev.target.dataset.setopt) o = scSetOfSel() || o;
-    if (ev.target.dataset.fsep != null) { const x = scSetOfSel(), i = D().sets.indexOf(x); if (!x) return;
-      scFmSep(x, i, ev.target.checked); if (!ev.target.checked && sc.sel === 'fm:' + i) sc.sel = 'set:' + i; drawStage(); drawProps(); drawArm(); scSaveSoon(); return; }
-    if (ev.target.id === 'scPS' && scSetOfSel()?.syncMode === 'full' && !scSetOfSel()?.kind) { drawStage(); drawProps(); scSaveSoon(); return; }
-    if (ev.target.id === 'scPS') { const d = D(), b = D().grid && scBox(sc.sel, o); if (b) o.y = scLine(b.t, 0) + b.h / 2;
-      scSyncAfter(d, sc.sel); drawStage(); scSaveSoon(); return; }
-    if (ev.target.id === 'scPNi') { o.ni = !ev.target.checked; drawStage(); scSaveSoon(); return; }
-    if (ev.target.id === 'scPRound') { o.round = ev.target.checked; drawStage(); scSaveSoon(); return; }
-    if (ev.target.dataset.setopt === 'gearOn') { o.gearOn = ev.target.checked; { const d = D(), L = scLayoutPos(d, scH(d)); d.sets.forEach((x, i) => { if (x.kind && L.sp[i]) { x.x = L.sp[i].x; x.y = L.sp[i].y; } }); } drawStage(); drawProps(); drawDetail(); scSaveSoon(); return; }
-    if (ev.target.dataset.setopt === 'armOn') { const i = D().sets.indexOf(o), b0 = scBox('arm:' + i, o.arm);
-      o.arm.on = ev.target.checked;
-      if (o.arm.on && !b0) scArmShow(o);
-      else { drawStage(); const b1 = scBox('arm:' + i, o.arm); if (b0 && b1) { o.arm.y = b0.t + b1.h / 2; drawStage(); }   // obere Kante bleibt
-        if (o.st.on && scStHas(o.arm) && !o.st.free && scBound(o, 'st')) { scStUnder(o, true); } }
-      drawStage(); drawProps(); drawArm(); scSaveSoon(); return; }
-    if (ev.target.dataset.setopt === 'stOn') { o.st.on = ev.target.checked; if (o.st.on) scStShow(o); drawStage(); drawArm(); scSaveSoon(); return; }
-    if (ev.target.id === 'scPNt') { (scSetOfSel()?.st || o).nt = !ev.target.checked; if (D().syncs.st) { const i = +sc.sel.split(':')[1]; scSyncAfter(D(), 'st:' + i); } drawStage(); scSaveSoon(); return; }
-    if (ev.target.dataset.setopt) { const x = o; x[ev.target.dataset.setopt] = ev.target.checked;
-      if (ev.target.dataset.setopt === 'heads') { drawStage(); scStack(x); }
-      drawStage(); drawProps(); drawDetail(); scSaveSoon(); return; }
-    if (ev.target.id === 'scPFn') o.fill = ev.target.checked ? 'none' : '';
-    else if (ev.target.id === 'scPRn') o.border = ev.target.checked ? 'none' : '';
-    else if (ev.target.id === 'scPSh') o.shadow = ev.target.checked;
+    const o = scSelObj(), t = ev.target; if (!o) return;
+    if (t.id === 'scPSn' || t.id === 'scPRotn') { const n = t.id === 'scPSn' ? Math.min(400, Math.max(30, +t.value || 100)) : +t.value || 0; if (t.id === 'scPSn') scSizeTo(n / 100); else scRotTo(n); t.value = t.id === 'scPSn' ? Math.round(scSelObj().s * 100) : scSelObj().r; return; }
+    if (t.dataset.sy) { const x = scSetOfSel(), d = D(), q = t.dataset.sy; if (!x || x.syncMode !== 'partial') return;
+      [x, ...scLinked(d, x)].forEach(y => { if (y.syncMode !== 'partial') return;   // Haken gelten für die ganze Gruppe – sie ändern nur die Bindung, kein Teil bewegt sich
+        y.sy[q] = t.checked; if (t.checked && y.dock) delete y.dock[q]; const j = d.sets.indexOf(y); scDecouple(y, j); scDockSave(y, j); });
+      drawStage(); drawProps(); scSaveSoon(); return; }
+    if (t.id === 'scPNi') o.ni = !t.checked;
+    else if (t.id === 'scPRound') o.round = t.checked;
+    else if (t.id === 'scPFn') o.fill = t.checked ? 'none' : '';
+    else if (t.id === 'scPRn') o.border = t.checked ? 'none' : '';
+    else if (t.id === 'scPSh') o.shadow = t.checked;
     else return;
     drawStage(); drawProps(); scSaveSoon();
   });
-  R.$('scProps').addEventListener('click', (ev) => {
-    const o = scSelObj(); if (!o) return;
-    const szb = ev.target.closest('[data-sizeall]');
-    if (szb) { const x = scSetOfSel(), d = D(); if (!x) return;
-      const ns = scScale(Math.min(400, Math.max(30, +R.$('scPAll').value || 100)) / 100);
+  R.$('scInsp').addEventListener('click', async (ev) => {
+    const o = scSelObj(); if (!o || !sc.own || !sc.edit) return; const hit = (q) => ev.target.closest(q), d = D();
+    const tb = hit('[data-tab]'); if (tb) { sc.tab = tb.dataset.tab; drawProps(); drawDetail(); R.$('scInsp').scrollTop = 0; return; }
+    const pt = hit('[data-part]'); if (pt) { const tab = sc.tab; scSelect(pt.dataset.part, true); if (tab === 'pos') sc.tab = 'pos'; drawStage(); drawProps(); drawDetail(); return; }
+    const ey = hit('[data-weye]'); if (ey) { scShowWidget(ey.dataset.weye, !d.els[ey.dataset.weye].on); return; }
+    const stp = hit('[data-step]'); if (stp) { scSizeTo(Math.round(o.s * 20 + +stp.dataset.step / 5) / 20); return; }
+    const ac = hit('[data-act]')?.dataset.act;
+    if (ac) { if (ac === 'back') scSelect(null); else if (ac === 'dup') scDupSel(); else if (ac === 'zoom') scZoomSel(); else scRemoveSel(ac === 'delset'); return; }
+    const szb = hit('[data-sizeall]');
+    if (szb) { const x = scSetOfSel(); if (!x) return; const ns = scScale(Math.min(400, Math.max(30, +R.$('scPAll').value || 100)) / 100);
       (szb.dataset.sizeall === 'all' ? d.sets : [x]).forEach(y => scSetAllSize(y, d.sets.indexOf(y), ns));
-      drawStage(); drawProps(); scSave(`✓ Größe ${Math.round(ns * 100)} % übernommen`); return; }
-    const sa = ev.target.closest('[data-setact]');
-    if (sa) { const x = scSetOfSel(); if (!x) return; const i = D().sets.indexOf(x);
-      if (sa.dataset.setact === 'align') { scSyncSet(x, i); drawStage(); drawProps(); drawArm(); scSave('⇕ Set ausgerichtet'); return; }
-      if (sa.dataset.setact === 'std') {
-        UI.confirm('⚠ Set auf Standard zurücksetzen?\n\nKommandanten, Namen, Ausrüstung, Rüstung, Formation und Werte dieses Sets bekommen wieder 100 % Größe und ihre Standard-Position. Eigene Größen und Positionen dieses Sets gehen verloren.')
-          .then(ok => { if (!ok) return; scSetDefault(x, D().sets.indexOf(x)); sc.sel = 'set:' + D().sets.indexOf(x); drawStage(); drawProps(); drawArm(); scSave('↺ Set auf Standard zurückgesetzt'); });
-        return; }
-      if (sa.dataset.setact === 'ncreset') { x.nc = ''; drawStage(); drawProps(); scSaveSoon(); return; }
-      if (SC_MODES.includes(sa.dataset.setact)) { const md = sa.dataset.setact;
-        scGroupMode(D(), x, md);                                   // verknüpfte Sets bekommen denselben Modus
-        sc.sel = x.split ? (x.cm ? 'pc:' : x.cn ? 'pn:' : 'pg:') + i : 'set:' + i;
-        drawStage(); drawProps(); drawArm();
-        scSave({ full: '🔒 Full Sync – alles fest verbunden', partial: '⇅ Partial Sync – angehakte Teile verbunden', free: '✥ Free Mode – alles frei beweglich' }[md]); return; }
-      return; }
-    if (ev.target.closest('[data-linkreset]')) { scUnlinkAll(D()); drawProps(); scSaveSoon(); return; }
-    const lb = ev.target.closest('[data-link]'), la = ev.target.closest('[data-linkall]');
-    if (lb || la) { const d = D(), x = scSetOfSel(); if (!x) return;
-      const before = new Set([x, ...scLinked(d, x)]);
+      drawStage(); drawProps(); scSave(`✓ Größe ${Math.round(ns * 100)} % übernommen`); scFitHint(); return; }
+    const sa = hit('[data-setact]')?.dataset.setact;
+    if (sa) { const x = scSetOfSel(); if (!x) return; const i = d.sets.indexOf(x);
+      if (sa === 'align') { scSyncSet(x, i); drawStage(); drawProps(); scSave('⇕ Set ausgerichtet'); return; }
+      if (sa === 'std') { scSetDefault(x, i); scSelect('set:' + i, true); sc.tab = 'pos'; drawStage(); drawProps(); scSave(null, true); scUndoMsg('Set auf Standard-Position gesetzt'); return; }
+      if (sa === 'ncreset') { x.nc = ''; drawStage(); drawDetail(); scSaveSoon(); return; }
+      if (SC_MODES.includes(sa)) { scGroupMode(d, x, sa); scSelect(scSetKey(i), true); sc.tab = 'pos'; drawStage(); drawProps(); scSaveSoon(); } return; }   // verbundene Sets bekommen denselben Modus
+    if (hit('[data-linkreset]')) { scUnlinkAll(d); drawProps(); scSaveSoon(); return; }
+    const lb = hit('[data-link]'), la = hit('[data-linkall]');
+    if (lb || la) { const x = scSetOfSel(); if (!x) return; const before = new Set([x, ...scLinked(d, x)]);
       if (lb) { const y = d.sets[+lb.dataset.link]; if (y) scLinkSet(d, x, y, !scLinked(d, x).includes(y)); }
       else { const on = scLinked(d, x).length < d.sets.length - 1; if (on) scGroupWrite(d.sets.slice()); else scUnlinkAll(d); }
-      { const joined = scLinked(d, x).filter(y => !before.has(y)); if (joined.length) { scGroupMode(d, x, x.syncMode, joined); drawStage(); } }   // neu verknüpfte Sets übernehmen Modus + Haken
+      const joined = scLinked(d, x).filter(y => !before.has(y)); if (joined.length) { scGroupMode(d, x, x.syncMode, joined); drawStage(); }   // neu verbundene Sets übernehmen Modus + Haken
       drawProps(); scSaveSoon(); return; }
-    const fp = ev.target.closest('[data-armfpos]');
-    if (fp) { const x = scSetOfSel(); scFmPos(x, D().sets.indexOf(x), fp.dataset.armfpos); return; }
-    if (ev.target.closest('#scPUnfree')) { const [t, k] = sc.sel.split(':'), d = D(), x = d.sets[+k]; o.free = false;
+    if (hit('#scPUnfree')) { const [t, k] = sc.sel.split(':'), x = d.sets[+k]; o.free = false;
       if (t === 'arm' && x) scArmUnder(x, true); else if (t === 'st' && x) { drawStage(); scStUnder(x, true); } else scSnapObj(sc.sel, o);
       drawStage(); scSyncAfter(d, sc.sel); drawProps(); scSaveSoon(); return; }
-    const ac = ev.target.closest('[data-armcols]');
-    if (ac) { scArmCols(D().sets[+sc.sel.split(':')[1]], +ac.dataset.armcols); return; }
-    const al = ev.target.closest('[data-stal]');
-    if (al) { const xs = scSetOfSel(); (xs ? xs.st : o).al = SC_AL[al.dataset.stal] ? al.dataset.stal : 'left'; if (D().syncs.st && xs) scSyncAfter(D(), 'st:' + D().sets.indexOf(xs)); drawStage(); drawProps(); scSaveSoon(); return; }
-    if (ev.target.closest('#scPCr')) { o.color = ''; drawStage(); drawProps(); scSaveSoon(); }
-    else if (ev.target.closest('#scPRot0')) { o.r = 0; drawStage(); drawProps(); scSaveSoon(); }
-    else if (ev.target.closest('#scPBr')) { const tx = sc.sel.startsWith('tx:');
-      Object.assign(o, { s: 1, r: 0, color: '', shadow: true, fill: tx ? 'none' : '', fillO: 75, border: tx ? 'none' : '', bw: 0 }); drawStage(); drawProps(); scSaveSoon(); }
-    else if (ev.target.closest('#scPFrame')) scFramePicker();
-    else if (ev.target.closest('#scPFrameOff')) { o.frame = ''; o.round = false; o.fz = 100; drawStage(); drawProps(); scSave('✓ Rahmen entfernt'); }
-    else if (ev.target.closest('#scPSkinAdd')) scSkinPicker('add');
-    else if (ev.target.closest('#scPSkin')) scSkinPicker(sc.sel.startsWith('xs:') ? sc.sel.slice(3) : undefined);
-    else if (ev.target.closest('#scPDel')) { const d = D(); d.texts = d.texts.filter(x => x !== o); d.xskins = (d.xskins || []).filter(x => x !== o); sc.sel = null; drawStage(); drawProps(); scSaveSoon(); }
-    else if (ev.target.closest('#scPHide') || ev.target.closest('#scPShow')) { const on = !!ev.target.closest('#scPShow'), [t, k] = sc.sel.split(':');
-      if (t === 'w') scShowWidget(k, on);
-      else { o.on = on; const x = D().sets[+k]; if (on && x) { if (t === 'arm') scArmShow(x); else if (t === 'st') scStShow(x); } drawStage(); drawProps(); drawArm(); scSaveSoon(); } }
+    if (hit('#scPCr')) o.color = '';
+    else if (hit('#scPRot0')) { scRotTo(0); return; }
+    else if (hit('#scPBr')) { const tx = sc.sel.startsWith('tx:'); Object.assign(o, { color: '', shadow: true, fill: tx ? 'none' : '', fillO: 75, border: tx ? 'none' : '', bw: 0 }); }
+    else if (hit('#scPFrame')) { scFramePicker(); return; }
+    else if (hit('#scPFrameOff')) { o.frame = ''; o.round = false; o.fz = 100; }
+    else if (hit('#scPSkin')) { scSkinPicker(sc.sel.startsWith('xs:') ? sc.sel.slice(3) : undefined); return; }
+    else return;
+    drawStage(); drawProps(); scSaveSoon();
   });
-  R.$('scEditBtn').onclick = () => {
-    sc.edit = !sc.edit; sc.gsel = null; sc.sel = null; if (!sc.edit) { Object.assign(sc.zoom, { on: false, z: 1, x: 0, y: 0 }); scZoomApply(); }
-    if (sc.edit) scOpen = true; else scSave('✓ Showcase gespeichert');
-    drawShowcase();
-    if (sc.edit) { scCkStore(); sc.hist = []; scHistReset(); }   // Bearbeiten beginnt → Zwischenstand = Stand vorher, „Zurück“ startet leer
-    if (sc.edit) R.$('scEditBar').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  };
+  // ---- Schalter „Im Bild zeigen“ usw. im Set ----
+  function scKeepTop(x, fn) {                                // Rüstung/Werte wachsen nach unten: obere Kante bleibt, Werte darunter rücken nach
+    const i = D().sets.indexOf(x), a0 = scBox('arm:' + i, x.arm), s0 = scBox('st:' + i, x.st), r = fn(); drawStage();
+    const a1 = scBox('arm:' + i, x.arm); let dy = 0; if (a0 && a1) { x.arm.y = a0.t + a1.h / 2; dy = a1.h - a0.h; }
+    const s1 = scBox('st:' + i, x.st), both = x.syncMode !== 'free' && !x.st.free && !x.arm.free && scBound(x, 'st') && scBound(x, 'arm');
+    if (s0 && s1) x.st.y = s0.t + s1.h / 2 + (both && a0 && a1 && s0.t > a0.b - 0.3 ? dy : 0);
+    drawStage(); return r;
+  }
+  function scFitHint() {                                     // ragt ein Set jetzt aus dem Bild oder in die Werte-Kästen, Lösung anbieten statt selbst zu verschieben
+    const d = D(), H = scH(d), foot = ['kp', 'power', 'merit'].filter(k => d.els[k].on).map(k => scBox('w:' + k, d.els[k])).filter(Boolean);
+    const bad = scOnStage(d).filter(([k]) => scPartRe.test(k)).map(([k, o]) => scBox(k, o)).filter(Boolean).some(b => b.b > H + 0.2 || foot.some(q => b.b > q.t + 0.3 && b.t < q.b && b.r > q.l && b.l < q.r));
+    if (bad) scMsg('Passt nicht mehr ganz ins Bild.', 'warn', ['⇕ Überlappungen lösen', scFit]);
+    return bad;
+  }
+  function scFit() { const d = D(); scFlowRows(d); scFitSets(d); drawShowcase(); scSave(null, true); scUndoMsg('Überlappungen gelöst'); }
+  R.$('scFit').onclick = scFit;
+  R.$('scInsp').addEventListener('change', (ev) => {
+    const t = ev.target, k = t.dataset?.setopt, x = scSetOfSel(); if (!k || !x || !sc.own) return; const d = D(), i = d.sets.indexOf(x), on = t.checked;
+    if (k === 'armOn') { if (on && !scBox('arm:' + i, x.arm)) scArmShow(x); else scKeepTop(x, () => { x.arm.on = on; }); if (x.st.on && scStHas(x.arm) && !x.st.free && scBound(x, 'st')) { drawStage(); scStUnder(x, true); } }
+    else if (k === 'stOn') { if (on) scStShow(x); else x.st.on = false; }
+    else if (k === 'nt') { scKeepTop(x, () => { x.st.nt = !on; }); if (d.syncs.st) scSyncAfter(d, 'st:' + i); }
+    else if (k === 'gearVis') { const h0 = scSetH(x) * x.s; x.heads = !on; if (!x.split) x.y += (scSetH(x) * x.s - h0) / 2; drawStage(); if (!x.split && x.syncMode === 'full') scStack(x); }   // obere Kante bleibt
+    else if (k === 'gearOn') { const h0 = scSetH(x) * x.s; x.gearOn = on; x.y += (h0 - scSetH(x) * x.s) / 2; }   // untere Kante bleibt (Garnison / Rally sitzen unten)
+    else if (k === 'slotVis') x.hideEmpty = !on;
+    else if (k === 'fsep') { scFmSep(x, i, on); if (!on && sc.sel === 'fm:' + i) sc.sel = scSetKey(i); }
+    else x[k] = on;
+    if (!scOnStage(d).some(([q]) => q === sc.sel)) { const tab = sc.tab; sc.sel = scSetKey(i); sc.tab = tab; }   // gewähltes Teil ausgeblendet → Set bleibt gewählt
+    drawStage(); drawProps(); drawDetail(); scSaveSoon(); if (on) scFitHint();
+  });
+  R.$('scInsp').addEventListener('input', (ev) => { const x = scSetOfSel(); if (ev.target.dataset?.setcol == null || !x) return; x.nc = scColor(ev.target.value); drawStage(); scSaveSoon(); });
+
+  // ---- Editor öffnen / schließen ----
+  function scSetEdit(on) { sc.edit = on; sc.free = false; if (!on) { sc.sel = null; sc.gsel = null; } Object.assign(sc.zoom, { on: false, hand: false, z: 1, x: 0, y: 0 }); document.body.style.overflow = on ? 'hidden' : ''; scZoomApply(); }
+  function scStartEdit() {
+    if (!sc.own || !sc.doc || sc.edit) return;
+    scBakPut('Vor dem Bearbeiten', sc.doc); sc.ck = {}; sc.H = {}; sc.pg = 'doc'; sc.tab = 'gear'; scSetEdit(true); scCkStore(true); scHistReset();
+    if (D().sets.length) { sc.si = Math.min(sc.si, D().sets.length - 1); scSelect(scSetKey(sc.si), true); }
+    drawShowcase(); scFitOnLoad(); R.$('scInsp').scrollTop = 0; scCheckRemote();
+  }
+  function scStopEdit(msg, force) { scDrag = null; scSetEdit(false); drawShowcase(); if (scDirty || force) scSave(msg); else if (msg) scMsg(msg, 'ok'); }
+  R.$('scDone').onclick = () => scStopEdit('✓ Showcase gespeichert');
+  document.addEventListener('rok:view', () => { if (sc.edit && !R.$('scStage').getClientRects().length) { scSetEdit(false); if (sc.doc) { scApplyBar(); if (scDirty) scSave(null, true); } } });
   // ---- Zwischenspeichern / Abbrechen: Stand je Showcase merken (auch nach Neuladen, im Browser) und wiederherstellen ----
   const SC_CK_KEY = 'rok_sc_checkpoints';
-  const scCkAll = () => { let a = {}; try { a = JSON.parse(localStorage.getItem(SC_CK_KEY) || '{}') || {}; } catch {} if (sc.ckMem && sc.doc && !a[scCkKey()] && sc.ckMem.data?.id === D().id) a[scCkKey()] = sc.ckMem; return a; };
-  const scCkKey = () => (RokAuth.userId?.() || 'local') + '|' + D().id;
-  function drawCk() {
-    const c = sc.own && sc.doc ? scCkAll()[scCkKey()] : null;
-    R.$('scCkUndo').disabled = !c;
-    R.$('scCkInfo').textContent = c ? `Zwischenstand: ${new Date(c.t).toLocaleString(I18N.lang?.() === 'en' ? 'en-GB' : 'de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '';
+  const scCkKey = (id = D().id) => (RokAuth.userId?.() || 'local') + '|' + id;
+  function scCkStore(quiet) {                                // sc.ck = Zwischenstände dieser Bearbeitung (alle Showcases, die geöffnet wurden)
+    if (!sc.own || !sc.doc) return;
+    const c = { t: Date.now(), data: JSON.parse(JSON.stringify(D())) }; sc.ck[D().id] = c;
+    try { const all = JSON.parse(localStorage.getItem(SC_CK_KEY) || '{}') || {}; all[scCkKey()] = c; localStorage.setItem(SC_CK_KEY, JSON.stringify(all)); } catch {}   // zu groß für den Browser-Speicher → gilt bis zum Neuladen
+    if (!quiet) { scBakPut('Zwischengespeichert', sc.doc); scSave(null, true); scMsg('💾 Zwischengespeichert – „Abbrechen“ springt hierher zurück.', 'ok'); }
   }
-  function scCkStore() {
-    if (!sc.own || !sc.doc) return false;
-    const all = scCkAll(); all[scCkKey()] = { t: Date.now(), data: JSON.parse(JSON.stringify(D())) };
-    try { localStorage.setItem(SC_CK_KEY, JSON.stringify(all)); }
-    catch { sc.ckMem = all[scCkKey()]; }                      // zu groß für den Browser-Speicher → nur bis zum Neuladen merken
-    drawCk(); return true;
-  }
-  R.$('scCkSave').onclick = () => { if (scCkStore()) scMsg('💾 Zwischenstand gespeichert – „✖ Abbrechen“ springt hierher zurück.', 'ok'); };
+  R.$('scCkSave').onclick = () => scCkStore();
   R.$('scCkUndo').onclick = async () => {
-    const c = scCkAll()[scCkKey()]; if (!sc.own || !c) return;
-    if (!(await UI.confirm('✖ Abbrechen?\n\nAlle Änderungen seit dem letzten Zwischenspeichern werden verworfen, der Zwischenstand wird komplett wiederhergestellt und das Bearbeiten beendet.'))) return;
-    if (scDrag) scDrag = null;
-    clearTimeout(scT);
-    scRestore(c.data); sc.edit = false; sc.hist = []; scHistReset(); Object.assign(sc.zoom, { on: false, z: 1, x: 0, y: 0 }); scZoomApply();
-    drawShowcase(); scSave('✖ Abgebrochen – Zwischenstand wiederhergestellt');
+    const ch = Object.entries(sc.ck).filter(([id, c]) => { const x = sc.doc.list.find(y => y.id === id); return x && JSON.stringify(x) !== JSON.stringify(c.data); });
+    if (!ch.length) { scStopEdit(); return; }                 // nichts geändert → einfach schließen
+    if (!(await UI.confirm('Änderungen verwerfen?\n\nAlles seit dem letzten Zwischenspeichern wird zurückgenommen. Der jetzige Stand bleibt unter „Sicherungen“ erhalten.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten' }))) return;
+    clearTimeout(scT); scBakPut('Vor dem Abbrechen', sc.doc); ch.forEach(([, c]) => scRestore(c.data)); sc.H = {};
+    scStopEdit('✓ Letzter Zwischenstand wiederhergestellt', true);
   };
   function scRestore(data) {                                // Showcase-Stand aus einer Kopie zurückholen
     const raw = typeof data === 'string' ? JSON.parse(data) : JSON.parse(JSON.stringify(data));
     const i = sc.doc.list.findIndex(x => x.id === raw.id); if (i < 0) return false;
-    sc.doc.list[i] = scNorm(raw, i, true);
+    sc.doc.list[i] = scNorm(raw, i, true); scPendingAnch = {};
     if (!sc.doc.list[i].sets.length) sc.doc.list[i].sets.push(scSetNorm({}));
-    sc.sel = null; sc.gsel = null; sc.hl = null; sc.si = Math.min(sc.si, sc.doc.list[i].sets.length - 1);
+    sc.hl = null; sc.si = Math.min(sc.si, sc.doc.list[i].sets.length - 1);
+    if (sc.sel && (sc.doc.list[i].id !== D().id || !scOnStage(D()).some(([k]) => k === sc.sel) && !sc.sel.startsWith('w:'))) { const m = scPartRe.exec(sc.sel); sc.sel = m && D().sets[+m[2]] ? scSetKey(+m[2]) : null; }
     R.$('scGuides').innerHTML = '';
     return true;
   }
-  // ---- Zurück: Schritt für Schritt rückgängig (bis zu 60 Schritte, schnelle Folgeänderungen wie Regler = 1 Schritt) ----
-  sc.hist = [];
+  // ---- Rückgängig / Wiederholen je Showcase (bis zu 80 Schritte, schnelle Folgeänderungen wie Regler = 1 Schritt) ----
+  const scHist = () => sc.H[D().id] || (sc.H[D().id] = { undo: [], redo: [] });
   function scHistReset() { sc.hLast = sc.doc ? { id: D().id, j: JSON.stringify(D()) } : null; sc.hT = 0; drawUndoBtn(); }
   function scHistTrack() {
     if (!sc.own || !sc.doc || sc.undoing) return;
-    const d = D(), cur = JSON.stringify(d);
-    if (!sc.hLast || sc.hLast.id !== d.id) { sc.hist = []; sc.hLast = { id: d.id, j: cur }; drawUndoBtn(); return; }
+    const d = D(), cur = JSON.stringify(d), h = scHist();
+    if (!sc.hLast || sc.hLast.id !== d.id) { sc.hLast = { id: d.id, j: cur }; sc.hT = 0; drawUndoBtn(); return; }
     if (cur === sc.hLast.j) return;
     const now = Date.now();
-    if (now - (sc.hT || 0) > 700) { sc.hist.push(sc.hLast.j); if (sc.hist.length > 60) sc.hist.shift(); }
-    sc.hT = now; sc.hLast.j = cur; drawUndoBtn();
+    if (now - (sc.hT || 0) > 700) { h.undo.push(sc.hLast.j); if (h.undo.length > 80) h.undo.shift(); }
+    h.redo.length = 0; sc.hT = now; sc.hLast.j = cur; drawUndoBtn();
   }
-  function drawUndoBtn() { const b = R.$('scUndo'); if (b) { b.disabled = !sc.hist.length; b.textContent = sc.hist.length ? `↩ Zurück (${sc.hist.length})` : '↩ Zurück'; } }
-  function scUndo() {
-    if (!sc.own || !sc.hist.length) return;
-    const j = sc.hist.pop(); sc.undoing = true;
-    if (scRestore(j)) { drawShowcase(); sc.hLast = { id: D().id, j: JSON.stringify(D()) }; sc.hT = 0; scSave('↩ Schritt rückgängig', true); }
-    sc.undoing = false; drawUndoBtn();
+  function drawUndoBtn() { if (!sc.doc) return; const h = scHist(); R.$('scUndo').disabled = !h.undo.length; R.$('scRedo').disabled = !h.redo.length; }
+  function scStep(from, to) {
+    if (!sc.own || !sc.edit || !sc.doc) return; scHistTrack(); const h = scHist(); if (!h[from].length || scDrag) return;
+    h[to].push(JSON.stringify(D())); const j = h[from].pop(); sc.undoing = true;
+    try { if (scRestore(j)) { sc.hLast = { id: D().id, j: JSON.stringify(D()) }; sc.hT = 0; drawShowcase(); scSave(null, true); } } finally { sc.undoing = false; }
+    drawUndoBtn();
   }
-  R.$('scUndo').onclick = scUndo;
+  const scUndo = () => scStep('undo', 'redo'), scRedo = () => scStep('redo', 'undo');
+  const scUndoMsg = (t) => scMsg('✓ ' + I18N.tr(t), 'ok', ['↩ Rückgängig', scUndo]);
+  R.$('scUndo').onclick = scUndo; R.$('scRedo').onclick = scRedo;
+  // ---- Tasten: Strg+Z / Strg+Y, Pfeile, Entf, Strg+D, Esc ----
+  const scModalOpen = () => !R.$('cmdModal').classList.contains('hidden') || !!document.querySelector('body > .ui-fade');
   document.addEventListener('keydown', (ev) => {
-    if (!sc.edit || !sc.own || !(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== 'z' || ev.shiftKey) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox') return;
-    ev.preventDefault(); scUndo();
+    if (!sc.edit || !sc.own || scModalOpen()) return;
+    const a = document.activeElement, typing = a?.isContentEditable || /^(TEXTAREA|SELECT)$/.test(a?.tagName) || (a?.tagName === 'INPUT' && !['range', 'checkbox', 'color', 'button'].includes(a.type)), k = ev.key.toLowerCase(), ctl = ev.ctrlKey || ev.metaKey;
+    if (typing) { if (k === 'escape') a.blur(); return; }
+    if (ctl && (k === 'y' || (k === 'z' && ev.shiftKey))) { ev.preventDefault(); scRedo(); }
+    else if (ctl && k === 'z') { ev.preventDefault(); scUndo(); }
+    else if (ctl && k === 'd' && sc.sel) { ev.preventDefault(); scDupSel(); }
+    else if (ctl || !sc.sel) return;
+    else if (k === 'escape') { ev.preventDefault(); if (scDrag) scDropDrag(); else scSelect(null); }
+    else if (k === 'delete' || k === 'backspace') { ev.preventDefault(); scRemoveSel(); }
+    else if (k.startsWith('arrow') && a?.type !== 'range' && a?.getAttribute?.('role') !== 'tab') { ev.preventDefault(); const st = ev.shiftKey ? SC_G : D().grid && !sc.free ? SC_STEP / 2 : 0.25;
+      scNudge(k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0, k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0); }
   });
-  // ---- Freie Ansicht: zoomen (Lupen, Mausrad) und frei verschieben – nichts wird verändert ----
-  sc.zoom = { on: false, z: 1, x: 0, y: 0 };
+  // ---- Zoom: Lupen, Mausrad, zwei Finger · verschieben: neben den Elementen ziehen oder Hand einschalten – nichts wird verändert ----
   function scZoomApply() {
-    const st = R.$('scStage'), Z = sc.zoom;
-    st.classList.toggle('sc-zoom', Z.on && !sc.exporting);
+    const st = R.$('scStage'), Z = sc.zoom; Z.on = Z.z > 1;
+    st.classList.toggle('sc-zoom', Z.on && !sc.exporting); st.classList.toggle('sc-hand', !!Z.hand && sc.edit);
     st.style.setProperty('--z', Z.z); st.style.setProperty('--zx', Z.x + 'px'); st.style.setProperty('--zy', Z.y + 'px');
-    R.$('scViewBtn').setAttribute('aria-pressed', String(Z.on)); R.$('scZoomReset').textContent = Math.round(Z.z * 100) + ' %';
+    R.$('scViewBtn').setAttribute('aria-pressed', String(!!Z.hand)); R.$('scZoomReset').textContent = Math.round(Z.z * 100) + ' %'; if (sc.doc) scHandlePos();
   }
-  function scZoomBy(f, px, py) {                             // um Punkt (px/py in Bühnen-Pixeln) zoomen
-    const Z = sc.zoom, r = R.$('scStage').getBoundingClientRect(), nz = Math.min(5, Math.max(1, +(Z.z * f).toFixed(3)));
+  function scZoomTo(nz, px, py) {                            // um Punkt (px/py in Bühnen-Pixeln) zoomen
+    const Z = sc.zoom, r = R.$('scStage').getBoundingClientRect(); nz = Math.min(6, Math.max(1, +nz.toFixed(3)));
     const cx = px ?? r.width / 2, cy = py ?? r.height / 2;
-    Z.x = cx - (cx - Z.x) * nz / Z.z; Z.y = cy - (cy - Z.y) * nz / Z.z; Z.z = nz;
-    if (nz === 1) { Z.x = 0; Z.y = 0; }
-    Z.x = Math.min(0, Math.max(r.width - r.width * nz, Z.x)); Z.y = Math.min(0, Math.max(r.height - r.height * nz, Z.y));
-    Z.on = true; scZoomApply();
+    scPanTo(cx - (cx - Z.x) * nz / Z.z, cy - (cy - Z.y) * nz / Z.z, nz);
   }
-  R.$('scViewBtn').onclick = () => { sc.zoom.on = !sc.zoom.on; if (sc.zoom.on) { sc.sel = null; drawStage(); drawProps(); } scZoomApply(); };
-  R.$('scZoomIn').onclick = () => scZoomBy(1.25);
-  R.$('scZoomOut').onclick = () => scZoomBy(0.8);
-  R.$('scZoomReset').onclick = () => { Object.assign(sc.zoom, { z: 1, x: 0, y: 0 }); scZoomApply(); };
-  { const st = R.$('scStage'); let pan = null;
-    st.addEventListener('pointerdown', (ev) => { if (!sc.zoom.on) return; ev.stopPropagation(); ev.preventDefault();
-      pan = { sx: ev.clientX, sy: ev.clientY, x: sc.zoom.x, y: sc.zoom.y }; st.classList.add('sc-grab'); try { st.setPointerCapture(ev.pointerId); } catch {} }, true);
-    st.addEventListener('pointermove', (ev) => { if (!pan) return; ev.stopPropagation();
-      const r = st.getBoundingClientRect(), Z = sc.zoom;
-      Z.x = Math.min(0, Math.max(r.width - r.width * Z.z, pan.x + ev.clientX - pan.sx)); Z.y = Math.min(0, Math.max(r.height - r.height * Z.z, pan.y + ev.clientY - pan.sy)); scZoomApply(); }, true);
-    const end = (ev) => { if (!pan) return; ev.stopPropagation(); pan = null; st.classList.remove('sc-grab'); };
-    st.addEventListener('pointerup', end, true); st.addEventListener('pointercancel', end, true);
-    st.addEventListener('click', (ev) => { if (sc.zoom.on) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-    st.addEventListener('wheel', (ev) => { if (!sc.zoom.on) return; ev.preventDefault(); const r = st.getBoundingClientRect(); scZoomBy(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false }); }
-  // ---- Entfernen: Ausgewähltes schnell aus dem Bild nehmen ----
-  async function scRemoveSel() {
+  function scPanTo(x, y, z = sc.zoom.z) { const r = R.$('scStage').getBoundingClientRect(); Object.assign(sc.zoom, { z, x: Math.min(0, Math.max(r.width * (1 - z), x)), y: Math.min(0, Math.max(r.height * (1 - z), y)) }); scZoomApply(); }
+  function scZoomSel() {                                     // auf das gewählte Element (bzw. das ganze Set) heranzoomen
+    const x = scSetOfSel(), d = D(), i = x ? d.sets.indexOf(x) : -1, keys = x ? scOnStage(d).filter(([k]) => { const m = scPartRe.exec(k); return m && +m[2] === i; }) : [[sc.sel, scSelObj()]];
+    const bs = keys.map(([k, o]) => scBox(k, o)).filter(Boolean); if (!bs.length) return;
+    const l = Math.min(...bs.map(b => b.l)), rr = Math.max(...bs.map(b => b.r)), t = Math.min(...bs.map(b => b.t)), b = Math.max(...bs.map(q => q.b)), H = scH(d), W = R.$('scStage').getBoundingClientRect().width;
+    const z = Math.min(6, Math.max(1, 0.92 * Math.min(100 / (rr - l), H / (b - t)))), f = W / 100;
+    if (sc.zoom.z > 1 && Math.abs(sc.zoom.z - z) < 0.02) { scPanTo(0, 0, 1); return; }   // nochmal = wieder das ganze Bild
+    scPanTo(W / 2 - (l + rr) / 2 * f * z, H * f / 2 - (t + b) / 2 * f * z, z);
+  }
+  R.$('scViewBtn').onclick = () => { sc.zoom.hand = !sc.zoom.hand; scZoomApply(); };
+  R.$('scZoomIn').onclick = () => scZoomTo(sc.zoom.z * 1.25);
+  R.$('scZoomOut').onclick = () => scZoomTo(sc.zoom.z * 0.8);
+  R.$('scZoomReset').onclick = () => scPanTo(0, 0, 1);
+  { const st = R.$('scStage'), pt = new Map(); let pan = null, pin = null;
+    const mid = () => { const [a, b] = [...pt.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+    st.addEventListener('pointerdown', (ev) => { if (!sc.edit || ev.pointerType !== 'touch') return; pt.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pt.size === 2) { scDropDrag(); pan = null; const m = mid(); pin = { d: m.d, z: sc.zoom.z, mx: m.x, my: m.y }; ev.stopPropagation(); ev.preventDefault(); } else if (pt.size > 2) { ev.stopPropagation(); } }, true);   // zwei Finger → zoomen statt ziehen
+    st.addEventListener('pointermove', (ev) => { if (pt.has(ev.pointerId)) pt.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); if (!pin || pt.size < 2) return; ev.stopPropagation();
+      const m = mid(), r = st.getBoundingClientRect(); scZoomTo(pin.z * m.d / pin.d, m.x - r.left, m.y - r.top); scPanTo(sc.zoom.x + m.x - pin.mx, sc.zoom.y + m.y - pin.my); pin.mx = m.x; pin.my = m.y; }, true);
+    const up = (ev) => { pt.delete(ev.pointerId); if (pin && pt.size < 2) { pin = null; ev.stopPropagation(); } }; window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+    st.addEventListener('pointerdown', (ev) => { if (!sc.edit || pin || ev.button > 1 || scDrag || (ev.button === 0 && ev.target.closest('[data-el],#scHandle') && !sc.zoom.hand)) return; ev.preventDefault();
+      pan = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x: sc.zoom.x, y: sc.zoom.y, mv: false }; try { st.setPointerCapture(ev.pointerId); } catch {} });
+    st.addEventListener('pointermove', (ev) => { if (!pan || ev.pointerId !== pan.id) return; const dx = ev.clientX - pan.sx, dy = ev.clientY - pan.sy; if (!pan.mv && Math.hypot(dx, dy) < 5) return; pan.mv = true; if (sc.zoom.z > 1) scPanTo(pan.x + dx, pan.y + dy); });
+    const end = (ev) => { if (!pan || ev.pointerId !== pan.id) return; const m = pan.mv; pan = null; if (!m && !sc.zoom.hand && sc.sel && ev.type === 'pointerup') scSelect(null); };   // daneben tippen = Auswahl aufheben
+    st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+    st.addEventListener('wheel', (ev) => { if (!sc.edit) return; ev.preventDefault(); if (scDrag) return; const r = st.getBoundingClientRect(); scZoomTo(sc.zoom.z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX - r.left, ev.clientY - r.top); }, { passive: false }); }
+  window.addEventListener('resize', () => { if (sc.edit) { scPanTo(0, 0, 1); scHandlePos(); } });
+  // ---- Entfernen und Duplizieren ----
+  async function scRemoveSel(whole) {
     const o = scSelObj(); if (!o || !sc.own) return;
-    const [t, k] = sc.sel.split(':'), d = D();
-    if (t === 'set') {
-      const x = d.sets[+k]; if (d.sets.length <= 1) { UI.alert('Das letzte Set kann nicht entfernt werden – stattdessen „Set zurücksetzen“ nutzen.'); return; }
-      if (!(await UI.confirm(`„${x.kind ? SC_KIND[x.kind] : (x.name || 'Set ' + (+k + 1))}“ aus dem Showcase löschen?`))) return;
-      d.sets.splice(+k, 1); sc.si = Math.max(0, Math.min(sc.si, d.sets.length - 1)); scRecenter(d);
-    } else if (t === 'pc') d.sets[+k].cm = false;
-    else if (t === 'pn') d.sets[+k].cn = false;
-    else if (t === 'pg') d.sets[+k].heads = true;
-    else if (t === 'fm') scFmSep(d.sets[+k], +k, false);
-    else if (t === 'tx') d.texts = d.texts.filter(x => x !== o);
-    else if (t === 'xs') d.xskins = (d.xskins || []).filter(x => x !== o);
-    else o.on = false;                                         // Anzeige / Rüstung / Werte: nur ausblenden (über „Einblenden“ zurückholbar)
-    sc.sel = null; drawShowcase(); scSave('🗑 Entfernt');
+    const [t, k] = sc.sel.split(':'), d = D(), x = scSetOfSel();
+    if (t === 'set' || whole) {
+      if (d.sets.length <= 1) { UI.alert('Das letzte Set kann nicht gelöscht werden – stattdessen „Set leeren“ nutzen.'); return; }
+      if (!scEmptySet(x) && !(await UI.confirm(`„${scSetLabel(d, x)}“ löschen?`, { title: 'Set löschen', ok: 'Löschen' }))) return;
+      const i = d.sets.indexOf(x); if (i < 0) return; scBakPut('Vor dem Löschen eines Sets', sc.doc);
+      const std = scStdRow(d); d.sets.splice(i, 1); d.sets.forEach(y => { y.link = (y.link || []).filter(id => id !== x.id); }); if (std) scRecenter(d);
+      sc.si = Math.max(0, Math.min(i, d.sets.length - 1)); sc.sel = null; drawShowcase(); scSave(null, true); scUndoMsg('Set gelöscht'); return;
+    }
+    if (t === 'tx') d.texts = d.texts.filter(q => q !== o);
+    else if (t === 'xs') d.xskins = (d.xskins || []).filter(q => q !== o);
+    else if (t === 'pc') x.cm = false; else if (t === 'pn') x.cn = false;
+    else if (t === 'pg') { if (x.kind) x.gearOn = false; else x.heads = true; }
+    else if (t === 'fm') x.arm.fpos = 'hidden';
+    else o.on = false;                                         // Anzeige / Rüstung / Werte: nur ausblenden, Inhalt und Platz bleiben gespeichert
+    const del = t === 'tx' || t === 'xs'; sc.sel = x ? scSetKey(+k) : null; drawShowcase(); scSave(null, true); scUndoMsg(del ? 'Gelöscht' : 'Ausgeblendet');
   }
-  R.$('scRemoveSel').onclick = scRemoveSel;
-  sc.free = false;
+  function scDupSel() {
+    const d = D(), o = scSelObj(), x = scSetOfSel(); if (!o || !sc.own) return; const t = sc.sel.split(':')[0];
+    if (x) { if (x.kind) return; if (scNormal(d).length >= SC_MAX) { scMsg(`Mehr als ${SC_MAX} Sets passen nicht in ein Showcase.`, 'warn'); return; }
+      const c = scSetNorm({ ...JSON.parse(JSON.stringify(x)), id: R.newId(), link: [], name: x.name ? (x.name + ' 2').slice(0, 30) : '' }); scPlaceSet(d, c, x); return; }
+    if (t !== 'tx' && t !== 'xs') return; const l = t === 'tx' ? d.texts : d.xskins, max = t === 'tx' ? 12 : 6;
+    if (l.length >= max) { scMsg(t === 'tx' ? 'Maximal 12 eigene Texte pro Showcase.' : 'Maximal 6 weitere City-Skins.', 'warn'); return; }
+    const c = { ...JSON.parse(JSON.stringify(o)), id: R.newId(), x: Math.min(98, o.x + 2 * SC_G), y: Math.min(scH(d) - 1, o.y + SC_G) }; l.push(c); scSelect(t + ':' + c.id); scSaveSoon();
+  }
+  // Stehen alle Sets noch auf ihren Standard-Plätzen (gleichmäßig um die Mitte, gleiche Höhe)? Nur dann wird beim Hinzufügen/Löschen neu verteilt – eine eigene Anordnung bleibt stehen
+  function scStdRow(d) {
+    const NS = scNormal(d).map(([x]) => x);
+    return NS.length <= SC_COLS && NS.every((x, k) => !x.split && x.s === NS[0].s && Math.abs(x.y - NS[0].y) < 0.7 && Math.abs(x.x - (50 + (scRowX(NS.length, k) - 50) * (x.s || 1))) < 0.7);
+  }
+  function scPlaceSet(d, x, src) {                           // neues Set einfügen: nächster Standard-Platz, sonst die erste freie Lücke
+    const NS0 = scNormal(d).map(([y]) => y), std = scStdRow(d), ref = src || NS0[0], rb = ref ? scSetBox(ref, d.sets.indexOf(ref)) : null;
+    if (d.gfxAll && NS0[0] && !src) x.gfx = { ...NS0[0].gfx };
+    const from = { x: x.x ?? 50, y: x.y ?? 0 }; let to;
+    const boxes = d.sets.map((y, i) => scSetBox(y, i)).filter(Boolean);
+    d.sets.push(x);
+    if (!ref) { const p = scLayoutPos(d, scH(d)).sp[d.sets.length - 1]; to = { x: p.x, y: p.y }; if (!src) x.s = p.s; }
+    else { if (!src) x.s = ref.s; const w = SC_SET_W * x.s, y = src ? x.y : rb ? rb.t + scSetH(x) * x.s / 2 : ref.y; let free = null;
+      if (!std) for (let q = 0; q < 34 && free == null; q++) for (const s of [1, -1]) { const cx = 50 + s * q * SC_G; if (cx - w / 2 < 0 || cx + w / 2 > 100) continue; if (!boxes.some(b => cx + w / 2 > b.l - 0.5 && cx - w / 2 < b.r + 0.5 && y + scSetH(x) * x.s / 2 > b.t && y - scSetH(x) * x.s / 2 < b.b)) { free = cx; break; } }
+      to = { x: std ? 50 : free ?? 50, y: std || free != null ? y : y + 2 * SC_G }; }
+    if (src) scShiftSet(x, to.x - from.x, to.y - from.y); else { x.x = to.x; x.y = to.y; }
+    if (std && ref) scRecenter(d);
+    drawStage(); if (!src) { scArmUnder(x); scStUnder(x); }
+    scSelect(scSetKey(d.sets.length - 1), true); sc.tab = 'gear'; drawShowcase(); scSave(null, true); scUndoMsg(src ? 'Set dupliziert' : 'Set hinzugefügt'); scFitHint();
+  }
+  const scShiftSet = (x, dx, dy) => { const seen = new Set(); scSetObjs(x).forEach(o => { if (o && o.x != null && !seen.has(o)) { seen.add(o); o.x += dx; o.y += dy; } }); };
+  function scAddKind(kind) {                                 // Garnison / Rally: nur 2 Kommandanten, unten links / rechts
+    const d = D(), x = scSetNorm({ kind }), g = d.sets[0]?.gfx; d.sets.push(x); if (d.gfxAll && g) x.gfx = { ...g };
+    Object.assign(x, scLayoutPos(d, scH(d)).sp[d.sets.length - 1]); scSelect('set:' + (d.sets.length - 1), true); sc.tab = 'gear'; drawShowcase(); scSave(null, true); scUndoMsg('Set hinzugefügt');
+  }
   R.$('scFreeBtn').onclick = () => { sc.free = !sc.free; R.$('scFreeBtn').setAttribute('aria-pressed', String(sc.free));
     scMsg(sc.free ? '✥ Frei bewegen ist an – Elemente bleiben genau dort liegen, wo du sie loslässt.' : '⊞ Frei bewegen aus – Raster und Sync gelten wieder.', 'ok'); };
-  document.addEventListener('keydown', (ev) => {
-    if (!sc.edit || !sc.own || !sc.sel || !['Delete', 'Backspace'].includes(ev.key)) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
-    ev.preventDefault(); scRemoveSel();
-  });
-  R.$('scProps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-scanset]'); if (b) sc.si = +b.dataset.scanset; }, true);
-  R.$('scDone').onclick = () => { sc.free = false; R.$('scFreeBtn').setAttribute('aria-pressed', 'false'); Object.assign(sc.zoom, { on: false, z: 1, x: 0, y: 0 }); scZoomApply(); sc.edit = false; sc.sel = null; drawShowcase(); scSave('✓ Showcase gespeichert'); };
+  R.$('scSync').textContent = '';
+  // ---- Einstellungen des Showcase (nichts ausgewählt) ----
   function drawSyncMenu(d) {
-    const n = Object.values(d.syncs).filter(Boolean).length;
-    R.$('scSyncN').textContent = n ? `(${n})` : 'aus';
-    R.$('scSyncList').innerHTML = Object.entries(SC_SYNCS).map(([k, [l, h]]) => `<label class="flex items-start gap-2 cursor-pointer rounded-lg px-2 py-1.5 hover:bg-ink-800" title="${R.esc(h)}">
-      <input type="checkbox" data-sync="${k}" ${d.syncs[k] ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-yellow-500"><span><span class="font-semibold text-slate-100">${l}</span><span class="block text-[10px] text-slate-500">${h}</span></span></label>`).join('');
+    const n = Object.values(d.syncs).filter(Boolean).length; R.$('scSyncN').textContent = n ? `(${n})` : '';
+    R.$('scSyncList').innerHTML = Object.entries(SC_SYNCS).map(([k, [l, h]]) => scSw(`data-sync="${k}"`, d.syncs[k], l, h)).join('');
   }
-  R.$('scSyncBtn').onclick = (ev) => { ev.stopPropagation(); const open = R.$('scSyncMenu').classList.toggle('hidden') === false; R.$('scSyncBtn').setAttribute('aria-expanded', String(open)); if (open) drawSyncMenu(D()); };
-  document.addEventListener('click', (ev) => { if (!ev.target.closest('#scSyncWrap')) { R.$('scSyncMenu').classList.add('hidden'); R.$('scSyncBtn').setAttribute('aria-expanded', 'false'); } });
-  R.$('scSyncList').addEventListener('change', async (ev) => {
+  R.$('scSyncList').addEventListener('change', (ev) => {
     const t = ev.target.closest('[data-sync]'); if (!t || !sc.own) return;
-    const d = D(), k = t.dataset.sync;
-    if (t.checked && !(await UI.confirm(`⚠ Sync „${SC_SYNCS[k][0]}“ einschalten?\n\nGrößen und Positionen werden sofort angeglichen – dein Showcase-Bild kann sich dadurch verändern.`))) { t.checked = false; return; }
-    d.syncs[k] = t.checked;
-    if (t.checked) { const before = JSON.stringify(d); scSyncAll(d); if (before !== JSON.stringify(d)) scMsg('🔗 Sync eingeschaltet – Größen und Höhen wurden angeglichen.', 'ok'); }
-    drawSyncMenu(d); drawStage(); scSaveSoon();
+    const d = D(), k = t.dataset.sync, before = JSON.stringify(scAllObjs(d).map(o => [o.x, o.y, o.s])); d.syncs[k] = t.checked;
+    if (t.checked) scSyncAll(d);
+    drawStage(); drawSyncMenu(d); scSave(null, true); if (before !== JSON.stringify(scAllObjs(d).map(o => [o.x, o.y, o.s]))) scUndoMsg('Größen und Höhen wurden angeglichen');
   });
   R.$('scGuidesOn').onchange = () => { D().guides = R.$('scGuidesOn').checked; scSaveSoon(); };
-  R.$('scSyncA').onchange = async () => { const d = D(), v = R.$('scSyncA').value;
-    if (scSyncOn(d) && v !== 'none' && !(await UI.confirm('⚠ Ausrichtung ändern?\n\nAlle gesyncten Elemente werden neu ausgerichtet – dein Showcase-Bild kann sich dadurch verändern.'))) { R.$('scSyncA').value = d.syncA || 'top'; return; }
-    d.syncA = v; if (scSyncOn(d)) { if (sc.sel && /^(set|arm|st|xs|w):/.test(sc.sel)) scSyncAfter(d, sc.sel); else scSyncAll(d); } drawStage(); scSaveSoon(); };
-  R.$('scGridOn').onchange = () => { D().grid = R.$('scGridOn').checked; drawStage(); scSaveSoon(); };
-  R.$('scGridC').onchange = () => { D().gridC = SC_GRID_C[R.$('scGridC').value] ? R.$('scGridC').value : 'gold'; if (!D().grid) { D().grid = true; R.$('scGridOn').checked = true; } drawStage(); scSaveSoon(); };
-  R.$('scHeight').onchange = () => {
-    const d = D(); d.h = R.$('scHeight').value; const H = scH(d);
-    [...d.sets, ...d.sets.map(x => x.arm), ...d.sets.map(x => x.st), ...Object.values(d.els)].forEach(o => { if (o.y != null) o.y = Math.min(o.y, H); });
-    drawStage(); scSaveSoon();
+  R.$('scSyncA').onchange = () => { const d = D(); d.syncA = R.$('scSyncA').value; if (scSyncOn(d)) { scSyncAll(d); scUndoMsg('Neu ausgerichtet'); } drawStage(); scSaveSoon(); };
+  R.$('scGridOn').onclick = () => { const d = D(); d.grid = !d.grid; drawStage(); drawEditBar(); scSaveSoon(); };
+  R.$('scGridC').onchange = () => { const d = D(); d.gridC = SC_GRID_C[R.$('scGridC').value] ? R.$('scGridC').value : 'gold'; d.grid = true; drawStage(); drawEditBar(); scSaveSoon(); };
+  R.$('scHeight').onchange = () => {                         // was unten hinausragt, nur so weit hochholen, dass es ganz im Bild ist – Sets als Ganzes, damit nichts ineinander rutscht
+    const d = D(); d.h = R.$('scHeight').value; const H = scH(d); drawStage();
+    const all = scOnStage(d).map(([k, o]) => [k, o, scBox(k, o)]).filter(([, , b]) => b), up = (l) => { const dy = H - 0.4 - Math.max(...l.map(([, , b]) => b.b)); return dy < 0 ? Math.max(dy, Math.min(0, 0.4 - Math.min(...l.map(([, , b]) => b.t)))) : 0; };
+    d.sets.forEach((x, i) => { const l = all.filter(([k]) => { const m = scPartRe.exec(k); return m && +m[2] === i; }), dy = l.length ? up(l) : 0; if (dy) scShiftSet(x, 0, dy); });
+    all.filter(([k]) => !scPartRe.test(k)).forEach(q => { q[1].y += up([q]); });
+    scAllObjs(d).forEach(o => { if (o && o.y != null) o.y = Math.min(o.y, H); });
+    scPanTo(0, 0, 1); drawStage(); scSave(null, true); scFitHint();
   };
-  function scShowWidget(k, on) {                            // Anzeige ein-/ausblenden (bleibt ausgewählt, Einstellungen bleiben sichtbar)
-    const d = D(), w = d.els[k]; if (!w) return; w.on = on;
-    if (w.on && k === 'skin' && !d.skin) setTimeout(scSkinPicker, 50);
-    if (w.on) {                                               // an den Standard-Platz – zusammengehörige Anzeigen (Kopfzeile links, Werte unten) gleich mit ausrichten
-      if (w.x == null || w.y == null) { const L = scLayoutPos(d, scH(d)), p = L.wp[k]; if (p) { Object.assign(w, p); if (L.anch['w:' + k]) scPendingAnch['w:' + k] = L.anch['w:' + k]; } else scAutoLayout(d, true); }
+  function scShowWidget(k, on) {                            // Anzeige ein-/ausblenden (Platz und Einstellungen bleiben gespeichert)
+    const d = D(), w = d.els[k]; if (!w) return; const first = on && (w.x == null || w.y == null);
+    const grp = ['kp', 'power', 'merit'].includes(k) ? ['kp', 'power', 'merit'] : ['vip', 'kd', 'tag'].includes(k) ? ['vip', 'kd', 'tag'] : [], E = d.els;
+    // steht die Gruppe (Kopfzeile bzw. Werte unten) noch auf ihren Standard-Plätzen? Nur dann rücken die anderen nach
+    const flow = () => { const keep = Object.values(E).map(o => [o, o.x, o.y]); scFlowRows(d); const neu = Object.fromEntries(grp.map(q => [q, [E[q].x, E[q].y]])); keep.forEach(([o, x, y]) => { o.x = x; o.y = y; }); return neu; };
+    let std = false; if (first && grp.length) { const f = flow(); std = grp.every(q => !E[q].on || (Math.abs(f[q][0] - E[q].x) < 0.7 && Math.abs(f[q][1] - E[q].y) < 0.7)); }
+    w.on = on;
+    if (first) {                                            // zum ersten Mal sichtbar → Standard-Platz bzw. rechts neben die eigenen Werte-Kästen
+      const L = scLayoutPos(d, scH(d)), p = L.wp[k]; w.x = p ? p.x : 50; w.y = p ? p.y : scH(d) / 2; if (p && L.anch['w:' + k]) scPendingAnch['w:' + k] = L.anch['w:' + k];
+      drawStage(); scFixAnchors();
+      if (std) { const f = flow(); grp.forEach(q => { if (E[q].on) { E[q].x = f[q][0]; E[q].y = f[q][1]; } }); }
+      else if (grp[0] === 'kp') { const l = grp.filter(q => q !== k && E[q].on).map(q => scBox('w:' + q, E[q])).filter(Boolean).sort((q, r) => r.r - q.r)[0], me = scBox('w:' + k, w); if (l && me && l.r + SC_G + me.w <= 100) { w.x = l.r + SC_G + me.w / 2; w.y = l.cy; } }
     }
-    sc.sel = 'w:' + k;
-    drawStage(); scFixAnchors(); if (w.on && ['kp', 'power', 'merit', 'kd', 'tag', 'vip'].includes(k)) scFlowRows(d); drawProps(); drawWidgetOpts(d); scSaveSoon();
+    sc.sel = 'w:' + k; sc.gsel = null; drawStage(); drawProps(); drawDetail(); scSaveSoon();
+    if (on && k === 'skin' && !d.skin) scSkinPicker();
   }
-  R.$('scWidgetOpts').addEventListener('click', (ev) => {        // Antippen = nur auswählen → Einstellungen erscheinen unten
-    const ws = ev.target.closest('[data-wset]');
-    const showProps = () => { const r = R.$('scProps').getBoundingClientRect(); if (r.top > innerHeight - 80 || r.bottom < 80) R.$('scProps').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
-    if (ws && sc.own) { scSelSet(+ws.dataset.wset); showProps(); return; }
-    const t = ev.target.closest('[data-wsel]'); if (!t || !sc.own) return;
-    sc.sel = 'w:' + t.dataset.wsel; drawStage(); drawProps(); drawWidgetOpts(D());
-    showProps();
+  R.$('scRail').addEventListener('click', (ev) => {
+    if (!sc.own || !sc.edit) return; const hit = (q) => ev.target.closest(q), d = D();
+    const ey = hit('[data-weye]'); if (ey) { scShowWidget(ey.dataset.weye, !d.els[ey.dataset.weye].on); return; }
+    const pg = hit('[data-pg]'); if (pg) { sc.pg = pg.dataset.pg; scSelect(null); R.$('scInsp').scrollTop = 0; return; }
+    const ws = hit('[data-wset]'); if (ws) { const i = +ws.dataset.wset; if (scSetOfSel() !== d.sets[i]) { const pos = sc.tab === 'pos', arm = sc.tab === 'arm'; scSelect(scSetKey(i), true); sc.tab = pos ? 'pos' : arm ? 'arm' : 'gear'; drawStage(); drawProps(); drawDetail(); } return; }
+    const w = hit('[data-wsel]'); if (w) { scSelect('w:' + w.dataset.wsel); return; }
+    const os = hit('[data-osel]'); if (os) { scSelect(os.dataset.osel); return; }
+    const ak = hit('[data-addkind]'); if (ak) { scAddKind(ak.dataset.addkind); return; }
+    if (hit('#scAddSet')) { if (scNormal(d).length < SC_MAX) scPlaceSet(d, scSetNorm({})); return; }
+    if (hit('#scAddSkin')) { scSkinPicker('add'); return; }
+    if (hit('#scAddText')) {
+      const t = scTxNorm({ text: I18N.tr('Dein Text') }); t.x = 50; t.y = scGridSnap(scH(d) / 2); (d.texts = d.texts || []).push(t); scSelect('tx:' + t.id); scSaveSoon();
+      setTimeout(() => { const i = R.$('scPT'); if (i) { i.focus(); i.select(); } }, 30); }
   });
-  R.$('scAddSkin').onclick = () => scSkinPicker('add');
-  R.$('scAddText').onclick = () => {
-    const d = D(); if ((d.texts || []).length >= 12) { UI.alert('Maximal 12 eigene Texte pro Showcase.'); return; }
-    const t = scTxNorm({ text: 'Dein Text' }); t.x = 50; t.y = scGridSnap(scH(d) / 2);
-    d.texts.push(t); sc.sel = 'tx:' + t.id; drawStage(); drawProps(); scSaveSoon();
-    setTimeout(() => { const i = R.$('scPT'); if (i) { i.focus(); i.select(); } }, 30);
+  R.$('scAuto').onclick = () => {
+    const d = D(); d.sets.forEach(x => { x.free = false; x.split = false; x.syncMode = 'full'; x.lock = true; x.arm.free = false; x.st.free = false; }); scAllObjs(d).forEach(o => { if (o) o.free = false; });
+    scAutoLayout(d, false); drawShowcase(); scFixAnchors(); scFlowRows(d); scSnapTops(); if (scSyncOn(d)) scSyncAll(d); d.sets.forEach((x, i) => { if (x.arm.on && x.arm.fsep) scFmPlace(x, i); }); drawStage(); scFitSets(d); drawShowcase(); scSave(null, true); scUndoMsg('Alles symmetrisch angeordnet');
   };
-  R.$('scAuto').onclick = async () => {
-    if (!(await UI.confirm('⚠ Wirklich alles symmetrisch anordnen?\n\nAlle Sets, Rüstungen und Anzeigen dieses Showcase werden automatisch neu platziert – deine eigene Anordnung geht dabei verloren.'))) return;
-    { const d = D(); d.sets.forEach(x => { x.free = false; x.split = false; x.syncMode = 'full'; x.lock = true; x.arm.free = false; x.st.free = false; }); Object.values(d.els).forEach(w => { w.free = false; }); (d.texts || []).forEach(t => { t.free = false; }); (d.xskins || []).forEach(t => { t.free = false; }); }
-    scAutoLayout(D(), false); drawShowcase(); scFixAnchors(); scFlowRows(D()); scSnapTops(); if (scSyncOn(D())) scSyncAll(D()); D().sets.forEach((x, i) => { if (x.arm.on && x.arm.fsep) scFmPlace(x, i); }); drawStage(); scFitSets(D()); scSave('✓ Symmetrisch angeordnet');
-  };
-
   // ---- City-Skin auswählen ----
   // Katalog: Bilder liegen unter /icons/skins/<id>.webp – weitere einfach hier ergänzen (name optional)
   // Dateiname genau wie in GitHub unter icons/city skins/ (Groß-/Kleinschreibung beachten)
@@ -2426,15 +2701,16 @@ window.RokMods.showcase = (R) => {
         ${ids.map(id => `<button type="button" data-fr="${R.esc(id)}" data-n="${R.esc(avFrameName(id).toLowerCase())}" title="${R.esc(avFrameName(id))}" class="rounded-xl p-1 border ${w.frame === id ? 'border-gold-400 bg-gold-500/15' : 'border-ink-700 hover:border-gold-500/60'}">
           <img src="${avFrameImg(id)}" alt="" loading="lazy" class="w-full aspect-square object-contain"></button>`).join('')}
       </div></div></div>`;
-    const close = () => { root.remove(); document.body.style.overflow = ''; };
+    const close = () => { document.removeEventListener('keydown', onKey, true); root.remove(); scUnlock(); };
+    const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
     root.querySelector('[data-q]').addEventListener('input', (ev) => { const q = ev.target.value.trim().toLowerCase();
       root.querySelectorAll('[data-n]').forEach(b => { b.style.display = !q || b.dataset.n.includes(q) ? '' : 'none'; }); });
     root.addEventListener('click', (ev) => {
       if (ev.target.matches('[data-bd]') || ev.target.closest('[data-x]')) return close();
       const b = ev.target.closest('[data-fr]'); if (!b) return;
-      w.frame = b.dataset.fr; close(); drawStage(); drawProps(); scSave(w.frame ? '✓ Rahmen gespeichert' : '✓ Rahmen entfernt');
+      w.frame = b.dataset.fr; close(); drawStage(); drawProps(); scSaveSoon();
     });
-    document.body.appendChild(root); document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey, true); document.body.appendChild(root); document.body.style.overflow = 'hidden';
   }
   function scSkinPicker(target) {
     if (!sc.own) return;
@@ -2461,7 +2737,7 @@ window.RokMods.showcase = (R) => {
           ${cur ? '<button type="button" data-rm class="text-xs px-3 py-2 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10">Skin entfernen</button>' : ''}
         </div>
       </div></div>`;
-    const close = () => { document.removeEventListener('keydown', onKey, true); root.remove(); document.body.style.overflow = ''; };
+    const close = () => { document.removeEventListener('keydown', onKey, true); root.remove(); scUnlock(); };
     const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
     const apply = (src) => {
       if (target === 'add') {                                     // neuer Skin links neben den bisherigen
@@ -2470,7 +2746,7 @@ window.RokMods.showcase = (R) => {
           d.xskins.push(n); sc.sel = 'xs:' + n.id; }
       } else if (xs) { if (src) xs.src = src; else { d.xskins = d.xskins.filter(x => x !== xs); sc.sel = null; } }
       else { d.skin = src; if (src) d.els.skin.on = true; }
-      close(); drawStage(); drawEditBar(); scSave(src ? '✓ City-Skin gespeichert' : '✓ City-Skin entfernt');
+      close(); scSelect(sc.sel); scSave(null, true); scUndoMsg(src ? 'City-Skin gespeichert' : 'City-Skin entfernt');
     };
     root.querySelector('[data-q]').addEventListener('input', (ev) => { const q = ev.target.value.trim().toLowerCase();
       root.querySelectorAll('[data-skin]').forEach(b => { b.style.display = !q || b.dataset.n.includes(q) ? '' : 'none'; }); });
@@ -2484,122 +2760,58 @@ window.RokMods.showcase = (R) => {
   }
 
   // ---- Mehrere Showcases ----
-  R.$('scListBar').addEventListener('change', (ev) => {
-    if (ev.target.id !== 'scShow' || !sc.own) return;
-    sc.doc.show = ev.target.value; drawListBar();
-    scSave(sc.doc.show === 'none' ? '🔒 Showcase ist jetzt privat' : '✓ Sichtbarkeit gespeichert');
+  R.$('scPageBox').addEventListener('change', (ev) => {
+    const t = ev.target; if (!sc.own) return;
+    if (t.id === 'scShow') { sc.doc.show = t.value; drawListBar(); scSave(sc.doc.show === 'none' ? '🔒 Showcase ist jetzt privat' : '✓ Sichtbarkeit gespeichert'); }
+    else if (t.id === 'scDetPriv') { sc.doc.detPriv = !t.checked; scSave(sc.doc.detPriv ? '🔒 Details sind jetzt privat – andere sehen nur das Bild' : '🔓 Details sind jetzt für andere sichtbar'); }
   });
-  R.$('scListBar').addEventListener('click', (ev) => {
-    if (!ev.target.closest('#scDetPriv') || !sc.own) return;
-    sc.doc.detPriv = !sc.doc.detPriv; drawListBar();
-    scSave(sc.doc.detPriv ? '🔒 Details sind jetzt privat – andere sehen nur das Bild' : '🔓 Details sind jetzt für andere sichtbar');
-  });
+  function scOpenList(id) {                                  // anderes Showcase öffnen – sein Stand wird als Zwischenstand gemerkt
+    scHistTrack(); sc.doc.active = id; sc.si = 0; sc.gsel = null; sc.sel = null; sc.hl = null; scHistReset();
+    if (sc.edit) { if (!sc.ck[id]) scCkStore(true); scPanTo(0, 0, 1); }
+    drawShowcase(); scFitOnLoad();
+  }
   R.$('scListBar').addEventListener('click', async (ev) => {
     const doc = sc.doc, b = ev.target.closest('[data-scl]');
-    if (b) { doc.active = b.dataset.scl; sc.si = 0; sc.gsel = null; sc.sel = null; drawShowcase(); scFitOnLoad(); if (sc.own) scSaveSoon(); return; }
-    if (!sc.own) return;
-    if (ev.target.closest('#scNewList')) {
-      if (doc.list.length >= SC_MAX_LIST) return;
-      const t = await UI.prompt('Name des neuen Showcase:', `Showcase ${doc.list.length + 1}`); if (t == null) return;
-      const x = scNorm({ title: t.trim() || `Showcase ${doc.list.length + 1}` }, doc.list.length);
-      doc.list.push(x); doc.active = x.id; sc.si = 0; sc.gsel = null; sc.sel = null;
-      drawShowcase(); scFitOnLoad(); scSave('✓ Showcase erstellt');
-    } else if (ev.target.closest('#scDupList')) {
-      const src = D(), c = JSON.parse(JSON.stringify(src)); c.id = R.newId(); c.title = (src.title + ' (Kopie)').slice(0, 30);
-      { const mp = {}; c.sets.forEach(x => { const n = R.newId(); mp[x.id] = n; x.id = n; }); c.sets.forEach(x => { x.link = (x.link || []).map(id => mp[id]).filter(Boolean); }); } (c.texts || []).forEach(x => { x.id = R.newId(); }); (c.xskins || []).forEach(x => { x.id = R.newId(); });
-      const x = scNorm(c, doc.list.length); doc.list.push(x); doc.active = x.id; sc.si = 0; sc.gsel = null; sc.sel = null;
-      drawShowcase(); scFitOnLoad(); scSave('✓ Showcase kopiert');
-    } else if (ev.target.closest('#scRefresh')) {
-      const act = doc.active, edit = sc.edit; sc.doc = ownShowcase(); if (sc.doc.list.some(x => x.id === act)) sc.doc.active = act;
-      sc.edit = edit; sc.si = Math.min(sc.si, D().sets.length - 1); drawShowcase(); scFlowRows(D()); scFitSets(D()); scSave('✓ Showcase aktualisiert');
-    } else if (ev.target.closest('#scRenList')) {
-      const d = D(), t = await UI.prompt('Neuer Name für den Showcase:', d.title); if (t == null || !t.trim()) return;
-      d.title = t.trim().slice(0, 30); drawListBar(); scSave('✓ Umbenannt');
-    } else if (ev.target.closest('#scDelList')) {
-      const d = D(); if (doc.list.length < 2 || !(await UI.confirm(`Showcase „${d.title}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.`))) return;
-      doc.list = doc.list.filter(x => x.id !== d.id); doc.active = doc.list[0].id; if (doc.show === d.id) doc.show = 'all'; sc.si = 0; sc.gsel = null; sc.sel = null;
-      drawShowcase(); scSave('🗑 Showcase gelöscht');
-    }
+    if (b) { if (b.dataset.scl === doc.active) { if (sc.edit && sc.sel) { sc.pg = 'doc'; scSelect(null); } return; } scOpenList(b.dataset.scl); if (sc.own) scSaveSoon(); return; }
+    if (!sc.own || !ev.target.closest('#scNewList') || doc.list.length >= SC_MAX_LIST) return;
+    const t = await UI.prompt('Name des neuen Showcase:', `Showcase ${doc.list.length + 1}`, { max: 30 }); if (t == null) return;
+    const x = scNorm({ title: t.trim() || `Showcase ${doc.list.length + 1}` }, doc.list.length); doc.list.push(x); scOpenList(x.id); scSelect(scSetKey(0)); scSave('✓ Showcase erstellt');
+  });
+  R.$('scDocBtns').addEventListener('click', async (ev) => {
+    const doc = sc.doc, hit = (q) => ev.target.closest(q); if (!sc.own) return;
+    if (hit('#scVers')) scVersions();
+    else if (hit('#scRefresh')) { if (scDirty) await scSave(null, true); if (!(await scCheckRemote(true))) scMsg('✓ Du hast schon den neuesten Stand.', 'ok'); }
+    else if (hit('#scDupList')) { if (doc.list.length >= SC_MAX_LIST) return;
+      const src = D(), c = JSON.parse(JSON.stringify(src)), mp = {}; c.id = R.newId(); c.title = (src.title.slice(0, 22) + ' (Kopie)').slice(0, 30);
+      c.sets.forEach(x => { const n = R.newId(); mp[x.id] = n; x.id = n; }); c.sets.forEach(x => { x.link = (x.link || []).map(id => mp[id]).filter(Boolean); });
+      (c.texts || []).forEach(x => { x.id = R.newId(); }); (c.xskins || []).forEach(x => { x.id = R.newId(); });
+      const x = scNorm(c, doc.list.length); doc.list.push(x); scOpenList(x.id); scSave('✓ Showcase kopiert'); }
+    else if (hit('#scRenList')) { const d = D(), t = await UI.prompt('Neuer Name für das Showcase:', d.title, { max: 30 }); if (t == null || !t.trim()) return;
+      d.title = t.trim().slice(0, 30); drawListBar(); scSave('✓ Umbenannt'); }
+    else if (hit('#scDelList')) { const d = D(); if (doc.list.length < 2 || !(await UI.confirm(`Showcase „${d.title}“ löschen?\n\nEine Kopie bleibt in diesem Browser unter „Sicherungen“.`, { title: 'Showcase löschen', ok: 'Löschen' }))) return;
+      await scBakPut('Vor dem Löschen eines Showcase', doc); doc.list = doc.list.filter(x => x.id !== d.id); if (doc.show === d.id) doc.show = 'all'; delete sc.ck[d.id]; delete sc.H[d.id];
+      scOpenList(doc.list[0].id); scSave('🗑 Showcase gelöscht'); }
   });
 
   // ---- Sets ----
-  R.$('scSetBar').addEventListener('click', async (ev) => {
-    const d = D(), b = ev.target.closest('[data-si]');
-    if (b) { sc.si = +b.dataset.si; sc.gsel = null; drawShowcase(); return; }
-    if (ev.target.closest('#scAddSet')) {
-      if (scNormal(d).length >= SC_MAX) return;
-      // neues Set kommt auf den nächsten festen Platz (Mitte, rechts, links, …) – Rüstung direkt darunter
-      const x = scSetNorm({}); d.sets.push(x);
-      const NS = scNormal(d), i = NS.length - 1, first = NS[0][0];
-      if (d.gfxAll && first !== x) x.gfx = { ...first.gfx };
-      if (i > 0 && first.y != null) { x.y = first.y + Math.floor(i / SC_COLS) * (scSetH(first) + SC_G + scUnderH(first)) * first.s; x.s = first.s; }
-      else Object.assign(x, scLayoutPos(d, scH(d)).sp[i]);
-      scRecenter(d); scArmUnder(x); scStUnder(x); drawStage(); scFitSets(d);
-      sc.si = d.sets.length - 1; sc.gsel = null; if (sc.edit) sc.sel = 'set:' + sc.si;
-      drawShowcase(); scSave('✓ Set hinzugefügt');
-      R.$('scStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    const ak = ev.target.closest('[data-addkind]');
-    if (ak) {                                                  // Garnison / Rally: nur 2 Kommandanten, unten links / rechts
-      const x = scSetNorm({ kind: ak.dataset.addkind }); d.sets.push(x);
-      if (d.gfxAll) x.gfx = { ...d.sets[0].gfx };
-      { const L = scLayoutPos(d, scH(d)); d.sets.forEach((y, i) => { if (y.kind && L.sp[i]) Object.assign(y, L.sp[i]); }); }
-      sc.si = d.sets.length - 1; sc.gsel = null; if (sc.edit) sc.sel = 'set:' + sc.si;
-      drawShowcase(); scSave(`✓ ${SC_KIND[x.kind]} hinzugefügt`); return;
-    }
-    if (ev.target.closest('#scDelSet')) {
-      const x = scSet();
-      if (!(await UI.confirm(`„${x.kind ? SC_KIND[x.kind] : (x.name || 'Set ' + (sc.si + 1))}“ aus dem Showcase löschen?`))) return;
-      d.sets.splice(sc.si, 1); sc.si = Math.max(0, sc.si - 1); sc.gsel = null; sc.sel = null; scRecenter(d);
-      drawShowcase(); scSave('🗑 Set gelöscht');
-    }
-  });
-  R.$('scDetailHead').addEventListener('change', (ev) => {
-    const t = ev.target.closest('[data-setopt]'); if (!t || !sc.own) return;
-    const x = scSet(), i = D().sets.indexOf(x); x[t.dataset.setopt] = t.checked;
-    if (t.dataset.setopt === 'heads') { scSnapObj('set:' + i, x); drawStage(); scStack(x); }
-    drawStage(); drawDetail(); scSaveSoon();
-  });
-  R.$('scDetailHead').addEventListener('click', async (ev) => {
+  R.$('scSetBar').addEventListener('click', (ev) => { const b = ev.target.closest('[data-si]'); if (b) { sc.si = +b.dataset.si; sc.gsel = null; drawShowcase(); } });
+  R.$('scGearEnd').addEventListener('click', async (ev) => {
     if (!ev.target.closest('#scSetReset') || !sc.own) return;
     const x = scSet(); if (!x) return;
-    if (!(await UI.confirm(`↺ „${x.kind ? SC_KIND[x.kind] : (x.name || 'Set ' + (sc.si + 1))}“ zurücksetzen?\n\nNur dieses Set wird geleert: Kommandanten, Ausrüstung, Rüstung und Werte. Andere Sets, Position und Größe bleiben.`))) return;
+    if (!(await UI.confirm(`„${scSetLabel(D(), x)}“ leeren?\n\nKommandanten, Ausrüstung, Rüstung und Werte dieses Sets werden entfernt. Andere Sets, Position und Größe bleiben.`, { title: 'Set leeren', ok: 'Leeren' }))) return;
+    scBakPut('Vor dem Leeren eines Sets', sc.doc);
     const e = scSetNorm({ kind: x.kind });
-    Object.assign(x, { cmd: e.cmd, gear: e.gear, arm: { ...e.arm, on: false, x: x.arm.x, y: x.arm.y, s: x.arm.s, r: x.arm.r }, st: { ...x.st, on: false }, cg: e.cg, heads: false, hideEmpty: false });
-    sc.gsel = null; drawShowcase(); scSave('↺ Set zurückgesetzt');
+    Object.assign(x, { cmd: e.cmd, cmdKeep: [null, null], gear: e.gear, arm: { ...e.arm, on: false, x: x.arm.x, y: x.arm.y, s: x.arm.s, r: x.arm.r }, st: { ...x.st, on: false }, cg: e.cg, heads: false, hideEmpty: false });
+    sc.gsel = null; sc.sel = scSetKey(D().sets.indexOf(x)); drawShowcase(); scSave(null, true); scUndoMsg('Set geleert');
   });
   R.$('scDetailHead').addEventListener('input', (ev) => {
     if (ev.target.id !== 'scSetName') return;
-    scSet().name = ev.target.value.slice(0, 30); drawStage(); drawSetBar(); scSaveSoon();
+    scSet().name = ev.target.value.slice(0, 30); drawStage(); drawRail(); { const n = R.$('scProps').querySelector('.nm'); if (n) n.textContent = scSetLabel(D(), scSet()); } scSaveSoon();
   });
-  R.$('scDetailHead').addEventListener('click', (ev) => {
-    const m = ev.target.closest('[data-scmode]');
-    if (m) { scSet().mode = m.dataset.scmode; sc.gsel = null; drawStage(); drawDetail(); scSaveSoon(); return; }
-    if (ev.target.closest('#scFromCraft')) scFromCraft();
-    if (ev.target.closest('#scPriv')) {
-      const x = scSet(); x.priv = !x.priv; drawStage(); drawSetBar(); drawDetail();
-      scSave(x.priv ? '🔒 Set ist jetzt privat – andere sehen es nicht' : '🔓 Set ist jetzt für andere sichtbar');
-    }
-  });
-  R.$('scGearTools').addEventListener('click', (ev) => { if (ev.target.closest('#scFromCraft')) scFromCraft(); });
-  R.$('scShot').addEventListener('click', async (ev) => {
-    if (!ev.target.closest('#scShotDel')) return;
-    if (!(await UI.confirm('Screenshot von diesem Set entfernen?'))) return;
-    scSet().shot = ''; drawStage(); drawDetail(); scSave('✓ Screenshot entfernt');
-  });
-  R.$('scShotFile').onchange = async (ev) => {
-    const f = ev.target.files?.[0]; ev.target.value = '';
-    if (!f || !f.type.startsWith('image/') || !sc.own) return;
-    const x = scSet(), d = D();
-    scMsg('Lade Screenshot hoch …', 'busy');
-    try { x.shot = await scStoreImage(f, `${d.id}_${x.id}_shot`, 1100, 1100); x.mode = 'shot'; drawStage(); drawDetail(); scSave('✓ Screenshot gespeichert'); }
-    catch (e) { scMsg(e.message || 'Bild konnte nicht gelesen werden.', 'err'); }
-  };
   // ---- Rüstung per Screenshot ("Armament Info": Inschriften + Werte) → /api/scan Modus "armament" ----
   R.$('scArmFile').addEventListener('change', async (ev) => {
     const f = [...(ev.target.files || [])].find(x => x.type.startsWith('image/')); ev.target.value = '';
-    if (!f || !sc.own || sc.busy) return;
+    const x = scSet(); if (!f || !sc.own || sc.busy || !x) return;
     sc.busy = true; scMsg('Claude liest deine Rüstung …', 'busy');
     let img = null;
     try {
@@ -2614,7 +2826,7 @@ window.RokMods.showcase = (R) => {
       }
       const r = R.parseJson(String(data.text || ''));
       if (!r) throw new Error('Die Antwort konnte nicht ausgelesen werden. Bitte erneut versuchen.');
-      const x = scSet(), a = JSON.parse(JSON.stringify(x.arm)), seen = new Set(), list = [];   // auf einer Kopie arbeiten → erst nach „Übernehmen“ ersetzen
+      const a = JSON.parse(JSON.stringify(x.arm)), seen = new Set(), list = [];   // auf einer Kopie arbeiten → erst nach „Übernehmen“ ersetzen
       (Array.isArray(r.inscriptions) ? r.inscriptions : []).forEach(i => {
         const raw = String(i?.text ?? i?.name ?? '').trim(); if (!raw) return;
         const k = scInscKnown(raw), t = k ? k.t : raw.slice(0, 24), c = k ? k.c : (/gold|gelb|orange/i.test(i?.color) ? 'gold' : /blu|blau|lila|purple/i.test(i?.color) ? 'blue' : 'gray');
@@ -2639,95 +2851,74 @@ window.RokMods.showcase = (R) => {
       const ok = await scScanPreview({ title: '📷 Rüstung gescannt', img: img?.dataUrl, rows, canApply: !nothing,
         warn: nothing ? '⚠ Auf dem Bild wurde keine Rüstung erkannt – vielleicht ist es die Ausrüstung oder ein anderes Fenster. Bitte einen Screenshot der Rüstung (Armaments) wählen.' : '' });
       if (!ok) { scMsg('Scan verworfen – nichts geändert.', 'warn'); return; }
-      Object.assign(x.arm, { insc: a.insc, formation: a.formation, troop: a.troop, arms: a.arms, ...Object.fromEntries(SC_ARM_STATS.map(([k]) => [k, a[k]])) });
-      if (!x.arm.on) scArmShow(x);
+      const vis = scArmBlk(x.arm);
+      scKeepTop(x, () => Object.assign(x.arm, { insc: a.insc, formation: a.formation, troop: a.troop, arms: a.arms, ...Object.fromEntries(SC_ARM_STATS.map(([k]) => [k, a[k]])) }));
+      if (!vis || !x.arm.on) scArmShow(x);
       if (!x.st.on && scStHas(x.arm)) scStShow(x);
-      if (x.syncMode !== 'free') scFitSets(D());
-      drawArm(); drawStage();
-      await scSave(`✓ Rüstung erkannt: ${list.length} Inschriften` + (r.confidence ? ` · Sicherheit: ${r.confidence}` : ''));
+      drawArm(); drawProps(); drawStage();
+      if (scFitHint()) scSave(null, true); else await scSave(`✓ Rüstung erkannt: ${list.length} Inschriften` + (r.confidence ? ` · Sicherheit: ${r.confidence}` : ''));
     } catch (e) {
       scMsg(e.message === 'Failed to fetch' ? 'Netzwerkfehler – keine Verbindung zum Scan-Server.' : (e.message || String(e)), 'err');
     } finally { if (img) { img.base64 = null; img.dataUrl = null; } sc.busy = false; }
   });
-  // ---- Rüstung ----
-  R.$('scArm').addEventListener('toggle', (ev) => { if (ev.target.id === 'scArmBox') scArmOpen = ev.target.open; }, true);
-  R.$('scProf')?.addEventListener('toggle', (ev) => { if (ev.target.id === 'scProfBox') scProfOpen = ev.target.open; }, true);
-  R.$('scProf')?.addEventListener('change', (ev) => { const t = ev.target, x = scSet(); if (!sc.own || !x || !t.dataset.prof) return;
-    if (t.dataset.prof === 'stones') x.prof.stones = t.checked; else x.prof[t.dataset.prof] = t.value; scProfOpen = true; drawProf(); scSaveSoon(); });
-  R.$('scProf')?.addEventListener('click', async (ev) => { const x = scSet(); if (!sc.own || !x) return;
-    const f = ev.target.closest('[data-prof-flip]'); if (f) { const k = f.dataset.profFlip, v = x.prof.flip[k] || 0; x.prof.flip[k] = v === 0 ? -8 : v === -8 ? 8 : 0; scProfOpen = true; drawProf(); scSaveSoon(); return; }
-    if (!ev.target.closest('[data-prof-feed]')) return;
-    const msg = R.$('scProf').querySelector('[data-prof-msg]');
-    if (!R.feedShareSet) { msg.innerHTML = '<span class="text-amber-300">Feed ist noch nicht geladen.</span>'; return; }
-    const note = await UI.prompt(`Charakter-Profil „${x.name || 'Set'}“ im Feed posten.\n\nText dazu (optional):`, '', { title: '📰 Im Feed posten', ok: 'Posten' }); if (note === null) return;
-    const gear = Object.fromEntries(R.GEAR_SLOTS.map(sl => { const v = x.gear?.[sl.k], it = R.gItem(v?.item); return [sl.k, v?.item ? { item: v.item, name: it?.name || '', icon: it?.icon || '', rarity: it?.rarity || v.rarity, tier: v.tier || 0, refine: v.refine || 0, refType: v.refType } : null]; }));
-    const ctx = scProfCtx(x);
-    try { await R.feedShareSet({ name: x.name || 'Set', gear, char: x.prof.char || R.charOf?.(gear, { name: x.name })?.id || '', bg: ctx.bg, arm: ctx.arm, note: note.trim() }); msg.innerHTML = '<span class="text-emerald-300">✓ Im Feed gepostet</span>'; }
-    catch (e) { msg.innerHTML = `<span class="text-red-300">⚠ ${R.esc(e.message || String(e))}</span>`; } });
+  // ---- Rüstung von Hand ----
+  R.$('scArm').addEventListener('toggle', (ev) => { const k = ev.target.dataset?.white; if (k) { if (ev.target.open) scInscOpen.add(k); else scInscOpen.delete(k); } }, true);
   R.$('scArm').addEventListener('input', (ev) => {
-    const t = ev.target, a = scSet().arm;
-    if (t.dataset.insc != null && t.dataset.f === 't') a.insc[+t.dataset.insc].t = t.value.slice(0, 24);
-    else if (t.dataset.arm === 'formation') a.formation = t.value.slice(0, 30);
-    else if (SC_ARM_STATS.some(([k]) => k === t.dataset.arm)) a[t.dataset.arm] = scNum1(t.value);
-    else return;
-    drawArmSide();
-    if (scStHas(a) && !scSet().st.on && a.on) { scStShow(scSet()); drawArm(); }   // erster Wert → Werte auf der Bühne zeigen
-    drawStage(); scSaveSoon();
+    const t = ev.target, x = scSet(), a = x.arm; if (!SC_ARM_STATS.some(([k]) => k === t.dataset.arm)) return;
+    const had = scStHas(a);
+    scKeepTop(x, () => { a[t.dataset.arm] = scNum1(t.value); });
+    if (!had && scStHas(a)) { scStShow(x); const c = R.$('scArm').querySelector('[data-setopt="stOn"]'); if (c) c.checked = true; }   // erste Zahl → Werte im Bild zeigen
+    scSaveSoon();
   });
   R.$('scArm').addEventListener('change', (ev) => {
-    const t = ev.target, a = scSet().arm, d = D();
-    if (t.dataset.arm === 'on') { a.on = t.checked; if (a.on) scArmShow(scSet()); }
-    else if (t.dataset.arm === 'ston') { scSet().st.on = t.checked; if (t.checked) scStShow(scSet()); }
-    else if (t.dataset.fsep != null) scFmSep(scSet(), d.sets.indexOf(scSet()), t.checked);
-    else if (t.dataset.arm === 'troop') a.troop = SC_TROOPS[t.value] ? t.value : 'infantry';
-    else if (t.dataset.insc != null && t.dataset.f === 'c') a.insc[+t.dataset.insc].c = SC_INSC[t.value] ? t.value : 'gold';
-    else if (t.dataset.arm === 'formsel') { a.formation = t.value; const n = armFitInsc(a); if (n) scMsg(`${n} Inschrift${n > 1 ? 'en' : ''} gehör${n > 1 ? 'en' : 't'} nicht zu ${t.value} – entfernt.`, 'warn'); if (t.value && !a.on) scArmShow(scSet()); }
-    else if (t.dataset.armpick) {                             // andere Rüstung gewählt → deren gold/blaue Inschrift aus der Liste nehmen
-      const old = ARM_BY_ID[a.arms[t.dataset.armpick]];
-      if (old) a.insc = a.insc.filter(i => i.t !== old.gold && i.t !== old.blue);
-      a.arms[t.dataset.armpick] = t.value;
-    }
+    const t = ev.target, x = scSet(), a = x.arm;
+    if (t.dataset.arm === 'troop') a.troop = SC_TROOPS[t.value] ? t.value : 'infantry';
+    else if (t.dataset.arm === 'formsel') { let n = 0; const show = t.value && !scArmBlk(a); scKeepTop(x, () => { a.formation = t.value; n = armFitInsc(a); if (t.value && a.fpos === 'hidden') a.fpos = 'below'; });
+      if (show) scArmShow(x); if (n) scUndoMsg(`${n} Inschrift${n > 1 ? 'en' : ''} passte${n > 1 ? 'n' : ''} nicht zu ${t.value} und wurde${n > 1 ? 'n' : ''} entfernt`); }
     else return;
-    drawStage(); drawArm(); scSaveSoon();
+    drawStage(); drawArm(); drawProps(); scSaveSoon();
   });
   R.$('scArm').addEventListener('click', (ev) => {
-    const cb = ev.target.closest('[data-armcols]');
-    if (cb && sc.own) { scArmCols(scSet(), +cb.dataset.armcols); return; }
-    const fpb = ev.target.closest('[data-armfpos]');
-    if (fpb && sc.own) { scFmPos(scSet(), D().sets.indexOf(scSet()), fpb.dataset.armfpos); return; }
-    const a = scSet().arm, del = ev.target.closest('[data-inscdel]'), chip = ev.target.closest('[data-ins]');
-    if (chip) {                                               // Inschrift an/aus – sortiert gold, blau, grau
-      const t = chip.dataset.ins, i = a.insc.findIndex(x => x.t.toLowerCase() === t.toLowerCase());
-      if (i >= 0 && a.insc[i].c !== chip.dataset.c) { a.insc[i].c = chip.dataset.c; scInscSort(a.insc); }   // gleicher Name, andere Farbe → Farbe wechseln
-      else if (i >= 0) a.insc.splice(i, 1);
-      else if (a.insc.length >= 12) { scMsg('Maximal 12 Inschriften.', 'warn'); return; }
-      else { a.insc.push({ t, c: chip.dataset.c }); scInscSort(a.insc); }
-      if (!a.on) scArmShow(scSet());
-      drawArm(); drawStage(); scSaveSoon(); return;
-    }
-    if (ev.target.closest('#scInscAdd')) { if (a.insc.length < 12) a.insc.push({ t: '', c: 'gold' }); drawArm(); R.$('scArm').querySelector(`[data-insc="${a.insc.length - 1}"][data-f="t"]`)?.focus(); }
-    else if (del) { a.insc.splice(+del.dataset.inscdel, 1); drawArm(); drawStage(); scSaveSoon(); }
+    const hit = (q) => ev.target.closest(q), x = scSet(), i = D().sets.indexOf(x), a = x.arm; if (!sc.own) return;
+    const cb = hit('[data-armcols]'); if (cb) { scArmCols(x, +cb.dataset.armcols); return; }
+    const fpb = hit('[data-armfpos]'); if (fpb) { scFmPos(x, i, fpb.dataset.armfpos); return; }
+    const al = hit('[data-stal]'); if (al) { x.st.al = SC_AL[al.dataset.stal] ? al.dataset.stal : 'left'; if (D().syncs.st) scSyncAfter(D(), 'st:' + i); drawStage(); drawArm(); scSaveSoon(); return; }
+    const chip = hit('[data-ins]'); if (!chip) return;       // Inschrift an/aus – sortiert gold, blau, grau
+    const t = chip.dataset.ins, n = a.insc.findIndex(q => q.t.toLowerCase() === t.toLowerCase());
+    if (n < 0 && a.insc.length >= 12) { scMsg('Maximal 12 Inschriften.', 'warn'); return; }
+    const show = !scArmBlk(a) && n < 0;
+    scKeepTop(x, () => { if (n >= 0 && a.insc[n].c !== chip.dataset.c) a.insc[n].c = chip.dataset.c;   // gleicher Name, andere Farbe → Farbe wechseln
+      else if (n >= 0) a.insc.splice(n, 1); else a.insc.push({ t, c: chip.dataset.c }); scInscSort(a.insc); if (n < 0) a.on = true; });
+    if (show) scArmShow(x);
+    drawArm(); drawProps(); drawStage(); scSaveSoon(); if (n < 0) scFitHint();
   });
 
-  // ---- Download: nur die Bühne als PNG ----
-  // Eigenen Showcase als Bild (für Feed und Showcases-Seite) – auch wenn das Profil gerade nicht offen ist
+  // ---- Bild erzeugen: immer 1100 px breite Bühne, damit Download und Feed auf Handy und PC gleich aussehen ----
+  async function scExport(fmt, px) {
+    const h2i = await scLoadH2I(), st = R.$('scStage'), hl = sc.hl, H = Math.round(1100 * scH(D()) / 100);
+    sc.exporting = true; sc.hl = null; st.classList.remove('sc-zoom', 'sc-hand'); st.classList.add('sc-exp'); drawStage(); R.$('scHandles').innerHTML = '';
+    try {
+      await new Promise((r) => setTimeout(r, 160));
+      const opt = { pixelRatio: px / 1100, width: 1100, height: H, backgroundColor: '#07090f', cacheBust: true, quality: 0.86, style: { margin: '0', position: 'static', left: '0', width: '1100px', height: H + 'px', borderColor: 'transparent' } };
+      try { return await h2i[fmt](st, opt); } catch { return await h2i[fmt](st, { ...opt, skipFonts: true }); }
+    } finally { sc.exporting = false; sc.hl = hl; st.classList.remove('sc-exp'); drawStage(); scZoomApply(); }
+  }
+  // Eigenes Showcase als Bild (für Feed und Showcases-Seite) – auch wenn das Profil gerade nicht offen ist
   R.showcaseImage = async (opts = {}) => {
     const pv = R.$('profileView'), wasHidden = pv.classList.contains('hidden');
     const sh = R.$('profShowcase'), shHidden = sh.classList.contains('hidden');
+    const other = !sc.own && sc.doc ? { doc: sc.doc, stats: sc.stats, si: sc.si } : null;   // gerade ein fremdes Profil offen → danach wieder zeigen
     if (wasHidden) { pv.classList.remove('hidden'); pv.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;pointer-events:none'; }
     if (shHidden) sh.classList.remove('hidden');
-    const wasEdit = sc.edit, wasBar = scBar;
+    let act = null;
     try {
-      if (!sc.own || !sc.doc) renderShowcase(true, null, (R.lastProfileP && R.lastProfileP.stats) || {});
-      if (opts.active && sc.doc.list.some((x) => x.id === opts.active)) sc.doc.active = opts.active;
-      sc.edit = false; scBar = false; sc.exporting = true; scOpen = true; scApplyOpen(); R.$('scStage').classList.remove('sc-zoom'); drawStage();
-      await new Promise((r) => setTimeout(r, 160));
-      const h2i = await scLoadH2I(), node = R.$('scStage'), opt = { pixelRatio: opts.pixelRatio || 1.5, backgroundColor: '#07090f', cacheBust: true, style: { margin: '0' }, quality: 0.86 };
-      const f = opts.jpeg ? h2i.toJpeg : h2i.toPng;
-      let url; try { url = await f(node, opt); } catch { url = await f(node, { ...opt, skipFonts: true }); }
-      return { url, title: D().title, id: D().id };
+      if (!sc.own || !sc.doc) renderShowcase(true, null, (R.lastProfileP && R.lastProfileP.own && R.lastProfileP.stats) || {});
+      act = sc.doc.active; if (opts.active && sc.doc.list.some((x) => x.id === opts.active)) sc.doc.active = opts.active;
+      return { url: await scExport(opts.jpeg ? 'toJpeg' : 'toPng', 1100 * (opts.pixelRatio || 1.5)), title: D().title, id: D().id };
     } finally {
-      sc.exporting = false; sc.edit = wasEdit; scBar = wasBar; drawStage(); scZoomApply();
+      if (act && sc.own && sc.doc) sc.doc.active = act;        // das im Profil gezeigte Showcase bleibt, wie es war
+      if (other) Object.assign(sc, { own: false, doc: other.doc, stats: other.stats, si: other.si });
+      if (sc.doc) drawShowcase();
       if (shHidden) sh.classList.add('hidden');
       if (wasHidden) { pv.classList.add('hidden'); pv.style.cssText = ''; }
     }
@@ -2749,27 +2940,18 @@ window.RokMods.showcase = (R) => {
     const a = document.createElement('a'); a.href = url; a.download = `${String(name || 'charakter').replace(/[^\wäöüÄÖÜß-]+/g, '_')}.png`; document.body.appendChild(a); a.click(); a.remove(); };
   R.$('scDl').onclick = async () => {
     if (!sc.own) return;
-    const btn = R.$('scDl'), wasEdit = sc.edit;
-    btn.disabled = true; btn.classList.add('opacity-50');
-    scOpen = true; scApplyOpen();
+    const btn = R.$('scDl'); btn.disabled = true; scMsg('Bild wird erstellt …', 'busy');
     try {
-      const h2i = await scLoadH2I();
-      sc.edit = false; sc.exporting = true; R.$('scStage').classList.remove('sc-zoom'); drawStage();
-      await new Promise(r => setTimeout(r, 120));
-      const node = R.$('scStage'), opt = { pixelRatio: 2, backgroundColor: '#07090f', cacheBust: true, style: { margin: '0' } };
-      let url;
-      try { url = await h2i.toPng(node, opt); } catch { url = await h2i.toPng(node, { ...opt, skipFonts: true }); }
-      const a = document.createElement('a');
+      const url = await scExport('toPng', 2200), a = document.createElement('a');
       a.href = url; a.download = `showcase-${(D().title || 'showcase').replace(/[^\wäöüÄÖÜß-]+/g, '_')}.png`;
-      document.body.appendChild(a); a.click(); a.remove();
+      document.body.appendChild(a); a.click(); a.remove(); scMsg('✓ Bild heruntergeladen', 'ok');
     } catch (e) { scMsg(e.message || 'Download fehlgeschlagen.', 'err'); }
-    finally { sc.exporting = false; sc.edit = wasEdit; drawStage(); scZoomApply(); btn.disabled = false; btn.classList.remove('opacity-50'); }
+    finally { btn.disabled = false; drawProps(); }
   };
-
   // ---- Ausrüstung bearbeiten ----
   R.$('scGearBoard').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-sctile]'); if (!t || !sc.own) return;
-    sc.gsel = sc.gsel === t.dataset.sctile ? null : t.dataset.sctile; drawShowcase();
+    sc.gsel = sc.gsel === t.dataset.sctile ? null : t.dataset.sctile; drawDetail(); if (sc.gsel) R.$('scGearEdit').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   const scGearEdit = (ev) => {
     const t = ev.target.closest('[data-slot]'); if (!t || t.disabled || !sc.own) return;
@@ -2789,12 +2971,9 @@ window.RokMods.showcase = (R) => {
   };
   R.$('scGearEdit').addEventListener('change', scGearEdit);
   R.$('scGearEdit').addEventListener('click', scGearEdit);
-  R.$('scGearTools').addEventListener('toggle', (ev) => {
-    if (ev.target.id === 'scGearTools') { scGearOpen = ev.target.open; try { localStorage.setItem('rok_sc_gear_open', scGearOpen ? '1' : '0'); } catch {} }
-    else if (ev.target.id === 'scGfxBox') scGfxOpen = ev.target.open;
-  }, true);
+  R.$('scGearFx').addEventListener('toggle', (ev) => { if (ev.target.id === 'scGfxBox') scGfxOpen = ev.target.open; }, true);
   const scGfxRedraw = () => { scDrawGearBoard(scSet()); drawStage(); };
-  R.boardStyleHooks = R.boardStyleHooks || []; R.boardStyleHooks.push(() => { try { if (scSet()?.mode === 'manual' && R.$('scGearBoard')) scDrawGearBoard(scSet()); } catch {} });
+  R.boardStyleHooks = R.boardStyleHooks || []; R.boardStyleHooks.push(() => { try { if (sc.doc && scSet()) scDrawGearBoard(scSet()); } catch {} });
   const scGfxSpread = () => { const d = D(), x = scSet(); if (d.gfxAll) d.sets.forEach(y => { if (y !== x) y.gfx = { ...x.gfx }; }); };   // „Für alle Sets gleich“
   R.$('scGearFx').addEventListener('change', async (ev) => {
     if (!sc.own) return;
@@ -2829,29 +3008,30 @@ window.RokMods.showcase = (R) => {
     const groups = sc.doc.list.map(l => [l, l.sets.map((s, i) => [s, i]).filter(([s]) => s !== cur)]).filter(([, a]) => a.length);
     if (!groups.length) return '';
     const many = sc.doc.list.length > 1;
-    return `<select id="scCopyFrom" class="text-xs px-3 py-2 rounded-lg border border-ink-600 bg-ink-950 hover:border-gold-500/60 focus:outline-none focus:border-gold-500" title="Inhalt eines anderen Sets übernehmen">
+    return `<select id="scCopyFrom" class="sce-in" style="max-width:176px" title="Inhalt eines anderen Sets übernehmen">
       <option value="">⇢ Aus Set übernehmen …</option>
-      ${groups.map(([l, a]) => `${many ? `<optgroup label="${R.esc(l.title)}">` : ''}${a.map(([s, i]) => `<option value="${R.esc(l.id)}|${R.esc(s.id)}">${R.esc(s.name || 'Set ' + (i + 1))}</option>`).join('')}${many ? '</optgroup>' : ''}`).join('')}
+      ${groups.map(([l, a]) => `${many ? `<optgroup label="${R.esc(l.title)}">` : ''}${a.map(([s]) => `<option value="${R.esc(l.id)}|${R.esc(s.id)}">${R.esc(scSetLabel(l, s))}</option>`).join('')}${many ? '</optgroup>' : ''}`).join('')}
     </select>`;
   }
   async function scCopyFrom(val) {
     const [lid, sid] = String(val).split('|'), src = sc.doc.list.find(l => l.id === lid)?.sets.find(s => s.id === sid), x = scSet();
-    const srcName = src ? (src.name || 'Set ' + (sc.doc.list.find(l => l.id === lid).sets.indexOf(src) + 1)) : '';
+    const srcName = src ? scSetLabel(sc.doc.list.find(l => l.id === lid), src) : '';
     if (!src || !x || src === x) return;
     const filled = x.cmd.some(Boolean) || R.GEAR_SLOTS.some(sl => scItem(x.gear[sl.k]));
-    if (filled && !(await UI.confirm(`Kommandanten und Ausrüstung von „${x.name || 'diesem Set'}“ mit „${srcName}“ überschreiben?`))) { drawDetail(); return; }
+    if (filled && !(await UI.confirm(`Kommandanten und Ausrüstung von „${scSetLabel(D(), x)}“ mit „${srcName}“ überschreiben?`))) { drawDetail(); return; }
     const c = JSON.parse(JSON.stringify(src));
-    Object.assign(x, { cmd: c.cmd, gear: c.gear, gfx: D().gfxAll ? x.gfx : c.gfx, arm: { ...c.arm, x: x.arm.x, y: x.arm.y, s: x.arm.s }, st: { ...c.st, x: x.st.x, y: x.st.y, s: x.st.s }, cg: c.cg, heads: false });
+    scBakPut('Vor dem Übernehmen eines Sets', sc.doc);
+    Object.assign(x, { cmd: c.cmd, cmdKeep: c.cmdKeep, gear: c.gear, gfx: D().gfxAll ? x.gfx : c.gfx, arm: { ...c.arm, x: x.arm.x, y: x.arm.y, s: x.arm.s }, st: { ...c.st, x: x.st.x, y: x.st.y, s: x.st.s }, cg: c.cg, heads: false });
     drawStage(); if (scArmBlk(x.arm)) { scArmUnder(x, true); drawStage(); } if (x.st.on && scStHas(x.arm)) scStUnder(x, true);   // untereinander: Gear → Rüstung → Werte
     if (x.arm.fsep) { drawStage(); scFmPlace(x, D().sets.indexOf(x)); }
     if (!x.kind) scSyncAfter(D(), 'set:' + D().sets.indexOf(x));
-    sc.gsel = null; drawShowcase(); scSave(`✓ Übernommen aus „${srcName}“`);
+    sc.gsel = null; drawShowcase(); if (scFitHint()) scSave(null, true); else scSave(`✓ Übernommen aus „${srcName}“`);
   }
   R.$('scGearTools').addEventListener('change', (ev) => { if (ev.target.id === 'scCopyFrom' && ev.target.value) scCopyFrom(ev.target.value); });
   // ---- Verbindung zum Crafting-Planer: Sets aller eigenen Showcases lesen und Ausrüstung hineinschreiben ----
   const scOwnDoc = () => (sc.own && sc.doc) ? sc.doc : ownShowcase();
   R.scGearSets = () => scOwnDoc().list.flatMap(s => s.sets.map((x, i) => ({ scId: s.id, scTitle: s.title, setId: x.id,
-    setName: x.kind ? SC_KIND[x.kind] : (x.name || 'Set ' + (i + 1)), gear: JSON.parse(JSON.stringify(x.gear)) })));
+    setName: scSetLabel(s, x), gear: JSON.parse(JSON.stringify(x.gear)) })));
   R.scGetArm = (scId, setId) => { const x = scOwnDoc().list.find(s => s.id === scId)?.sets.find(y => y.id === setId); return x?.arm ? JSON.parse(JSON.stringify(x.arm)) : null; };
   // ---- für den Reiter „🧍 Charakter Showcase“ (showcases.js): alle eigenen Sets mit Profil-Einstellungen ----
   R.scProfSets = () => scOwnDoc().list.flatMap(sh => sh.sets.filter(x => !x.kind || x.gearOn).map((x, i) => ({ scId: sh.id, scTitle: sh.title, setId: x.id,
@@ -2880,6 +3060,7 @@ window.RokMods.showcase = (R) => {
   R.scCharBoard = (scId, setId, ctx) => { const x = scOwnDoc().list.find(s => s.id === scId)?.sets.find(y => y.id === setId); if (!x) return '';
     try { return scGearBoard(x.gear, true, false, scProfGfx(x), ctx); } catch (e) { console.warn(e); return R.charBoardHTML(x.gear, ctx); } };
   R.scProfPut = async (scId, setId, patch) => {
+    await scCheckRemote(); scBakOnce();
     const live = !!(sc.own && sc.doc), doc = scOwnDoc(), x = doc.list.find(s => s.id === scId)?.sets.find(y => y.id === setId); if (!x) return false;
     // „automatisch“ beim ersten Bearbeiten auf den angezeigten Charakter festlegen – sonst wechselt das Bild später (Linien/Positionen passen dann nicht mehr)
     if (!x.prof.char && !('char' in patch)) { const a = R.charOf?.(x.gear, { name: x.name }); if (a) patch = { ...patch, char: a.id }; }
@@ -2888,22 +3069,17 @@ window.RokMods.showcase = (R) => {
     doc.updated = Date.now(); R.LS.set(SC_KEY, JSON.stringify(doc)); try { await RokAuth.saveShowcase(scPublicDoc(doc)); await RokAuth.flushNow?.(); } catch {} return true;
   };
   R.scPutGear = async (scId, setId, slots, label) => {
+    await scCheckRemote(); scBakPut('Vor dem Übertragen aus Craft', scOwnDoc());
     const live = !!(sc.own && sc.doc), doc = scOwnDoc();
     const x = doc.list.find(s => s.id === scId)?.sets.find(y => y.id === setId); if (!x) return false;
     R.GEAR_SLOTS.forEach(sl => { const v = { item: '', rarity: 'legendary', tier: 0, refine: 0, refType: 'infantry', ...(slots[sl.k] || {}) };
       const it = R.gItem(v.item); scSnap(v, it); x.gear[sl.k] = scGearNorm({ [sl.k]: v })[sl.k]; });
     const msg = `✓ Ausrüstung aus dem Planer übernommen${label ? ` („${label}“)` : ''}`;
-    if (live) { if (R.view === 'profile') drawShowcase(); await scSave(msg, true); return true; }
+    if (live) { if (R.$('scStage').getClientRects().length) drawShowcase(); await scSave(msg, true); return true; }
     doc.updated = Date.now(); R.LS.set(SC_KEY, JSON.stringify(doc));           // Showcase gerade nicht offen → im Account speichern …
     try { await RokAuth.saveShowcase(scPublicDoc(doc)); } catch {}              // … und die öffentliche Fassung aktualisieren
     return true;
   };
-  async function scFromCraft() {
-    const s = R.activeSet();
-    if (R.GEAR_SLOTS.some(sl => scItem(scSet().gear[sl.k])) && !(await UI.confirm(`Showcase-Ausrüstung mit der Ist-Ausrüstung aus „${s.name}“ überschreiben?`))) return;
-    R.GEAR_SLOTS.forEach(sl => { const v = { ...s.ist[sl.k] }; scSnap(v, R.gItem(v.item)); scSet().gear[sl.k] = v; });
-    drawShowcase(); scSave(`✓ Ausrüstung aus „${s.name}“ übernommen`);
-  }
   // ---- Scan-Vorschau: Screenshot + was erkannt wurde (alt → neu), erst nach „Übernehmen“ wird ersetzt ----
   function scScanPreview({ title, img, rows, warn, canApply = true }) {
     return new Promise((resolve) => {
@@ -2943,8 +3119,8 @@ window.RokMods.showcase = (R) => {
   R.$('scFile').onchange = async (ev) => {
     const files = [...(ev.target.files || [])].filter(f => f && f.type.startsWith('image/')).slice(0, 2);
     ev.target.value = '';
-    if (!files.length || sc.busy) return;
-    sc.busy = true; scOpen = true; scApplyOpen();
+    const x = scSet(); if (!files.length || sc.busy || !sc.own || !x) return;
+    sc.busy = true;
     R.$('scScanLbl')?.classList.add('opacity-50', 'pointer-events-none');
     scMsg('Claude liest Ausrüstung und Kommandanten und gleicht sie mit deinen Bildern ab …', 'busy');
     const imgs = [];
@@ -2963,7 +3139,7 @@ window.RokMods.showcase = (R) => {
       const r = R.parseJson(String(data.text || ''));
       if (!r) throw new Error('Die Antwort konnte nicht ausgelesen werden. Bitte erneut versuchen.');
       const src = r.slots || r.equipment || r; let hit = 0, seen = 0;
-      const x = scSet(), neu = scGearNorm({});                    // komplett neu: was nicht erkannt wird, bleibt leer
+      const neu = scGearNorm({});                    // komplett neu: was nicht erkannt wird, bleibt leer
       R.GEAR_SLOTS.forEach(sl => {
         const info = src[sl.k]; if (!info || typeof info !== 'object') return;
         seen++;
@@ -2989,8 +3165,7 @@ window.RokMods.showcase = (R) => {
         warn: nothing ? '⚠ Auf dem Bild wurde keine Ausrüstung erkannt – vielleicht ist es eine Rüstung, ein Kommandanten- oder ein anderes Fenster. Bitte einen Screenshot der Ausrüstung wählen.'
           : hit < seen ? `⚠ ${seen - hit} Slot(s) nicht sicher erkannt – sie bleiben leer und lassen sich von Hand wählen.` : '' });
       if (!ok) { scMsg('Scan verworfen – nichts geändert.', 'warn'); return; }
-      x.gear = neu; if (cmds.length) x.cmd = newCmd;
-      if (x.syncMode !== 'free') scFitSets(D());
+      x.gear = neu; if (cmds.length) { x.cmd = newCmd; x.cmdKeep = [null, null]; }
       drawShowcase();
       await scSave(`✓ ${hit} von ${seen} Slots erkannt` + (cmds.length ? ` · Kommandant${cmds.length > 1 ? 'en' : ''}: ${cmds.map(c => CMD_BY_ID[c.id].name + (c.exp ? ' ⭐' : '')).join(' & ')}` : ''));
     } catch (e) {
@@ -3006,7 +3181,8 @@ window.RokMods.showcase = (R) => {
   const openModal = () => {                                 // Fenster direkt an <body> hängen – sonst bleibt es im Bereich „Showcases“ unsichtbar (liegt im ausgeblendeten Profil) und die Seite hängt
     const m = R.$('cmdModal'); if (m.parentElement !== document.body) document.body.appendChild(m);
     m.classList.remove('hidden'); document.body.style.overflow = 'hidden'; };
-  const closeModal = () => { R.$('cmdModal').classList.add('hidden'); document.body.style.overflow = ''; };
+  const scUnlock = () => { document.body.style.overflow = sc.edit ? 'hidden' : ''; };   // Editor offen → Seite dahinter bleibt fest
+  const closeModal = () => { R.$('cmdModal').classList.add('hidden'); scUnlock(); };
   function openCmd(i) {
     const cur = scSet().cmd[i];
     if (!sc.own) { if (cur) showCmdView(cur); return; }
@@ -3063,16 +3239,10 @@ window.RokMods.showcase = (R) => {
   R.$('scCmds').addEventListener('click', (ev) => { const b = ev.target.closest('[data-cmdslot]'); if (b && !b.disabled) openCmd(+b.dataset.cmdslot); });
   R.$('cmdRar').onclick = (ev) => { const b = ev.target.closest('[data-cr]'); if (!b) return; cm.rar = b.dataset.cr; drawCmdPicker(); };
   R.$('cmdSearch').oninput = () => { cm.q = R.$('cmdSearch').value; drawCmdPicker(); };
-  const cmdPickOne = (ev) => {
-    const b = ev.target.closest('[data-cid]'); if (!b || b.disabled) return null;
-    cm.sel = b.dataset.cid;
-    R.$('cmdGrid').querySelectorAll('[data-cid]').forEach(x => { const on = x.dataset.cid === cm.sel;
-      x.setAttribute('aria-pressed', String(on)); ['bg-gold-500/25', 'ring-2', 'ring-gold-400'].forEach(k => x.classList.toggle(k, on)); x.classList.toggle('hover:bg-ink-800', !on); });
-    drawCmdForm(); return b;
-  };
+  const scSetCmd = (i, c) => { const x = scSet(); x.cmd[i] = c; if (x.cmdKeep) x.cmdKeep[i] = null; };
   R.$('cmdGrid').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-cid]'); if (!b || b.disabled || !sc.own) return;
-    scSet().cmd[cm.slot] = scCmdNorm({ ...(scSet().cmd[cm.slot] || {}), id: b.dataset.cid, exp: cm.exp });
+    scSetCmd(cm.slot, scCmdNorm({ ...(scSet().cmd[cm.slot] || {}), id: b.dataset.cid, exp: cm.exp }));
     closeModal(); drawShowcase(); scSave('✓ Kommandant gespeichert');
   });
   R.$('cmdForm').addEventListener('click', (ev) => {         // Normal / Expertise: Bilder im Fenster wechseln, gewählter Kommandant wird sofort angepasst
@@ -3081,19 +3251,9 @@ window.RokMods.showcase = (R) => {
     const cur = scSet().cmd[cm.slot]; if (cur && sc.own) { scSet().cmd[cm.slot] = scCmdNorm({ ...cur, exp: cm.exp }); drawShowcase(); scSaveSoon(); }
     const top = R.$('cmdGrid').scrollTop; drawCmdPicker(); R.$('cmdGrid').scrollTop = top;
   });
-  R.$('cmdForm').addEventListener('input', (ev) => {
-    const t = ev.target;
-    if (t.id === 'cmLevel') cm.level = scInt(t.value, 1, 60, 60);
-    else if (t.dataset.cms != null) cm.skills[+t.dataset.cms] = scInt(t.value, 0, 5, 1);
-    else if (t.id === 'cmAwake') cm.awakened = t.checked;
-  });
   R.$('cmdForm').addEventListener('click', (ev) => {
-    if (ev.target.closest('#cmApply')) {
-      if (!cm.sel) return;
-      scSet().cmd[cm.slot] = scCmdNorm({ id: cm.sel, level: cm.level, skills: cm.skills, awakened: cm.awakened });
-      closeModal(); drawShowcase(); scSave('✓ Kommandant gespeichert');
-    } else if (ev.target.closest('#cmClear')) {
-      scSet().cmd[cm.slot] = null; closeModal(); drawShowcase(); scSave('✓ Slot geleert');
+    if (ev.target.closest('#cmClear')) {
+      scSetCmd(cm.slot, null); closeModal(); drawShowcase(); scSave('✓ Slot geleert');
     }
   });
   R.$('cmdClose').onclick = closeModal;
