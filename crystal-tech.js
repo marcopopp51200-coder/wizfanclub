@@ -174,7 +174,7 @@
       levels: 'Alle Stufen', effect: 'Wirkung', req: 'Voraussetzung', newTag: 'NEU',
       unlocked: 'freigeschaltet', notYet: 'noch nicht frei', inPlan: 'im Plan',
       thisCost: 'Diese Forschung', soloCost: 'Nur dieses Ziel inkl. Voraussetzungen', close: 'Schließen',
-      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', tubeDone: 'erforscht', tubeReach: 'reicht mit deinen 💎', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
+      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'reicht mit deinen 💎', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
       d: 'T', h: 'Std', m: 'Min', mio: 'Mio.',
       wTitle: 'Kristall-Konto', wHint: 'Trag ein, was du hast und was pro Tag reinkommt – die Seite zeigt, was du dir leisten kannst und wann dein Ziel erreicht ist.',
       wHave: 'Kristalle jetzt', wChests: 'Crystal Chests', wChestNote: 'je 100.000', wExtra: 'Einmalig (Bundles, Events)', wMine: 'Kristallmine Stufe', wNone: 'keine',
@@ -220,7 +220,7 @@
       levels: 'All levels', effect: 'Effect', req: 'Requirement', newTag: 'NEW',
       unlocked: 'unlocked', notYet: 'not unlocked yet', inPlan: 'in plan',
       thisCost: 'This research', soloCost: 'Only this goal incl. requirements', close: 'Close',
-      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', tubeDone: 'researched', tubeReach: 'covered by your 💎', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
+      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'covered by your 💎', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
       d: 'd', h: 'h', m: 'm', mio: 'M',
       wTitle: 'Crystal account', wHint: 'Enter what you have and what comes in per day – the page shows what you can afford and when your goal is reached.',
       wHave: 'Crystals now', wChests: 'Crystal Chests', wChestNote: '100,000 each', wExtra: 'One-time (bundles, events)', wMine: 'Crystal mine level', wNone: 'none',
@@ -294,6 +294,36 @@
   const S = () => ct[VER];
   const curOf = (id) => (BY[id].auto ? 0 : cl(S().cur[id], 0, BY[id].max));
   function curMap() { const c = {}; TECHS.forEach((t) => { c[t.id] = curOf(t.id); }); return c; }
+  // Ist-Stand setzen: alles davor wird mindestens auf die nötige Stufe aufgefüllt (sonst hättest du die Stufe ja nicht)
+  function fillReq(id, level, lv, out) {
+    const t = BY[id], has = (rid) => Math.max(lv[rid] || 0, out[rid] || 0);
+    const met = (rid, rl) => (BY[rid].auto ? awOk(rid, { ...lv, ...out }) : has(rid) >= rl);
+    const rows = t.auto ? [t.L[0]] : t.L.slice(0, level);
+    rows.forEach((row) => reqList(row, met).forEach(([rid, rl]) => {
+      if (BY[rid].auto) { if (!awOk(rid, { ...lv, ...out })) fillReq(rid, 1, lv, out); return; }
+      if (has(rid) < rl) { out[rid] = rl; fillReq(rid, rl, lv, out); }
+    }));
+    return out;
+  }
+  function setCur(id, v) {
+    const t = BY[id], L = T(), old = curOf(id); v = cl(v, 0, t.max);
+    S().cur[id] = v; if ((+S().tgt[id] || 0) < v) S().tgt[id] = v;
+    if (v <= old) { ct._toast = ''; return; }
+    const lv = curMap(), out = fillReq(id, v, lv, {});
+    const ids = Object.keys(out).map(Number);
+    ids.forEach((k) => { S().cur[k] = out[k]; if ((+S().tgt[k] || 0) < out[k]) S().tgt[k] = out[k]; });
+    let rcNeed = 0; [[id, v], ...ids.map((k) => [k, out[k]])].forEach(([k, l]) => { for (let i = 0; i < l; i++) rcNeed = Math.max(rcNeed, BY[k].L[i][4]); });
+    const rcUp = rcNeed > cl(ct.rc || 25, 1, 25); if (rcUp) ct.rc = rcNeed;
+    if (!ids.length && !rcUp) { ct._toast = ''; return; }
+    const names = ids.slice(0, 5).map((k) => `${esc(nm(BY[k]))} ${out[k]}`).join(', ') + (ids.length > 5 ? ` +${ids.length - 5}` : '');
+    ct._toast = `✅ ${L.fillMsg.replace('{n}', ids.length)}${ids.length ? ': ' + names : ''}${rcUp ? ` · 🏛️ ${L.rc} → ${rcNeed}` : ''}`;
+  }
+  // Was steckt schon drin? (vom Nullpunkt bis zum Ist-Stand, Rabatt so wie er beim Forschen war)
+  function spentOf(cur) {
+    const Pz = plan({}, cur, { rc: 1 }), rcU = cl(ct.rc || 25, 1, 25);
+    let rcX = 0; for (let l = Pz.rcEnd + 1; l <= rcU; l++) rcX += Math.round(RCC[l] * (1 - (discOf(cur) + RCR[l - 1]) / 100));
+    return { res: Pz.cost, rc: Pz.rcCost + rcX, all: Pz.cost + Pz.rcCost + rcX, base: Pz.base };
+  }
 
   // Voraussetzungen einer Stufe: „alle“ – oder bei „eine von vier“ (row[6]) die erste erfüllte, sonst die eigene Truppenart
   function reqList(row, met) {
@@ -433,22 +463,39 @@
       }
       cols[c] = out;
     }
-    // Höhen: jede Forschung möglichst auf der Linie ihrer Nachbarn (Mitte der Voraussetzungen), Abstand mind. 1 Reihe
-    const Y = {}; const tall = Math.max(...cols.map((c) => c.length));
-    cols.forEach((c) => c.forEach((id, i) => { Y[id] = i + (tall - c.length) / 2; }));
-    const fit = (want) => {   // isotone Regression: y_i - i nicht fallend, so nah wie möglich an want
-      const z = want.map((w, i) => w - i), blocks = [];
-      z.forEach((v) => { blocks.push({ s: v, n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n > blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) { const b = blocks.pop(); blocks[blocks.length - 1].s += b.s; blocks[blocks.length - 1].n += b.n; } });
-      const r = []; blocks.forEach((b) => { for (let k = 0; k < b.n; k++) r.push(b.s / b.n); }); return r.map((v, i) => v + i);
+    // Hauptlinie: Mitte der 4 Truppen-Forschungen (Marschtempo) ist die Referenz (Höhe 0).
+    // Spalten mit einer 4er-Truppengruppe (Inf/Kav/Bogen/Belagerung) werden mittig auf die Linie gesetzt,
+    // in anderen Spalten liegt die Forschung mit den meisten Verbindungen auf der Linie.
+    const PIN = {};
+    cols.forEach((c, ci) => {
+      const grp = {}; c.forEach((id) => { const t = BY[id]; if (t.tr != null && !t.auto) (grp[t.c] = grp[t.c] || []).push(id); });
+      const g = Object.values(grp).find((x) => x.length === 4 && new Set(x.map((id) => BY[id].tr)).size === 4);
+      if (g) {
+        g.sort((a, b) => BY[a].tr - BY[b].tr);
+        const first = c.findIndex((id) => g.includes(id)), rest = c.filter((id) => !g.includes(id));
+        const before = rest.filter((id) => c.indexOf(id) < first), after = rest.filter((id) => c.indexOf(id) >= first);
+        cols[ci] = [...before, ...g, ...after];
+        g.forEach((id, i) => { PIN[id] = i - 1.5; });
+      } else {
+        const hub = c.reduce((a, x) => (deg(x) > deg(a) ? x : a), c[0]);
+        if (deg(hub) >= 3 || c.length === 1) PIN[hub] = 0;
+      }
+    });
+    const Y = {};
+    cols.forEach((c) => { const p = c.findIndex((id) => PIN[id] != null), base = p >= 0 ? PIN[c[p]] - p : -(c.length - 1) / 2; c.forEach((id, i) => { Y[id] = base + i; }); });
+    const fit = (want, wt) => {   // gewichtete isotone Regression: y_i - i nicht fallend, so nah wie möglich an want
+      const blocks = [];
+      want.forEach((v, i) => { blocks.push({ s: (v - i) * wt[i], w: wt[i], n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].w > blocks[blocks.length - 1].s / blocks[blocks.length - 1].w) { const q = blocks.pop(), r0 = blocks[blocks.length - 1]; r0.s += q.s; r0.w += q.w; r0.n += q.n; } });
+      const r = []; blocks.forEach((q) => { for (let k = 0; k < q.n; k++) r.push(q.s / q.w); }); return r.map((v, i) => v + i);
     };
     const avg = (L) => L.reduce((a, x) => a + Y[x], 0) / L.length;
-    for (let it = 0; it < 24; it++) {
+    for (let it = 0; it < 30; it++) {
       const order = it % 2 ? cols.map((_, i) => i).reverse() : cols.map((_, i) => i);
       order.forEach((c) => {
-        const want = cols[c].map((id) => { const p = par[id] || [], k = kid[id] || [];
+        const want = cols[c].map((id) => { if (PIN[id] != null) return PIN[id]; const p = par[id] || [], k = kid[id] || [];
           if (p.length && k.length) return (avg(p) * 2 + avg(k)) / 3;
           return p.length ? avg(p) : k.length ? avg(k) : Y[id]; });
-        fit(want).forEach((y, i) => { Y[cols[c][i]] = y; });
+        fit(want, cols[c].map((id) => (PIN[id] != null ? 60 : 1))).forEach((y, i) => { Y[cols[c][i]] = y; });
       });
     }
     let mn = Infinity; Object.values(Y).forEach((v) => { mn = Math.min(mn, v); });
@@ -493,23 +540,31 @@
 
   // ---- 🧪 Fortschritts-Röhre unter dem Baum: erforscht · reicht mit deinen Kristallen · Ziel ----
   function progTube(cur, reach, P) {
+    const SP = spentOf(cur);
     const L = T(), raw = (lv) => TECHS.reduce((a, t) => { let x = 0; for (let l = 1; l <= Math.min(t.max, lv[t.id] || 0); l++) x += t.L[l - 1][0]; return a + x; }, 0);
     const all = raw(Object.fromEntries(TECHS.map((t) => [t.id, t.max]))) || 1, d = raw(cur) / all, r = Math.max(d, raw(reach) / all), p = Math.max(r, raw(P.end) / all);
     const pc = (x) => (x * 100).toFixed(x < 0.1 && x > 0 ? 1 : 0).replace('.', ',') + '%';
     return `<div class="mt-3 rounded-2xl border border-sky-500/20 bg-ink-950/60 p-3">
-      <div class="flex items-center justify-between text-xs mb-2"><span class="font-semibold text-sky-200">🧪 ${L.tubeT}</span><span class="tabular-nums text-slate-400">${short(raw(cur))} / ${short(all)} 💎</span></div>
-      <div class="ct-tube relative h-6 rounded-full overflow-hidden">
-        <div class="absolute inset-y-0 left-0 rounded-full" style="width:${p * 100}%;background:linear-gradient(180deg,#fdba74,#f97316 60%,#c2410c);opacity:.85"></div>
-        <div class="absolute inset-y-0 left-0 rounded-full ct-tube-reach" style="width:${r * 100}%"></div>
-        <div class="absolute inset-y-0 left-0 rounded-full ct-tube-done" style="width:${d * 100}%"></div>
-        <div class="absolute inset-0 rounded-full pointer-events-none" style="box-shadow:inset 0 2px 3px rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.6)"></div>
+      <div class="flex items-center justify-between text-xs mb-2"><span class="font-semibold text-sky-200">🧪 ${L.tubeT}</span><span class="tabular-nums text-slate-400">${short(raw(cur))} / ${short(all)} 💎 <span class="text-slate-600">(${L.base})</span></span></div>
+      <div class="ct-tube relative h-9 rounded-full overflow-hidden">
+        <div class="absolute inset-y-0 left-0 ct-tube-goal" style="width:${p * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 ct-tube-reach" style="width:${r * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 ct-tube-done" style="width:${d * 100}%"></div>
+        ${[25, 50, 75].map((x) => `<div class="absolute inset-y-0 w-px bg-white/15" style="left:${x}%"></div>`).join('')}
+        <div class="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tabular-nums" style="text-shadow:0 1px 3px #000">${pc(d)}${r > d ? ` <span class="font-semibold text-sky-100/90">&nbsp;→ ${pc(r)}</span>` : ''}${p > r ? ` <span class="font-semibold text-orange-200">&nbsp;→ ${pc(p)}</span>` : ''}</div>
+        <div class="absolute inset-0 rounded-full pointer-events-none" style="box-shadow:inset 0 3px 4px rgba(255,255,255,.2),inset 0 -4px 8px rgba(0,0,0,.65)"></div>
       </div>
-      <div class="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 mr-1"></span>${L.tubeDone} <b class="tabular-nums text-sky-200">${pc(d)}</b></span>
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-200/60 mr-1"></span>${L.tubeReach} <b class="tabular-nums text-sky-100">${pc(r)}</b></span>
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 mr-1"></span>${L.tubeGoal} <b class="tabular-nums text-orange-300">${pc(p)}</b></span>
+      <div class="mt-2 grid grid-cols-2 gap-2">
+        <div class="rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2"><div class="text-[10px] uppercase tracking-wider text-sky-300/80">💎 ${L.spentT}</div><div class="text-lg font-extrabold tabular-nums text-sky-200">${short(SP.all)}</div><div class="text-[10px] text-slate-400">${L.spentSub.replace('{a}', short(SP.res)).replace('{b}', short(SP.rc))}</div></div>
+        <div class="rounded-xl border border-orange-500/30 bg-orange-500/5 px-3 py-2"><div class="text-[10px] uppercase tracking-wider text-orange-300/80">🎯 ${L.toGoal}</div><div class="text-lg font-extrabold tabular-nums text-orange-200">${P.steps.length || P.rcCost ? short(P.cost + P.rcCost) : '–'}</div><div class="text-[10px] text-slate-400">${P.rcCost ? '🏛️ ' + short(P.rcCost) : '&nbsp;'}</div></div>
+      </div>
+      <div class="mt-2 grid grid-cols-3 gap-2 text-[11px] leading-tight">
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 mr-1"></span>${L.tubeDone}<br><b class="tabular-nums text-sky-200">${short(raw(cur))} 💎</b></span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-200/60 mr-1"></span>${L.tubeReach}<br><b class="tabular-nums text-sky-100">${L.upTo} ${short(raw(reach))} 💎</b></span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 mr-1"></span>${L.tubeGoal}<br><b class="tabular-nums text-orange-300">${short(raw(P.end))} 💎</b></span>
       </div></div>`;
   }
+  const NOMO = (() => { try { return window.matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } })();
   // ---- Baum ----
   function treeHTML(cur, P, rc, reach) {
     reach = reach || cur;
@@ -543,18 +598,27 @@
       const flow = HL && inHL(rid) && inHL(t.id), hot = flow || (!HL && sel && (sel === rid || sel === t.id)), dim = (HL || sel) && !hot;
       const stroke = ok ? '#34d399' : plan ? '#f5c542' : hot ? '#cbd5e1' : '#94a3b8';
       const op = dim ? 0.12 : ok || plan || hot ? 0.9 : 0.3;
-      // 🧪 Röhre: blau = erforscht, hellblau fließend = reicht mit deinen Kristallen, gold = im Plan, leer = noch nichts
-      const fr = (lv) => (BY[rid].auto ? (awOk(rid, lv) ? 1 : 0) : Math.min(1, (lv[rid] || 0) / rl));
-      const fD = fr(cur), fR = Math.max(fD, fr(reach)), fP = Math.max(fR, BY[rid].auto ? (awOk(rid, P.end) ? 1 : 0) : Math.min(1, (P.need[rid] || 0) / rl));
-      const d = path(pts), o = dim ? 0.18 : 1, seg = (a, b) => `stroke-dasharray="0 ${a} ${Math.max(0, b - a)} 2" pathLength="1"`;
-      let tube = `<g opacity="${o}"><path d="${d}" stroke="${hot ? '#64748b' : '#283447'}" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="${d}" stroke="#070b13" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
-      if (fP > fR) tube += `<path d="${d}" stroke="#fb923c" stroke-opacity=".9" stroke-width="5" fill="none" stroke-linejoin="round" ${seg(fR, fP)}/>`;
-      if (fR > fD) tube += `<path d="${d}" stroke="#7dd3fc" stroke-opacity=".5" stroke-width="5" fill="none" stroke-linejoin="round" ${seg(fD, fR)}/>`;
-      if (fD > 0) tube += `<path d="${d}" stroke="url(#ctCry)" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round" ${seg(0, fD)}/>
-        <path d="${d}" stroke="#e0f2fe" stroke-opacity=".55" stroke-width="1.3" fill="none" stroke-linejoin="round" ${seg(0, fD)}/>`;
-      if (fR > 0) tube += `<path d="${d}" stroke="#f0f9ff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-dasharray=".012 .05" pathLength="1" class="ct-bubble" style="--e:${fR}" mask="url(#ctM${rid}_${t.id})"/>
-        <mask id="ctM${rid}_${t.id}" maskUnits="userSpaceOnUse"><path d="${d}" stroke="#fff" stroke-width="8" fill="none" ${seg(0, fR)}/></mask>`;
+      // 🧪 Röhre: blau = erforscht, hellblau = reicht mit deinen Kristallen, orange = fehlt bis zum Ziel.
+      // Gemessen an der Stufe, die diese Forschung für ihr Ziel (sonst für die nächste Stufe) von der Voraussetzung braucht.
+      const upto = Math.min(t.max, Math.max((cur[t.id] || 0) + 1, P.need[t.id] || 0));
+      let rq = rl; for (let l = 0; l < upto; l++) t.L[l][5].forEach(([r2, l2]) => { if (r2 === rid) rq = Math.max(rq, l2); });
+      const fr = (lv) => (BY[rid].auto ? (awOk(rid, lv) ? 1 : 0) : Math.min(1, (lv[rid] || 0) / rq));
+      const fD = fr(cur), fR = Math.max(fD, fr(reach)), fP = P.need[t.id] > (cur[t.id] || 0) || t.auto ? Math.max(fR, BY[rid].auto ? (awOk(rid, P.end) ? 1 : 0) : Math.min(1, (P.need[rid] || 0) / rq)) : fR;
+      const d = path(pts), o = dim ? 0.18 : 1;
+      let len = 0; for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
+      const seg = (x, y) => `pathLength="1" stroke-dasharray="${Math.max(0.0001, y - x)} 2" stroke-dashoffset="${-x}"`;
+      let tube = `<g opacity="${o}"><path d="${d}" stroke="${hot ? '#7c8ba3' : fD ? '#3b5f8a' : fR ? '#34506e' : '#263246'}" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="${d}" stroke="#04070d" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (fP > fR) tube += `<path d="${d}" stroke="url(#ctOra)" stroke-opacity=".9" stroke-width="7" fill="none" stroke-linejoin="round" ${seg(fR, fP)}/>`;
+      if (fR > fD) tube += `<path d="${d}" stroke="#7dd3fc" stroke-opacity=".42" stroke-width="7" fill="none" stroke-linejoin="round" ${seg(fD, fR)}/>`;
+      if (fD > 0) tube += `<path d="${d}" stroke="url(#ctCry)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round" ${fD >= 1 ? 'filter="url(#ctGlow)"' : ''} ${seg(0, fD)}/>
+        <path d="${d}" stroke="#1e3a8a" stroke-opacity=".35" stroke-width="2.5" fill="none" stroke-linejoin="round" transform="translate(0,2)" ${seg(0, fD)}/>`;
+      tube += `<path d="${d}" stroke="#ffffff" stroke-opacity=".22" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round" transform="translate(0,-2.4)"/>`;
+      // kleine Kristalle treiben durch den gefüllten Teil
+      if (fR > 0.05 && !dim && !NOMO) {
+        const run = len * fR, dur = Math.max(1.6, run / 38).toFixed(1), k = run > 150 ? 3 : run > 60 ? 2 : 1;
+        for (let i = 0; i < k; i++) tube += `<path d="M0 -3.2 L2.6 0 L0 3.2 L-2.6 0Z" fill="${i % 2 ? '#bae6fd' : '#f0f9ff'}" opacity=".95"><animateMotion dur="${dur}s" begin="-${((dur / k) * i).toFixed(2)}s" repeatCount="indefinite" calcMode="linear" keyPoints="0;${fR.toFixed(3)}" keyTimes="0;1" path="${d}"/></path>`;
+      }
       tube += '</g>';
       edges.push({ z: flow ? 4 : hot ? 3 : fD || fR ? 2 : 1, s: tube + (flow ? `<path d="${d}" stroke="#fb923c" stroke-width="2.4" fill="none" stroke-linejoin="round" class="ct-flow"/>` : '') });
     }));
@@ -586,7 +650,7 @@
         : maxed ? '<span class="ct-chip ct-chip-max">MAX</span>' : ready ? '<span class="ct-chip ct-chip-ready">🔓</span>' : '<span class="ct-chip">🔒</span>';
       return `<button type="button" data-ct-node="${t.id}" class="ct-node ct-${st} ${isSel ? 'ct-sel' : ''} ${needLv ? 'ct-need' : ''} ${have ? 'ct-have' : ''} ${HL && HL.id === t.id ? 'ct-goal' : ''} absolute text-left flex flex-col"
         style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--c:${c0};${fade}">
-        <span class="ct-liq"><span class="ct-liq-goal" style="bottom:${((reach[t.id] || 0) / t.max) * 100}%;height:${(Math.max(0, n - (reach[t.id] || 0)) / t.max) * 100}%"></span><span class="ct-liq-reach" style="height:${((reach[t.id] || 0) / t.max) * 100}%"></span><span class="ct-liq-done" style="height:${(c / t.max) * 100}%"></span></span>
+        <span class="ct-liq">${n > (reach[t.id] || 0) ? `<span class="ct-liq-goal" style="bottom:${((reach[t.id] || 0) / t.max) * 100}%;height:${((n - (reach[t.id] || 0)) / t.max) * 100}%"></span>` : ''}${(reach[t.id] || 0) > c ? `<span class="ct-liq-reach" style="height:${((reach[t.id] || 0) / t.max) * 100}%"></span>` : ''}${c > 0 ? `<span class="ct-liq-done ${maxed ? 'ct-liq-full' : ''}" style="height:${(c / t.max) * 100}%"></span>` : ''}</span>
         ${mark}<span class="relative flex items-start gap-2 min-w-0">
           <span class="ct-ico" style="--c:${c0}">${icon(t)}</span>
           <span class="text-[11px] font-semibold leading-tight text-slate-100 ct-clamp pt-0.5">${esc(nm(t))}${t.nw ? ' <span class="text-[9px] text-gold-300">★</span>' : ''}</span>
@@ -617,7 +681,9 @@
         <span class="ml-auto flex gap-1.5">${btn('hlOpen', '📋 ' + L.hlList)}${btn('hlOff', '✕ ' + L.close)}</span></div>` : '';
     return `${banner}<div data-ct-pan class="ct-pan relative overflow-auto rounded-2xl border border-gold-500/20" style="height:min(62vh,${POS._h + 28}px)">
         <div class="relative" style="width:${POS._w}px;height:${POS._h}px">
-          <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}"><defs><linearGradient id="ctCry" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>${zone}${edges.map((e) => e.s).join('')}${dots.join('')}</svg>
+          <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}"><defs><linearGradient id="ctCry" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#38bdf8"/><stop offset=".33" stop-color="#60a5fa"/><stop offset=".66" stop-color="#22d3ee"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
+      <linearGradient id="ctOra" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+      <filter id="ctGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="${POS._w}" height="${POS._h}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${zone}${edges.map((e) => e.s).join('')}${dots.join('')}</svg>
           ${nodes}
         </div>
       </div>
@@ -643,6 +709,8 @@
       .sort((a, b) => a.ok - b.ok || a.col - b.col);
     const own = price(t.id, c, N.to), miss = rows.filter((r) => !r.ok), mCost = miss.reduce((a, r) => a + r.cost, 0), okN = rows.filter((r) => r.ok).length;
     const rcOk = rc >= N.rc;
+    const baseTo = (id, l) => { let x = 0; for (let i = 0; i < l; i++) x += BY[id].L[i][0]; return x; };
+    const chainIn = rows.reduce((a, r) => a + (BY[r.id].auto ? 0 : baseTo(r.id, Math.min(r.have, r.need))), 0) + (t.auto ? 0 : baseTo(t.id, c));
     const line = (r) => { const T0 = BY[r.id], pctW = T0.auto ? (r.ok ? 100 : 0) : Math.min(100, (r.have / Math.max(1, r.need)) * 100);
       return `<button type="button" data-ct-jump="${r.id}" class="w-full text-left flex items-center gap-2.5 rounded-xl border ${r.ok ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-orange-400/40 bg-orange-500/5'} px-2.5 py-2">
         <span class="ct-ico" style="--c:${col(T0)}">${icon(T0)}</span>
@@ -667,6 +735,7 @@
         <span class="text-[11px] tabular-nums ${rcOk ? 'text-emerald-300' : 'text-orange-300'}">${rc} / ${N.rc} ${rcOk ? '✔' : ''}</span></div>
       ${rows.length ? `<div class="flex flex-col gap-1.5">${rows.map(line).join('')}</div>` : `<div class="text-xs text-emerald-300">✔ ${L.hlNone}</div>`}
       <div class="text-[11px] text-slate-400">${t.auto ? L.hlFootAw.replace('{a}', short(mCost)) : L.hlFoot.replace('{a}', short(mCost)).replace('{b}', short(own)).replace('{l}', N.to)}</div>
+      ${chainIn ? `<div class="text-[11px] text-sky-300">💎 ${L.chainSpent.replace('{a}', short(chainIn))}</div>` : ''}
       ${t.auto && miss.length ? btn('awPlan', '🎯 ' + L.awPlan, `data-id="${t.id}"`, 'self-start border-gold-500/60 text-gold-300') : ''}
     </div>`;
   }
@@ -678,7 +747,7 @@
           <div class="text-xs text-slate-400">${etName(t)}</div></div>
         <button type="button" data-ct-act="close" class="shrink-0 w-9 h-9 rounded-lg border border-ink-600 text-slate-300 text-lg leading-none" aria-label="${L.close}">✕</button>
       </div>`;
-    let body;
+    let body, top = '';
     if (t.auto) {
       const on = awOk(t.id, cur), onEnd = awOk(t.id, P.end);
       body = `<div class="text-sm text-slate-300">−${esc(t.L[0][3])} · ${L.free}</div>
@@ -710,10 +779,10 @@
           <td class="py-0.5 pr-2 text-center tabular-nums">${r[4]}</td>
           <td class="py-0.5 text-[10px]">${r[5].map(([rid, rl]) => `${esc(nm(BY[rid]))} ${rl}`).join(', ')}</td></tr>`;
       }).join('') : '';
+      top = `<div class="flex flex-col gap-2">${stepper('cur', c, 0)}${stepper('tgt', tg, c)}</div>
+        <div class="flex gap-2">${btn('tgtMax', '⬆️ ' + L.tgt + ' ' + L.max)}${btn('tgtCur', L.tgt + ' ' + L.same)}</div>`;
       body = `
         <div class="text-sm text-slate-300">${L.effect}: <b class="text-emerald-300 tabular-nums">${esc(effAt(t, c))}</b>${n > c ? ` → <b class="text-gold-300 tabular-nums">${esc(effAt(t, n))}</b>` : ''} <span class="text-slate-500">· max ${esc(t.L[t.max - 1][3])}</span></div>
-        <div class="flex flex-col gap-2">${stepper('cur', c, 0)}${stepper('tgt', tg, c)}</div>
-        <div class="flex gap-2">${btn('tgtMax', '⬆️ ' + L.tgt + ' ' + L.max)}${btn('tgtCur', L.tgt + ' ' + L.same)}</div>
         ${n > tg ? `<div class="text-xs text-amber-300">⚙ ${L.auto}: ${L.lvShort} ${n} – ${L.autoHint}</div>` : ''}
         ${n > c ? `<div class="grid grid-cols-2 gap-2">
             ${kpi('💎 ' + L.thisCost, fmt(cost), `${L.lvShort} ${c} → ${n}${base > cost ? ` · <span class="line-through">${short(base)}</span> <span class="text-emerald-300">−${short(base - cost)}</span>` : ''}`, 'text-gold-300')}
@@ -736,9 +805,13 @@
         </details>`;
     }
     return `<div data-ct-sheet-bg class="fixed inset-0 z-[60] pointer-events-none"></div>
-      <div data-ct-sheet data-id="${t.id}" class="fixed z-[61] inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[30rem] max-h-[78vh] overflow-y-auto panel rounded-t-2xl sm:rounded-2xl p-4 flex flex-col gap-3 shadow-2xl">
-        <div class="mx-auto -mt-1 mb-0.5 h-1 w-10 rounded-full bg-ink-600 sm:hidden"></div>
-        ${head}${body}
+      <div data-ct-sheet data-id="${t.id}" class="ct-sheet fixed z-[61] inset-x-0 bottom-0 h-[74vh] sm:inset-x-auto sm:right-4 sm:top-20 sm:bottom-4 sm:h-auto sm:w-[30rem] overflow-y-auto overscroll-contain panel rounded-t-2xl sm:rounded-2xl shadow-2xl" style="background:#0c1019">
+        <div class="sticky top-0 z-10 bg-ink-900/95 backdrop-blur border-b border-ink-700/70 px-4 pt-3 pb-3 flex flex-col gap-3">
+          <div class="mx-auto -mb-1 h-1 w-10 rounded-full bg-ink-600 sm:hidden"></div>
+          ${head}${top}
+          ${ct._toast ? `<div class="ct-toast rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">${ct._toast}</div>` : ''}
+        </div>
+        <div class="p-4 flex flex-col gap-3">${body}</div>
       </div>`;
   }
 
@@ -866,6 +939,7 @@
           <label class="flex flex-col gap-1 text-[11px] text-slate-400"><span>📈 ${L.wOther}</span>${wIn('other', num(W.other), '0', useAvg ? 'disabled style="opacity:.45"' : '')}<span class="text-[10px] text-slate-600">${L.wOtherHint}</span></label>
           <label class="flex items-center gap-2 text-xs text-slate-300 self-center"><input type="checkbox" data-ct-wprem ${W.prem ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">${L.wPrem}</label>
         </div>
+        ${(() => { const SP = spentOf(cur); return SP.all ? `<div class="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 text-xs"><span class="text-sky-200">💎 ${L.spentT}</span><span class="tabular-nums"><b class="text-sky-100 text-base">${short(SP.all)}</b> <span class="text-slate-400">· ${L.spentSub.replace('{a}', short(SP.res)).replace('{b}', short(SP.rc))}</span></span></div>` : ''; })()}
         <div class="grid gap-2 grid-cols-3">
           ${big(L.wAvail, short(have), 'text-emerald-300', daily ? `+${short(daily)} ${L.wDaily}` : '')}
           ${big(L.wNeed, P.steps.length ? short(grand) : '–', 'text-gold-300', P.rcCost ? `🏛️ ${short(P.rcCost)}` : '')}
@@ -992,7 +1066,7 @@
     const pan = rootEl.querySelector('[data-ct-pan]'), sx = pan ? pan.scrollLeft : ct._sx || 0, sy = pan ? pan.scrollTop : ct._sy || 0;
     const sheet = rootEl.querySelector('[data-ct-sheet]'), sheetY = sheet ? sheet.scrollTop : 0;
     setVer(ct.ver); PREF = cl(ct.troop, 0, 3);
-    rootEl.innerHTML = view();
+    rootEl.innerHTML = view(); ct._toast = '';
     const p2 = rootEl.querySelector('[data-ct-pan]'); if (p2) { p2.scrollLeft = sx; p2.scrollTop = sy; }
     const s2 = rootEl.querySelector('[data-ct-sheet]'); if (s2 && sheet && +s2.dataset.id === +sheet.dataset.id) s2.scrollTop = sheetY;
     if (ct._focus && p2) {   // „Im Baum zeigen“: zum ersten fehlenden Feld (sonst zum Ziel) scrollen
@@ -1028,7 +1102,7 @@
       if (step) {
         const id = +S().sel, t = BY[id]; if (!t) return;
         const d = +step.dataset.d, cur = curOf(id);
-        if (step.dataset.ctStep === 'cur') { S().cur[id] = cl(cur + d, 0, t.max); if ((+S().tgt[id] || 0) < S().cur[id]) S().tgt[id] = S().cur[id]; }
+        if (step.dataset.ctStep === 'cur') setCur(id, cur + d);
         else S().tgt[id] = cl(Math.max(cur, +S().tgt[id] || 0) + d, cur, t.max);
         commit(); return;
       }
@@ -1068,7 +1142,7 @@
       const x = e.target, d = x.dataset;
       if (d.ctRng) {
         const id = +S().sel, t = BY[id]; if (!t) return;
-        if (d.ctRng === 'cur') { S().cur[id] = cl(x.value, 0, t.max); if ((+S().tgt[id] || 0) < S().cur[id]) S().tgt[id] = S().cur[id]; }
+        if (d.ctRng === 'cur') setCur(id, +x.value);
         else S().tgt[id] = cl(x.value, curOf(id), t.max);
         commit();
       } else if (x.hasAttribute('data-ct-rc')) { ct.rc = +x.value; commit(); }
@@ -1126,22 +1200,28 @@
       .ct-badge{position:absolute;top:-9px;right:-6px;z-index:2;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;box-shadow:0 4px 10px -4px rgba(0,0,0,.8)}
       .ct-badge-need{background:#fb923c;color:#1a0d00}.ct-badge-have{background:#34d399;color:#03200f}.ct-badge-goal{background:#f5c542;color:#1c1300}.ct-badge-free{background:#a78bfa;color:#160b33}
       .ct-zone{animation:ctZone 2.4s ease-in-out infinite}
+      .ct-toast{animation:ctToast .35s ease-out}@keyframes ctToast{from{opacity:0;transform:translateY(-4px)}}
       .ct-liq{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
       .ct-liq>span{position:absolute;left:0;right:0;bottom:0;transition:height .5s}
-      .ct-liq-goal{background:linear-gradient(180deg,rgba(251,146,60,.5),rgba(234,88,12,.38));border-top:2px dashed #fb923c}
-      .ct-liq-reach{background:linear-gradient(180deg,rgba(125,211,252,.4),rgba(14,165,233,.3));border-top:1.5px solid rgba(186,230,253,.55)}
-      .ct-liq-done{background:linear-gradient(180deg,rgba(56,189,248,.55),rgba(3,105,161,.55));box-shadow:inset 0 2px 0 rgba(224,242,254,.6)}
-      .ct-liq-done::before{content:'';position:absolute;left:-50%;width:200%;top:-5px;height:10px;background:radial-gradient(ellipse at 25% 100%,rgba(125,211,252,.65) 45%,transparent 50%) 0 0/40px 10px repeat-x;animation:ctWave 3s linear infinite}
-      @keyframes ctWave{to{transform:translateX(40px)}}
+      .ct-liq-goal{background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 5px,transparent 5px 18px),linear-gradient(180deg,rgba(251,146,60,.34),rgba(234,88,12,.2));border-top:2px dashed rgba(253,186,116,.95)}
+      .ct-liq-reach{background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 5px,transparent 5px 18px),linear-gradient(180deg,rgba(125,211,252,.26),rgba(56,189,248,.14));border-top:2px dashed rgba(186,230,253,.8)}
+      .ct-liq-done{background:repeating-linear-gradient(115deg,rgba(255,255,255,.09) 0 5px,transparent 5px 19px),linear-gradient(180deg,rgba(34,211,238,.82),rgba(37,99,235,.8) 55%,rgba(30,58,138,.85));box-shadow:0 0 14px rgba(56,189,248,.35)}
+      .ct-liq-done::before{content:'';position:absolute;left:0;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5 V8 H0z' fill='%2322d3ee' fill-opacity='.82'/%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5' fill='none' stroke='%23e0f2fe' stroke-opacity='.8' stroke-width='1.2'/%3E%3C/svg%3E") 0 0/48px 8px repeat-x;animation:ctWave 2.6s linear infinite}
+      .ct-liq-full::before{display:none}
+      .ct-liq-done::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 18% 70%,rgba(255,255,255,.5) 0 1.2px,transparent 1.8px),radial-gradient(circle at 62% 35%,rgba(255,255,255,.4) 0 1px,transparent 1.6px),radial-gradient(circle at 84% 80%,rgba(255,255,255,.45) 0 1.2px,transparent 1.8px);animation:ctTwinkle 2.4s ease-in-out infinite}
+      @keyframes ctWave{to{background-position:48px 0}}@keyframes ctTwinkle{50%{opacity:.25}}
+      .ct-node>span:not(.ct-liq){text-shadow:0 1px 2px rgba(0,0,0,.85)}
       .ct-trb{position:absolute;right:-7px;bottom:-6px;width:14px;height:14px;border-radius:5px;background:#0b1220;color:#e2e8f0;display:grid;place-items:center;box-shadow:0 0 0 1px rgba(148,163,184,.4)}
       .ct-trb svg{vertical-align:0!important}
-      .ct-bubble{animation:ctBub 2.2s linear infinite}@keyframes ctBub{to{stroke-dashoffset:-.124}}
-      .ct-tube{background:#060a12;border:1px solid rgba(56,189,248,.25)}
-      .ct-tube-done{background:linear-gradient(180deg,#7dd3fc,#0ea5e9 55%,#0369a1);box-shadow:0 0 12px rgba(56,189,248,.5)}
-      .ct-tube-reach{background:linear-gradient(90deg,rgba(125,211,252,.25),rgba(125,211,252,.45));background-size:28px 100%;animation:ctFlow 1.2s linear infinite}
-      @keyframes ctFlow{to{background-position:28px 0}}@keyframes ctZone{50%{opacity:.55}}
+            .ct-tube{background:#04070d;border:1px solid rgba(56,189,248,.3)}
+      .ct-tube>div{transition:width .6s}
+      .ct-tube-goal{background:repeating-linear-gradient(115deg,rgba(255,255,255,.1) 0 6px,transparent 6px 20px),linear-gradient(180deg,#fdba74,#f97316 55%,#c2410c);border-radius:0 999px 999px 0}
+      .ct-tube-reach{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 6px,transparent 6px 20px),linear-gradient(180deg,#bae6fd,#7dd3fc 55%,#38bdf8);opacity:.6;border-radius:0 999px 999px 0}
+      .ct-tube-done{background:linear-gradient(180deg,#67e8f9,#0ea5e9 45%,#1d4ed8);box-shadow:0 0 16px rgba(56,189,248,.6);border-radius:0 999px 999px 0;overflow:hidden}
+      .ct-tube-done::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 0 40%,rgba(255,255,255,.35) 50%,transparent 60%) 0 0/220px 100% repeat-x;animation:ctFlow 2.4s linear infinite}
+      @keyframes ctFlow{to{background-position:220px 0}}
       .ct-flow{stroke-dasharray:8 6;animation:ctDash .9s linear infinite;filter:drop-shadow(0 0 4px rgba(251,146,60,.7))}
-      @media (prefers-reduced-motion:reduce){.ct-node.ct-need,.ct-node.ct-goal,.ct-flow,.ct-bubble,.ct-tube-reach,.ct-zone,.ct-liq-done::before{animation:none}}
+      @media (prefers-reduced-motion:reduce){.ct-node.ct-need,.ct-node.ct-goal,.ct-flow,.ct-zone,.ct-liq-done::before,.ct-liq-done::after,.ct-tube-done::after{animation:none}}
       .ct-pan.ct-grab{cursor:grabbing;user-select:none}
       .ct-node{transition:transform .12s,box-shadow .12s}.ct-node:active{transform:scale(.97)}
       .ct-node:hover{transform:translateY(-1px);filter:brightness(1.12)}
