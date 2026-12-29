@@ -174,7 +174,7 @@
       levels: 'Alle Stufen', effect: 'Wirkung', req: 'Voraussetzung', newTag: 'NEU',
       unlocked: 'freigeschaltet', notYet: 'noch nicht frei', inPlan: 'im Plan',
       thisCost: 'Diese Forschung', soloCost: 'Nur dieses Ziel inkl. Voraussetzungen', close: 'Schließen',
-      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', g100: '100 Mio.', stairT: 'Staffelung bis zu welchem Goal', stairUpTo: 'Deine Kristalle reichen bis {g}', stairNone: 'Reicht noch für kein Goal', stairYou: 'du hast', stairHint: 'Jede Zeile: grau = schon durch die Goals davor abgedeckt, farbig = was für dieses Goal dazukommt. Kosten mit deinem Rabatt und allem davor. 100 Mio. = letzte Stufe (Grundpreis, was dir bis dahin fehlt).', verSel: 'Version:', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus Truppenart', focusAll: 'Alle', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', setT: 'Einstellungen', setCC: 'CC zuerst', setNone: 'nichts aktiv', optCC: 'Cutting Corners I + II zuerst', optCta: 'Call to Arms I + II auf Max', optCult: 'Cultural Exchange auf Max', ccWhatIf: 'Was wäre ohne Cutting Corners?', ccWith: 'mit', ccWithout: 'ohne', ccSoFar: 'Bisher ausgegeben', ccPlan: 'Plan', ccTotal: 'Zusammen', ccSaves: 'CC spart', ccCostsMore: 'CC kostet mehr', ccWhatIfHint: '„mit“ enthält die Kosten für Cutting Corners selbst. „ohne“ = gleiche Forschungen, aber nie Cutting Corners erforscht (Rabatt vom Zentrum bleibt). Ohne Forschungszentrum-Kosten.', goalSave: 'Goal speichern', goalSaved: 'Goal „{n}“ gespeichert', goalEdit: 'Forschungen auswählen', goalEditOn: 'Auswahl läuft: Tippe im Baum jede Forschung an, die zu diesem Goal gehört (noch mal antippen = wieder raus). Die Stufe stellst du hier mit − / + ein. Dann „Goal speichern“.', goalHint2: 'Dieses Goal ist aktiv. Mit „Forschungen auswählen“ tippst du im Baum an, was dazugehört.', goalNone: 'Noch nichts im Goal.', goalSum: '{n} Forschungen im Goal ·', goalSumInc: 'mit allem davor', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'derselbe Bereich wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', srcOwn: 'Eigene Kristalle', srcBund: 'Bundles (einmalig, Pässe, täglich)', srcSup: 'Premium Supply (alle Tage)', srcT: 'Woher deine Kristalle kommen', srcMine: 'Kristallmine Stufe {l} (Rest-KvK)', srcUseMine: 'Kristallmine mitzählen ({d} Tage ≈ {a})', kCnt: 'Besiegt in diesem KvK', kBarb: 'Barbaren', kKar: 'Karuaks', kKah: 'Kahar', kFort: 'Bastionen', kWithBarb: '(mit Barbaren)', kApp: 'Besiegte Ziele und Beute aus My Data – am genauesten, wenn die App beim Spielen mitläuft.', srcSum: 'Zusammen', srcTap: 'Röhre antippen: Aufteilung der Kristalle', srcUseB: 'Bundles mitzählen', srcUseSup: 'Premium Supply komplett mitzählen ({a} über 50 Tage)', srcDaily: 'Pro Tag kommt dazu', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'deine Kristalle (nach Quelle gefärbt)', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
+      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', rcS: 'Zentrum', clearS: 'Leeren', zIn: 'Größer', zOut: 'Kleiner', zFit: 'Alles zeigen', fsOn: 'Vollbild', fsOff: 'Vollbild aus', chestGoal: 'Kisten auf dem Weg (bis 100 Mio. ≈ {a})', chestTot: 'Kisten bis 100 Mio. (geschätzt)', info: 'Info', g100: '100 Mio.', stairT: 'Staffelung bis zu welchem Goal', stairUpTo: 'Deine Kristalle reichen bis {g}', stairNone: 'Reicht noch für kein Goal', stairYou: 'du hast', stairHint: 'Jede Zeile: grau = schon durch die Goals davor abgedeckt, farbig = was für dieses Goal dazukommt. Kosten mit deinem Rabatt und allem davor. 100 Mio. = letzte Stufe (Grundpreis, was dir bis dahin fehlt).', verSel: 'Version:', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus Truppenart', focusAll: 'Alle', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', setT: 'Einstellungen', setCC: 'CC zuerst', setNone: 'nichts aktiv', optCC: 'Cutting Corners I + II zuerst', optCta: 'Call to Arms I + II auf Max', optCult: 'Cultural Exchange auf Max', ccWhatIf: 'Was wäre ohne Cutting Corners?', ccWith: 'mit', ccWithout: 'ohne', ccSoFar: 'Bisher ausgegeben', ccPlan: 'Plan', ccTotal: 'Zusammen', ccSaves: 'CC spart', ccCostsMore: 'CC kostet mehr', ccWhatIfHint: '„mit“ enthält die Kosten für Cutting Corners selbst. „ohne“ = gleiche Forschungen, aber nie Cutting Corners erforscht (Rabatt vom Zentrum bleibt). Ohne Forschungszentrum-Kosten.', goalSave: 'Goal speichern', goalSaved: 'Goal „{n}“ gespeichert', goalEdit: 'Forschungen auswählen', goalEditOn: 'Auswahl läuft: Tippe im Baum jede Forschung an, die zu diesem Goal gehört (noch mal antippen = wieder raus). Die Stufe stellst du hier mit − / + ein. Dann „Goal speichern“.', goalHint2: 'Dieses Goal ist aktiv. Mit „Forschungen auswählen“ tippst du im Baum an, was dazugehört.', goalNone: 'Noch nichts im Goal.', goalSum: '{n} Forschungen im Goal ·', goalSumInc: 'mit allem davor', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'derselbe Bereich wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', srcOwn: 'Eigene Kristalle', srcBund: 'Bundles (einmalig, Pässe, täglich)', srcSup: 'Premium Supply (alle Tage)', srcT: 'Woher deine Kristalle kommen', srcMine: 'Kristallmine Stufe {l} (Rest-KvK)', srcUseMine: 'Kristallmine mitzählen ({d} Tage ≈ {a})', kCnt: 'Besiegt in diesem KvK', kBarb: 'Barbaren', kKar: 'Karuaks', kKah: 'Kahar', kFort: 'Bastionen', kWithBarb: '(mit Barbaren)', kApp: 'Besiegte Ziele und Beute aus My Data – am genauesten, wenn die App beim Spielen mitläuft.', srcSum: 'Zusammen', srcTap: 'Röhre antippen: Aufteilung der Kristalle', srcUseB: 'Bundles mitzählen', srcUseSup: 'Premium Supply komplett mitzählen ({a} über 50 Tage)', srcDaily: 'Pro Tag kommt dazu', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'deine Kristalle (nach Quelle gefärbt)', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt bis zum Ziel'],
       d: 'T', h: 'Std', m: 'Min', mio: 'Mio.',
       wTitle: 'Kristall-Konto', wHint: 'Trag ein, was du hast und was pro Tag reinkommt – die Seite zeigt, was du dir leisten kannst und wann dein Ziel erreicht ist.',
       wHave: 'Kristalle jetzt', wChests: 'Crystal Chests', wChestNote: 'je 100.000', wExtra: 'Einmalig (Bundles, Events)', wMine: 'Kristallmine Stufe', wNone: 'keine',
@@ -220,7 +220,7 @@
       levels: 'All levels', effect: 'Effect', req: 'Requirement', newTag: 'NEW',
       unlocked: 'unlocked', notYet: 'not unlocked yet', inPlan: 'in plan',
       thisCost: 'This research', soloCost: 'Only this goal incl. requirements', close: 'Close',
-      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', g100: '100 M', stairT: 'Breakdown up to which goal', stairUpTo: 'Your crystals reach {g}', stairNone: 'Not enough for any goal yet', stairYou: 'you have', stairHint: 'Each row: grey = already covered by the goals before, coloured = what this goal adds. Costs with your discount and everything before. 100 M = last tier (base price, what is left until then).', verSel: 'Version:', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Troop focus', focusAll: 'All', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', setT: 'Settings', setCC: 'CC first', setNone: 'nothing active', optCC: 'Cutting Corners I + II first', optCta: 'Call to Arms I + II to max', optCult: 'Cultural Exchange to max', ccWhatIf: 'What if without Cutting Corners?', ccWith: 'with', ccWithout: 'without', ccSoFar: 'Spent so far', ccPlan: 'Plan', ccTotal: 'Total', ccSaves: 'CC saves', ccCostsMore: 'CC costs more', ccWhatIfHint: '“with” includes the cost of Cutting Corners itself. “without” = same researches, but Cutting Corners never researched (center discount stays). Excludes research center costs.', goalSave: 'Save goal', goalSaved: 'Goal “{n}” saved', goalEdit: 'Pick researches', goalEditOn: 'Picking: tap every research in the tree that belongs to this goal (tap again = remove). Set the level here with − / +. Then “Save goal”.', goalHint2: 'This goal is active. Use “Pick researches” to tap what belongs to it in the tree.', goalNone: 'Nothing in this goal yet.', goalSum: '{n} researches in goal ·', goalSumInc: 'incl. everything before', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'the same section as in the KvK calculator – changes apply on both pages', srcOwn: 'Own crystals', srcBund: 'Bundles (one-time, passes, daily)', srcSup: 'Premium Supply (all days)', srcT: 'Where your crystals come from', srcMine: 'Crystal mine level {l} (rest of KvK)', srcUseMine: 'Count crystal mine ({d} days ≈ {a})', kCnt: 'Defeated in this KvK', kBarb: 'Barbarians', kKar: 'Karuaks', kKah: 'Kahar', kFort: 'Bastions', kWithBarb: '(incl. barbarians)', kApp: 'Defeated targets and loot from My Data – most accurate when the app runs while you play.', srcSum: 'Total', srcTap: 'Tap the tube: crystal breakdown', srcUseB: 'Count bundles', srcUseSup: 'Count full Premium Supply ({a} over 50 days)', srcDaily: 'Added per day', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'your crystals (coloured by source)', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
+      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', rcS: 'Center', clearS: 'Clear', zIn: 'Larger', zOut: 'Smaller', zFit: 'Show all', fsOn: 'Fullscreen', fsOff: 'Exit fullscreen', chestGoal: 'Chests on the way (to 100 M ≈ {a})', chestTot: 'Chests up to 100 M (estimate)', info: 'Info', g100: '100 M', stairT: 'Breakdown up to which goal', stairUpTo: 'Your crystals reach {g}', stairNone: 'Not enough for any goal yet', stairYou: 'you have', stairHint: 'Each row: grey = already covered by the goals before, coloured = what this goal adds. Costs with your discount and everything before. 100 M = last tier (base price, what is left until then).', verSel: 'Version:', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Troop focus', focusAll: 'All', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', setT: 'Settings', setCC: 'CC first', setNone: 'nothing active', optCC: 'Cutting Corners I + II first', optCta: 'Call to Arms I + II to max', optCult: 'Cultural Exchange to max', ccWhatIf: 'What if without Cutting Corners?', ccWith: 'with', ccWithout: 'without', ccSoFar: 'Spent so far', ccPlan: 'Plan', ccTotal: 'Total', ccSaves: 'CC saves', ccCostsMore: 'CC costs more', ccWhatIfHint: '“with” includes the cost of Cutting Corners itself. “without” = same researches, but Cutting Corners never researched (center discount stays). Excludes research center costs.', goalSave: 'Save goal', goalSaved: 'Goal “{n}” saved', goalEdit: 'Pick researches', goalEditOn: 'Picking: tap every research in the tree that belongs to this goal (tap again = remove). Set the level here with − / +. Then “Save goal”.', goalHint2: 'This goal is active. Use “Pick researches” to tap what belongs to it in the tree.', goalNone: 'Nothing in this goal yet.', goalSum: '{n} researches in goal ·', goalSumInc: 'incl. everything before', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'the same section as in the KvK calculator – changes apply on both pages', srcOwn: 'Own crystals', srcBund: 'Bundles (one-time, passes, daily)', srcSup: 'Premium Supply (all days)', srcT: 'Where your crystals come from', srcMine: 'Crystal mine level {l} (rest of KvK)', srcUseMine: 'Count crystal mine ({d} days ≈ {a})', kCnt: 'Defeated in this KvK', kBarb: 'Barbarians', kKar: 'Karuaks', kKah: 'Kahar', kFort: 'Bastions', kWithBarb: '(incl. barbarians)', kApp: 'Defeated targets and loot from My Data – most accurate when the app runs while you play.', srcSum: 'Total', srcTap: 'Tap the tube: crystal breakdown', srcUseB: 'Count bundles', srcUseSup: 'Count full Premium Supply ({a} over 50 days)', srcDaily: 'Added per day', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'your crystals (coloured by source)', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
       d: 'd', h: 'h', m: 'm', mio: 'M',
       wTitle: 'Crystal account', wHint: 'Enter what you have and what comes in per day – the page shows what you can afford and when your goal is reached.',
       wHave: 'Crystals now', wChests: 'Crystal Chests', wChestNote: '100,000 each', wExtra: 'One-time (bundles, events)', wMine: 'Crystal mine level', wNone: 'none',
@@ -482,23 +482,28 @@
     // Spalten mit einer 4er-Truppengruppe (Inf/Kav/Bogen/Belagerung) werden mittig auf die Linie gesetzt,
     // in anderen Spalten liegt die Forschung mit den meisten Verbindungen auf der Linie.
     const PIN = {}, SOLO = new Set();
-    cols.forEach((c, ci) => {
+    const nc = [];
+    cols.forEach((c) => {
       const grp = {}; c.forEach((id) => { const t = BY[id]; if (t.tr != null && !t.auto) (grp[t.c] = grp[t.c] || []).push(id); });
       const g = Object.values(grp).find((x) => x.length === 4 && new Set(x.map((id) => BY[id].tr)).size === 4);
       if (g) {
         g.sort((a, b) => BY[a].tr - BY[b].tr);
-        const first = c.findIndex((id) => g.includes(id)), rest = c.filter((id) => !g.includes(id));
-        // Einzelne Forschungen ober- und unterhalb der Gruppe verteilen (Abkürzungen oben, Führung unten)
-        const wgt = (id) => (BY[id].c === 'cc' ? -1 : BY[id].c === 'rally' ? 1 : 0);
-        rest.sort((x, y) => wgt(x) - wgt(y) || c.indexOf(x) - c.indexOf(y));
-        const up = Math.ceil(rest.length / 2), before = rest.slice(0, up), after = rest.slice(up);
-        cols[ci] = [...before, ...g, ...after]; rest.forEach((id) => SOLO.add(id));
+        const rest = c.filter((id) => !g.includes(id));
+        if (rest.length) {   // Einzel-Forschungen: eigene Spalte vor der Gruppe, mittig auf der Hauptlinie (Abkürzungen oben, Führung unten)
+          const wgt = (id) => (BY[id].c === 'cc' ? -1 : BY[id].c === 'rally' ? 1 : 0);
+          rest.sort((x, y) => wgt(x) - wgt(y) || c.indexOf(x) - c.indexOf(y));
+          rest.forEach((id, i) => { PIN[id] = i - (rest.length - 1) / 2; SOLO.add(id); });
+          nc.push(rest);
+        }
         g.forEach((id, i) => { PIN[id] = i - 1.5; });
+        nc.push(g);
       } else {
         const hub = c.reduce((a, x) => (deg(x) > deg(a) ? x : a), c[0]);
         if (deg(hub) >= 3 || c.length === 1) PIN[hub] = 0;
+        nc.push(c);
       }
     });
+    cols.splice(0, cols.length, ...nc);
     const Y = {};
     cols.forEach((c) => { const p = c.findIndex((id) => PIN[id] != null), base = p >= 0 ? PIN[c[p]] - p : -(c.length - 1) / 2; c.forEach((id, i) => { Y[id] = base + i; }); });
     const fit = (want, wt) => {   // gewichtete isotone Regression: y_i - i nicht fallend, so nah wie möglich an want
@@ -572,16 +577,16 @@
         const rows = []; ms.forEach((m) => { m.w = ((m.name.length + m.cost.length) * 6.4 + 46) / 7; m.right = m.pos > 0.72; const lo = m.right ? m.pos * 100 - m.w : m.pos * 100, hi = lo + m.w;
           let ri = rows.findIndex((r0) => r0.every(([a, b]) => hi < a || lo > b)); if (ri < 0) { ri = rows.length; rows.push([]); } rows[ri].push([lo - 1, hi + 1]); m.row = ri; });
         const H = 20, n = Math.max(1, rows.length), top = n * H + 4;
-        const marks = ms.map((m) => { const ok = m.pos <= d + 1e-9, can = m.pos <= r + 1e-9, c = m.st ? '#c4b5fd' : ok ? '#7dd3fc' : can ? '#e0f2fe' : '#fb923c', y = (n - 1 - m.row) * H;
+        const marks = ms.map((m) => { const ok = m.pos <= d + 1e-9, can = m.pos <= r + 1e-9, c = m.st ? '#c4b5fd' : ok ? '#7dd3fc' : can ? '#bae6fd' : '#60a5fa', y = (n - 1 - m.row) * H;
           return `<div class="absolute w-px" style="left:${m.pos * 100}%;top:${y + 9}px;height:${top - y - 9 + 36}px;background:${c};opacity:.9;z-index:5"></div>
             <div class="absolute whitespace-nowrap rounded-md px-1.5 text-[10px] font-semibold leading-[17px]" style="${m.right ? `right:${(1 - m.pos) * 100}%` : `left:${m.pos * 100}%`};top:${y}px;height:17px;z-index:6;background:#0b1220;border:1px solid ${c};color:${c}">${m.st ? '🏁' : ok ? '✔' : '🎯'} ${esc(m.name)}${m.cost ? ` · ${m.cost}` : ''}</div>`; }).join('');
         return `<div class="relative" style="padding-top:${ms.length ? top : 0}px">${marks}
       <div data-ct-act="srcToggle" role="button" tabindex="0" title="${L.srcTap}" class="ct-tube relative h-9 rounded-full overflow-hidden cursor-pointer">
         ${p > r ? `<div class="absolute inset-y-0 ct-tube-goal" data-lq="tg" style="left:${r * 100}%;width:${(p - r) * 100}%"></div>` : ''}
-        ${(() => { let off = d; return X && X.have ? X.SRC.filter((q) => q.v > 0).map((q) => { const w = Math.min(1 - off, q.v / all), o0 = off; off += w; return w > 0 ? `<div class="absolute inset-y-0 ct-tube-src" title="${esc(q.name)}" data-lq="s${q.k}" style="left:${o0 * 100}%;width:${w * 100}%;background-color:${q.c}"></div>` : ''; }).join('') : ''; })()}
+        ${(() => { let off = d; return X && X.have ? X.SRC.filter((q) => q.v > 0).map((q) => { const w = Math.min(1 - off, q.v / all), o0 = off; off += w; return w > 0 ? `<div class="absolute inset-y-0 ct-tube-src" title="${esc(q.name)}" data-lq="s${q.k}" style="left:${o0 * 100}%;width:${w * 100}%;background-color:#7dd3fc"></div>` : ''; }).join('') : ''; })()}
         <div class="absolute inset-y-0 left-0 ct-tube-done" data-lq="td" style="width:${d * 100}%"></div>
         ${[25, 50, 75].map((x) => `<div class="absolute inset-y-0 w-px bg-white/10" style="left:${x}%"></div>`).join('')}
-        <div class="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tabular-nums pointer-events-none" style="text-shadow:0 1px 3px #000,0 0 6px #000">${pc(d)}${r > d ? ` <span class="font-semibold text-sky-100">&nbsp;→ ${pc(r)}</span>` : ''}${p > r ? ` <span class="font-semibold text-orange-200">&nbsp;→ ${pc(p)}</span>` : ''}</div>
+        <div class="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tabular-nums pointer-events-none" style="text-shadow:0 1px 3px #000,0 0 6px #000">${pc(d)}${r > d ? ` <span class="font-semibold text-sky-100">&nbsp;→ ${pc(r)}</span>` : ''}${p > r ? ` <span class="font-semibold text-sky-200/80">&nbsp;→ ${pc(p)}</span>` : ''}</div>
         <div class="absolute inset-0 rounded-full pointer-events-none" style="box-shadow:inset 0 3px 4px rgba(255,255,255,.2),inset 0 -4px 8px rgba(0,0,0,.65)"></div>
       </div></div>`; })()}
       <div class="mt-1 text-[10px] text-slate-500 text-center">${ct.srcOpen ? '▲' : '▼'} ${L.srcTap}</div>
@@ -594,6 +599,7 @@
               <b class="tabular-nums w-16 text-right text-slate-100">${short(q.v)}</b></div>`; }).join('')
             + `<div class="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-2 text-xs border-t border-ink-700 pt-1.5"><span class="font-semibold text-sky-200">Σ ${L.srcSum}</span><span class="relative h-5 rounded-md overflow-hidden flex">${X.SRC.filter((q) => q.v > 0).map((q) => `<span class="ct-tube-src" style="flex:${q.v} 1 0;background-color:${q.c};opacity:1"></span>`).join('')}</span><b class="tabular-nums w-16 text-right text-sky-100">${short(X.have)}</b></div>`; })()}
           ${X.SHOP ? `<div class="flex flex-wrap gap-x-4 gap-y-1 border-t border-ink-700 pt-2 text-[11px] text-slate-300">
+              <label class="flex items-center gap-1.5">📦 ${L.chestTot} <input type="text" inputmode="decimal" data-ct-w="chestTot" value="${fmt(ct.w.chestTot == null || ct.w.chestTot === '' ? 4800000 : +String(ct.w.chestTot).replace(/[^0-9]/g, '') || 0)}" class="${INPUT} !w-28 !py-1"></label>
               <label class="flex items-center gap-1.5"><input type="checkbox" data-ct-wflag="noB" data-inv="1" ${ct.w.noB ? '' : 'checked'} class="w-4 h-4 accent-yellow-500">${L.srcUseB} (${short(X.SHOP.crNow)})</label>
               ${X.mineLv ? `<label class="flex items-center gap-1.5"><input type="checkbox" data-ct-wflag="mineAll" ${ct.w.mineAll ? 'checked' : ''} class="w-4 h-4 accent-teal-400">${L.srcUseMine.replace('{d}', X.mineDays).replace('{a}', short(Math.round(X.perH * 24 * X.mineDays)))}</label>` : ''}
               ${X.SHOP.supplyPerDay ? `<label class="flex items-center gap-1.5"><input type="checkbox" data-ct-wflag="supAll" ${ct.w.supAll ? 'checked' : ''} class="w-4 h-4 accent-emerald-400">${L.srcUseSup.replace('{a}', short(X.SHOP.supplyTotal))}</label>` : ''}</div>` : ''}
@@ -622,12 +628,9 @@
         <div class="rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2"><div class="text-[10px] uppercase tracking-wider text-sky-300/80">💎 ${L.spentT}</div><div class="text-lg font-extrabold tabular-nums text-sky-200">${short(SP.all)}</div><div class="text-[10px] text-slate-400">${L.spentSub.replace('{a}', short(SP.res)).replace('{b}', short(SP.rc))}</div></div>
         <div class="rounded-xl border border-orange-500/30 bg-orange-500/5 px-3 py-2"><div class="text-[10px] uppercase tracking-wider text-orange-300/80">🎯 ${L.toGoal}</div><div class="text-lg font-extrabold tabular-nums text-orange-200">${P.steps.length || P.rcCost ? short(P.cost + P.rcCost) : '–'}</div><div class="text-[10px] text-slate-400">${P.rcCost ? '🏛️ ' + short(P.rcCost) : '&nbsp;'}</div></div>
       </div>
-      <div class="mt-2 grid grid-cols-3 gap-2 text-[11px] leading-tight">
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 mr-1"></span>${L.tubeDone}<br><b class="tabular-nums text-sky-200">${short(raw(cur))} 💎</b></span>
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-200/60 mr-1"></span>${L.tubeReach}<br><b class="tabular-nums text-sky-100">+${short(X ? X.have : 0)} 💎</b></span>
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 mr-1"></span>${L.tubeGoal}<br><b class="tabular-nums text-orange-300">${short(raw(P.end))} 💎</b></span>
       </div></div>`;
   }
+  const rawLv = (lv) => TECHS.reduce((a, t) => { let x = 0; for (let l = 1; l <= Math.min(t.max, lv[t.id] || 0); l++) x += t.L[l - 1][0]; return a + x; }, 0);
   const HUNDRED = 100e6;   // 100 Mio. Kristalle = letzte erreichbare Stufe im Spiel
   const MILE = ['cc', 'march', 'heal', 'rune', 'hosp'];
   const NOMO = (() => { try { return window.matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } })();
@@ -651,18 +654,17 @@
       const e = pts[pts.length - 1]; return d + ` L${e[0]} ${e[1]}`;
     };
     const inCnt = {}, EP = {};
+    const between = (c0, c1, ly) => TECHS.some((q) => { const p = POS[q.id]; return p.col > c0 && p.col < c1 && ly > p.y - 8 && ly < p.y + NH + 8; });
     TECHS.forEach((t) => t.L[0][5].forEach(([rid, rl]) => {
       const k = rid + '>' + t.id; if (seen[k]) return; seen[k] = 1; inCnt[t.id] = (inCnt[t.id] || 0) + 1;
       const a = POS[rid], b = POS[t.id], ok = BY[rid].auto ? awOk(rid, cur) : (cur[rid] || 0) >= rl;
       const plan = !ok && (P.need[rid] || 0) >= rl && (P.need[t.id] > cur[t.id]);
       const x1 = a.x + NW, y1 = a.y + NH / 2, cx = b.x - GX / 2, y2 = b.y + NH / 2, xa = x1 + GX / 2;
       let pts;
-      if (b.solo && b.col - a.col === 1 && Math.abs(y1 - y2) > 1) {   // Einzel-Forschung: eigener, getrennter Weg neben dem Bündel
-        const up = y2 < y1, ys = y1 + (up ? -22 : 22), xs = x1 + 12;
-        pts = [[x1, ys], [xs, ys], [xs, y2], [b.x, y2]];
-      } else if (b.col - a.col <= 1 || Math.abs(y1 - y2) < 1) pts = [[x1, y1], [cx, y1], [cx, y2], [b.x, y2]];
-      else {   // lange Strecke: durch die Lücke zwischen zwei Reihen
-        const gapTop = b.y - GY / 2, gapBot = b.y + NH + GY / 2, lane = Math.abs(gapTop - y1) <= Math.abs(gapBot - y1) ? gapTop : gapBot;
+      if (b.col - a.col <= 1 || (Math.abs(y1 - y2) < 1 && !between(a.col, b.col, y1))) pts = [[x1, y1], [cx, y1], [cx, y2], [b.x, y2]];
+      else {   // lange Strecke: durch eine freie Lücke zwischen zwei Reihen (nie durch ein Feld)
+        const cand = [b.y - GY / 2, b.y + NH + GY / 2, a.y - GY / 2, a.y + NH + GY / 2].sort((p, q) => Math.abs(p - y1) + Math.abs(p - y2) - Math.abs(q - y1) - Math.abs(q - y2));
+        const lane = cand.find((ly) => !between(a.col, b.col, ly)) ?? cand[0];
         pts = [[x1, y1], [xa, y1], [xa, lane], [cx, lane], [cx, y2], [b.x, y2]];
       }
       pts[0][0] -= 4; pts[pts.length - 1][0] += 4;   // Röhre läuft bündig unter die Felder (kein runder Abschluss davor)
@@ -749,8 +751,11 @@
     const banner = ct.hl && HL ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 mb-2 text-sm">
         <span class="text-orange-200">🔎 ${L.hlFor} <b>${icon(BY[HL.id])} ${esc(nm(BY[HL.id]))} ${L.lvShort} ${HL.to}</b> · ${nMiss ? `<span class="text-orange-300 font-semibold">${L.hlMiss.replace('{n}', nMiss)}</span>` : `<span class="text-emerald-300 font-semibold">${L.hlOk}</span>`}</span>
         <span class="ml-auto flex gap-1.5">${btn('hlOpen', '📋 ' + L.hlList)}${btn('hlOff', '✕ ' + L.close)}</span></div>` : '';
-    return `${banner}<div data-ct-pan class="ct-pan relative overflow-auto rounded-2xl border border-gold-500/20" style="height:min(62vh,${POS._h + 28}px)">
-        <div class="relative" style="width:${POS._w}px;height:${POS._h}px">
+    const Z = zc(+ct.zoom || 1,);
+    const zb = (act, lab, tip) => `<button type="button" data-ct-act="${act}" title="${tip}" class="rounded-lg border border-ink-600 bg-ink-950/80 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-gold-500/60">${lab}</button>`;
+    return `${banner}<div class="flex flex-wrap items-center gap-1.5 mb-1.5">${zb('zoomOut', '−', L.zOut)}<span class="w-12 text-center text-xs tabular-nums text-slate-400" data-ct-zlabel>${Math.round(Z * 100)} %</span>${zb('zoomIn', '+', L.zIn)}${zb('zoomFit', '🗺️ ' + L.zFit, L.zFit)}${zb('zoom100', '100 %', '100 %')}<span class="ml-auto">${zb('fs', ct.fs ? '✕ ' + L.fsOff : '⛶ ' + L.fsOn, 'Esc')}</span></div>
+      <div data-ct-pan class="ct-pan relative overflow-auto rounded-2xl border border-gold-500/20" style="height:${ct.fs ? 'calc(100vh - 13rem)' : `min(62vh,${Math.round(POS._h * Z) + 28}px)`}">
+        <div data-ct-zoom data-w="${POS._w}" class="relative" style="width:${POS._w}px;height:${POS._h}px;zoom:${Z}">
           <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}"><defs><linearGradient id="ctCry" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#38bdf8"/><stop offset=".33" stop-color="#60a5fa"/><stop offset=".66" stop-color="#22d3ee"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
       <linearGradient id="ctOra" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient>
       <filter id="ctGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="${POS._w}" height="${POS._h}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${zone}${['g1', 'g2', 'lo', 'lr', 'ld', 'top'].map((k) => edges.map((e) => e[k]).join('')).join('')}${dots.join('')}</svg>
@@ -762,7 +767,6 @@
         <span class="inline-flex items-center gap-1"><span class="inline-block w-5 h-1.5 rounded-full bg-sky-400"></span>${L.tubeLeg[0]}</span>
         <span class="inline-flex items-center gap-1"><span class="inline-block w-5 h-1.5 rounded-full bg-sky-200/50"></span>${L.tubeLeg[1]}</span>
         <span class="inline-flex items-center gap-1"><span class="inline-block w-5 h-1.5 rounded-full bg-orange-400"></span>${L.tubeLeg[2]}</span>
-        ${[['bg-gold-400', 0], ['bg-gold-500/40 border border-gold-500', 1], ['border border-emerald-500', 2], ['border border-ink-600', 3]].map(([c, i]) => `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm ${c}"></span>${L.legend[i]}</span>`).join('')}
       </div>`;
   }
 
@@ -914,8 +918,10 @@
     const daily = Math.round(perH * 24 + supDay + (useAvg ? KD.perDay : num(W.other)));
     const kvkDay = KD ? Math.max(1, KD.day) : 0, kvkLeft = KD ? Math.max(0, KVK_DAYS - kvkDay) : 0;
     const kvkLeft0 = KD ? Math.max(0, KVK_DAYS - Math.max(1, KD.day)) : 0;
+    const chestTot = W.chestTot == null || W.chestTot === '' ? 4800000 : num(W.chestTot);
+    const chestWay = Math.round(chestTot * Math.min(1, Math.max(0, Math.min(HUNDRED, rawLv(P.end)) - Math.min(HUNDRED, rawLv(cur))) / HUNDRED));
     // Woher kommen die Kristalle? (Aufteilung für die Röhre)
-    const SRC = [['own', '💎', L.srcOwn, num(W.have), '#38bdf8'], ['chests', '📦', L.wChests, num(W.chests) * 100000, '#a78bfa'], ['extra', '🛒', L.wExtra, num(W.extra), '#f472b6'],
+    const SRC = [['own', '💎', L.srcOwn, num(W.have), '#38bdf8'], ['chests', '📦', L.wChests, num(W.chests) * 100000, '#a78bfa'], ['extra', '🛒', L.wExtra, num(W.extra), '#f472b6'], ['cway', '🎁', L.chestGoal.replace('{a}', short(chestTot)), W.noChest ? 0 : chestWay, '#fb7185'],
       ['bund', '🎁', L.srcBund, SHOP && !W.noB ? SHOP.crNow : 0, '#f5c542'], ['sup', '📅', L.srcSup, SHOP && W.supAll ? SHOP.supplyTotal : 0, '#34d399'], ['mine', '⛏️', L.srcMine.replace('{l}', mineLv), W.mineAll ? Math.round(perH * 24 * (kvkLeft0 || KVK_DAYS)) : 0, '#2dd4bf']].map(([k, ic, name, v, c]) => ({ k, ic, name, v, c }));
     const have = SRC.reduce((a, x) => a + x.v, 0);
     P.steps.forEach((s, i) => { s.i = i; });
@@ -1033,7 +1039,7 @@
         ${kpi('🧾 ' + L.grand, short(grand), '', 'text-gold-300')}
       </div>` : ''}
 `
-      : `<div class="rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-3 text-sm text-slate-400">${L.noPlan}</div>`;
+      : '';
 
     // Fahrplan: Forschung und Ausbau des Zentrums in der gerechneten Reihenfolge
     const seq = []; let ri = 0;
@@ -1194,27 +1200,35 @@
     const seg = (m, label) => `<button type="button" data-ct-mode="${m}" aria-pressed="${mode === m}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-600">${label}</button>`;
     const page = ct.page === 'bundle' && window.KvKCalc && window.KvKCalc.mountBundles ? 'bundle' : 'tech';
     const tubeHTML = progTube(cur, reachLv, P, GS, { SRC, have, SHOP, daily, perH, supDay, prem, mineLv, mineDays: kvkLeft0 || KVK_DAYS, KD });
-    return `<section class="panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
-        <div class="flex items-start justify-between gap-3">
-          <div><h2 class="font-display text-2xl text-gold-300">🔬 ${L.title}</h2>
-            <span class="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">${L.badge}</span></div>
+    const mini = (lab, inner) => `<label class="flex items-center gap-1.5 text-[11px] text-slate-400 whitespace-nowrap">${lab}${inner}</label>`;
+    const SEL = 'bg-ink-950 border border-ink-600 rounded-lg px-2 py-1 text-xs text-slate-100 focus:border-gold-500 outline-none';
+    return `<section class="panel rounded-2xl p-3 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="font-display text-lg text-gold-300 mr-1">🔬 ${L.title}</h2>
+          <span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">${L.badge}</span>
+          <span class="flex gap-1">${[['tech', '🔬 Crystal Tech'], ['bundle', '🛒 ' + L.bundles]].map(([k, lab]) => `<button type="button" data-ct-page="${k}" aria-pressed="${page === k}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-600">${lab}</button>`).join('')}</span>
+          <details class="ml-auto relative text-[11px]"><summary class="cursor-pointer list-none rounded-full border border-ink-600 w-6 h-6 grid place-items-center text-slate-300" title="${L.info}">ⓘ</summary>
+            <div class="absolute right-0 z-20 mt-1 w-72 rounded-xl border border-ink-600 bg-ink-900 p-3 shadow-2xl text-slate-300"><p class="text-amber-200/80">${L[VER + 'Hint']}</p><p class="text-emerald-300/80 mt-1">✔ ${L.checked} (${DATA_INFO.date} · ${DATA_INFO[VER]})</p><p class="mt-1">${L.intro}</p></div></details>
         </div>
-        <div class="grid grid-cols-2 gap-2">${[['tech', '🔬 Crystal Tech'], ['bundle', '🛒 ' + L.bundles]].map(([k, lab]) => `<button type="button" data-ct-page="${k}" aria-pressed="${page === k}" class="seg-btn rounded-xl px-3 py-2.5 text-sm font-semibold border border-ink-600">${lab}</button>`).join('')}</div>
-        <label class="flex flex-wrap items-center gap-2 text-xs text-slate-400"><span>${L.verSel}</span><select data-ct-versel class="${INPUT} !text-left !w-auto !pr-8">${['v2', 'v3'].map((v) => `<option value="${v}" ${VER === v ? 'selected' : ''}>${L[v]}</option>`).join('')}</select></label>
-        <p class="text-[11px] text-amber-200/80">${L[VER + 'Hint']} <span class="text-emerald-300/80">✔ ${L.checked} (${DATA_INFO.date} · ${DATA_INFO[VER]})</span></p>
-        ${page === 'tech' ? `<p class="text-xs text-slate-400">${L.intro}</p>
-        ${inputs}
-        ${sums}` : `<p class="text-xs text-slate-400">${L.bundlesHint}</p>`}
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          ${mini(L.verSel, `<select data-ct-versel class="${SEL}">${['v2', 'v3'].map((v) => `<option value="${v}" ${VER === v ? 'selected' : ''}>${L[v]}</option>`).join('')}</select>`)}
+          ${page === 'tech' ? `${mini('🏛️ ' + L.rcS, `<select data-ct-rc class="${SEL}">${rcOpts}</select>`)}
+          ${mini('⚡ %', `<input type="text" inputmode="decimal" autocomplete="off" data-ct-num="spd" value="${spd || ''}" placeholder="0" title="${L.spd}" class="${SEL} w-14 text-right">`)}
+          ${mini('⚔️', `<select data-ct-troop title="${L.troop}" class="${SEL}">${L.troops.map((n, i) => `<option value="${i}" ${i === PREF ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
+          ${rc < 25 ? `<label class="flex items-center gap-1.5 text-[11px] text-slate-300"><input type="checkbox" data-ct-rc25 ${ct.rc25 ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">🏛️ ${L.rc25}</label>` : ''}
+          <span class="ml-auto flex gap-1.5"><button type="button" data-ct-act="allMax" class="rounded-lg bg-gold-500 text-ink-950 font-extrabold text-xs px-3 py-1.5">⬆️ MAX</button>${btn('clearTgt', '🧹 ' + L.clearS)}</span>` : ''}
+        </div>
+        ${page === 'tech' ? sums : `<p class="text-xs text-slate-400">${L.bundlesHint}</p>`}
       </section>
       ${page === 'bundle' ? `<section class="panel rounded-2xl p-3 sm:p-4">
           <div class="flex flex-wrap items-end gap-2 mb-1"><label class="flex flex-col gap-1 text-[11px] text-sky-200 w-44"><span>💎 ${L.ownCry}</span><input type="text" inputmode="decimal" autocomplete="off" data-ct-w="have" value="${num(W.have) ? fmt(num(W.have)) : ''}" placeholder="0" class="${INPUT} !text-base !py-2 !border-sky-500/50 font-bold text-sky-100"></label>
             <span class="ml-auto text-xs tabular-nums text-slate-200">${SHOP && SHOP.items ? `$${fmt(SHOP.usd, 2)} · <b class="text-gold-300">${short(SHOP.crNow)} 💎</b>${SHOP.supplyPerDay ? ` + ${short(SHOP.supplyPerDay)}/${L.dayS}` : ''}` : L.bundlesNone}</span></div>
           ${tubeHTML}</section>
         <section class="panel rounded-2xl p-4"><div data-ct-bhost></div></section>` : `
-      <section class="panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2">
+      <section class="panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2 ${ct.fs ? 'ct-fs' : ''}">
         <div class="flex flex-wrap items-center gap-2">
           ${seg('tree', '🌳 ' + L.tree)}${seg('list', '📋 ' + L.list)}
-          <span class="ml-auto flex flex-wrap gap-1.5">${btn('allMax', '⬆️ ' + L.allMax)}${btn('clearTgt', '🧹 ' + L.clearTgt)}${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
+          <span class="ml-auto flex flex-wrap gap-1.5">${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
         </div>
         ${goalBar}
         ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + tubeHTML + mileBox + priceBox : listHTML(cur, P)}
@@ -1252,7 +1266,7 @@
     const s2 = rootEl.querySelector('[data-ct-sheet]'); if (s2 && sheet && +s2.dataset.id === +sheet.dataset.id) s2.scrollTop = sheetY;
     if (ct._focus && p2) {   // „Im Baum zeigen“: zum ersten fehlenden Feld (sonst zum Ziel) scrollen
       const f = p2.querySelector('.ct-need') || p2.querySelector(`[data-ct-node="${ct._focus}"]`); delete ct._focus;
-      if (f) { p2.scrollTo({ left: Math.max(0, f.offsetLeft - 40), top: Math.max(0, f.offsetTop - p2.clientHeight / 2 + NH / 2), behavior: 'smooth' }); p2.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      if (f) { const zz = zc(+ct.zoom || 1,); p2.scrollTo({ left: Math.max(0, f.offsetLeft * zz - 40), top: Math.max(0, f.offsetTop * zz - p2.clientHeight / 2 + NH / 2), behavior: 'smooth' }); p2.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     }
   }
   function commit() { const g = S().goals.find((x) => x.id === S().goal); if (g) g.tgt = { ...S().tgt }; else S().free = { ...S().tgt }; saveState(); draw(); }
@@ -1261,7 +1275,22 @@
     s.goal = id; const g = s.goals.find((x) => x.id === id); s.tgt = { ...(g ? g.tgt : s.free) };
   }
 
+  const zc = (v) => Math.min(1.6, Math.max(0.25, +v || 1));
+  function liveZoom(el, z, cx, cy) {   // Zoom ohne Neuzeichnen (Mausrad / zwei Finger), Punkt unter dem Zeiger bleibt stehen
+    const pn = el.querySelector('[data-ct-pan]'), zw = el.querySelector('[data-ct-zoom]'); if (!pn || !zw) return;
+    const z0 = zc(+ct.zoom || 1,); z = zc(z,); if (Math.abs(z - z0) < 0.001) return;
+    const r = pn.getBoundingClientRect(), px = cx - r.left, py = cy - r.top, ux = (pn.scrollLeft + px) / z0, uy = (pn.scrollTop + py) / z0;
+    ct.zoom = z; zw.style.zoom = z; pn.scrollLeft = ux * z - px; pn.scrollTop = uy * z - py;
+    const lb = el.querySelector('[data-ct-zlabel]'); if (lb) lb.textContent = Math.round(z * 100) + ' %';
+  }
   function bind(el) {
+    let zT = null; const zSave = () => { clearTimeout(zT); zT = setTimeout(saveState, 400); };
+    el.addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey) || !e.target.closest('[data-ct-pan]')) return; e.preventDefault(); liveZoom(el, (+ct.zoom || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY); zSave(); }, { passive: false });
+    let pinch = null; const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    el.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && e.target.closest('[data-ct-pan]')) pinch = { d: dist(e.touches), z: +ct.zoom || 1 }; }, { passive: true });
+    el.addEventListener('touchmove', (e) => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); liveZoom(el, pinch.z * dist(e.touches) / pinch.d, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); }, { passive: false });
+    el.addEventListener('touchend', () => { if (pinch) { pinch = null; zSave(); } });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ct.fs && rootEl && rootEl.offsetParent !== null) { ct.fs = 0; draw(); } });
     // Ziehen mit der Maus (am Handy scrollt der Finger von selbst)
     let drag = null, moved = false;
     el.addEventListener('pointerdown', (e) => {
@@ -1307,6 +1336,13 @@
       if (a === 'goalClear') S().tgt = {};
       if (a === 'focus') ct.focus = 0;
       if (a === 'focusT') { const i = +b.dataset.i; if (ct.focus && cl(ct.troop, 0, 3) === i) ct.focus = 0; else { ct.troop = i; ct.focus = 1; } }
+      if (a === 'fs') { ct.fs = ct.fs ? 0 : 1; draw(); return; }
+      if (a === 'zoomIn' || a === 'zoomOut' || a === 'zoom100' || a === 'zoomFit') {
+        const pn = el.querySelector('[data-ct-pan]'), zw = el.querySelector('[data-ct-zoom]'), z0 = zc(+ct.zoom || 1,);
+        ct.zoom = a === 'zoom100' ? 1 : a === 'zoomFit' && pn && zw ? zc((pn.clientWidth - 6) / +zw.dataset.w,) : zc(Math.round((z0 + (a === 'zoomIn' ? 0.1 : -0.1)) * 10) / 10,);
+        if (a === 'zoomFit' && pn) { pn.scrollLeft = 0; pn.scrollTop = 0; }
+        saveState(); draw(); return;
+      }
       if (a === 'srcToggle') ct.srcOpen = ct.srcOpen ? 0 : 1;
       if (a === 'focusPlan') TECHS.forEach((t) => { if (t.tr === PREF && !t.auto) S().tgt[t.id] = t.max; });
       if (a === 'buToWallet') { try { ct.w = ct.w || {}; ct.w.extra = Math.round(window.KvKCalc.shop().crNow || 0); } catch (er) { /* egal */ } }
@@ -1416,6 +1452,7 @@
       .ct-gtag{position:absolute;top:-9px;left:8px;z-index:2;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#fb923c;color:#1f0f02;box-shadow:0 4px 10px -4px rgba(0,0,0,.8)}
       .ct-pr{font-size:9.5px;font-weight:700;color:#cbd5e1;background:rgba(2,6,23,.5);padding:1px 5px;border-radius:6px;white-space:nowrap}.ct-pr-ok{color:#6ee7b7}
       .ct-liq>span{transition:height .7s cubic-bezier(.3,.9,.3,1)}.ct-tube>div{transition:width .7s cubic-bezier(.3,.9,.3,1)}
+      .ct-fs{position:fixed;inset:0;z-index:58;overflow:auto;border-radius:0!important;background:#0a0e17}
       .ct-toast{animation:ctToast .35s ease-out}@keyframes ctToast{from{opacity:0;transform:translateY(-4px)}}
       .ct-liq{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
       .ct-liq>span{position:absolute;left:0;right:0;bottom:0;transition:height .5s}
@@ -1431,7 +1468,7 @@
       .ct-trb svg{vertical-align:0!important}
             .ct-tube{background:#04070d;border:1px solid rgba(56,189,248,.3)}
       .ct-tube>div{transition:width .6s}
-      .ct-tube-goal{background:repeating-linear-gradient(115deg,rgba(255,255,255,.1) 0 6px,transparent 6px 20px),linear-gradient(180deg,#fdba74,#f97316 55%,#c2410c)}
+      .ct-tube-goal{background:repeating-linear-gradient(115deg,rgba(125,211,252,.22) 0 6px,rgba(125,211,252,.08) 6px 14px);border-right:2px dashed #7dd3fc}
       .ct-tube-reach{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 6px,transparent 6px 20px),linear-gradient(180deg,#bae6fd,#7dd3fc 55%,#38bdf8);opacity:.6;border-radius:0 999px 999px 0}
       .ct-tube-src{background-image:linear-gradient(180deg,rgba(255,255,255,.32),transparent 45%,rgba(0,0,0,.28));border-right:1px solid rgba(4,7,13,.7)}
       .ct-tube-done{background:linear-gradient(180deg,#67e8f9,#0ea5e9 45%,#1d4ed8);border-right:1px solid rgba(4,7,13,.7);overflow:hidden}
