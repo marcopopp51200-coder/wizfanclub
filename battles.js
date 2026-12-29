@@ -1973,6 +1973,26 @@ window.RokMods.battles = (R) => {
   function kbKvkLast() { const s = kbKvkPlanShown(); return s[s.length - 1] || kbKvkPlan()[0] || null; }   // laufendes oder gewähltes KvK, sonst das letzte
   function kbKvkCry(rows, loot) {   // Kristalle im KvK nach Herkunft – dieselbe Rechnung für alle Kacheln (jeder Kahar = 45.000)
     const o = { barb: 0, fort: 0, kahar: kbTargets(rows, 'kahar') * KB_KAHAR_CRY, tot: 0 }; loot.forEach(r => { const c = kxLootCat(r); if (c === 'barb' || c === 'ckaruak') o.barb += kbCrystal(r); else if (c === 'fort') o.fort += kbCrystal(r); }); o.tot = o.barb + o.fort + o.kahar; return o; }
+  // 🔗 Für die Seite 🔬 Crystal Tech: Kristalle im laufenden KvK deines Mains (dieselbe Rechnung wie KvK-PvE) – lädt fehlende Daten selbst nach
+  window.RokKvkCrystals = async function () {
+    const acc = kbProfileId(); if (!acc) return { err: 'noid' };
+    const db = RokAuth.db?.(); if (!db) return { err: 'offline' };
+    if (!kxLootBy.has(acc)) { try { await kxLoadLoot(db, acc); } catch (e) { kxLootBy.set(acc, []); } }
+    if (!kxBase) { try { await loadKampfExtra(); } catch (e) { /* egal */ } }   // Barbaren-Tagessummen (alte, verkleinerte Kämpfe)
+    if (!(kbRows || []).some(r => String(r.player_id) === acc)) { try { await loadBattles(); } catch (e) { /* egal */ } }
+    const A = kbAccKvks(acc), P = kbKvkPlan(), k = A.find(x => x.live) || P.find(x => x.live) || A[0] || P[0] || null;
+    if (!k) return { err: 'nokvk' };
+    const now = Date.now(), a = Date.parse(k.from + 'T00:00:00'), b = Math.min(now, Date.parse(k.to + 'T23:59:59')), days = Math.max(1, Math.ceil((b - a) / 864e5));
+    const inR = (ts) => { const t = Date.parse(ts || ''); return t >= a && t <= b; };
+    const rows = (kbRows || []).filter(r => !r.is_pvp && String(r.player_id) === acc && inR(r.battle_start));
+    const loot = (kxLootBy.get(acc) || []).concat(kbBarbLoot()).filter(r => String(r.player_id) === acc && inR(r.got_at) && ['barb', 'ckaruak', 'kahar', 'fort', 'raid', 'maraud'].includes(kxLootCat(r)));
+    const CR = kbKvkCry(rows, loot), D = new Map(), day = (ts) => new Date(ts).toLocaleDateString('sv-SE'), get = (d) => D.get(d) || D.set(d, { d, cry: 0 }).get(d);
+    rows.forEach(r => { if (kbCatOf(r.npc_btype, r.group_size) === 'kahar' && kbDefeated(r)) get(day(r.battle_start)).cry += KB_KAHAR_CRY; });
+    loot.forEach(r => { const c = kxLootCat(r); if (c !== 'barb' && c !== 'ckaruak' && c !== 'fort') return; const v = kbCrystal(r); if (v) get(day(r.got_at)).cry += v; });
+    return { c: k.c, n: k.n, from: k.from, to: k.to, live: !!k.live, days, day: Math.floor((now - a) / 864e5) + 1,
+      tot: CR.tot, barb: CR.barb, fort: CR.fort, kahar: CR.kahar, perDay: Math.round(CR.tot / days),
+      byDay: [...D.values()].sort((x, y) => x.d.localeCompare(y.d)) };
+  };
   function kbKvkPveHtml(st) {
     if (kxNeed()) loadKampfExtra();
     const acc = String(st.acc || kbProfileId() || ''), k = kbKvkLast(), now = Date.now();
