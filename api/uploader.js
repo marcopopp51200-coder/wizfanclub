@@ -451,7 +451,9 @@ module.exports = async (req, res) => {
       const d = st && st.data ? st.data : {};
       let v = d.app_sync || null;
       if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
-      return res.json({ ok: true, sync: v });
+      let k = d.kvk_app || null;
+      if (typeof k === 'string') { try { k = JSON.parse(k); } catch { k = null; } }
+      return res.json({ ok: true, sync: v, kvk: k });
     }
     // ---------- 📸 Scans aus der App (nur Zahlen, keine Bilder) ----------
     if (action === 'scan_put') {
@@ -466,7 +468,7 @@ module.exports = async (req, res) => {
     // ---------- 🛡 v1.8.8: Änderungen aus der App (Gear bearbeiten / Gear-Scan) – Website übernimmt sie (neuere Änderung gewinnt) ----------
     if (action === 'app_edit') {
       const kind = String(body.kind || '');
-      if (!['gear', 'gear_scan'].includes(kind)) return res.status(400).json({ error: 'Unbekannte Änderung.' });
+      if (!['gear', 'gear_scan', 'kvk'].includes(kind)) return res.status(400).json({ error: 'Unbekannte Änderung.' });
       const d = body.data && typeof body.data === 'object' ? body.data : null;
       if (!d || JSON.stringify(d).length > 20000) return res.status(400).json({ error: 'Änderung fehlt oder ist zu groß.' });
       try {

@@ -723,6 +723,7 @@
       try { if (ns() && window.RokAuth && window.RokAuth.changed) window.RokAuth.changed(); } catch (e) { /* ignorieren */ }
       window.dispatchEvent(new CustomEvent('kvkcalc:change', { detail: clone(state) }));
     }, 400);
+    try { appPublish(); } catch (e) { /* Kurzfassung für die App ist nie ein Grund, das Speichern zu stören */ }
   }
 
   // Server-Uhr: Countdown & Ereignisse richten sich nach der Zeit des Servers (Date-Header), nicht nach der Uhr des Geräts.
@@ -5308,7 +5309,98 @@
     }
   }
 
+  /* ================================================================== *
+   * 📲 WizFanClub-App: KvK-Kalender in kurz (App → Planer → KvK-Kalender)
+   *  • Die Seite legt eine kleine Kurzfassung unter dem Cloud-Schlüssel „kvk_app“ ab (Termine, Kristalle pro Tag, Ist-Abgleich, Barbaren-Ziel).
+   *    Die App liest sie über /api/uploader?action=appsync.
+   *  • Eingaben aus der App (Kristalle jetzt, bisher ausgegeben, Barbaren heute, Startdatum, Pass 4) kommen über die Tabelle
+   *    rok_app_edits (kind „kvk“) zurück und werden hier in den normalen Stand übernommen – der Reihe nach, jede nur einmal.
+   * ================================================================== */
+  let appKvkT = null, appKvkLast = '';
+  function appSummary() {
+    const s0 = startTs();
+    if (s0 == null) return { v: 1, none: 1 };
+    syncSched();
+    const mc = midCalc(calc()), D = mc.D, DAY = 86400000, R0 = (x) => Math.round(+x || 0);
+    const PASSIVE = ['mine', 'supply', 'karuak', 'other'], kkOnceAt = {};
+    (mc.kkEvents || []).forEach((e) => { if (e.kind === 'trial') kkOnceAt[e.day] = (kkOnceAt[e.day] || 0) + e.cr; });
+    const isOffK = +((state.mid.off || {}).kahar) === 1, pv = [], ex = [];
+    for (let d = 1; d <= D; d++) {
+      const x = mc.daily[d - 1] || {};
+      pv.push(R0(PASSIVE.reduce((a, k) => a + (+x[k] || 0), 0) - (kkOnceAt[d] || 0)));
+      ex.push(R0((+x.bundles || 0) + (isOffK ? 0 : ((mc.passKahar || {})[d] || 0)) + (+x.bastion || 0) + (+x.maudara || 0) + (kkOnceAt[d] || 0)));
+    }
+    const ev = mapEvents().filter((e) => e.ts >= s0 && e.ts < s0 + D * DAY).slice(0, 400)
+      .map((e) => [e.ts, e.kind, e.kind === 'pass' ? +e.n || 0 : e.kind === 'other' ? String(e.name || '').slice(0, 40) : 0]);
+    // Barbaren-Tagesziel: gleiche Rechnung wie im Feld „Heute zu tun“ – die App setzt nur noch den heutigen Tag ein
+    const nd = mc.nowDay, tgt = mc.passes.find((p) => p.day >= nd && p.miss > 0 && p.day < mc.D);
+    let bx = 0, bt = 0, bn = 0;
+    if (tgt) { bx = tgt.xb; bt = tgt.day; bn = tgt.n; } else if (mc.endG.T && mc.endG.rest > 0) { bx = mc.endG.xb; bt = mc.D; }
+    const p4 = (PASS_SCHEDULE || []).find((p) => p.n === 4);
+    return { v: 1, start: s0, sd: state.startDate, ed: state.endDate || '', D, ev, kk: ['easy', 'normal', 'hard'].map((d) => kkAutoDay(d)), pv, ex,
+      plan: (mc.planBal || []).slice(1, D + 1).map(R0), adj: { spent: R0(state.mid.adj.spent), cur: R0(state.mid.adj.cur), on: state.mid.adj.on !== 2 ? 1 : 0 },
+      barb: { per: mc.barbs > 0 && mc.bSpan > 0 ? mc.barbs / mc.bSpan : 0, x: R0(bx), to: bt, pass: bn, ap: mc.barbAp, days: mc.apDays, log: Object.fromEntries(Object.entries(state.mid.barbLog || {}).slice(-10)) },
+      p4: state.passAt[4] || '', p4ts: p4 && p4.ts != null ? p4.ts : 0, goal: R0(state.mid.endGoal),
+      done: +(localStorage.getItem((ns() || '') + 'kvk_appdone') || 0) };
+  }
+  function appPublish() {
+    clearTimeout(appKvkT);
+    appKvkT = setTimeout(() => {
+      try {
+        const n = ns(); if (!n || n !== loadedNs) return;
+        const j = JSON.stringify(appSummary());
+        if (j === appKvkLast) return;
+        appKvkLast = j;
+        localStorage.setItem(n + 'kvk_app', JSON.stringify({ ...JSON.parse(j), t: Date.now() }));
+        if (window.RokAuth && window.RokAuth.changed) window.RokAuth.changed();
+      } catch (e) { console.warn('KvK-Kurzfassung für die App', e); }
+    }, 1500);
+  }
+  async function kvkFromApp() {
+    if (kvkFromApp.busy) return; kvkFromApp.busy = true;
+    try {
+      const n = ns(), db = window.RokAuth && window.RokAuth.db && window.RokAuth.db(); if (!n || !db) return;
+      if (n !== loadedNs) state = load();
+      const done = +(localStorage.getItem(n + 'kvk_appdone') || 0);
+      const { data, error } = await db.from('rok_app_edits').select('id,data,created_at').eq('kind', 'kvk').gt('id', done).order('id', { ascending: true }).limit(100);
+      if (error || !data || !data.length) { if (!appKvkLast) appPublish(); return; }
+      let last = done, chg = 0;
+      for (const e of data) {
+        last = Math.max(last, +e.id);
+        const v = e.data && typeof e.data.v === 'object' && e.data.v ? e.data.v : {};
+        if (v.cur != null && Number.isFinite(+v.cur)) { state.mid.adj.cur = cl(v.cur, 0, 1e10); chg++; }
+        if (v.spent != null && Number.isFinite(+v.spent)) { state.mid.adj.spent = cl(v.spent, 0, 1e10); chg++; }
+        if (Array.isArray(v.barb) && +v.barb[0] >= 1 && +v.barb[0] <= 120) {
+          state.mid.barbLog = { ...(state.mid.barbLog || {}), [Math.round(+v.barb[0])]: [Math.max(0, Math.round(+v.barb[1] || 0)), Math.max(0, Math.round(+v.barb[2] || 0))] }; chg++;
+        }
+        if (typeof v.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.start) && startTs(v.start) != null && v.start !== state.startDate) {
+          const old = startTs(state.startDate); state.startDate = v.start;
+          if (old != null) {                                        // wie beim Ändern auf der Seite: von Hand gesetzte Zeiten wandern mit
+            const dlt = startTs(v.start) - old, iso = (ts) => new Date(ts).toISOString(), pa = {};
+            Object.entries(state.passAt || {}).forEach(([k, val]) => { const ts = parseUtc(val); if (ts != null) pa[k] = iso(ts + dlt).slice(0, 16); });
+            state.passAt = pa;
+            (state.mapEv || []).forEach((m) => { if (/^\d{4}-\d{2}-\d{2}$/.test(m.date || '')) m.date = iso(startTs(m.date) + dlt).slice(0, 10); });
+          }
+          const e0 = startTs(state.endDate), s1 = startTs();
+          if (s1 != null && e0 != null && e0 > s1) state.mid.days = Math.max(1, Math.min(120, Math.round((e0 - s1) / 86400000)));
+          syncSched(); chg++;
+        }
+        if (typeof v.p4 === 'string' && (v.p4 === '' || parseUtc(v.p4) != null)) {
+          state.passAt = { ...(state.passAt || {}) };
+          if (v.p4) state.passAt[4] = v.p4; else delete state.passAt[4];
+          syncSched(); chg++;
+        }
+      }
+      localStorage.setItem(n + 'kvk_appdone', String(last));
+      if (chg) { save(); if (root && root.innerHTML) rerender(); try { const RS = window.RokScanner || window.R; if (RS && RS.toast) RS.toast(`📲 ${chg} ${lang() === 'en' ? 'change(s) from the app applied' : 'Änderung(en) aus der App übernommen'}`); } catch (e) { /* ohne Hinweis */ } }
+      else if (window.RokAuth && window.RokAuth.changed) window.RokAuth.changed();
+    } catch (e) { console.warn('KvK aus der App', e); } finally { kvkFromApp.busy = false; }
+  }
+  setTimeout(() => { kvkFromApp(); }, 8000);
+  setInterval(() => { if (!document.hidden) kvkFromApp(); }, 60000);
+
   window.KvKCalc = {
+    appSummary: () => { if (!state || ns() !== loadedNs) state = load(); return appSummary(); },
     render: () => { if (!root) init(); render(); },
     open,
     close,

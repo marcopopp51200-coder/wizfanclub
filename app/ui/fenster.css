@@ -213,7 +213,7 @@ dl.stat [data-tone="bad"] dd { color: var(--bad); }
 .opt.slim { text-align: center; }
 
 /* ---------- Kalender ---------- */
-:root { --ev-egg: #22a7c4; --ev-hammer: #e07a2f; --ev-mtg: #e0457b; --ev-mge: #9a6cf0; --ev-house: #1fa971; --ev-baul: #d6455f; --ev-ark: #3f7fe0; --ev-craft: var(--gold); --ev-rem: var(--dim); }
+:root { --ev-egg: #22a7c4; --ev-hammer: #e07a2f; --ev-mtg: #e0457b; --ev-mge: #9a6cf0; --ev-house: #1fa971; --ev-baul: #d6455f; --ev-ark: #3f7fe0; --ev-kvk: #9a6cf0; --kv-pass: #9a6cf0; --kv-altar: #1fa971; --kv-ruin: #b98148; --kv-kk: #d55181; --ev-craft: var(--gold); --ev-rem: var(--dim); }
 .next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; }
 .next .ic { grid-row: span 2; width: 52px; height: 52px; border-radius: var(--r2); display: grid; place-items: center; color: #fff; background: color-mix(in srgb, var(--c, var(--line2)) 84%, #000); }
 .next .ic svg { width: 27px; height: 27px; }
@@ -252,6 +252,22 @@ dl.stat [data-tone="bad"] dd { color: var(--bad); }
 .ol .inf { margin-left: 8px; vertical-align: middle; }
 .list.mit5 .li > span:empty { width: 32px; }
 .legt { margin: 12px 0 -4px; align-items: center; } .legt .note { margin: 0; font-size: 12.5px; }
+/* KvK-Kalender in kurz */
+.kvk3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+@container (max-width: 640px) { .kvk3 { grid-template-columns: minmax(0, 1fr); } }
+.in.zahl { font-variant-numeric: tabular-nums; font-weight: 600; }
+.kvkb { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.kvkb label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; } .kvkb .in { width: 130px; } .kvkb .note { align-self: center; } .kvkb .note[data-tone="good"] { color: var(--good); }
+.panel > h2 > .inf { margin-left: 8px; vertical-align: middle; }
+.opl .in[type="datetime-local"] { width: 230px; }
+.kvi { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-size: 12.5px; font-weight: 700; background: color-mix(in srgb, var(--c, var(--line2)) 84%, #000); }
+.kvkw { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+@container (max-width: 760px) { .kvkw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kvd { display: flex; flex-direction: column; gap: 2px; min-height: 104px; padding: 8px 9px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--ink-900); font-variant-numeric: tabular-nums; }
+.kvd[data-heute="true"] { border-color: var(--gold2); }
+.kvd b { font-size: 13px; } .kvd small { color: var(--dim); font-size: 11.5px; } .kvd .p { margin-top: auto; font-weight: 600; } .kvd .x { color: var(--gold); font-size: 12px; }
+.chips2 { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0; }
+.chips2 i { font-style: normal; font-size: 11px; line-height: 1.5; padding: 0 5px; border-radius: 5px; color: #fff; background: color-mix(in srgb, var(--c) 78%, #000); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .arkz { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .arkz .row { margin-top: 0; align-items: center; } .arkz .arkda { font-weight: 600; font-variant-numeric: tabular-nums; }
 .arkw { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-top: 12px; }

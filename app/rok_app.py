@@ -26,7 +26,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog, simpledialog
 import tkinter.font as tkfont
 
-APP_VERSION = "2.6"
+APP_VERSION = "2.7"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -762,7 +762,7 @@ SND_GROUPS = [
     ("snd_g_marker", [("mention", "📣", "snd_i_mention", "sirene", ("m", "mention_sound")), ("other", "📍", "snd_i_other", "ding", ("m", "other_sound"))]),
     ("snd_g_buffs", [("army", "🪖", "bf_army", "sirene", ("a", "buff_sound")), ("attack", "⚔", "bf_attack", "sirene", ("a", "buff_sound")),
                      ("def", "🛡", "bf_def", "sirene", ("a", "buff_sound")), ("shield", "🕊", "bf_shield", "sirene", ("a", "buff_sound")),
-                     ("exp", "🪖", "pp_exp", "sirene", ("a", "buff_sound")), ("kbuff", "💚", "kb_heal", "ding", None)]),
+                     ("exp", "🪖", "pp_exp", "sirene", ("a", "buff_sound")), ("kbuff", "💚", "pp_kbuff", "ding", None)]),
     ("snd_g_msgs", [("scout", "🔭", "msg_scout", "doppel", ("a", "scout_sound")), ("rank", "🏆", "msg_rank", "glocke", ("a", "rank_sound")),
                     ("hosp70", "🏥", "msg_hosp70", "sirene", ("a", "hosp_sound")), ("hosp85", "⚠", "msg_hosp85", "sirene", ("a", "hosp_sound")),
                     ("hospdead", "💀", "msg_hospdead", "sirene", ("a", "hosp_sound"))]),
@@ -1166,10 +1166,21 @@ def msg_event(mail, own, t):
     if re.search(r"scouted by|been scouted|were scouted|was scouted|is scouting you|scouting you", lo):
         return ev("scout", txt, by=scout_name(txt))
     if "kingdom buff" in lo and ("activat" in lo or "aktiv" in lo):
-        name = next((n for n in KBUFFS if n.lower() in lo), "")
+        # v2.7: welcher Buff es ist, steht als Nummer in der Mail (buff_id) – vorher hiess jeder „Heal Buff“
+        kv = b.get("kvs") if isinstance(b.get("kvs"), dict) else {}
+        try:
+            bid = int(kv.get("buff_id") or 0)
+        except (TypeError, ValueError):
+            bid = 0
+        name = KBUFF_ID.get(bid) or next((n for n in KBUFFS if n.lower() in lo), "")
         m = re.search(r"(\d+)\s*(?:hours?|h\b|stunden)", lo)
         hrs = min(4, int(m.group(1)) if m else KBUFFS.get(name, 4))          # Kingdom-Buffs laufen hoechstens 4 Std.
-        return ev("kbuff", txt, name=name or "Kingdom Buff", until=t + hrs * 3600)
+        return ev("kbuff", txt, name=name or "Kingdom Buff", bid=bid, until=t + hrs * 3600)
+    if str(b.get("title") or "").lower() == "alliance skill activated":       # v2.7: Allianz-Skill – Name steht in Anfuehrungszeichen
+        m = re.search(r'["“]([^"”]{2,40})["”]', str(b.get("subTitle") or ""))
+        name = m.group(1).strip() if m else ""
+        if name:
+            return ev("askill", txt, name=name, until=t + ASKILLS.get(name, (4 * 3600, ""))[0])
     return None
 
 
@@ -1635,7 +1646,18 @@ def gather_sum(gather, ids, since_ts):
     return out
 
 
-KBUFFS = {"Healing First": 4, "Rapid Healing": 4, "Healing": 4}      # Kingdom-Buffs (Name -> Stunden, falls die Mail keine Zeit nennt)
+KBUFFS = {"Healing First": 4, "Rapid Healing": 4, "Healing": 4, "Mobilize for War": 4}      # Kingdom-Buffs (Name -> Stunden, falls die Mail keine Zeit nennt)
+VIP_SIZES_SC = (5, 10, 50, 100, 200, 500, 1000, 5000)                # VIP-Items im Spiel (Punkte je Stueck)
+KBUFF_ID = {3: "Mobilize for War"}                                    # Nummer in der Mail -> Name (weitere kommen dazu, sobald sie bekannt sind)
+# Allianz-Skills: Name -> (Dauer in Sekunden, Zeichen). Unbekannte laufen mit 4 Stunden und dem Namen aus der Mail.
+ASKILLS = {"Fully Loaded": (8 * 3600, "🪙"), "Books & Battles": (4 * 3600, "⚔"), "Counteroffensive": (360, "🛡"), "Nature's Gift": (4 * 3600, "🌾"), "Unbridled Progress": (4 * 3600, "🐎")}
+BUFF_ICON = {"Mobilize for War": "🪖", "Healing First": "💚", "Rapid Healing": "💚", "Healing": "💚"}
+BUFF_TXT = {"Mobilize for War": "bf_train", "Fully Loaded": "bf_gold", "Books & Battles": "bf_books", "Counteroffensive": "bf_counter", "Nature's Gift": "bf_nature", "Unbridled Progress": "bf_march",
+            "Healing First": "bf_heal", "Rapid Healing": "bf_heal", "Healing": "bf_heal"}
+
+
+def buff_icon(name):
+    return BUFF_ICON.get(name) or ASKILLS.get(name, (0, "✨"))[1]
 
 
 def scout_name(txt):
@@ -2079,7 +2101,7 @@ class Scanner:
             ev["key"] = key
             self.events[key] = ev
             if len(self.events) > 60:
-                keep = lambda e: e.get("kind") == "kbuff" and e.get("until", 0) > time.time()   # laufende Kingdom-Buffs behalten
+                keep = lambda e: e.get("kind") in ("kbuff", "askill") and e.get("until", 0) > time.time()   # laufende Buffs und Skills behalten
                 for k in [k for k in sorted(self.events, key=lambda k: self.events[k]["t"]) if not keep(self.events[k])][:len(self.events) - 60]:
                     del self.events[k]
             if self.app.started and ev["t"] >= self.app.started - 300:
@@ -2327,7 +2349,7 @@ class Scanner:
                     if len(self.parsed_at) > 4000:
                         self.parsed_at.clear()
                 is_mark = not is_battle and _MARK_RE.search(raw) is not None
-                is_ev = not is_battle and (b"Buff" in raw or b"stronghold_pos" in raw or _MSG_RE.search(raw) is not None)
+                is_ev = not is_battle and (b"Buff" in raw or b"Alliance Skill" in raw or b"stronghold_pos" in raw or _MSG_RE.search(raw) is not None)
                 is_boss = not is_battle and b"BarCanyonKillBoss" in raw
                 is_gat = not is_battle and not is_ev and not is_boss and _GATHER_RE.search(raw) is not None and b"Carriage" not in raw
                 if is_boss:
@@ -5143,7 +5165,7 @@ class Overlay:
         now = time.time()
         self.alerts = [x for x in self.alerts if x["until"] > now]
         for x in self.alerts:                    # nur 1 Minute blinken, danach ruhig stehen (spart viel Neuzeichnen)
-            if x.get("blink") and now - x.get("born", now) > 60:
+            if x.get("blink") and now - x.get("born", now) > self.app.blink_s():
                 x["blink"] = False
         return self.alerts[-2:][::-1]            # neuester oben, max. 2
 
@@ -5251,8 +5273,8 @@ class Overlay:
         if app.cfg["alerts"].get("exp_show", True) and app.mod_on("exp") and getattr(app, "_exp", None):
             act, n_, _t = app._exp
             lines.append(["🪖 " + (T("exp_on") if act else T("exp_off")), fmt_num(n_, lang), "good" if act else "bad"])
-        for _kn, ku in app.kbuff_active():
-            lines.append(["💚 " + T("kb_heal"), ms(ku), "good"])
+        for kn, ku in app.kbuff_active():                    # v2.7: mit dem richtigen Namen (Mobilize for War, Fully Loaded …)
+            lines.append(["%s %s" % (buff_icon(kn), kn), ms(ku), "good"])
         lines += [[a, b, c] for a, b, c in app.ov_lines(now)]
         if app.mod_on("baul"):                               # v2.6: der laufende oder naechste Baulur-Run mit Countdown
             for a_, b_, i_, n_ in app.baulur_naechste(1, now):
@@ -5277,7 +5299,7 @@ class Overlay:
                 "fl": ms(self.flash_until) if self.flash_until > now else 0, "rows": rows, "lines": lines, "kb": [],
                 "goals": [["%s" % lab, "%s / %s" % (fmt_num(have, lang), fmt_num(g, lang)), round(max(0.0, min(1.0, have / g)), 4), round(have / g * 100), bar, T("goal_ok")]
                           for g, have, lab, bar in app.ov_goals() if g],
-                "tm": [[i, n, ms(round(now + left)), bool(fin), 0 if fin else int(round(left / max(p, 1e-6)))] for i, n, _t2, fin, p, _pp, left in tms],
+                "tm": [[i, n, ms(round(now + left)), bool(fin), 0 if fin else int(round(left / max(p, 1e-6))), app.tm_lauf(_pp)] for i, n, _t2, fin, p, _pp, left in tms],
                 "tmc": [bool(ov.get("tm_colors", True)), int(ov.get("tm_orange", 60)), int(ov.get("tm_red", 10))],
                 "al": [{"id": a.get("id"), "i": a.get("icon", ""), "t": a.get("title", ""), "s": a.get("sub") or "", "c": TONE.get(a.get("tone", "gold"), TONE["gold"])[1],
                         "b": ms(a.get("born", now)) if a.get("blink") else 0, "u": ms(a["until"]), "xy": bool(a.get("xy"))} for a in self.active()],
@@ -5419,7 +5441,7 @@ class Overlay:
             cv.create_text(W - P, y + px(2), text=fmt_num(n_, self.app.cfg["lang"]), anchor="ne", fill=col, font=F["tiny"])
             y += exp_h
         for kn, ku in kbs:                                   # Kingdom-Buff (z. B. Healing First) mit Restzeit
-            cv.create_text(P, y + px(2), text="💚 " + self.app.t("kb_heal").upper(), anchor="nw", fill=C["good"], font=F["tiny"])
+            cv.create_text(P, y + px(2), text=("%s %s" % (buff_icon(kn), kn)).upper(), anchor="nw", fill=C["good"], font=F["tiny"])
             cv.create_text(W - P, y + px(2), text=self.app.kb_left(ku), anchor="ne", fill=C["good"], font=F["tiny"])
             y += exp_h
         for lt, rt, col in xls:
@@ -6309,7 +6331,7 @@ class NotesWin(Float):
 
 
 CAL_STYLES = ["full", "slim", "next"]
-CAL_KINDS = ["egg", "hammer", "mtg", "mge", "house", "baul", "ark", "own", "craft", "rem"]
+CAL_KINDS = ["egg", "hammer", "mtg", "mge", "house", "baul", "ark", "kvk", "own", "craft", "rem"]
 
 
 class CalWin(Float):
@@ -6360,6 +6382,9 @@ class CalWin(Float):
         W_ = app.ark_woche(now)
         if W_ and "ark" not in off:                            # v2.6: „Ark diese Woche“
             out.append({"k": "ark", "i": "🏛", "n": "Ark of Osiris", "a": int(W_["ts"] * 1000), "b": int(W_["ts"] * 1000) + 3600000, "rot": [], "you": "", "cost": "", "miss": "", "ap": 1})
+        if "kvk" not in off:                                   # v2.7: naechster Pass / Altar aus dem KvK-Kalender
+            for ts, art, nr in app.kvk_naechste(now):
+                out.append({"k": "kvk", "i": "🚪" if art == "pass" else "⛩", "n": app.t("kvk_pass", n=nr) if art == "pass" else app.t("kvk_altar"), "a": int(ts), "b": int(ts) + 3600000, "rot": [], "you": "", "cost": "", "miss": "", "ap": 1})
         if "craft" not in off and steps:
             st, t0 = steps[0], (sd.get("t") or now * 1000) / 1000.0
             if st.get("day") is not None:
@@ -6640,7 +6665,7 @@ class TimerWin(Float):
         app, ov, now = self.app, self.app.cfg["overlay"], time.time()
         L = [x for x in app.timer_lines(full=True) if self.only is None or x[5] == self.only]
         return self.grund(st=ov.get("tm_style", "both"), fs=int(ov.get("tm_size", 10)), w=int(ov.get("tm_width", 220)), no=app.t("tm_none"),
-                          tm=[[i, n, int(round(now + left) * 1000), bool(fin), 0 if fin else int(round(left / max(p, 1e-6)))] for i, n, _t2, fin, p, _pp, left in L],
+                          tm=[[i, n, int(round(now + left) * 1000), bool(fin), 0 if fin else int(round(left / max(p, 1e-6))), app.tm_lauf(_pp)] for i, n, _t2, fin, p, _pp, left in L],
                           tmc=[bool(ov.get("tm_colors", True)), int(ov.get("tm_orange", 60)), int(ov.get("tm_red", 10))])
 
     def draw(self, force=False):
@@ -7577,6 +7602,26 @@ TXT["de"].update({
     "off_1t": "1 Tag",
     "off_kh": "Stunde",
     "off_je_h": "pro Stunde",
+    # v2.7
+    "sc_vip_items": "VIP-Items (Anzahl anklicken zum Korrigieren)", "sc_vip_n": "{n} VIP-Punkte", "sc_vip_ed": "korrigiert", "sc_vip_add": "Sorte fehlt?",
+    "sc_web_alt": "{n} Tage alt", "sc_web_sum": "Alle zusammen", "sc_web_apbar": "Die AP-Leiste wurde noch nicht gescannt, deshalb ist „AP gesamt“ gleich „AP in Tränken“.",
+    "kb_title": "Kingdom-Buffs und Allianz-Skills", "kb_info": "Kommt die Mail „Kingdom Buff Activated“ oder „Alliance Skill Activated“, steht der Buff mit Namen und Restzeit im Overlay unter „50 % aktiv“. Die Restzeit zählt ab der Uhrzeit in der Mail, auch wenn du später einloggst. Heal-Buff nicht erkannt: hier von Hand starten.",
+    "bf_wahl": "Diese anzeigen:", "bf_train": "Training +10 %", "bf_gold": "Gold sammeln +50 %", "bf_books": "Angriff +10 %, EXP +30 %", "bf_counter": "Schild 6 Min, Verteidigung +10 %", "bf_nature": "50 Rohstoffpunkte Lvl 8", "bf_march": "Marsch +10 %, Barbaren-Schaden +30 %", "bf_heal": "Heilung schneller",
+    "pp_kbuff": "Kingdom-Buff / Allianz-Skill aktiviert",
+    "tm_start": "{n} startet jetzt", "tm_start_s": "läuft ca. {t}", "tm_lauf": "läuft · {t}",
+    "blink_t": "Blinken im Overlay", "blink_info": "So lange blinken abgelaufene Timer und Warnungen (Buff weg, gespäht, Lazarett …). Danach bleiben sie ruhig stehen.",
+    "kvk_tab": "KvK-Kalender", "kvk_sub": "Kristalle pro Tag und Termine aus dem KvK-Rechner der Website. Hier trägst du schnell deinen Stand ein.",
+    "kvk_pass": "Pass {n} öffnet", "kvk_altar": "Altar", "kvk_ruin": "Ruine", "kvk_kk": "Kau Karuak {d}", "kvk_kk_e": "Easy", "kvk_kk_n": "Normal", "kvk_kk_h": "Hard", "cal_k_kvk": "KvK",
+    "kvk_tag": "KvK-Tag {d} von {n}", "kvk_tagn": "Tag {d}", "kvk_vor": "KvK startet in {t}", "kvk_aus": "Das KvK ist vorbei", "kvk_seit": "Start {a} · Ende {b}",
+    "kvk_heute": "Heute", "kvk_passiv": "kommt von selbst", "kvk_extra": "Extras", "kvk_bisher": "Bisher bekommen", "kvk_bisher_s": "von selbst + Extras bis gestern", "kvk_rest": "Kommt noch bis zum Ende",
+    "kvk_ein": "Schnell eintragen", "kvk_cur": "Kristalle jetzt (im Spiel)", "kvk_spent": "Bisher ausgegeben", "kvk_ein_info": "Trag ein, was du im Spiel siehst. Du kannst kurz schreiben: 12,5m oder 350k. Die Website rechnet ab da mit deinem echten Stand weiter.",
+    "kvk_ist": "Echt bekommen", "kvk_plan": "Plan bis Tag {d}", "kvk_mehr": "{n} mehr als geplant", "kvk_weniger": "{n} weniger als geplant", "kvk_genau": "genau im Plan",
+    "kvk_barb": "Barbaren heute", "kvk_barb_ziel": "Ziel heute: {n}", "kvk_barb_ok": "Ziel geschafft", "kvk_barb_rest": "noch {n}", "kvk_barb_fuer": "für Pass {n}", "kvk_barb_kein": "Heute kein Barbaren-Ziel",
+    "kvk_next": "Nächste Termine", "kvk_keine": "Keine Termine mehr.", "kvk_woche": "Die nächsten 14 Tage", "kvk_termine": "Start und Pass 4",
+    "kvk_start": "KvK-Start (Tag 1)", "kvk_p4": "Pass 4 öffnet (UTC)", "kvk_p4_auto": "wieder automatisch", "kvk_p4_info": "Alles rechnet sich aus dem Startdatum. Öffnet Pass 4 zu einer anderen Zeit, trag sie hier ein. Die anderen Pässe schiebt die Website dann mit.",
+    "kvk_leer": "Noch kein KvK eingetragen. Trag hier das Startdatum ein oder öffne den KvK-Rechner auf der Website.", "kvk_login": "Verbinde die App zuerst mit der Website.",
+    "kvk_stand": "Stand der Website: {t}", "kvk_offen": "{n} Eingabe(n) warten auf die Website. Sie werden eingerechnet, sobald du die Website öffnest.", "kvk_warte": "Die anderen Pässe rechnet die Website neu, sobald du sie öffnest.",
+    "kvk_web": "Website öffnen", "kvk_gesp": "Gespeichert", "kvk_zahl": "Das ist keine Zahl.",
     "ap_fort_fest": "Forts zählen fest mit 150 AP. Was zurückkommt, liest die App aus den Belohnungs-Mails.",
     "m_barb_echt": "Versch. Barbaren · Zeitraum",
     "m_barb_echt_all": "Versch. Barbaren · seit Beginn",
@@ -7622,6 +7667,26 @@ TXT["en"].update({
     "off_1t": "1 day",
     "off_kh": "Hour",
     "off_je_h": "per hour",
+    # v2.7
+    "sc_vip_items": "VIP items (click a count to correct it)", "sc_vip_n": "{n} VIP points", "sc_vip_ed": "corrected", "sc_vip_add": "Missing one?",
+    "sc_web_alt": "{n} days old", "sc_web_sum": "All together", "sc_web_apbar": "The AP bar has not been scanned yet, so “AP total” equals “AP in potions”.",
+    "kb_title": "Kingdom buffs and alliance skills", "kb_info": "When the mail “Kingdom Buff Activated” or “Alliance Skill Activated” arrives, the buff shows with its name and time left in the overlay below “50 % active”. The time counts from the time in the mail, even if you log in later. Heal buff not detected: start it here by hand.",
+    "bf_wahl": "Show these:", "bf_train": "Training +10 %", "bf_gold": "Gold gathering +50 %", "bf_books": "Attack +10 %, EXP +30 %", "bf_counter": "Shield 6 min, defense +10 %", "bf_nature": "50 resource points lvl 8", "bf_march": "March +10 %, barbarian damage +30 %", "bf_heal": "Faster healing",
+    "pp_kbuff": "Kingdom buff / alliance skill activated",
+    "tm_start": "{n} starts now", "tm_start_s": "runs about {t}", "tm_lauf": "running · {t}",
+    "blink_t": "Blinking in the overlay", "blink_info": "How long finished timers and warnings (buff gone, scouted, hospital …) blink. After that they stay without blinking.",
+    "kvk_tab": "KvK calendar", "kvk_sub": "Crystals per day and dates from the KvK calculator on the website. Enter your numbers quickly here.",
+    "kvk_pass": "Pass {n} opens", "kvk_altar": "Altar", "kvk_ruin": "Ruin", "kvk_kk": "Kau Karuak {d}", "kvk_kk_e": "Easy", "kvk_kk_n": "Normal", "kvk_kk_h": "Hard", "cal_k_kvk": "KvK",
+    "kvk_tag": "KvK day {d} of {n}", "kvk_tagn": "Day {d}", "kvk_vor": "KvK starts in {t}", "kvk_aus": "The KvK is over", "kvk_seit": "Start {a} · End {b}",
+    "kvk_heute": "Today", "kvk_passiv": "comes by itself", "kvk_extra": "Extras", "kvk_bisher": "Received so far", "kvk_bisher_s": "passive + extras up to yesterday", "kvk_rest": "Still to come until the end",
+    "kvk_ein": "Quick entry", "kvk_cur": "Crystals now (in game)", "kvk_spent": "Spent so far", "kvk_ein_info": "Enter what you see in the game. Short forms work: 12.5m or 350k. From then on the website calculates with your real numbers.",
+    "kvk_ist": "Really received", "kvk_plan": "Plan up to day {d}", "kvk_mehr": "{n} more than planned", "kvk_weniger": "{n} less than planned", "kvk_genau": "exactly on plan",
+    "kvk_barb": "Barbarians today", "kvk_barb_ziel": "Goal today: {n}", "kvk_barb_ok": "Goal reached", "kvk_barb_rest": "{n} to go", "kvk_barb_fuer": "for pass {n}", "kvk_barb_kein": "No barbarian goal today",
+    "kvk_next": "Next dates", "kvk_keine": "No more dates.", "kvk_woche": "The next 14 days", "kvk_termine": "Start and pass 4",
+    "kvk_start": "KvK start (day 1)", "kvk_p4": "Pass 4 opens (UTC)", "kvk_p4_auto": "automatic again", "kvk_p4_info": "Everything follows the start date. If pass 4 opens at another time, enter it here. The website then shifts the other passes along.",
+    "kvk_leer": "No KvK entered yet. Enter the start date here or open the KvK calculator on the website.", "kvk_login": "Connect the app to the website first.",
+    "kvk_stand": "Website data from: {t}", "kvk_offen": "{n} entry/entries are waiting for the website. They are included as soon as you open the website.", "kvk_warte": "The website recalculates the other passes as soon as you open it.",
+    "kvk_web": "Open website", "kvk_gesp": "Saved", "kvk_zahl": "That is not a number.",
     "ap_fort_fest": "Forts always count 150 AP. What you get back is read from the reward mails.",
     "m_barb_echt": "Different barbarians · range",
     "m_barb_echt_all": "Different barbarians · since start",
@@ -10627,7 +10692,7 @@ class App:
             for sk, sl, _f, _k in subs:
                 idx.append(("%s › %s" % (T(tl), T(sl)), T("tab_ov"), ("ov", top, sk)))
         extra = [("snd_master", "snd"), ("hosp_at", "mk"), ("goal_wday", ("ov", "view", "goals")), ("goal_mday", ("ov", "view", "goals")),
-                 ("rem_title", "cal"), ("baul_tab", "baul"), ("ls_title", "lead"), ("burn_title", "lead"), ("fr_lim", ("ov", "view", "gen")), ("edge_title", ("ov", "all", "allg")),
+                 ("rem_title", "cal"), ("baul_tab", "baul"), ("kvk_tab", "kvk"), ("ls_title", "lead"), ("burn_title", "lead"), ("fr_lim", ("ov", "view", "gen")), ("edge_title", ("ov", "all", "allg")),
                  ("cache_title", "set"), ("mumu_title", "set"), ("heat_title", "set"), ("ap_title", "set"), ("bk_title", "set"), ("reread", "set"),
                  ("card_folders", "set"), ("march_sort", ("ov", "march", "march")), ("hero_one", ("ov", "march", "march")), ("demo_mode", ("ov", None, None)),
                  ("note_add", "notes"), ("gw_title", "gear"), ("cal_title", "cal"), ("hk_sound_l", "hk"), ("mod_click", "home"), ("acc_focus", "home")]
@@ -12449,6 +12514,9 @@ class App:
             vv = tk.BooleanVar(value=ac.get("edge_" + k_, True))
             Toggle(g, T(lab), vv, lambda k_=k_, vv=vv: (ac.__setitem__("edge_" + k_, vv.get()), save_cfg(self.cfg))).grid(row=n_ // 2, column=n_ % 2, sticky="w", padx=(0, px(24)), pady=px(2))
         self.chips_row_cfg(c, "⏱ " + T("edge_secs"), ac, "edge_secs", [3, 5, 10], lambda v: "%d s" % v, 5)
+        tk.Label(c, text="✨ " + T("blink_t"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(14), px(2)))
+        tk.Label(c, text=T("blink_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w")
+        self.chips_row_cfg(c, "⏱ " + T("edge_secs"), ac, "blink_s", [0, 5, 10, 30, 60], lambda v: ("%d s" % v) if v else T("off"), 10)
         self.chips_row_cfg(c, "▭ " + T("edge_px"), ac, "edge_px", [6, 10, 16, 24], lambda v: "%d px" % v, 10)
         Btn(c, "🧪 " + T("edge_test"), lambda: self.edge.flash(int(ac.get("edge_secs", 5)), int(ac.get("edge_px", 10))), "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
 
@@ -12631,6 +12699,12 @@ class App:
             r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(4), 0))
             vk = tk.BooleanVar(value=ac.get("kbuff_show", True))
             Toggle(r, T("kb_show"), vk, lambda: (self.set_al("kbuff_show", vk.get()), setattr(self.overlay, "_drawn", None), self.overlay.draw())).pack(side="left")
+            tk.Label(c, text=T("bf_wahl"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w", pady=(px(8), px(2)))
+            fl = Flow(c, C["card"], gap=6, vgap=4); fl.pack(fill="x")
+            aus = self.buff_off()
+            for nm in list(KBUFF_ID.values()) + ["Healing First"] + list(ASKILLS):
+                fl.add(Chip(fl, "%s %s" % (buff_icon(nm), nm), nm not in aus, lambda nm=nm: (self.buff_toggle(nm, nm in self.buff_off()), self.render())))
+            tk.Label(c, text=" · ".join("%s %s: %s" % (buff_icon(nm), nm, T(BUFF_TXT[nm])) for nm in list(KBUFF_ID.values()) + list(ASKILLS)), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(640), justify="left").pack(anchor="w", pady=(px(4), 0))
             r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(6), 0))
             tk.Label(r, text=T("kb_manual"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(side="left", padx=(0, px(6)))
 
@@ -13217,13 +13291,14 @@ class App:
             if not ac.get("msg_" + k, True):
                 return
             sub = "%s%s" % ((who + " · ") if who else "", self.ago(ev["t"]))
-            if not self.mod_on({"kbuff": "kbuff", "scout": "scout"}.get(k, "hosp" if k.startswith("hosp") else "x")):
+            if not self.mod_on({"kbuff": "kbuff", "askill": "kbuff", "scout": "scout"}.get(k, "hosp" if k.startswith("hosp") else "x")):
                 return                                       # in diesem Modus (PvP/PvE) ausgeschaltet
-            if k == "kbuff":                                 # Kingdom-Buff: nur Anzeige mit Timer unter "50 % aktiv"
-                if ac.get("kbuff_show", True):
+            if k in ("kbuff", "askill"):                     # Kingdom-Buff / Allianz-Skill: Anzeige mit Timer unter "50 % aktiv"
+                nm = ev.get("name") or "Kingdom Buff"
+                if ac.get("kbuff_show", True) and nm not in self.buff_off() and ev.get("until", 0) > time.time():
                     self.alert_sound("kbuff")
                     self.overlay._drawn = None
-                    self.popup("kbuff", "💚", T("kb_heal"), T("kb_until", t=self.kb_left(ev.get("until", 0))), C["good"])
+                    self.popup("kbuff", buff_icon(nm), nm, " · ".join(x for x in (T(BUFF_TXT[nm]) if nm in BUFF_TXT else "", T("kb_until", t=self.kb_left(ev.get("until", 0)))) if x), C["good"])
                 return
             if k == "scout":                                 # wie Army-Buff: rot blinkend im Overlay – Name des Spaehers darunter
                 nm = ev.get("by") or scout_name(ev.get("text"))
@@ -13311,7 +13386,7 @@ class App:
         now = int(time.time())
         rules = self.cfg["markers"].get("rules", [])
         if kind == "kbuff":
-            self.popup("kbuff", "💚", self.t("kb_heal"), self.t("kb_until", t="4:00 h"), C["good"])
+            self.popup("kbuff", "🪖", "Mobilize for War", self.t("bf_train") + " · " + self.t("kb_until", t="4:00 h"), C["good"])
             return
         if kind == "ball":
             w = (self.ball_words() or ["ball"])[0]
@@ -15318,10 +15393,14 @@ class App:
         return None
 
     # ---------- v2.5: Baulur-Run – feste Uhrzeiten, jeden Tag gleich oder im Wechsel (z. B. einen Tag 2x, am naechsten 3x) ----------
-    BAUL_DEF = {"on": False, "art": "gleich", "a": ["12:00", "20:00"], "b": ["12:00", "16:00", "20:00"], "start": "", "pre": 10, "min": 30, "ov": True, "ex": {}}
+    BAUL_DEF = {"on": False, "art": "gleich", "a": ["12:00", "20:00"], "b": ["12:00", "16:00", "20:00"], "start": "", "pre": 10, "min": 120, "ov": True, "ex": {}}
 
     def baulur(self):
         b = self.cfg.get("baulur")
+        if isinstance(b, dict) and not b.get("v27"):            # v2.7: ein Run dauert etwa 2 Stunden – die alten 30 Minuten waren zu kurz
+            if int(b.get("min") or 30) == 30:
+                b["min"] = 120
+            b["v27"] = 1
         return dict(self.BAUL_DEF, **(b if isinstance(b, dict) else {}))
 
     @staticmethod
@@ -15353,7 +15432,7 @@ class App:
         B, now, out = self.baulur(), now or time.time(), []
         if not B["on"]:
             return out
-        dau = max(1, min(600, int(B.get("min") or 30))) * 60
+        dau = max(1, min(600, int(B.get("min") or 120))) * 60
         d0 = self.zeit_da(now).date()
         for k in range(-1, 16):
             d = d0 + timedelta(days=k)
@@ -15389,14 +15468,21 @@ class App:
                     continue
                 pre = int(r.get("pre", 0) or 0) * 60
                 key = "%s_%d" % (r["id"], int(nx))
+                # v2.7: Baulur-Run und Ark fangen bei 0 erst an – der Timer bleibt stehen, solange sie laufen
+                lauf = max(1, min(600, int(self.baulur().get("min") or 120))) * 60 if r["id"] == "baul" else 3600 if r["id"] == "ark" else 0
                 if pre and nx - pre <= now < nx and key + "_pre" not in fired:
                     fired.add(key + "_pre")
                     run = self.timers_run()
-                    if r.get("ov", True) and not any(x.get("p") == "rem_" + key for x in run):
-                        run.append({"p": "rem_" + key, "n": r.get("n", ""), "i": "⏰", "end": nx, "len": max(1, nx - now), "done": 0, "rem": 1})
+                    da = any(x.get("p") == "rem_" + key for x in run)      # nach einem Neustart: Timer laeuft schon, nicht nochmal melden
+                    if r.get("ov", True) and not da:
+                        run.append({"p": "rem_" + key, "n": r.get("n", ""), "i": "⏰", "end": nx, "len": max(1, nx - now), "done": 0, "rem": 1, "lauf": lauf})
                         self.cfg["timers_run"] = run; changed = True
-                    self.alert_sound("timer")
-                    self.popup("timer", "⏰", r.get("n", ""), T("rem_in", t=fmt_dur(nx - now)), "#38bdf8")
+                    if not da:
+                        self.alert_sound("timer")
+                        self.popup("timer", "⏰", r.get("n", ""), T("rem_in", t=fmt_dur(nx - now)), "#38bdf8")
+                if lauf and not pre and r.get("ov", True) and nx <= now < nx + 60 and not any(x.get("p") == "rem_" + key for x in self.timers_run()):
+                    self.timers_run().append({"p": "rem_" + key, "n": r.get("n", ""), "i": "⏰", "end": nx, "len": 1, "done": 0, "rem": 1, "lauf": lauf})
+                    changed = True; fired.add(key + "_at")                 # den Start meldet der Timer selbst
                 if nx <= now < nx + 60 and key + "_at" not in fired:
                     fired.add(key + "_at")
                     if not pre:
@@ -15472,6 +15558,9 @@ class App:
             if d and d.get("ok"):
                 self._sync = d.get("sync") or {}
                 self.cfg["sync_cache"] = self._sync
+                if "kvk" in d:                                # v2.7: KvK-Kalender in kurz
+                    self.cfg["kvk_cache"] = d.get("kvk") if isinstance(d.get("kvk"), dict) else None
+                    self.kvk_aufraeumen()
                 self.gear_apply_pending()                     # v1.8.8: offene App-Aenderungen behalten
                 save_cfg(self.cfg)
                 self._sig_reset()
@@ -15480,6 +15569,125 @@ class App:
             elif e:
                 self._sync_err = str(e)
         self.run_bg(lambda: self.api("appsync"), done)
+        self.kvk_senden()
+
+    # ---------- v2.7: KvK-Kalender in kurz (Kristalle pro Tag, Termine, schnell eintragen) ----------
+    # Die Website rechnet und legt eine Kurzfassung ab (appsync -> kvk). Eingaben aus der App gehen als „app_edit“ (kind kvk) zurueck;
+    # bis die Website sie uebernommen hat, zeigt die App sie schon an (kvk_pend).
+    def kvk_pend(self):
+        p = self.cfg.get("kvk_pend")
+        if not isinstance(p, list):
+            p = self.cfg["kvk_pend"] = []
+        return p
+
+    def kvk_aufraeumen(self):
+        """Uebernommene Eingaben streichen: die Website nennt die Nummer der letzten Eingabe, die sie eingerechnet hat."""
+        k, now = self.cfg.get("kvk_cache") or {}, time.time() * 1000
+        done = int(k.get("done") or 0)
+        self.cfg["kvk_pend"] = [e for e in self.kvk_pend() if not (e.get("id") and int(e["id"]) <= done) and now - e.get("t", 0) < 30 * 86400000]
+
+    def kvk_daten(self):
+        """Kurzfassung der Website, darueber die Eingaben aus der App, die die Website noch nicht eingerechnet hat."""
+        k = self.cfg.get("kvk_cache")
+        k = json.loads(json.dumps(k)) if isinstance(k, dict) else {"v": 1, "none": 1}
+        k.setdefault("adj", {"spent": 0, "cur": 0, "on": 1}); k.setdefault("barb", {}).setdefault("log", {})
+        offen = 0
+        for e in self.kvk_pend():
+            v = e.get("v") or {}
+            offen += 1
+            if "cur" in v:
+                k["adj"]["cur"] = v["cur"]
+            if "spent" in v:
+                k["adj"]["spent"] = v["spent"]
+            if "barb" in v:
+                k["barb"]["log"][str(v["barb"][0])] = v["barb"][1:]
+            if "start" in v:
+                try:
+                    neu = calendar.timegm(time.strptime(v["start"], "%Y-%m-%d")) * 1000
+                except ValueError:
+                    continue
+                if k.get("start") and neu != k["start"]:        # Termine wandern mit, bis die Website neu gerechnet hat
+                    d = neu - k["start"]
+                    k["ev"] = [[x[0] + d] + x[1:] for x in k.get("ev") or []]
+                    if k.get("p4ts"):
+                        k["p4ts"] += d
+                k.update(start=neu, sd=v["start"]); k.pop("none", None)
+                k.setdefault("D", 60)
+            if "p4" in v:
+                k["p4"] = v["p4"]
+                try:
+                    ts = calendar.timegm(time.strptime(v["p4"], "%Y-%m-%dT%H:%M")) * 1000 if v["p4"] else 0
+                except ValueError:
+                    ts = 0
+                if ts:
+                    k["p4ts"] = ts
+                    for x in k.get("ev") or []:
+                        if x[1] == "pass" and x[2] == 4:
+                            x[0] = ts; break
+                    k["warte"] = 1                              # die anderen Paesse schiebt erst die Website nach
+        k["offen"] = offen
+        k["ok"] = bool(self.cfg.get("token"))
+        return k
+
+    def kvk_edit(self, v):
+        """Eine Eingabe aus der App: sofort anzeigen, an die Website schicken."""
+        out = {}
+        for key in ("cur", "spent"):
+            if key in v:
+                out[key] = max(0, min(10 ** 10, int(float(v[key] or 0))))
+        if "barb" in v:
+            d, n, z = [int(float(x or 0)) for x in list(v["barb"])[:3]]
+            if not 1 <= d <= 120:
+                raise ValueError("Tag")
+            out["barb"] = [d, max(0, min(100000, n)), max(0, min(100000, z))]
+        if "start" in v:
+            time.strptime(str(v["start"]), "%Y-%m-%d")
+            out["start"] = str(v["start"])
+        if "p4" in v:
+            if v["p4"]:
+                time.strptime(str(v["p4"]), "%Y-%m-%dT%H:%M")
+            out["p4"] = str(v["p4"] or "")
+        if not out:
+            return
+        P = self.kvk_pend()
+        for e in P:                                             # dieselbe Angabe noch nicht abgeschickt -> ersetzen statt stapeln
+            if not e.get("id") and not e.get("busy") and set(e.get("v") or {}) == set(out) and (out.get("barb") or [0])[0] == ((e.get("v") or {}).get("barb") or [0])[0]:
+                P.remove(e); break
+        P.append({"t": int(time.time() * 1000), "v": out})
+        save_cfg(self.cfg)
+        self._sig_reset(); self.calwin.draw(True)
+        self.kvk_senden()
+
+    def kvk_senden(self):
+        """Noch nicht abgeschickte Eingaben der Reihe nach zur Website."""
+        if not self.cfg.get("token") or getattr(self, "_kvk_busy", False):
+            return
+        e = next((x for x in self.kvk_pend() if not x.get("id")), None)
+        if e is None:
+            return
+        self._kvk_busy = True
+
+        def done(d, err):
+            self._kvk_busy = False
+            if d and d.get("ok") and d.get("id"):
+                e["id"] = int(d["id"])
+                save_cfg(self.cfg); self._sig_reset()
+                self.kvk_senden()
+            else:
+                self._kvk_err = str(err or (d or {}).get("error") or "")
+        self.run_bg(lambda: self.api("app_edit", {"kind": "kvk", "data": {"t": e["t"], "v": e["v"]}}), done)
+
+    def kvk_naechste(self, now=None, n=3):
+        """Die naechsten Paesse und Altaere fuers Events-Overlay: [(ms, art, nr)]."""
+        k, now = self.kvk_daten(), (now or time.time()) * 1000
+        if k.get("none") or not k.get("start") or now > k["start"] + int(k.get("D") or 60) * 86400000:
+            return []
+        L = sorted(x for x in k.get("ev") or [] if x[1] in ("pass", "altar") and x[0] + 3600000 > now)
+        out, da = [], set()
+        for x in L:
+            if x[1] not in da:                                  # je Art nur der naechste Termin
+                da.add(x[1]); out.append(tuple(x[:3]))
+        return out[:n]
 
     def sync_loop(self):
         self.sync_fetch()
@@ -16360,7 +16568,7 @@ class App:
         lang = self.cfg["lang"]
         if k.startswith("spd_"):
             m = int(x or 0)
-            return "%s T %d h" % (fmt_num(m // 1440, lang), (m % 1440) // 60) if m >= 1440 else "%d h %d min" % (m // 60, m % 60)
+            return "%s %s %d h" % (fmt_num(m // 1440, lang), "T" if lang == "de" else "d", (m % 1440) // 60) if m >= 1440 else "%d h %d min" % (m // 60, m % 60)
         return "{:,}".format(int(round(x or 0))).replace(",", "." if lang == "de" else ",")
 
     SCAN_SHOW = [("gems", "💎", "sc_f_gems"), ("ap_total", "🧪", "sc_k_aptotal"), ("ap_bar", "⚡", "sc_k_apbar"), ("ap_items", "🧪", "sc_k_apitems"),
@@ -16408,6 +16616,51 @@ class App:
             except Exception:
                 pass
         l_.bind("<Button-1>", open_)
+
+    def sc_vip_set(self, vl, pts, n, neu=False):
+        """Anzahl einer VIP-Sorte von Hand setzen (0 = Sorte weg). Ab dann gilt die eigene Liste statt der gelesenen."""
+        L = [dict(x) for x in vl if int(x["points_each"]) != int(pts)]
+        alt = next((x for x in vl if int(x["points_each"]) == int(pts)), None)
+        if n > 0:
+            L.append({"name": (alt or {}).get("name") or "VIP %d" % pts, "points_each": int(pts), "quantity": int(n), "ed": 1})
+        ses = self.scan_sess()
+        ses["vip_list"] = L or [{"name": "VIP", "points_each": int(pts), "quantity": 0, "ed": 1}]
+        ses["ok"].add("vip_items")
+        self._vip_neu = int(pts) if neu else None               # neue Sorte: Feld gleich zum Eintippen oeffnen
+        self.root.after(10, self.render)
+
+    def sc_vip_tile(self, grid, i, x, vl):
+        T, lang = self.t, self.cfg["lang"]
+        pts, n = int(x["points_each"]), int(x["quantity"])
+        f = tk.Frame(grid, bg=C["card2"], padx=px(8), pady=px(5))
+        f.grid(row=i // 4, column=i % 4, sticky="ew", padx=px(3), pady=px(3))
+        tk.Label(f, text="👑 " + T("sc_vip_n", n=fmt_num_full(pts, lang)) + ("  ·  " + T("sc_vip_ed") if x.get("ed") else ""), bg=C["card2"], fg=C.get("orange", C["gold"]) if x.get("ed") else C["muted"], font=(FONT, 8)).pack(anchor="w")
+        l_ = tk.Label(f, text="× %s  ✏" % fmt_num_full(n, lang), bg=C["card2"], fg=C["gold"], font=(FONT, 12, "bold"), cursor="hand2"); l_.pack(anchor="w")
+        tk.Label(f, text="= " + fmt_num_full(pts * n, lang), bg=C["card2"], fg=C["dim"], font=(FONT, 8)).pack(anchor="w")
+
+        def open_(e=None):
+            l_.pack_forget()
+            var = tk.StringVar(value=str(n))
+            en = entry(f, var, 8); en.pack(anchor="w")
+
+            def done(_e=None):
+                t_ = var.get().strip()
+                q = scan_parse_num(t_) if t_ else 0
+                if q is None:
+                    return
+                if int(q) != n or not t_:
+                    self.sc_vip_set(vl, pts, int(q))
+                else:
+                    self.root.after(10, self.render)
+            en.bind("<Return>", done); en.bind("<FocusOut>", done)
+            try:
+                en.focus_set()
+            except Exception:
+                pass
+        l_.bind("<Button-1>", open_)
+        if getattr(self, "_vip_neu", None) == pts:
+            self._vip_neu = None
+            self.root.after(60, open_)
 
     def sc_cell_edit(self, lb, k, x):
         """Tabellen-Zelle (Ressourcen) zum Nachjustieren oeffnen."""
@@ -16494,9 +16747,21 @@ class App:
         # VIP: Feld fuer die aktuellen Punkte immer da
         section("👑 VIP", [("vip_pts", "👑", "sc_k_vipcur", v.get("vip_pts")), ("vip_lvl", "👑", "sc_f_viplvl", v.get("vip_lvl"), True, lambda x: str(int(x))),
                            ("vip_items", "👑", "sc_k_vipitems", v.get("vip_items"), False), ("vip_after", "👑", "sc_k_vipafter", v.get("vip_after"), False)])
-        if tot.get("vip_list"):
-            tk.Label(c, text="   ".join("%s × %s" % (fmt_num_full(x["points_each"], lang), fmt_num_full(x["quantity"], lang)) for x in tot["vip_list"]),
-                     bg=C["card"], fg=C["muted"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(2), 0))
+        # v2.7: VIP-Items einzeln, jede Sorte ein Kaestchen – Anzahl anklicken und korrigieren, die Summen rechnen sofort mit
+        vl = [dict(x) for x in tot.get("vip_list") or []]
+        tk.Label(c, text="👑 " + T("sc_vip_items"), bg=C["card"], fg=C["muted"], font=(FONT, 9, "bold")).pack(anchor="w", pady=(px(8), px(2)))
+        if vl:
+            g = tk.Frame(c, bg=C["card"]); g.pack(fill="x")
+            for i in range(4):
+                g.grid_columnconfigure(i, weight=1, uniform="scv")
+            for i, x in enumerate(sorted(vl, key=lambda q: q["points_each"])):
+                self.sc_vip_tile(g, i, x, vl)
+        fl = Flow(c, C["card"], gap=6, vgap=4); fl.pack(fill="x", pady=(px(4), 0))
+        fl.add(tk.Label(fl, text=T("sc_vip_add"), bg=C["card"], fg=C["dim"], font=(FONT, 8)))
+        da = {int(x["points_each"]) for x in vl}
+        for s_ in VIP_SIZES_SC:
+            if s_ not in da:
+                fl.add(Btn(fl, "＋ " + fmt_num_full(s_, lang), lambda s_=s_: self.sc_vip_set(vl, s_, 1, neu=True), "ghost", small=True))
         # Ressourcen als Tabelle: Stadt | Rucksack | Gesamt
         if any(("city_" + r_) in v or ("item_" + r_) in v for r_ in ("food", "wood", "stone", "gold")):
             tk.Label(c, text="🌾 " + T("sc_v_res"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(10), px(2)))
@@ -16550,26 +16815,87 @@ class App:
         elif not w.get("cur"):
             tk.Label(c, text=T("sc_web_none"), bg=C["card"], fg=C["muted"], font=(FONT, 9)).pack(anchor="w")
         else:
-            grid = tk.Frame(c, bg=C["card"]); grid.pack(fill="x")
-            col = 0
-            for k, ic, lab in self.SCAN_SHOW:
-                if k not in w["cur"]:
-                    continue
-                f = tk.Frame(grid, bg=C["card2"], padx=px(8), pady=px(4))
-                f.grid(row=col // 3, column=col % 3, sticky="ew", padx=px(3), pady=px(3)); col += 1
-                tk.Label(f, text="%s %s" % (ic, T(lab)), bg=C["card2"], fg=C["muted"], font=(FONT, 8)).pack(anchor="w")
-                tk.Label(f, text=self.scan_fmt(k, w["cur"][k]), bg=C["card2"], fg=C["text"], font=(FONT, 11, "bold")).pack(anchor="w")
-                try:
-                    ts = datetime.fromisoformat(str(w["at"][k]).replace("Z", "+00:00")).astimezone()
-                    tk.Label(f, text=dts(ts, "%d.%m. %H:%M"), bg=C["card2"], fg=C["dim"], font=(FONT, 7)).pack(anchor="w")
-                except Exception:
-                    pass
-            for i in range(3):
-                grid.grid_columnconfigure(i, weight=1)
+            self.sc_web_karte(c, w)
             if w.get("bp"):
                 tk.Label(c, text="📜 " + "  ·  ".join("%s %s" % (b.get("name") or "?", b.get("n")) for b in w["bp"][:40]), bg=C["card"], fg=C["muted"],
                          font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w", pady=(px(6), 0))
             Btn(c, "📊 " + T("sc_open_web"), lambda: __import__("webbrowser").open(self.cfg["api_base"].rstrip("/") + "/"), "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
+
+    def sc_web_karte(self, c, w):
+        """v2.7: „Zuletzt auf der Website“ in Gruppen (Edelsteine, VIP, Speed-ups, AP, Rohstoffe) – je Gruppe ein Datum, alte Werte markiert."""
+        T, lang, cur, at, now = self.t, self.cfg["lang"], w["cur"], w.get("at") or {}, time.time()
+
+        def zeit(keys):
+            ts = []
+            for k in keys:
+                try:
+                    ts.append(datetime.fromisoformat(str(at[k]).replace("Z", "+00:00")).astimezone())
+                except Exception:
+                    pass
+            return max(ts) if ts else None
+
+        def kopf(titel, keys):
+            r = tk.Frame(c, bg=C["card"]); r.pack(fill="x", pady=(px(10), px(2)))
+            tk.Label(r, text=titel, bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(side="left")
+            z = zeit(keys)
+            if z:
+                alt = now - z.timestamp() > 3 * 86400
+                tk.Label(r, text=dts(z, "%d.%m. %H:%M") + ("  ·  " + T("sc_web_alt", n=int((now - z.timestamp()) // 86400)) if alt else ""), bg=C["card"],
+                         fg=C.get("orange", C["gold"]) if alt else C["dim"], font=(FONT, 8)).pack(side="left", padx=(px(8), 0))
+
+        def kacheln(L):
+            g = tk.Frame(c, bg=C["card"]); g.pack(fill="x")
+            for i in range(4):
+                g.grid_columnconfigure(i, weight=1, uniform="scw")
+            for i, (lab, txt, klein, summe) in enumerate(L):
+                f_ = tk.Frame(g, bg=C["card2"], padx=px(8), pady=px(5))
+                f_.grid(row=i // 4, column=i % 4, sticky="nsew", padx=px(3), pady=px(3))
+                tk.Label(f_, text=lab, bg=C["card2"], fg=C["muted"], font=(FONT, 8)).pack(anchor="w")
+                tk.Label(f_, text=txt, bg=C["card2"], fg=C["gold"] if summe else C["text"], font=(FONT, 11, "bold")).pack(anchor="w")
+                if klein:
+                    tk.Label(f_, text=klein, bg=C["card2"], fg=C["dim"], font=(FONT, 7)).pack(anchor="w")
+        voll = lambda x: fmt_num_full(x, lang)
+        zahl = lambda lab, x, summe=False: (lab, fmt_num(x, lang), voll(x) if fmt_num(x, lang) != voll(x) else "", summe)
+        K = [k for k in ("gems", "gem_items") if k in cur]
+        if K:
+            kopf("💎 " + T("sc_v_gems"), K)
+            kacheln([zahl(T(lab), cur[k]) for k, lab in (("gems", "sc_k_gemshand"), ("gem_items", "sc_k_gemitems")) if k in cur] +
+                    [zahl(T("sc_k_gemstot"), int(cur.get("gems") or 0) + int(cur.get("gem_items") or 0), True)])
+        K = [k for k in ("vip_lvl", "vip_pts", "vip_items", "vip_next") if k in cur]
+        if K:
+            kopf("👑 VIP", K)
+            L = [(T("sc_f_viplvl"), str(int(cur["vip_lvl"])), "", False)] if "vip_lvl" in cur else []
+            L += [zahl(T(lab), cur[k]) for k, lab in (("vip_pts", "sc_k_vippts"), ("vip_items", "sc_k_vipitems")) if k in cur]
+            if "vip_pts" in cur or "vip_items" in cur:
+                L.append(zahl(T("sc_k_vipafter"), int(cur.get("vip_pts") or 0) + int(cur.get("vip_items") or 0), True))
+            kacheln(L)
+        S_ = [(k, lab) for k, lab in (("spd_uni", "sc_c_uni"), ("spd_heal", "sc_c_heal"), ("spd_train", "sc_c_train"), ("spd_build", "sc_c_build"), ("spd_research", "sc_c_research")) if k in cur]
+        if S_:
+            kopf("⏩ Speed-ups", [k for k, _l in S_])
+            kacheln([(T(lab), self.scan_fmt(k, cur[k]), "", False) for k, lab in S_] + [(T("sc_web_sum"), self.scan_fmt("spd_", sum(int(cur[k] or 0) for k, _l in S_)), "", True)])
+        K = [k for k in ("ap_total", "ap_bar", "ap_items") if k in cur]
+        if K:
+            kopf("🧪 AP", K)
+            L = [zahl(T(lab), cur[k]) for k, lab in (("ap_bar", "sc_k_apbar"), ("ap_items", "sc_k_apitems")) if k in cur]
+            if "ap_total" in cur:
+                L.append(zahl(T("sc_k_aptotal"), cur["ap_total"], True))
+            kacheln(L)
+            if "ap_bar" not in cur:                                  # deshalb war „AP gesamt“ gleich „AP in Traenken“
+                tk.Label(c, text=T("sc_web_apbar"), bg=C["card"], fg=C["dim"], font=(FONT, 8), wraplength=px(600), justify="left").pack(anchor="w")
+        R_ = [r_ for r_ in ("food", "wood", "stone", "gold") if ("city_" + r_) in cur or ("item_" + r_) in cur]
+        if R_:
+            kopf("🌾 " + T("sc_v_res"), ["city_" + r_ for r_ in R_] + ["item_" + r_ for r_ in R_])
+            tb = tk.Frame(c, bg=C["card2"], padx=px(8), pady=px(6)); tb.pack(fill="x", padx=px(3))
+            for i in range(4):
+                tb.grid_columnconfigure(i, weight=1 if i else 0, uniform=None if not i else "rw")
+            for j, h in enumerate(("", T("sc_res_city"), T("sc_res_bag"), T("sc_res_tot"))):
+                tk.Label(tb, text=h, bg=C["card2"], fg=C["muted"], font=(FONT, 8, "bold"), anchor="e" if j else "w").grid(row=0, column=j, sticky="ew", padx=px(6))
+            ICO = {"food": "🌾", "wood": "🪵", "stone": "🪨", "gold": "🪙"}
+            for i, r_ in enumerate(R_):
+                tk.Label(tb, text="%s %s" % (ICO[r_], T("sc_r_" + r_)), bg=C["card2"], fg=C["text"], font=(FONT, 10, "bold"), anchor="w").grid(row=i + 1, column=0, sticky="w", padx=px(6), pady=px(3))
+                a_, b_ = cur.get("city_" + r_), cur.get("item_" + r_)
+                for j, x in enumerate((a_, b_, (a_ or 0) + (b_ or 0))):
+                    tk.Label(tb, text=fmt_num(x, lang) if x is not None else "–", bg=C["card2"], fg=C["gold"] if j == 2 else C["text"], font=(FONT, 10, "bold" if j == 2 else "normal"), anchor="e").grid(row=i + 1, column=j + 1, sticky="ew", padx=px(6), pady=px(3))
 
     # ----- Anlernen: unbekannte Symbole benennen -----
     def scan_teach_catalog(self):
@@ -16905,7 +17231,7 @@ class App:
 
     # ---------- v2.0: neue Overlays (Grafikkarte) und Website-Overlay ueber dem Ark-Replay ----------
     def ovn_all(self):
-        return {"lang": self.cfg.get("lang", "de"), "look": self.cfg.get("ui_look") or None, "blink": self._ovn_blink, "utc": self.zeit_utc()}
+        return {"lang": self.cfg.get("lang", "de"), "look": self.cfg.get("ui_look") or None, "blink": self._ovn_blink, "utc": self.zeit_utc(), "bs": self.blink_s()}
 
     def ovn_moved(self, i, x, y):
         ov = self.cfg["overlay"]
@@ -18500,11 +18826,31 @@ class App:
             if ("burn" if r.get("burn") else ("gem" if r.get("gem") else "tm")) in hide:
                 continue
             left = r["end"] - now
-            row = (r["i"], r["n"], self.fmt_left(left) if left > 0 else self.t("tm_done"), left <= 0)
+            row = (r["i"], r["n"], self.tm_text(r, now), left <= 0)
             if full:
                 row += (max(0.0, min(1.0, left / float(r.get("len") or 1))) if left > 0 else 1.0, r.get("p"), left)
             out.append(row)
         return out
+
+    def tm_text(self, r, now):
+        left = r["end"] - now
+        if left > 0:
+            return self.fmt_left(left)
+        if r.get("lauf") and r["end"] + r["lauf"] > now:        # Baulur-Run / Ark: laeuft noch
+            return self.t("tm_lauf", t=self.fmt_left(r["end"] + r["lauf"] - now))
+        return self.t("tm_done")
+
+    def tm_lauf(self, p):
+        """Bis wann laeuft das, was dieser Timer angekuendigt hat (ms)? 0 = normaler Timer."""
+        r = next((x for x in self.timers_run() if x.get("p") == p), None)
+        return int((r["end"] + r["lauf"]) * 1000) if r and r.get("lauf") else 0
+
+    def blink_s(self):
+        """So lange blinken Timer und Warnungen im Overlay (0 = gar nicht)."""
+        try:
+            return max(0, min(600, int(self.cfg["alerts"].get("blink_s", 10))))
+        except (TypeError, ValueError):
+            return 10
 
     def timer_tick(self):
         """Jede Sekunde: Overlay-Countdown + bei 0 Ton und Pop-up."""
@@ -18524,13 +18870,23 @@ class App:
                         self.overlay.add_alert({"icon": r["i"], "title": self.t("burn_fin", n=r["n"]).upper(), "sub": "", "tone": "good", "blink": True})
                         continue
                     self.alert_sound("timer")
+                    if r.get("lauf"):                        # v2.7: abgelaufen heisst hier „geht jetzt los“
+                        if now - r["end"] < 90:              # App war zu: nicht fuer einen Start melden, der laengst vorbei ist
+                            self.popup("timer", r["i"], self.t("tm_start", n=r["n"]), self.t("tm_start_s", t=fmt_dur(r["lauf"])), "#38bdf8")
+                            self.overlay.add_alert({"icon": r["i"], "title": self.t("tm_start", n=r["n"]).upper(), "sub": "", "tone": "good", "blink": True, "until": now + 60})
+                        continue
                     self.popup("timer", r["i"], self.t("tm_fin", n=r["n"]), self.t("tm_fin_s"), C["good"])
                     self.overlay.add_alert({"icon": r["i"], "title": self.t("tm_fin", n=r["n"]).upper(), "sub": "", "tone": "good", "blink": True})
-            keep = [r for r in run if not r.get("done") or now - r["done"] < 60]
+            keep = [r for r in run if not r.get("done") or now - r["end"] < max(60, int(r.get("lauf") or 0))]
             if len(keep) != len(run):
                 self.cfg["timers_run"] = keep; changed = True
                 if not keep:
                     self.apply_windows()
+            # v2.7: nach dem Start der App (oder wenn der erste Timer dazukommt) das Timer-Fenster sicher aufmachen
+            n_ = self.__dict__["_tm_n"] = self.__dict__.get("_tm_n", 0) + 1
+            if bool(keep) != self.__dict__.get("_tm_da") or (keep and n_ in (4, 12, 30)):
+                self.__dict__["_tm_da"] = bool(keep)
+                self.apply_windows(); self.tm_draw_all(True)
             if changed:
                 save_cfg(self.cfg)
             if run:
@@ -18539,7 +18895,7 @@ class App:
                     for i, lb in self._tm_labels.items():
                         r = next((x for x in self.timers_run() if x["p"] == i), None)
                         try:
-                            lb.configure(text=(self.fmt_left(r["end"] - now) if r["end"] > now else self.t("tm_done")) if r else "–")
+                            lb.configure(text=self.tm_text(r, now) if r else "–")
                         except tk.TclError:
                             pass
         except Exception as e:
@@ -18645,23 +19001,35 @@ class App:
                 el.bind("<Return>", save); el.bind("<FocusOut>", save)
 
     def kbuff_active(self):
-        """Laufende Kingdom-Buffs (aus der Mail „Kingdom Buff Activated“) – [(Name, bis)]."""
+        """Laufende Kingdom-Buffs und Allianz-Skills (aus den Mails „Kingdom Buff Activated“ / „Alliance Skill Activated“) – [(Name, bis)]."""
         if not self.cfg["alerts"].get("kbuff_show", True) or not self.mod_on("kbuff"):
             return []
-        now, ids = time.time(), getattr(self, "_ids_cur", None)
+        now, ids, aus = time.time(), getattr(self, "_ids_cur", None), self.buff_off()
         with self.scanner.lock:
             evs = list(self.scanner.events.values())
         best = {}
         for e in evs:
-            u = min(e.get("until", 0), e.get("t", 0) + 4 * 3600) if e.get("kind") == "kbuff" else 0     # hoechstens 4 Std.
+            k = e.get("kind")
+            u = min(e.get("until", 0), e.get("t", 0) + 4 * 3600) if k == "kbuff" else min(e.get("until", 0), e.get("t", 0) + 12 * 3600) if k == "askill" else 0     # Kingdom-Buffs hoechstens 4 Std.
             if u > now and (ids is None or e.get("pid") in ids or not e.get("pid")):
                 n = e.get("name") or "Kingdom Buff"
+                if n in aus:
+                    continue
                 best[n] = max(best.get(n, 0), u)
         man = self.cfg["alerts"].get("kbuff_manual") or {}
         for n, u in man.items():
             if u > now:
                 best[n] = max(best.get(n, 0), u)
         return sorted(best.items(), key=lambda x: x[1])
+
+    def buff_off(self):
+        """Buffs und Skills, die man im Overlay nicht sehen will – je Modus (PvP / PvE) eigene Auswahl."""
+        return set(self.cfg["overlay"].get("buff_off") or [])
+
+    def buff_toggle(self, name, on):
+        aus = [x for x in self.cfg["overlay"].get("buff_off") or [] if x != name]
+        self.set_opt("buff_off", aus if on else aus + [name])
+        self.overlay._drawn = None; self.overlay.draw()
 
     def kb_left(self, until):
         s_ = max(0, int(until - time.time()))
@@ -18807,6 +19175,7 @@ class App:
                 w.show(True)
         if not on:
             self.banner.hide(); self.border.hide()
+        self.ovn_sperren()
 
     # ---------- Modus: Fight (KvK) / Offseason – je Modus ein eigenes, festes Overlay ----------
     SHARED_OV = ("ov_neu", "ov_art", "ov_box", "cal_win", "pos_cal", "cal_n", "cal_style", "ark_at", "ark_nf", "ark_nb", "ark_nr", "ark_np", "ark_ne", "aoof_ark", "cal_size", "alpha_cal", "cal_off", "cal_date", "lock_cal", "ark_fein", "ark_ruhe", "ark_ov", "ark_o", "ark_p", "ark_sz", "ark_al", "ark_rec",
@@ -18958,11 +19327,24 @@ class App:
         if self.page == "home":
             self.render()
 
+    def ovn_sperren(self):
+        """v2.7: „Position sperren“ sofort an die offenen Overlay-Fenster weitergeben. Vorher merkte sich ein Fenster die Sperre vom Aufmachen
+        und liess sich auch nach dem Ausschalten nicht ziehen, bis man es aus- und wieder anmachte."""
+        N = self.ovn
+        if N is None:
+            return
+        for i, d in list(N.pan.items()):
+            if d.get("c") != "feld" or i in ("pop", "ban", "lead") or str(i).startswith("ark"):
+                continue
+            N.change(i, lock=self.is_locked("tm" if str(i).startswith("tm") else i))
+
     def set_opt(self, key, val):
         self._sig = None
         self.cfg["overlay"][key] = val
         save_cfg(self.cfg)
         self.ov_touch(key)
+        if key == "locked" or str(key).startswith("lock_"):
+            self.ovn_sperren()
         if key == "show":
             self.apply_windows()
             if self.page == "ov":
