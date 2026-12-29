@@ -190,7 +190,10 @@
       lKvk: 'KvK {c}', lDay: 'Tag {d} von {t}', lSince: 'seit {date}', lEarned: 'Im KvK verdient', lAvg: 'Ø pro Tag', lLast7: 'letzte 7 Tage', lSrc: '🪓 Barbaren {b} · 🏯 Forts {f} · 👹 Kahar {k}',
       lUse: 'Ø pro Tag als Einnahme nutzen (statt „Sonstiges pro Tag“)', lRefresh: '↻ Neu laden', lEnd: 'Bis KvK-Ende', lLeft: 'noch {d} Tage',
       lCome: 'kommen noch ca. {x} dazu', lReach: 'Dein Plan ist bis KvK-Ende bezahlbar ✔', lShort: 'Bis KvK-Ende fehlen ca. {x}', lAfter: 'nach KvK', lKvkDay: 'KvK-Tag {d}',
-      lChart: 'Kristalle pro Tag im KvK'
+      lChart: 'Kristalle pro Tag im KvK',
+      hlTitle: 'Was du für Stufe {l} brauchst', hlShow: 'Im Baum zeigen', hlHave: 'Hast du', hlMissT: 'Fehlt', hlCost: 'Kosten', hlDirect: 'direkt nötig', hlIndirect: 'davor nötig',
+      hlNone: 'Keine Voraussetzungen – kannst du direkt forschen.', hlFoot: 'Fehlende Voraussetzungen ≈ {a} 💎 + diese Forschung bis Stufe {l} ≈ {b} 💎 (mit deinem Rabatt).',
+      hlFor: 'Voraussetzungen für', hlMiss: '{n} fehlen – blinken orange', hlOk: 'alles erfüllt ✔', hlList: 'Liste'
     },
     en: {
       tab: 'Crystal Tech', title: 'Crystal Tech', badge: 'TEST', v2: 'Version 2 · current', v3: 'Version 3 · new',
@@ -233,7 +236,10 @@
       lKvk: 'KvK {c}', lDay: 'Day {d} of {t}', lSince: 'since {date}', lEarned: 'Earned in KvK', lAvg: 'Avg per day', lLast7: 'last 7 days', lSrc: '🪓 Barbarians {b} · 🏯 Forts {f} · 👹 Kahar {k}',
       lUse: 'Use avg per day as income (instead of “Other per day”)', lRefresh: '↻ Reload', lEnd: 'Until KvK end', lLeft: '{d} days left',
       lCome: 'about {x} more will come in', lReach: 'Your plan is affordable before KvK ends ✔', lShort: 'About {x} missing at KvK end', lAfter: 'after KvK', lKvkDay: 'KvK day {d}',
-      lChart: 'Crystals per day in KvK'
+      lChart: 'Crystals per day in KvK',
+      hlTitle: 'What you need for level {l}', hlShow: 'Show in tree', hlHave: 'You have', hlMissT: 'Missing', hlCost: 'Cost', hlDirect: 'needed directly', hlIndirect: 'needed before',
+      hlNone: 'No requirements – you can research it right away.', hlFoot: 'Missing requirements ≈ {a} 💎 + this research up to level {l} ≈ {b} 💎 (with your discount).',
+      hlFor: 'Requirements for', hlMiss: '{n} missing – blinking orange', hlOk: 'all done ✔', hlList: 'List'
     }
   };
   const lang = () => { try { return localStorage.getItem('lang') === 'en' ? 'en' : 'de'; } catch (e) { return 'de'; } };
@@ -390,17 +396,35 @@
   /* ================================================================== *
    * Baum-Anordnung: Spalte = Tiefe über die Voraussetzungen von Stufe 1
    * ================================================================== */
-  const NW = 132, NH = 74, CW = 158, RH = 86, PAD = 14;
+  const NW = 152, NH = 82, GX = 56, GY = 26, CW = NW + GX, RH = NH + GY, PAD = 18;
   function layout() {
+    // Spalte = Tiefe über die Voraussetzungen von Stufe 1; Reihenfolge je Spalte so, dass sich möglichst wenige Linien kreuzen
     const d = {}, dep = (id) => (d[id] != null ? d[id] : (d[id] = 1 + Math.max(-1, ...BY[id].L[0][5].map((r) => dep(r[0])))));
     TECHS.forEach((t) => dep(t.id));
     const cols = []; TECHS.forEach((t) => { (cols[d[t.id]] = cols[d[t.id]] || []).push(t.id); });
+    const par = {}, kid = {}; TECHS.forEach((t) => { par[t.id] = t.L[0][5].map((r) => r[0]); par[t.id].forEach((p) => { (kid[p] = kid[p] || []).push(t.id); }); });
+    const idx = {}, reIdx = () => cols.forEach((c) => c.forEach((id, i) => { idx[id] = i - c.length / 2; }));
+    reIdx();
+    const bary = (L, id) => (L.length ? L.reduce((a, x) => a + idx[x], 0) / L.length : idx[id]);
+    for (let it = 0; it < 6; it++) {
+      for (let c = 1; c < cols.length; c++) cols[c] = cols[c].map((id, i) => [id, bary(par[id] || [], id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]), reIdx();
+      for (let c = cols.length - 2; c >= 0; c--) cols[c] = cols[c].map((id, i) => [id, bary(kid[id] || [], id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]), reIdx();
+    }
     const rows = Math.max(...cols.map((c) => c.length)), pos = {};
-    cols.forEach((c, x) => c.forEach((id, i) => { pos[id] = { x: PAD + x * CW, y: PAD + (i + (rows - c.length) / 2) * RH }; }));
+    cols.forEach((c, x) => { const off = Math.floor((rows - c.length) / 2); c.forEach((id, i) => { pos[id] = { x: PAD + x * CW, y: PAD + (i + off) * RH, col: x, row: i + off }; }); });
     pos._w = PAD * 2 + (cols.length - 1) * CW + NW; pos._h = PAD * 2 + (rows - 1) * RH + NH;
     return pos;
   }
 
+  // Was fehlt für Forschung id bis Stufe lv (rekursiv, mit Truppenart bei „eine von vier“)
+  function needFor(id, lv, cur) {
+    const t = BY[id], c = cur[id] || 0, to = Math.max(c + 1, Math.min(t.max, lv || 0));
+    if (t.auto) { const want = {}; reqList(t.L[0], (rid, rl) => (cur[rid] || 0) >= rl).forEach(([rid, rl]) => closure(rid, rl, cur, want)); return { id, to: 1, want, rc: 0 }; }
+    if (c >= t.max) return null;
+    const want = {}; closure(id, to, cur, want); delete want[id];
+    let rc = 0; Object.keys(want).concat([id]).forEach((k) => { const T0 = BY[k], a = cur[k] || 0, b = k == id ? to : want[k]; for (let l = a + 1; l <= b; l++) rc = Math.max(rc, T0.L[l - 1][4]); });
+    return { id, to, want, rc };
+  }
   /* ================================================================== *
    * Ansicht
    * ================================================================== */
@@ -425,46 +449,85 @@
 
   // ---- Baum ----
   function treeHTML(cur, P, rc) {
-    const L = T(), edges = [], seen = {};
+    const L = T(), edges = [], dots = [], seen = {}, sel = +S().sel || 0;
+    const hlId = +ct.hl || sel, HL = hlId && BY[hlId] ? needFor(hlId, Math.max((cur[hlId] || 0) + 1, +S().tgt[hlId] || 0), cur) : null;
+    const inHL = (id) => HL && (id === HL.id || (HL.want[id] || 0) > (cur[id] || 0));
+    const direct = HL ? new Set(BY[HL.id].L.slice(cur[HL.id] || 0, HL.to).flatMap((r) => r[5].map((x) => x[0]))) : new Set();
+    // Linien eckig mit runden Ecken: raus nach rechts, im Gang zwischen den Spalten hoch/runter, über lange Strecken in der Lücke zwischen zwei Reihen
+    const path = (pts) => {
+      let d = `M${pts[0][0]} ${pts[0][1]}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+        const r = Math.min(10, Math.abs(x1 - x0) / 2 || 10, Math.abs(y1 - y0) / 2 || 10, Math.abs(x2 - x1) / 2 || 10, Math.abs(y2 - y1) / 2 || 10);
+        const ax = x1 - Math.sign(x1 - x0) * r, ay = y1 - Math.sign(y1 - y0) * r, bx = x1 + Math.sign(x2 - x1) * r, by = y1 + Math.sign(y2 - y1) * r;
+        d += ` L${ax} ${ay} Q${x1} ${y1} ${bx} ${by}`;
+      }
+      const e = pts[pts.length - 1]; return d + ` L${e[0]} ${e[1]}`;
+    };
+    const inCnt = {};
     TECHS.forEach((t) => t.L[0][5].forEach(([rid, rl]) => {
-      const k = rid + '>' + t.id; if (seen[k]) return; seen[k] = 1;
+      const k = rid + '>' + t.id; if (seen[k]) return; seen[k] = 1; inCnt[t.id] = (inCnt[t.id] || 0) + 1;
       const a = POS[rid], b = POS[t.id], ok = BY[rid].auto ? awOk(rid, cur) : (cur[rid] || 0) >= rl;
       const plan = !ok && (P.need[rid] || 0) >= rl && (P.need[t.id] > cur[t.id]);
-      const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
-      edges.push(`<path d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" stroke="${ok ? '#34d399' : plan ? '#f5c542' : '#2e3a55'}" stroke-opacity="${ok || plan ? 0.75 : 1}" stroke-width="2" fill="none" ${plan ? 'stroke-dasharray="5 4"' : ''}/>`);
+      const x1 = a.x + NW, y1 = a.y + NH / 2, cx = b.x - GX / 2, y2 = b.y + NH / 2, xa = x1 + GX / 2;
+      let pts;
+      if (b.col - a.col <= 1 || Math.abs(y1 - y2) < 1) pts = [[x1, y1], [cx, y1], [cx, y2], [b.x, y2]];
+      else {   // lange Strecke: durch die Lücke zwischen zwei Reihen
+        const gapTop = b.y - GY / 2, gapBot = b.y + NH + GY / 2, lane = Math.abs(gapTop - y1) <= Math.abs(gapBot - y1) ? gapTop : gapBot;
+        pts = [[x1, y1], [xa, y1], [xa, lane], [cx, lane], [cx, y2], [b.x, y2]];
+      }
+      const flow = HL && inHL(rid) && inHL(t.id), hot = flow || (!HL && sel && (sel === rid || sel === t.id)), dim = (HL || sel) && !hot;
+      const stroke = ok ? '#34d399' : plan ? '#f5c542' : hot ? '#cbd5e1' : '#94a3b8';
+      const op = dim ? 0.12 : ok || plan || hot ? 0.9 : 0.3;
+      edges.push({ z: flow ? 4 : hot ? 3 : ok || plan ? 2 : 1, s: flow
+        ? `<path d="${path(pts)}" stroke="#fb923c" stroke-width="3" fill="none" stroke-linejoin="round" class="ct-flow"/>`
+        : `<path d="${path(pts)}" stroke="${stroke}" stroke-opacity="${op}" stroke-width="${hot ? 2.6 : ok || plan ? 2.2 : 1.6}" fill="none" stroke-linejoin="round" ${plan && !ok ? 'stroke-dasharray="6 5"' : ''}/>` });
     }));
+    edges.sort((x, y) => x.z - y.z);
+    TECHS.forEach((t) => {   // Sammelpunkt vor einer Forschung mit mehreren Voraussetzungen (◆ = eine davon reicht)
+      if ((inCnt[t.id] || 0) < 2) return; const b = POS[t.id], x = b.x - GX / 2, y = b.y + NH / 2, any = t.L[0][6];
+      const ok = reqOk(t.L[0], cur), dim = sel && sel !== t.id && !t.L[0][5].some((r) => r[0] === sel);
+      dots.push(any ? `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" transform="rotate(45 ${x} ${y})" rx="2" fill="${ok ? '#34d399' : '#1e293b'}" stroke="${ok ? '#34d399' : '#94a3b8'}" stroke-opacity="${dim ? 0.2 : 0.8}"><title>${esc(L.oneOf)}</title></rect>`
+        : `<circle cx="${x}" cy="${y}" r="4.5" fill="${ok ? '#34d399' : '#1e293b'}" stroke="${ok ? '#34d399' : '#94a3b8'}" stroke-opacity="${dim ? 0.2 : 0.8}"/>`);
+    });
     const nodes = TECHS.map((t) => {
-      const p = POS[t.id];
+      const p = POS[t.id], c0 = col(t), isSel = sel === t.id || (HL && HL.id === t.id), rel = sel && !isSel && (t.L[0][5].some((r) => r[0] === sel) || (BY[sel] && BY[sel].L[0][5].some((r) => r[0] === t.id)));
+      const needLv = HL && t.id !== HL.id && (HL.want[t.id] || 0) > (cur[t.id] || 0) ? HL.want[t.id] : 0, have = HL && !needLv && direct.has(t.id);
+      const fade = HL ? (isSel || needLv || have ? '' : 'opacity:.28;filter:saturate(.2);') : sel && !isSel && !rel ? 'opacity:.45;' : '';
+      const mark = needLv ? `<span class="ct-badge ct-badge-need">${L.lvShort} ${needLv}</span>` : have ? '<span class="ct-badge ct-badge-have">✔</span>' : HL && HL.id === t.id ? `<span class="ct-badge ct-badge-goal">🎯 ${L.lvShort} ${HL.to}</span>` : '';
       if (t.auto) {
-        const on = awOk(t.id, cur), onEnd = awOk(t.id, P.end);
-        return `<button type="button" data-ct-node="${t.id}" class="ct-node absolute rounded-2xl border-2 ${on ? 'border-emerald-400 bg-emerald-500/10' : onEnd ? 'border-gold-400 bg-gold-500/10' : 'border-ink-600 bg-ink-900 opacity-60'} flex flex-col items-center justify-center text-center px-1"
-          style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px">
-          <span class="text-lg leading-none">🛡️</span>
-          <span class="text-[10px] font-semibold leading-tight text-slate-100 mt-0.5">${esc(nm(t))}</span>
-          <span class="text-[10px] ${on ? 'text-emerald-300' : onEnd ? 'text-gold-300' : 'text-slate-500'}">−${esc(t.L[0][3])} · ${on ? '✔' : onEnd ? L.inPlan : '🔒'}</span>
+        const on = awOk(t.id, cur), onEnd = awOk(t.id, P.end), bc = on ? '#34d399' : onEnd ? '#f5c542' : '#334155';
+        return `<button type="button" data-ct-node="${t.id}" class="ct-node ct-aw absolute flex flex-col items-center justify-center text-center px-2 ${on || onEnd ? '' : 'ct-off'} ${needLv ? 'ct-need' : ''} ${isSel ? 'ct-sel' : ''}"
+          style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--c:${bc};${fade}">
+          ${mark}<span class="ct-ico !w-9 !h-9 text-lg" style="--c:${bc}">🛡️</span>
+          <span class="text-[10.5px] font-semibold leading-tight text-slate-100 mt-1">${esc(nm(t))}</span>
+          <span class="text-[10px] tabular-nums ${on ? 'text-emerald-300' : onEnd ? 'text-gold-300' : 'text-slate-500'}">−${esc(t.L[0][3])} · ${on ? '✔' : onEnd ? L.inPlan : '🔒'}</span>
         </button>`;
       }
       const c = cur[t.id], n = P.need[t.id], nx = c < t.max ? t.L[c] : null;
-      const maxed = c >= t.max, ready = nx && rc >= nx[4] && reqOk(nx, cur), planned = n > c, sel = +S().sel === t.id;
-      const border = sel ? 'border-white' : maxed ? 'border-gold-400' : planned ? 'border-gold-500/80' : ready ? 'border-emerald-500/70' : 'border-ink-600';
-      const bg = maxed ? 'bg-gradient-to-b from-gold-500/20 to-ink-900' : planned ? 'bg-gold-500/10' : 'bg-ink-900';
-      return `<button type="button" data-ct-node="${t.id}" class="ct-node absolute rounded-xl border-2 ${border} ${bg} ${!maxed && !planned && !ready && !c ? 'opacity-55' : ''} text-left px-2 pt-1.5 pb-1 flex flex-col"
-        style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px">
-        <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r" style="background:${col(t)}"></span>
-        <span class="text-[11px] font-semibold leading-tight text-slate-100 ct-clamp"><span class="mr-0.5">${icon(t)}</span>${esc(nm(t))}${t.nw ? ' <span class="text-[9px] text-gold-300">★</span>' : ''}</span>
-        <span class="mt-auto flex items-center justify-between text-[10px] tabular-nums">
-          <span class="${maxed ? 'text-gold-300 font-bold' : 'text-slate-300'}">${c}/${t.max}</span>
-          ${planned ? `<span class="text-gold-300 font-bold">→ ${n}${P.auto[t.id] && n > (+S().tgt[t.id] || 0) ? ' ⚙' : ''}</span>` : ready && !maxed ? '<span class="text-emerald-300">🔓</span>' : !maxed ? '<span class="text-slate-500">🔒</span>' : '<span>✔</span>'}
+      const maxed = c >= t.max, ready = nx && rc >= nx[4] && reqOk(nx, cur), planned = n > c;
+      const st = maxed ? 'max' : planned ? 'plan' : ready ? 'ready' : c ? 'part' : 'off';
+      const chip = planned ? `<span class="ct-chip ct-chip-plan">→ ${n}${P.auto[t.id] && n > (+S().tgt[t.id] || 0) ? ' ⚙' : ''}</span>`
+        : maxed ? '<span class="ct-chip ct-chip-max">MAX</span>' : ready ? '<span class="ct-chip ct-chip-ready">🔓</span>' : '<span class="ct-chip">🔒</span>';
+      return `<button type="button" data-ct-node="${t.id}" class="ct-node ct-${st} ${isSel ? 'ct-sel' : ''} ${needLv ? 'ct-need' : ''} ${have ? 'ct-have' : ''} ${HL && HL.id === t.id ? 'ct-goal' : ''} absolute text-left flex flex-col"
+        style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--c:${c0};${fade}">
+        ${mark}<span class="flex items-start gap-2 min-w-0">
+          <span class="ct-ico" style="--c:${c0}">${icon(t)}</span>
+          <span class="text-[11px] font-semibold leading-tight text-slate-100 ct-clamp pt-0.5">${esc(nm(t))}${t.nw ? ' <span class="text-[9px] text-gold-300">★</span>' : ''}</span>
         </span>
-        <span class="mt-1 h-1.5 w-full rounded-full bg-ink-700 overflow-hidden flex">
-          <span class="h-full bg-emerald-400" style="width:${(c / t.max) * 100}%"></span>
-          <span class="h-full bg-gold-400" style="width:${((n - c) / t.max) * 100}%"></span>
+        <span class="mt-auto flex items-center justify-between">
+          <span class="ct-lv tabular-nums"><b>${c}</b><span class="text-slate-500">/${t.max}</span></span>${chip}
         </span>
+        <span class="ct-bar"><span style="width:${(c / t.max) * 100}%;background:#34d399"></span><span style="width:${((n - c) / t.max) * 100}%;background:#f5c542"></span></span>
       </button>`;
     }).join('');
-    return `<div data-ct-pan class="ct-pan relative overflow-auto rounded-2xl border border-gold-500/20 bg-ink-950/80" style="height:min(62vh,${POS._h + 28}px)">
+    const nMiss = HL ? Object.keys(HL.want).filter((k) => HL.want[k] > (cur[k] || 0)).length : 0;
+    const banner = ct.hl && HL ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 mb-2 text-sm">
+        <span class="text-orange-200">🔎 ${L.hlFor} <b>${icon(BY[HL.id])} ${esc(nm(BY[HL.id]))} ${L.lvShort} ${HL.to}</b> · ${nMiss ? `<span class="text-orange-300 font-semibold">${L.hlMiss.replace('{n}', nMiss)}</span>` : `<span class="text-emerald-300 font-semibold">${L.hlOk}</span>`}</span>
+        <span class="ml-auto flex gap-1.5">${btn('hlOpen', '📋 ' + L.hlList)}${btn('hlOff', '✕ ' + L.close)}</span></div>` : '';
+    return `${banner}<div data-ct-pan class="ct-pan relative overflow-auto rounded-2xl border border-gold-500/20" style="height:min(62vh,${POS._h + 28}px)">
         <div class="relative" style="width:${POS._w}px;height:${POS._h}px">
-          <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}">${edges.join('')}</svg>
+          <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}">${edges.map((e) => e.s).join('')}${dots.join('')}</svg>
           ${nodes}
         </div>
       </div>
@@ -475,6 +538,44 @@
   }
 
   // ---- Fenster zum Einstellen (unten, wie ein Sheet) ----
+  // 🧩 Checkliste: was du für die gewählte Stufe brauchst – was du schon hast und was fehlt
+  function needBox(t, cur, rc, P) {
+    const L = T(), c = cur[t.id] || 0; if (c >= t.max) return '';
+    const N = needFor(t.id, Math.max(c + 1, +S().tgt[t.id] || 0), cur); if (!N) return '';
+    const disc = P.discNow, price = (id, a, b) => { let x = 0; for (let l = a + 1; l <= b; l++) x += BY[id].L[l - 1][0]; return Math.round(x * (1 - disc / 100)); };
+    const direct = new Map(); BY[t.id].L.slice(c, N.to).forEach((r) => r[5].forEach(([rid, rl]) => direct.set(rid, Math.max(direct.get(rid) || 0, rl))));
+    const ids = new Set([...Object.keys(N.want).map(Number), ...direct.keys()]);
+    const rows = [...ids].map((id) => { const need = Math.max(N.want[id] || 0, direct.get(id) || 0), have = BY[id].auto ? (awOk(id, cur) ? 1 : 0) : cur[id] || 0, ok = BY[id].auto ? awOk(id, cur) : have >= need;
+      return { id, need, have, ok, cost: ok || BY[id].auto ? 0 : price(id, have, need), d: direct.has(id), col: POS[id] ? POS[id].col : 0 }; })
+      .sort((a, b) => a.ok - b.ok || a.col - b.col);
+    const own = price(t.id, c, N.to), miss = rows.filter((r) => !r.ok), mCost = miss.reduce((a, r) => a + r.cost, 0), okN = rows.filter((r) => r.ok).length;
+    const rcOk = rc >= N.rc;
+    const line = (r) => { const T0 = BY[r.id], pctW = T0.auto ? (r.ok ? 100 : 0) : Math.min(100, (r.have / Math.max(1, r.need)) * 100);
+      return `<button type="button" data-ct-jump="${r.id}" class="w-full text-left flex items-center gap-2.5 rounded-xl border ${r.ok ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-orange-400/40 bg-orange-500/5'} px-2.5 py-2">
+        <span class="ct-ico" style="--c:${col(T0)}">${icon(T0)}</span>
+        <span class="flex-1 min-w-0">
+          <span class="flex items-center justify-between gap-2"><span class="text-[12px] font-semibold text-slate-100 truncate">${esc(nm(T0))}</span>
+            <span class="shrink-0 text-[11px] tabular-nums ${r.ok ? 'text-emerald-300' : 'text-orange-300'}">${T0.auto ? (r.ok ? '✔' : '✘') : `${r.have} / ${r.need}`} ${r.ok ? '✔' : ''}</span></span>
+          <span class="mt-1 block h-1.5 rounded-full bg-ink-800 overflow-hidden"><span class="block h-full ${r.ok ? 'bg-emerald-400' : 'bg-orange-400'}" style="width:${pctW}%"></span></span>
+          <span class="mt-0.5 flex justify-between text-[10px] text-slate-500"><span>${r.d ? L.hlDirect : L.hlIndirect}</span>${r.cost ? `<span class="tabular-nums text-orange-200">💎 ${short(r.cost)}</span>` : ''}</span>
+        </span></button>`; };
+    return `<div class="rounded-2xl border border-orange-400/30 bg-gradient-to-b from-orange-500/10 to-transparent p-3 flex flex-col gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm font-semibold text-orange-100">🧩 ${L.hlTitle.replace('{l}', N.to)}</div>
+        ${btn('hlShow', '👁️ ' + L.hlShow, `data-id="${t.id}"`)}
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-xl bg-ink-950/70 border border-ink-700 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-500">${L.hlHave}</div><div class="text-lg font-extrabold text-emerald-300 tabular-nums">${okN + (rcOk ? 1 : 0)}/${rows.length + 1}</div></div>
+        <div class="rounded-xl bg-ink-950/70 border border-ink-700 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-500">${L.hlMissT}</div><div class="text-lg font-extrabold ${miss.length || !rcOk ? 'text-orange-300' : 'text-emerald-300'} tabular-nums">${miss.length + (rcOk ? 0 : 1)}</div></div>
+        <div class="rounded-xl bg-ink-950/70 border border-ink-700 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-500">${L.hlCost}</div><div class="text-lg font-extrabold text-gold-300 tabular-nums">${short(mCost + own)}</div></div>
+      </div>
+      <div class="flex items-center gap-2.5 rounded-xl border ${rcOk ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-orange-400/40 bg-orange-500/5'} px-2.5 py-2">
+        <span class="ct-ico" style="--c:#94a3b8">🏛️</span><span class="flex-1 text-[12px] font-semibold text-slate-100">${L.rc}</span>
+        <span class="text-[11px] tabular-nums ${rcOk ? 'text-emerald-300' : 'text-orange-300'}">${rc} / ${N.rc} ${rcOk ? '✔' : ''}</span></div>
+      ${rows.length ? `<div class="flex flex-col gap-1.5">${rows.map(line).join('')}</div>` : `<div class="text-xs text-emerald-300">✔ ${L.hlNone}</div>`}
+      <div class="text-[11px] text-slate-400">${L.hlFoot.replace('{a}', short(mCost)).replace('{b}', short(own)).replace('{l}', N.to)}</div>
+    </div>`;
+  }
   function sheetHTML(cur, P, rc, spd) {
     const t = BY[+S().sel]; if (!t) return '';
     const L = T();
@@ -530,6 +631,7 @@
             </div>
             <div class="mt-1">${reqText(nx, cur, rc, nx[4])}</div>
           </div>` : `<div class="text-xs text-emerald-300">✔ ${L.nextMax}</div>`}
+        ${needBox(t, cur, rc, P)}
         <details data-ct-lv ${ct.lvOpen ? 'open' : ''}>
           <summary class="text-xs text-slate-400 cursor-pointer">📋 ${L.levels} (${t.max})</summary>
           <div class="overflow-x-auto mt-1"><table class="w-full text-[11px]">
@@ -791,6 +893,10 @@
     rootEl.innerHTML = view();
     const p2 = rootEl.querySelector('[data-ct-pan]'); if (p2) { p2.scrollLeft = sx; p2.scrollTop = sy; }
     const s2 = rootEl.querySelector('[data-ct-sheet]'); if (s2 && sheet && +s2.dataset.id === +sheet.dataset.id) s2.scrollTop = sheetY;
+    if (ct._focus && p2) {   // „Im Baum zeigen“: zum ersten fehlenden Feld (sonst zum Ziel) scrollen
+      const f = p2.querySelector('.ct-need') || p2.querySelector(`[data-ct-node="${ct._focus}"]`); delete ct._focus;
+      if (f) { p2.scrollTo({ left: Math.max(0, f.offsetLeft - 40), top: Math.max(0, f.offsetTop - p2.clientHeight / 2 + NH / 2), behavior: 'smooth' }); p2.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
   }
   function commit() { saveState(); draw(); }
 
@@ -810,6 +916,7 @@
     window.addEventListener('pointerup', () => { if (drag) drag.pan.classList.remove('ct-grab'); drag = null; setTimeout(() => { moved = false; }, 0); });
 
     el.addEventListener('click', (e) => {
+      const jump = e.target.closest('[data-ct-jump]'); if (jump) { S().sel = +jump.dataset.ctJump; commit(); return; }
       const node = e.target.closest('[data-ct-node]');
       if (node) { if (moved) return; S().sel = +node.dataset.ctNode; commit(); return; }
       if (e.target.matches('[data-ct-sheet-bg]')) { S().sel = 0; commit(); return; }
@@ -826,6 +933,9 @@
       const b = e.target.closest('[data-ct-act]'); if (!b) return;
       const a = b.dataset.ctAct, id = +S().sel;
       if (a === 'close') S().sel = 0;
+      if (a === 'hlShow') { ct.hl = +b.dataset.id; S().sel = 0; ct.mode = 'tree'; ct._focus = ct.hl; }
+      if (a === 'hlOff') ct.hl = 0;
+      if (a === 'hlOpen') { S().sel = +ct.hl; }
       if (a === 'tgtMax' && BY[id]) S().tgt[id] = BY[id].max;
       if (a === 'tgtCur' && BY[id]) S().tgt[id] = curOf(id);
       if (a === 'allMax') TECHS.forEach((t) => { if (!t.auto) S().tgt[t.id] = t.max; });
@@ -891,11 +1001,33 @@
   function injectCss() {
     if (document.getElementById('ctech-css')) return;
     const s = document.createElement('style'); s.id = 'ctech-css';
-    s.textContent = `.ct-pan{touch-action:pan-x pan-y;cursor:grab;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    s.textContent = `.ct-pan{touch-action:pan-x pan-y;cursor:grab;-webkit-overflow-scrolling:touch;scrollbar-width:thin;background:radial-gradient(circle at 1px 1px,rgba(148,163,184,.10) 1px,transparent 0) 0 0/22px 22px,linear-gradient(180deg,#0a0e17,#070a11)}
+      .ct-node{border-radius:16px;padding:9px 10px 8px;background:linear-gradient(155deg,color-mix(in srgb,var(--c) 16%,transparent),rgba(13,18,29,.96) 58%);border:1px solid rgba(148,163,184,.16);box-shadow:0 6px 18px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.04);backdrop-filter:blur(2px)}
+      .ct-node.ct-off{filter:saturate(.35);opacity:.62}.ct-node.ct-part{border-color:rgba(52,211,153,.35)}
+      .ct-node.ct-ready{border-color:rgba(52,211,153,.6);box-shadow:0 0 0 1px rgba(52,211,153,.15),0 8px 20px -12px rgba(52,211,153,.6)}
+      .ct-node.ct-plan{border-color:rgba(245,197,66,.65);box-shadow:0 0 0 1px rgba(245,197,66,.15),0 8px 22px -12px rgba(245,197,66,.6)}
+      .ct-node.ct-max{border-color:rgba(245,197,66,.9);background:linear-gradient(155deg,rgba(245,197,66,.28),rgba(13,18,29,.96) 60%)}
+      .ct-node.ct-sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25),0 10px 26px -10px rgba(255,255,255,.35)}
+      .ct-aw{border-radius:999px 999px 18px 18px;border:1px dashed color-mix(in srgb,var(--c) 70%,transparent)}
+      .ct-ico{flex:none;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:15px;line-height:1;background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+      .ct-lv{font-size:11px;padding:1px 7px;border-radius:7px;background:rgba(2,6,23,.55);color:#e2e8f0}
+      .ct-chip{font-size:10px;font-weight:700;padding:1px 6px;border-radius:7px;color:#94a3b8;background:rgba(2,6,23,.45)}
+      .ct-chip-plan{color:#fde68a;background:rgba(245,197,66,.16)}.ct-chip-max{color:#1c1300;background:#f5c542}.ct-chip-ready{color:#6ee7b7;background:rgba(52,211,153,.14)}
+      .ct-bar{display:flex;height:4px;margin-top:6px;border-radius:99px;overflow:hidden;background:rgba(51,65,85,.6)}.ct-bar>span{height:100%}
+      @keyframes ctPulse{0%,100%{box-shadow:0 0 0 0 rgba(251,146,60,.75),0 0 18px 2px rgba(251,146,60,.35)}50%{box-shadow:0 0 0 9px rgba(251,146,60,0),0 0 26px 6px rgba(251,146,60,.55)}}
+      @keyframes ctGlow{0%,100%{box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 22px 4px rgba(245,197,66,.45)}50%{box-shadow:0 0 0 3px rgba(255,255,255,.6),0 0 34px 10px rgba(245,197,66,.7)}}
+      @keyframes ctDash{to{stroke-dashoffset:-22}}
+      .ct-node.ct-need{border:1.5px solid #fb923c!important;animation:ctPulse 1.3s ease-in-out infinite;filter:none!important;opacity:1!important}
+      .ct-node.ct-goal{animation:ctGlow 1.8s ease-in-out infinite}
+      .ct-node.ct-have{border-color:rgba(52,211,153,.8)!important;box-shadow:0 0 0 1px rgba(52,211,153,.35),0 0 16px -2px rgba(52,211,153,.45)}
+      .ct-badge{position:absolute;top:-9px;right:-6px;z-index:2;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;box-shadow:0 4px 10px -4px rgba(0,0,0,.8)}
+      .ct-badge-need{background:#fb923c;color:#1a0d00}.ct-badge-have{background:#34d399;color:#03200f}.ct-badge-goal{background:#f5c542;color:#1c1300}
+      .ct-flow{stroke-dasharray:8 6;animation:ctDash .9s linear infinite;filter:drop-shadow(0 0 4px rgba(251,146,60,.7))}
+      @media (prefers-reduced-motion:reduce){.ct-node.ct-need,.ct-node.ct-goal,.ct-flow{animation:none}}
       .ct-pan.ct-grab{cursor:grabbing;user-select:none}
       .ct-node{transition:transform .12s,box-shadow .12s}.ct-node:active{transform:scale(.97)}
-      .ct-node:hover{box-shadow:0 0 0 1px rgba(245,197,66,.35),0 6px 18px -8px rgba(245,197,66,.5)}
-      .ct-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      .ct-node:hover{transform:translateY(-1px);filter:brightness(1.12)}
+      .ct-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
       .ct-range{height:2.25rem}`;
     document.head.appendChild(s);
   }
