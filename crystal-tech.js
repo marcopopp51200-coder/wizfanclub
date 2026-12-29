@@ -174,7 +174,7 @@
       levels: 'Alle Stufen', effect: 'Wirkung', req: 'Voraussetzung', newTag: 'NEU',
       unlocked: 'freigeschaltet', notYet: 'noch nicht frei', inPlan: 'im Plan',
       thisCost: 'Diese Forschung', soloCost: 'Nur dieses Ziel inkl. Voraussetzungen', close: 'Schließen',
-      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'gleiche Auswahl wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'reicht mit deinen 💎', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
+      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus Truppenart', focusAll: 'Alle', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'derselbe Bereich wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', srcOwn: 'Eigene Kristalle', srcBund: 'Bundles (einmalig, Pässe, täglich)', srcSup: 'Premium Supply (alle Tage)', srcT: 'Woher deine Kristalle kommen', srcSum: 'Zusammen', srcTap: 'Röhre antippen: Aufteilung der Kristalle', srcUseB: 'Bundles mitzählen', srcUseSup: 'Premium Supply komplett mitzählen ({a} über 50 Tage)', srcDaily: 'Pro Tag kommt dazu', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'deine Kristalle (nach Quelle gefärbt)', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
       d: 'T', h: 'Std', m: 'Min', mio: 'Mio.',
       wTitle: 'Kristall-Konto', wHint: 'Trag ein, was du hast und was pro Tag reinkommt – die Seite zeigt, was du dir leisten kannst und wann dein Ziel erreicht ist.',
       wHave: 'Kristalle jetzt', wChests: 'Crystal Chests', wChestNote: 'je 100.000', wExtra: 'Einmalig (Bundles, Events)', wMine: 'Kristallmine Stufe', wNone: 'keine',
@@ -220,7 +220,7 @@
       levels: 'All levels', effect: 'Effect', req: 'Requirement', newTag: 'NEW',
       unlocked: 'unlocked', notYet: 'not unlocked yet', inPlan: 'in plan',
       thisCost: 'This research', soloCost: 'Only this goal incl. requirements', close: 'Close',
-      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Focus', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'same selection as in the KvK calculator – changes apply on both pages', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'covered by your 💎', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
+      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Troop focus', focusAll: 'All', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'the same section as in the KvK calculator – changes apply on both pages', srcOwn: 'Own crystals', srcBund: 'Bundles (one-time, passes, daily)', srcSup: 'Premium Supply (all days)', srcT: 'Where your crystals come from', srcSum: 'Total', srcTap: 'Tap the tube: crystal breakdown', srcUseB: 'Count bundles', srcUseSup: 'Count full Premium Supply ({a} over 50 days)', srcDaily: 'Added per day', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'your crystals (coloured by source)', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
       d: 'd', h: 'h', m: 'm', mio: 'M',
       wTitle: 'Crystal account', wHint: 'Enter what you have and what comes in per day – the page shows what you can afford and when your goal is reached.',
       wHave: 'Crystals now', wChests: 'Crystal Chests', wChestNote: '100,000 each', wExtra: 'One-time (bundles, events)', wMine: 'Crystal mine level', wNone: 'none',
@@ -546,31 +546,45 @@
   }
 
   // ---- 🧪 Fortschritts-Röhre unter dem Baum: erforscht · reicht mit deinen Kristallen · Ziel ----
-  function progTube(cur, reach, P, GS) {
+  function progTube(cur, reach, P, GS, X) {
     const SP = spentOf(cur);
     const L = T(), raw = (lv) => TECHS.reduce((a, t) => { let x = 0; for (let l = 1; l <= Math.min(t.max, lv[t.id] || 0); l++) x += t.L[l - 1][0]; return a + x; }, 0);
-    const all = raw(Object.fromEntries(TECHS.map((t) => [t.id, t.max]))) || 1, d = raw(cur) / all, r = Math.max(d, raw(reach) / all), p = Math.max(r, raw(P.end) / all);
+    const all = raw(Object.fromEntries(TECHS.map((t) => [t.id, t.max]))) || 1, d = raw(cur) / all, r = Math.min(1, d + (X ? X.have : 0) / all), p = Math.max(d, raw(P.end) / all);
     const pc = (x) => (x * 100).toFixed(x < 0.1 && x > 0 ? 1 : 0).replace('.', ',') + '%';
     return `<div class="mt-3 rounded-2xl border border-sky-500/20 bg-ink-950/60 p-3">
       <div class="flex items-center justify-between text-xs mb-2"><span class="font-semibold text-sky-200">🧪 ${L.tubeT}</span><span class="tabular-nums text-slate-400">${short(raw(cur))} / ${short(all)} 💎 <span class="text-slate-600">(${L.base})</span></span></div>
       ${(() => { const ms = (GS || []).filter((x) => x.n > 0).map((x) => ({ x, pos: raw(x.end) / all })).sort((a, b) => a.pos - b.pos); if (!ms.length) return '';
         return `<div class="relative h-9">${ms.map((m, i) => { const ok = m.pos <= d + 1e-9, can = m.pos <= r + 1e-9, right = m.pos > 0.8;
           return `<div class="absolute ${i % 2 ? 'top-0' : 'top-4'} text-[10px] font-semibold whitespace-nowrap ${ok ? 'text-sky-300' : can ? 'text-sky-100' : 'text-orange-300'}" style="${right ? `right:${(1 - m.pos) * 100}%;padding-right:5px` : `left:${m.pos * 100}%;padding-left:5px`}">${ok ? '✔' : '🎯'} ${esc(m.x.g.name)} · ${short(m.x.cost)}</div><div class="absolute w-0.5 ${ok ? 'bg-sky-300' : can ? 'bg-sky-100' : 'bg-orange-400'} z-10 rounded" style="left:calc(${m.pos * 100}% - 1px);top:${i % 2 ? 12 : 28}px;bottom:-36px"></div>`; }).join('')}</div>`; })()}
-      <div class="ct-tube relative h-9 rounded-full overflow-hidden">
+      <div data-ct-act="srcToggle" role="button" tabindex="0" title="${L.srcTap}" class="ct-tube relative h-9 rounded-full overflow-hidden cursor-pointer">
         <div class="absolute inset-y-0 left-0 ct-tube-goal" data-lq="tg" style="width:${p * 100}%"></div>
-        <div class="absolute inset-y-0 left-0 ct-tube-reach" data-lq="tr" style="width:${r * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 flex overflow-hidden" data-lq="tr" style="width:${r * 100}%;border-radius:0 999px 999px 0"><div style="flex:0 0 ${r ? (d / r) * 100 : 0}%"></div>${X && X.have ? X.SRC.filter((q) => q.v > 0).map((q) => `<div class="ct-tube-src" title="${esc(q.name)}" style="flex:${q.v} 1 0;background-color:${q.c}"></div>`).join('') : ''}</div>
         <div class="absolute inset-y-0 left-0 ct-tube-done" data-lq="td" style="width:${d * 100}%"></div>
         ${[25, 50, 75].map((x) => `<div class="absolute inset-y-0 w-px bg-white/15" style="left:${x}%"></div>`).join('')}
         <div class="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tabular-nums" style="text-shadow:0 1px 3px #000">${pc(d)}${r > d ? ` <span class="font-semibold text-sky-100/90">&nbsp;→ ${pc(r)}</span>` : ''}${p > r ? ` <span class="font-semibold text-orange-200">&nbsp;→ ${pc(p)}</span>` : ''}</div>
         <div class="absolute inset-0 rounded-full pointer-events-none" style="box-shadow:inset 0 3px 4px rgba(255,255,255,.2),inset 0 -4px 8px rgba(0,0,0,.65)"></div>
       </div>
+      <div class="mt-1 text-[10px] text-slate-500 text-center">${ct.srcOpen ? '▲' : '▼'} ${L.srcTap}</div>
+      ${ct.srcOpen && X ? `<div class="mt-2 rounded-xl border border-sky-500/30 bg-ink-950/70 p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs"><span class="font-semibold text-sky-200">💧 ${L.srcT}</span><span class="tabular-nums font-extrabold text-sky-100">${short(X.have)} 💎</span></div>
+          ${(() => { let acc = 0; return X.SRC.map((q) => { const sh = X.have ? (q.v / X.have) * 100 : 0, off = acc; acc += sh;
+            return `<div class="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-2 text-xs ${q.v ? '' : 'opacity-45'}">
+              <span class="truncate text-slate-200">${q.ic} ${q.name}</span>
+              <span class="relative h-5 rounded-md bg-ink-800/70 overflow-hidden">${off ? `<span class="absolute inset-y-0 left-0 border-r border-dashed border-slate-500/60" style="width:${off}%"></span>` : ''}<span class="absolute inset-y-0 rounded-md ct-tube-src" style="left:${off}%;width:${sh}%;background-color:${q.c};opacity:1"></span>${q.v ? `<span class="absolute inset-y-0 flex items-center text-[10px] font-bold text-white tabular-nums" style="${off + sh > 85 ? `right:${100 - off}%;padding-right:4px` : `left:${off + sh}%;padding-left:4px`};text-shadow:0 1px 2px #000">${fmt(sh, 0)} %</span>` : ''}</span>
+              <b class="tabular-nums w-16 text-right text-slate-100">${short(q.v)}</b></div>`; }).join('')
+            + `<div class="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-2 text-xs border-t border-ink-700 pt-1.5"><span class="font-semibold text-sky-200">Σ ${L.srcSum}</span><span class="relative h-5 rounded-md overflow-hidden flex">${X.SRC.filter((q) => q.v > 0).map((q) => `<span class="ct-tube-src" style="flex:${q.v} 1 0;background-color:${q.c};opacity:1"></span>`).join('')}</span><b class="tabular-nums w-16 text-right text-sky-100">${short(X.have)}</b></div>`; })()}
+          ${X.SHOP ? `<div class="flex flex-wrap gap-x-4 gap-y-1 border-t border-ink-700 pt-2 text-[11px] text-slate-300">
+              <label class="flex items-center gap-1.5"><input type="checkbox" data-ct-wflag="noB" data-inv="1" ${ct.w.noB ? '' : 'checked'} class="w-4 h-4 accent-yellow-500">${L.srcUseB} (${short(X.SHOP.crNow)})</label>
+              ${X.SHOP.supplyPerDay ? `<label class="flex items-center gap-1.5"><input type="checkbox" data-ct-wflag="supAll" ${ct.w.supAll ? 'checked' : ''} class="w-4 h-4 accent-emerald-400">${L.srcUseSup.replace('{a}', short(X.SHOP.supplyTotal))}</label>` : ''}</div>` : ''}
+          <div class="border-t border-ink-700 pt-2 text-[11px] text-slate-400">📈 ${L.srcDaily}: <b class="text-emerald-300 tabular-nums">+${short(X.daily)}</b> · ⛏️ ${short(Math.round(X.perH * 24))}${X.prem ? ' <span class="text-emerald-300">(+50 % Boost)</span>' : ''}${X.supDay ? ` · 📅 Premium Supply ${short(X.supDay)}` : ''}</div>
+        </div>` : ''}
       <div class="mt-2 grid grid-cols-2 gap-2">
         <div class="rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2"><div class="text-[10px] uppercase tracking-wider text-sky-300/80">💎 ${L.spentT}</div><div class="text-lg font-extrabold tabular-nums text-sky-200">${short(SP.all)}</div><div class="text-[10px] text-slate-400">${L.spentSub.replace('{a}', short(SP.res)).replace('{b}', short(SP.rc))}</div></div>
         <div class="rounded-xl border border-orange-500/30 bg-orange-500/5 px-3 py-2"><div class="text-[10px] uppercase tracking-wider text-orange-300/80">🎯 ${L.toGoal}</div><div class="text-lg font-extrabold tabular-nums text-orange-200">${P.steps.length || P.rcCost ? short(P.cost + P.rcCost) : '–'}</div><div class="text-[10px] text-slate-400">${P.rcCost ? '🏛️ ' + short(P.rcCost) : '&nbsp;'}</div></div>
       </div>
       <div class="mt-2 grid grid-cols-3 gap-2 text-[11px] leading-tight">
         <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 mr-1"></span>${L.tubeDone}<br><b class="tabular-nums text-sky-200">${short(raw(cur))} 💎</b></span>
-        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-200/60 mr-1"></span>${L.tubeReach}<br><b class="tabular-nums text-sky-100">${L.upTo} ${short(raw(reach))} 💎</b></span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-200/60 mr-1"></span>${L.tubeReach}<br><b class="tabular-nums text-sky-100">+${short(X ? X.have : 0)} 💎</b></span>
         <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 mr-1"></span>${L.tubeGoal}<br><b class="tabular-nums text-orange-300">${short(raw(P.end))} 💎</b></span>
       </div></div>`;
   }
@@ -849,12 +863,18 @@
     const W = ct.w = ct.w && typeof ct.w === 'object' ? ct.w : {};
     if (W.have == null && ct.have) W.have = +ct.have || 0;
     const num = (v) => Math.max(0, +v || 0);
-    const mineLv = cl(W.mine, 0, 25), perH = MINE_H[mineLv] * (W.prem ? 1.5 : 1);
+    let SHOP = null; try { SHOP = window.KvKCalc && window.KvKCalc.shop ? window.KvKCalc.shop() : null; } catch (e) { SHOP = null; }
+    const psup = !!(SHOP && SHOP.supplyPerDay), prem = !!W.prem || psup;
+    const mineLv = cl(W.mine, 0, 25), perH = MINE_H[mineLv] * (prem ? 1.5 : 1);
     if (ct.link && KX.st === 'idle') setTimeout(() => kxFetch(), 0);
     const KD = ct.link && KX.st === 'ok' ? KX.data : null, useAvg = !!KD && W.useAvg !== 0;
-    const daily = Math.round(perH * 24 + (useAvg ? KD.perDay : num(W.other)));
+    const supDay = psup ? SHOP.supplyPerDay : 0;
+    const daily = Math.round(perH * 24 + supDay + (useAvg ? KD.perDay : num(W.other)));
     const kvkDay = KD ? Math.max(1, KD.day) : 0, kvkLeft = KD ? Math.max(0, KVK_DAYS - kvkDay) : 0;
-    const have = num(W.have) + num(W.chests) * 100000 + num(W.extra);
+    // Woher kommen die Kristalle? (Aufteilung für die Röhre)
+    const SRC = [['own', '💎', L.srcOwn, num(W.have), '#38bdf8'], ['chests', '📦', L.wChests, num(W.chests) * 100000, '#a78bfa'], ['extra', '🛒', L.wExtra, num(W.extra), '#f472b6'],
+      ['bund', '🎁', L.srcBund, SHOP && !W.noB ? SHOP.crNow : 0, '#f5c542'], ['sup', '📅', L.srcSup, SHOP && W.supAll ? SHOP.supplyTotal : 0, '#34d399']].map(([k, ic, name, v, c]) => ({ k, ic, name, v, c }));
+    const have = SRC.reduce((a, x) => a + x.v, 0);
     P.steps.forEach((s, i) => { s.i = i; });
     // Wie weit reichen deine Kristalle? (Plan-Reihenfolge inkl. Forschungszentrum)
     const reachLv = { ...cur }; let spentR = 0, reachN = 0;
@@ -872,7 +892,7 @@
         <div class="flex flex-wrap items-end gap-2">
           <label class="flex flex-col gap-1 text-[11px] text-sky-200 w-44"><span>💎 ${L.ownCry}</span><input type="text" inputmode="decimal" autocomplete="off" data-ct-w="have" value="${num(W.have) ? fmt(num(W.have)) : ''}" placeholder="0" class="${INPUT} !text-base !py-2 !border-sky-500/50 font-bold text-sky-100"></label>
           <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-[11px] leading-tight"><div class="text-emerald-300 font-semibold">✂️ ${L.discNow} ${fmt(P.discNow, 1)} %${P.discEnd > P.discNow ? ` → ${fmt(P.discEnd, 1)} %` : ''}</div><div class="text-slate-400 tabular-nums">${L.savedSoFar}: ${short(Math.max(0, SPz.base - SPz.res))} 💎${P.base > P.cost ? ` · ${L.planSave}: ${short(P.base - P.cost)} 💎` : ''}</div></div>
-          <button type="button" data-ct-act="focus" class="rounded-xl border px-3 py-1.5 text-xs font-semibold ${ct.focus ? 'border-gold-500 bg-gold-500/15 text-gold-300' : 'border-ink-600 text-slate-300'}">${troopSvg(PREF, 14)} ${L.focus}: ${L.troops[PREF]} ${ct.focus ? '✔' : ''}</button>
+          <div class="rounded-xl border border-ink-600 bg-ink-950/60 px-2 py-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">🎯 ${L.focus}</div><div class="flex gap-1">${L.troops.map((n, i) => `<button type="button" data-ct-act="focusT" data-i="${i}" title="${n}" class="flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${ct.focus && PREF === i ? 'border-gold-500 bg-gold-500/15 text-gold-300' : 'border-ink-600 text-slate-300 hover:border-gold-500/60'}">${troopSvg(i, 14)}<span class="hidden sm:inline">${n}</span></button>`).join('')}<button type="button" data-ct-act="focus" class="rounded-lg border px-2 py-1 text-[11px] ${ct.focus ? 'border-ink-600 text-slate-400' : 'border-sky-500/60 text-sky-200'}">${L.focusAll}</button></div></div>
         </div>
         <div class="flex flex-wrap items-stretch gap-1.5">
           <span class="self-center text-[11px] uppercase tracking-wider text-orange-300/80 mr-1">🎯 Goals</span>
@@ -910,29 +930,11 @@
             return `<tr data-ct-jump="${t.id}" class="border-b border-ink-700/40 cursor-pointer hover:bg-ink-800/60"><td class="py-1 pr-2 text-slate-200">${icon(t)} ${esc(nm(t))}</td><td class="text-center tabular-nums text-slate-400">${c}/${t.max}</td><td class="text-right tabular-nums ${nxc && nxc <= have ? 'text-emerald-300' : 'text-slate-200'}">${nxc ? fmt(nxc) : '–'}</td><td class="text-right tabular-nums text-orange-300">${n > c ? fmt(own(t, c, n)) + ` <span class="text-slate-500">(${n})</span>` : '–'}</td><td class="text-right tabular-nums text-slate-300">${c < t.max ? fmt(own(t, c, t.max)) : '–'}</td></tr>`; }).join('')}
           </tbody></table></div>` : ''}</details>`;
     // 🛒 Bundles – dieselbe Auswahl wie im KvK-Rechner (gleicher Speicher)
-    const bundleBox = (() => {
-      const K = window.KvKCalc; if (!K || !K.bundles || !K.buyState) return '';
-      let bs, shop, passes; try { bs = K.buyState(); shop = K.shop(); passes = K.passes(); } catch (e) { return ''; }
-      const tx = (v) => (v && typeof v === 'object' ? v[lang()] || v.de : v), usd = (v) => '$' + fmt(v, 2);
-      const card = (b) => { const sum = b.tiers.reduce((a, tr) => a + (bs.buy[tr.id] || 0) * tr.cr, 0), su = b.tiers.reduce((a, tr) => a + (bs.buy[tr.id] || 0) * tr.usd, 0);
-        const body = b.id === 'mw' ? passes.map((p) => `<div class="flex items-center gap-2 px-2 py-1"><span class="w-20 shrink-0 text-xs text-slate-300">${L.passS} ${p.n}<span class="block text-[10px] text-slate-500">${p.date ? new Date(p.date).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit' }) : L.dayS + ' ' + p.day}</span></span>
-            <span class="flex flex-wrap gap-1">${[0, 1, 2, 3, 4, 5].map((lv) => `<button type="button" data-ct-mwp="${p.n}" data-lv="${lv}" class="rounded-md border px-1.5 py-1 text-[10px] ${p.mw === lv ? 'border-gold-500 bg-gold-500/15 text-gold-300' : 'border-ink-600 text-slate-400'}">${lv ? esc(tx(b.tiers[lv - 1].label)) : '–'}</button>`).join('')}</span>
-            <span class="ml-auto text-[10px] tabular-nums text-gold-300">${p.mw ? short(b.tiers.slice(0, p.mw).reduce((a, x) => a + x.cr, 0)) + ' 💎' : ''}</span></div>`).join('')
-          : b.tiers.map((tr) => { const q = bs.buy[tr.id] || 0;
-            return `<label class="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-ink-800/60 cursor-pointer ${q ? 'bg-gold-500/5' : ''}">
-              ${b.kind === 'repeat' ? `<input type="text" inputmode="numeric" data-ct-buy="${tr.id}" value="${q || ''}" placeholder="0" class="${INPUT} !w-14">` : `<input type="checkbox" data-ct-buy="${tr.id}" ${q ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">`}
-              <span class="min-w-0"><span class="block text-sm text-slate-200 truncate">${esc(tx(tr.label))}</span><span class="block text-[11px] text-slate-500 tabular-nums">${usd(tr.usd)} · ${tr.perDay ? short(tr.perDay) + '/' + L.dayS + ' · ' : ''}${short(tr.cr)} 💎</span></span>
-              <span class="text-[11px] tabular-nums text-slate-400">${usd(tr.usd / (tr.cr / 1e6))}/Mio</span></label>`; }).join('');
-        return `<div class="rounded-xl border border-ink-600 bg-ink-950/60"><div class="flex items-center justify-between gap-3 px-3 py-2"><span class="min-w-0"><span class="block text-sm font-semibold text-slate-100">${esc(b.name)}</span><span class="block text-[11px] text-slate-500">${esc(tx(b.info))}</span></span><span class="text-[11px] tabular-nums text-gold-300 whitespace-nowrap">${su ? usd(su) + ' · ' + short(sum) + ' 💎' : ''}</span></div><div class="px-1.5 pb-2">${body}</div></div>`; };
-      return `<section class="panel rounded-2xl p-4"><details data-ct-bu ${ct.buOpen ? 'open' : ''}>
+    const bundleBox = window.KvKCalc && window.KvKCalc.mountBundles ? `<section class="panel rounded-2xl p-4"><details data-ct-bu ${ct.buOpen ? 'open' : ''}>
         <summary class="cursor-pointer flex flex-wrap items-center gap-x-3 gap-y-1"><span class="font-display text-xl text-gold-300">🛒 ${L.bundles}</span><span class="text-[11px] text-slate-400">${L.bundlesHint}</span>
-          <span class="ml-auto text-xs tabular-nums text-slate-200">${shop.items ? `${usd(shop.usd)} · <b class="text-gold-300">${short(shop.crNow)} 💎</b>${shop.supplyPerDay ? ` + ${short(shop.supplyPerDay)}/${L.dayS}` : ''}` : L.bundlesNone}</span></summary>
-        ${ct.buOpen ? `<div class="mt-3 flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-2 rounded-xl border border-gold-500/30 bg-gold-500/5 px-3 py-2 text-xs"><span class="text-slate-200">${L.bundlesSum}: <b class="tabular-nums text-gold-300">${short(shop.crNow)} 💎</b> ${L.bundlesOnce}${shop.supplyPerDay ? ` · <b class="tabular-nums text-gold-300">${short(shop.supplyPerDay)}</b>/${L.dayS} Supply` : ''} · ${usd(shop.usd)}</span>
-            <span class="ml-auto">${btn('buToWallet', '➡️ ' + L.bundlesToWallet, '', 'border-gold-500/60 text-gold-300')}</span></div>
-          <div class="grid gap-3 lg:grid-cols-2 items-start">${K.bundles.map(card).join('')}</div></div>` : ''}
-      </details></section>`;
-    })();
+          <span class="ml-auto text-xs tabular-nums text-slate-200">${SHOP && SHOP.items ? `$${fmt(SHOP.usd, 2)} · <b class="text-gold-300">${short(SHOP.crNow)} 💎</b>${SHOP.supplyPerDay ? ` + ${short(SHOP.supplyPerDay)}/${L.dayS}` : ''}` : L.bundlesNone}</span></summary>
+        <div data-ct-bhost class="mt-1"></div>
+      </details></section>` : '';
 
     let rcOpts = ''; for (let l = 25; l >= 1; l--) rcOpts += `<option value="${l}" ${l === rc ? 'selected' : ''}>${l}</option>`;
     const inputs = `
@@ -1022,7 +1024,7 @@
           <label class="flex flex-col gap-1 text-[11px] text-slate-400"><span>⛏️ ${L.wMine}</span><select data-ct-wmine class="${INPUT} !text-center">${mineOpts}</select>
             ${mineLv ? `<span class="text-[10px] text-slate-500">${L.wMineInfo.replace('{h}', fmt(perH)).replace('{m}', short(MINE_MAX[mineLv]))}</span>` : ''}</label>
           <label class="flex flex-col gap-1 text-[11px] text-slate-400"><span>📈 ${L.wOther}</span>${wIn('other', num(W.other), '0', useAvg ? 'disabled style="opacity:.45"' : '')}<span class="text-[10px] text-slate-600">${L.wOtherHint}</span></label>
-          <label class="flex items-center gap-2 text-xs text-slate-300 self-center"><input type="checkbox" data-ct-wprem ${W.prem ? 'checked' : ''} class="w-4 h-4 accent-yellow-500">${L.wPrem}</label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 self-center"><input type="checkbox" data-ct-wprem ${prem ? 'checked' : ''} ${psup ? 'disabled' : ''} class="w-4 h-4 accent-yellow-500">${L.wPrem}</label>
         </div>
         ${(() => { const SP = spentOf(cur); return SP.all ? `<div class="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 text-xs"><span class="text-sky-200">💎 ${L.spentT}</span><span class="tabular-nums"><b class="text-sky-100 text-base">${short(SP.all)}</b> <span class="text-slate-400">· ${L.spentSub.replace('{a}', short(SP.res)).replace('{b}', short(SP.rc))}</span></span></div>` : ''; })()}
         <div class="grid gap-2 grid-cols-3">
@@ -1135,7 +1137,7 @@
           <span class="ml-auto flex flex-wrap gap-1.5">${btn('allMax', '⬆️ ' + L.allMax)}${btn('clearTgt', '🧹 ' + L.clearTgt)}${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
         </div>
         ${goalBar}
-        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + progTube(cur, reachLv, P, GS) + mileBox + priceBox : listHTML(cur, P)}
+        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + progTube(cur, reachLv, P, GS, { SRC, have, SHOP, daily, perH, supDay, prem }) + mileBox + priceBox : listHTML(cur, P)}
       </section>
       ${wallet}
       ${bundleBox}
@@ -1147,14 +1149,22 @@
   /* ================================================================== *
    * Seite, Bedienung
    * ================================================================== */
-  let rootEl = null;
+  let rootEl = null, bHost = null, bT = null;
+  const bChanged = () => { clearTimeout(bT); bT = setTimeout(() => { const a = document.activeElement; if (bHost && a && bHost.contains(a) && a.tagName === 'INPUT' && a.type === 'text') { bChanged(); return; } draw(); }, 350); };
   function draw() {
     if (!rootEl) return;
     const pan = rootEl.querySelector('[data-ct-pan]'), sx = pan ? pan.scrollLeft : ct._sx || 0, sy = pan ? pan.scrollTop : ct._sy || 0;
     const sheet = rootEl.querySelector('[data-ct-sheet]'), sheetY = sheet ? sheet.scrollTop : 0;
     setVer(ct.ver); PREF = cl(ct.troop, 0, 3);
+    if (bHost && bHost.parentNode) bHost.parentNode.removeChild(bHost);
     const lq0 = {}; rootEl.querySelectorAll('[data-lq]').forEach((x) => { lq0[x.dataset.lq] = x.style.height || x.style.width; });
     rootEl.innerHTML = view(); ct._toast = '';
+    const slot = rootEl.querySelector('[data-ct-bhost]');
+    if (slot && ct.buOpen && window.KvKCalc && window.KvKCalc.mountBundles) {
+      const fresh = !bHost; if (fresh) bHost = document.createElement('div');
+      slot.appendChild(bHost);
+      if (fresh || ct._bRemount) { try { window.KvKCalc.mountBundles(bHost, bChanged); } catch (e) { /* egal */ } ct._bRemount = 0; }
+    }
     if (!NOMO) {   // Flüssigkeit steigt sichtbar vom alten auf den neuen Stand
       const ch = []; rootEl.querySelectorAll('[data-lq]').forEach((x) => { const k = x.style.height ? 'height' : 'width', nw = x.style[k], old = lq0[x.dataset.lq] != null ? lq0[x.dataset.lq] : (Object.keys(lq0).length ? '0%' : nw); if (old !== nw) { x.style.transition = 'none'; x.style[k] = old; ch.push([x, k, nw]); } });
       if (ch.length) { void rootEl.offsetHeight; ch.forEach(([x, k, nw]) => { x.style.transition = ''; x.style[k] = nw; }); }
@@ -1210,7 +1220,9 @@
       if (a === 'goalAdd') { const inp = el.querySelector('[data-ct-gname]'), name = ((inp && inp.value) || '').trim().slice(0, 30) || 'Goal ' + (S().goals.length + 1); const id = 'g' + Date.now().toString(36); const keep = S().goal ? {} : { ...S().tgt }; pickGoal(''); S().goals.push({ id, name, tgt: keep, day: 0 }); if (Object.keys(keep).length) S().free = {}; S().goal = id; S().tgt = { ...keep }; saveState(); draw(); return; }
       if (a === 'goalDel') { const gid = S().goal; S().goals = S().goals.filter((g) => g.id !== gid); S().goal = ''; S().tgt = { ...S().free }; saveState(); draw(); return; }
       if (a === 'goalClear') S().tgt = {};
-      if (a === 'focus') ct.focus = ct.focus ? 0 : 1;
+      if (a === 'focus') ct.focus = 0;
+      if (a === 'focusT') { const i = +b.dataset.i; if (ct.focus && cl(ct.troop, 0, 3) === i) ct.focus = 0; else { ct.troop = i; ct.focus = 1; } }
+      if (a === 'srcToggle') ct.srcOpen = ct.srcOpen ? 0 : 1;
       if (a === 'focusPlan') TECHS.forEach((t) => { if (t.tr === PREF && !t.auto) S().tgt[t.id] = t.max; });
       if (a === 'buToWallet') { try { ct.w = ct.w || {}; ct.w.extra = Math.round(window.KvKCalc.shop().crNow || 0); } catch (er) { /* egal */ } }
       if (a === 'awPlan') { const N = needFor(+b.dataset.id, 1, curMap()); if (N) Object.keys(N.want).forEach((k) => { S().tgt[k] = Math.max(+S().tgt[k] || 0, N.want[k]); }); commit(); return; }
@@ -1250,6 +1262,7 @@
         else S().tgt[id] = cl(x.value, curOf(id), t.max);
         commit();
       } else if (d.ctBuy) { try { window.KvKCalc.setBuy(d.ctBuy, x.type === 'checkbox' ? (x.checked ? 1 : 0) : parseInt(x.value, 10) || 0); } catch (er) { /* egal */ } draw(); }
+      else if (d.ctWflag) { ct.w = ct.w || {}; ct.w[d.ctWflag] = (d.inv ? !x.checked : x.checked) ? 1 : 0; commit(); }
       else if (x.hasAttribute('data-ct-grename')) { const g = S().goals.find((q) => q.id === S().goal); if (g) { g.name = x.value.trim().slice(0, 30) || g.name; commit(); } }
       else if (x.hasAttribute('data-ct-gday')) { const g = S().goals.find((q) => q.id === S().goal); if (g) { g.day = Math.max(0, Math.min(200, parseInt(x.value, 10) || 0)); commit(); } }
       else if (x.hasAttribute('data-ct-gname')) { /* erst mit „+ Goal“ */ }
@@ -1332,6 +1345,7 @@
       .ct-tube>div{transition:width .6s}
       .ct-tube-goal{background:repeating-linear-gradient(115deg,rgba(255,255,255,.1) 0 6px,transparent 6px 20px),linear-gradient(180deg,#fdba74,#f97316 55%,#c2410c);border-radius:0 999px 999px 0}
       .ct-tube-reach{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 6px,transparent 6px 20px),linear-gradient(180deg,#bae6fd,#7dd3fc 55%,#38bdf8);opacity:.6;border-radius:0 999px 999px 0}
+      .ct-tube-src{background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.18) 0 6px,transparent 6px 20px),linear-gradient(180deg,rgba(255,255,255,.35),transparent 50%,rgba(0,0,0,.3));opacity:.8;border-right:1px solid rgba(0,0,0,.35)}
       .ct-tube-done{background:linear-gradient(180deg,#67e8f9,#0ea5e9 45%,#1d4ed8);box-shadow:0 0 16px rgba(56,189,248,.6);border-radius:0 999px 999px 0;overflow:hidden}
       .ct-tube-done::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 0 40%,rgba(255,255,255,.35) 50%,transparent 60%) 0 0/220px 100% repeat-x;animation:ctFlow 2.4s linear infinite}
       @keyframes ctFlow{to{background-position:220px 0}}
@@ -1374,7 +1388,7 @@
     if (!R.MAIN_VIEWS.includes('ctech')) R.MAIN_VIEWS.push('ctech');
     rootEl = sec; rootEl.setAttribute('translate', 'no');
     bind(rootEl);
-    R.viewHooks.ctech = () => { loadState(); draw(); };
+    R.viewHooks.ctech = () => { loadState(); ct._bRemount = 1; draw(); };
     window.addEventListener('langchange', () => { const s = document.querySelector('[data-ct-tab]'); if (s) s.textContent = T().tab; if (R.view === 'ctech') draw(); });
     if (R.view === 'ctech') R.viewHooks.ctech();
   }

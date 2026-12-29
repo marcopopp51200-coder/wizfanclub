@@ -1298,6 +1298,7 @@
       </section>`;
   }
 
+  let lastBundlesBody = '';   // Bundle-Bereich als eigenes Stück (auch für Crystal Tech: KvKCalc.mountBundles)
   function viewHTML() {
     syncSched();
     const L = t();
@@ -1473,6 +1474,7 @@
         </div>
       </div>`;
 
+    lastBundlesBody = bundlesBody;
     // ---- Vorbereitung: Berechnung · Bundles · Ressourcen · Stats ----
     const crystalTile = `
       <section class="panel rounded-2xl p-5 flex flex-col gap-4">
@@ -3967,6 +3969,7 @@
   }
   function rerender() {
     if (!root) return;
+    if (root._kvkBundles) { viewHTML(); root.innerHTML = lastBundlesBody; refresh(); return; }   // eingebetteter Bundle-Bereich
     if (!['start', 'mid', 'cal', 'end', 'map', 'friends'].includes(state.tab)) state.tab = 'start';
     root.setAttribute('translate', 'no');      // eigene DE/EN-Texte – nicht vom Seiten-Übersetzer anfassen
     root.innerHTML = viewHTML();
@@ -5336,6 +5339,27 @@
       setQ(id, q);
       if (tr.bundle.sequential) tr.bundle.tiers.forEach((x, i) => { if (i < tr.idx) setQ(x.id, Math.max(state.buy[x.id] || 0, q)); if (i > tr.idx) setQ(x.id, Math.min(state.buy[x.id] || 0, q)); });
       save(); rerender();
+    },
+    // Bundle-Bereich 1:1 in ein fremdes Element setzen (Crystal Tech). Gleicher Stand, gleiche Bedienung.
+    mountBundles(host, onChange) {
+      if (!host) return false;
+      if (!state || ns() !== loadedNs) state = load();
+      const main = root;
+      const inHost = (fn) => { const r = root; root = host; try { fn(); } catch (e) { /* egal */ } finally { root = r; } };
+      host._kvkBundles = true; host._kvkOnChange = onChange;
+      if (!host._kvkBound) {
+        host._kvkBound = true;
+        let tm = null;
+        const after = () => { clearTimeout(tm); tm = setTimeout(() => { if (root && root !== host) rerender(); }, 250); if (host._kvkOnChange) host._kvkOnChange(); };
+        host.addEventListener('input', (e) => { inHost(() => onInput(e)); after(); });
+        host.addEventListener('focusout', (e) => inHost(() => onBlur(e)));
+        host.addEventListener('click', (e) => { const hit = e.target.closest('button,[data-shop-clear],[data-pass],[data-mwp]'); inHost(() => onClick(e)); if (hit) after(); });
+        host.addEventListener('pointerdown', (e) => inHost(() => onRoadDown(e)));
+        host.addEventListener('scroll', (e) => { if (e.target.matches && e.target.matches('[data-road-scroll]')) inHost(roadArrows); }, true);
+      }
+      inHost(() => { viewHTML(); host.setAttribute('translate', 'no'); host.innerHTML = lastBundlesBody; refresh(); });
+      root = main;
+      return true;
     },
     setMwPass(n, lv) { if (!state || ns() !== loadedNs) state = load(); if (!MW_PASSES.includes(+n)) return; state.mwPass[+n] = Math.max(0, Math.min(5, Math.round(+lv || 0))); mwToBuy(); save(); rerender(); },
     setState(obj) { loadedNs = ns(); state = mergeInto(freshState(), obj); save(); rerender(); },
