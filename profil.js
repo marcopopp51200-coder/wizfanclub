@@ -123,19 +123,23 @@ window.RokMods.profil = (R) => {
   function mountProfCard(own, row) {
     profCardCtx = { own, row };
     const el = R.$('profKvkCard'); if (!el) return;
+    if (!own && row?.is_private) { el.classList.add('hidden'); el.innerHTML = ''; return; }   // privates Profil: andere sehen nur den Kopf
     const img = safeSkin(own ? RokAuth.ownMeta().kvk_card : row?.kvk_card);
     const aoo = own ? RokAuth.ownMeta().aoo_card : (row?.aoo_card && typeof row.aoo_card === 'object' ? row.aoo_card : null);
-    if (!img && !aoo) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    const pcard = R.playerCardHTML ? R.playerCardHTML(row, own) : '';   // 🃏 Playercard (showcases.js)
+    if (!img && !aoo && !pcard) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    const pcHtml = pcard ? `<div class="panel rounded-2xl p-4 sm:p-5"><div class="flex items-center justify-between gap-3 mb-4"><h3 class="font-display text-lg gold-text">Playercard</h3>${own ? '<button type="button" data-pc-edit class="text-xs px-3 py-1.5 rounded-lg border border-gold-500/50 text-gold-300 hover:bg-gold-500/10">✎ Bearbeiten</button>' : ''}</div>${pcard}</div>` : '';
+    const pcBind = () => { const b = el.querySelector('[data-pc-edit]'); if (b) b.onclick = () => R.playerCardEdit(); };
     el.className = 'flex flex-col gap-6';
     const aooHtml = aoo && R.aooCardHTML ? `<div class="panel rounded-2xl p-4 sm:p-5"><div class="flex items-center justify-between gap-3 mb-3"><h3 class="font-display text-lg gold-text">🏛️ AoO Showcase</h3>${own ? '<button type="button" data-aoo-edit class="text-xs px-3 py-1.5 rounded-lg border border-gold-500/50 text-gold-300 hover:bg-gold-500/10">✎ Bearbeiten</button>' : ''}</div>${R.aooCardHTML(aoo, true)}</div>` : '';
-    if (!img) { el.innerHTML = aooHtml; const ae = el.querySelector('[data-aoo-edit]'); if (ae) ae.onclick = () => R.goView('showcases'); return; }
-    el.innerHTML = `<div class="panel rounded-2xl p-4 sm:p-5"><div class="flex items-center justify-between gap-3 mb-3">
+    if (!img) { el.innerHTML = pcHtml + aooHtml; pcBind(); const ae = el.querySelector('[data-aoo-edit]'); if (ae) ae.onclick = () => R.goView('showcases'); return; }
+    el.innerHTML = `${pcHtml}<div class="panel rounded-2xl p-4 sm:p-5"><div class="flex items-center justify-between gap-3 mb-3">
         <h3 class="font-display text-lg gold-text">🏁 KvK-Bilanz</h3>
         <div class="flex gap-2">
           <a href="${img}" download="kvk-bilanz.jpg" class="text-xs px-3 py-1.5 rounded-lg border border-ink-600 hover:border-gold-500/60 hover:text-gold-300">⬇ Download</a>
           ${own ? '<button type="button" data-card-edit class="text-xs px-3 py-1.5 rounded-lg border border-gold-500/50 text-gold-300 hover:bg-gold-500/10">✎ Bearbeiten</button>' : ''}
         </div></div>
-      <img src="${img}" alt="KvK-Bilanz" class="w-full rounded-xl border border-gold-500/30 shadow-2xl"></div>${aooHtml}`;
+      <img src="${img}" alt="KvK-Bilanz" class="w-full rounded-xl border border-gold-500/30 shadow-2xl"></div>${aooHtml}`; pcBind();
     const ae = el.querySelector('[data-aoo-edit]'); if (ae) ae.onclick = () => R.goView('showcases');
     const ed = el.querySelector('[data-card-edit]');
     if (ed) ed.onclick = () => { const s = window.KvKCalc.getState(); s.tab = 'end'; s.open.endImg = true; window.KvKCalc.setState(s); R.view = 'kvk'; R.applyView(); window.KvKCalc.render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
