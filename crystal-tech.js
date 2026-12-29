@@ -174,7 +174,7 @@
       levels: 'Alle Stufen', effect: 'Wirkung', req: 'Voraussetzung', newTag: 'NEU',
       unlocked: 'freigeschaltet', notYet: 'noch nicht frei', inPlan: 'im Plan',
       thisCost: 'Diese Forschung', soloCost: 'Nur dieses Ziel inkl. Voraussetzungen', close: 'Schließen',
-      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus Truppenart', focusAll: 'Alle', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'derselbe Bereich wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', srcOwn: 'Eigene Kristalle', srcBund: 'Bundles (einmalig, Pässe, täglich)', srcSup: 'Premium Supply (alle Tage)', srcT: 'Woher deine Kristalle kommen', srcSum: 'Zusammen', srcTap: 'Röhre antippen: Aufteilung der Kristalle', srcUseB: 'Bundles mitzählen', srcUseSup: 'Premium Supply komplett mitzählen ({a} über 50 Tage)', srcDaily: 'Pro Tag kommt dazu', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'deine Kristalle (nach Quelle gefärbt)', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
+      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', verSel: 'Version:', ownCry: 'Meine Kristalle jetzt', discNow: 'Rabatt', savedSoFar: 'bisher gespart', planSave: 'im Plan gespart', focus: 'Fokus Truppenart', focusAll: 'Alle', focusTxt: 'Alle {n} Forschungen dieser Truppenart auf Max (mit allem davor):', focusPlan: 'Als Ziel setzen', steps: 'Stufen', research: 'Forschung', goalFree: 'Frei', optCC: 'Cutting Corners I + II zuerst', optCta: 'Call to Arms I + II auf Max', optCult: 'Cultural Exchange auf Max', ccWhatIf: 'Was wäre ohne Cutting Corners?', ccWith: 'mit', ccWithout: 'ohne', ccSoFar: 'Bisher ausgegeben', ccPlan: 'Plan', ccTotal: 'Zusammen', ccSaves: 'CC spart', ccCostsMore: 'CC kostet mehr', ccWhatIfHint: '„mit“ enthält die Kosten für Cutting Corners selbst. „ohne“ = gleiche Forschungen, aber nie Cutting Corners erforscht (Rabatt vom Zentrum bleibt). Ohne Forschungszentrum-Kosten.', goalSave: 'Goal speichern', goalSaved: 'Goal „{n}“ gespeichert', goalEdit: 'Forschungen auswählen', goalEditOn: 'Auswahl läuft: Tippe im Baum jede Forschung an, die zu diesem Goal gehört (noch mal antippen = wieder raus). Die Stufe stellst du hier mit − / + ein. Dann „Goal speichern“.', goalHint2: 'Dieses Goal ist aktiv. Mit „Forschungen auswählen“ tippst du im Baum an, was dazugehört.', goalNone: 'Noch nichts im Goal.', goalSum: '{n} Forschungen im Goal ·', goalSumInc: 'mit allem davor', goalFreeSub: 'ohne Goal', goalEmpty: 'noch leer – antippen', goalDone: 'erreicht', goalName: 'Name', goalDay: 'KvK-Tag', goalHint: 'Tippe im Baum Forschungen an und stell „Ziel“ ein – alles wird in diesem Goal gespeichert.', goalClear: 'Goal leeren', goalDel: 'Goal löschen', dayS: 'Tag', passS: 'Pass', miles: 'Meilensteine', milesHint: 'was es von hier bis Max kostet, mit allem davor', prices: 'Preisliste', pricesHint: 'eigene Stufen, mit deinem Rabatt von {d} %', plNext: 'nächste Stufe', plGoal: 'bis Ziel', plMax: 'bis Max', bundles: 'Bundles', bundlesHint: 'derselbe Bereich wie im KvK-Rechner – Änderungen gelten auf beiden Seiten', srcOwn: 'Eigene Kristalle', srcBund: 'Bundles (einmalig, Pässe, täglich)', srcSup: 'Premium Supply (alle Tage)', srcT: 'Woher deine Kristalle kommen', srcSum: 'Zusammen', srcTap: 'Röhre antippen: Aufteilung der Kristalle', srcUseB: 'Bundles mitzählen', srcUseSup: 'Premium Supply komplett mitzählen ({a} über 50 Tage)', srcDaily: 'Pro Tag kommt dazu', bundlesNone: 'nichts ausgewählt', bundlesSum: 'Ausgewählt', bundlesOnce: 'einmalig', bundlesToWallet: 'ins Kristall-Konto (Einmalig)', upTo: 'bis', fillMsg: '{n} Voraussetzungen automatisch mitgesetzt', spentT: 'Schon investiert', spentSub: 'Forschung {a} · Zentrum {b}', toGoal: 'Noch bis Ziel', chainSpent: 'Schon in dieser Kette drin: ≈ {a} 💎 (Grundpreis)', tubeDone: 'erforscht', tubeReach: 'deine Kristalle (nach Quelle gefärbt)', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
       d: 'T', h: 'Std', m: 'Min', mio: 'Mio.',
       wTitle: 'Kristall-Konto', wHint: 'Trag ein, was du hast und was pro Tag reinkommt – die Seite zeigt, was du dir leisten kannst und wann dein Ziel erreicht ist.',
       wHave: 'Kristalle jetzt', wChests: 'Crystal Chests', wChestNote: 'je 100.000', wExtra: 'Einmalig (Bundles, Events)', wMine: 'Kristallmine Stufe', wNone: 'keine',
@@ -220,7 +220,7 @@
       levels: 'All levels', effect: 'Effect', req: 'Requirement', newTag: 'NEW',
       unlocked: 'unlocked', notYet: 'not unlocked yet', inPlan: 'in plan',
       thisCost: 'This research', soloCost: 'Only this goal incl. requirements', close: 'Close',
-      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Troop focus', focusAll: 'All', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'the same section as in the KvK calculator – changes apply on both pages', srcOwn: 'Own crystals', srcBund: 'Bundles (one-time, passes, daily)', srcSup: 'Premium Supply (all days)', srcT: 'Where your crystals come from', srcSum: 'Total', srcTap: 'Tap the tube: crystal breakdown', srcUseB: 'Count bundles', srcUseSup: 'Count full Premium Supply ({a} over 50 days)', srcDaily: 'Added per day', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'your crystals (coloured by source)', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
+      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', verSel: 'Version:', ownCry: 'My crystals now', discNow: 'Discount', savedSoFar: 'saved so far', planSave: 'saved in plan', focus: 'Troop focus', focusAll: 'All', focusTxt: 'All {n} researches of this troop type to max (with everything before):', focusPlan: 'Set as target', steps: 'levels', research: 'Research', goalFree: 'Free', optCC: 'Cutting Corners I + II first', optCta: 'Call to Arms I + II to max', optCult: 'Cultural Exchange to max', ccWhatIf: 'What if without Cutting Corners?', ccWith: 'with', ccWithout: 'without', ccSoFar: 'Spent so far', ccPlan: 'Plan', ccTotal: 'Total', ccSaves: 'CC saves', ccCostsMore: 'CC costs more', ccWhatIfHint: '“with” includes the cost of Cutting Corners itself. “without” = same researches, but Cutting Corners never researched (center discount stays). Excludes research center costs.', goalSave: 'Save goal', goalSaved: 'Goal “{n}” saved', goalEdit: 'Pick researches', goalEditOn: 'Picking: tap every research in the tree that belongs to this goal (tap again = remove). Set the level here with − / +. Then “Save goal”.', goalHint2: 'This goal is active. Use “Pick researches” to tap what belongs to it in the tree.', goalNone: 'Nothing in this goal yet.', goalSum: '{n} researches in goal ·', goalSumInc: 'incl. everything before', goalFreeSub: 'no goal', goalEmpty: 'empty – tap', goalDone: 'reached', goalName: 'Name', goalDay: 'KvK day', goalHint: 'Tap researches in the tree and set “Target” – everything is stored in this goal.', goalClear: 'Clear goal', goalDel: 'Delete goal', dayS: 'day', passS: 'Pass', miles: 'Milestones', milesHint: 'cost from here to max, with everything before', prices: 'Price list', pricesHint: 'own levels, with your {d}% discount', plNext: 'next level', plGoal: 'to target', plMax: 'to max', bundles: 'Bundles', bundlesHint: 'the same section as in the KvK calculator – changes apply on both pages', srcOwn: 'Own crystals', srcBund: 'Bundles (one-time, passes, daily)', srcSup: 'Premium Supply (all days)', srcT: 'Where your crystals come from', srcSum: 'Total', srcTap: 'Tap the tube: crystal breakdown', srcUseB: 'Count bundles', srcUseSup: 'Count full Premium Supply ({a} over 50 days)', srcDaily: 'Added per day', bundlesNone: 'nothing selected', bundlesSum: 'Selected', bundlesOnce: 'one-time', bundlesToWallet: 'into crystal account (one-time)', upTo: 'up to', fillMsg: '{n} requirements set automatically', spentT: 'Already invested', spentSub: 'research {a} · center {b}', toGoal: 'Left to goal', chainSpent: 'Already in this chain: ≈ {a} 💎 (base price)', tubeDone: 'researched', tubeReach: 'your crystals (coloured by source)', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
       d: 'd', h: 'h', m: 'm', mio: 'M',
       wTitle: 'Crystal account', wHint: 'Enter what you have and what comes in per day – the page shows what you can afford and when your goal is reached.',
       wHave: 'Crystals now', wChests: 'Crystal Chests', wChestNote: '100,000 each', wExtra: 'One-time (bundles, events)', wMine: 'Crystal mine level', wNone: 'none',
@@ -281,6 +281,7 @@
    * Rechnen
    * ================================================================== */
   // Stand je Version: ct.v2 / ct.v3 = { cur, tgt, sel }
+  const PRESET = [['z5', 'Zone 5'], ['a1', 'Altar 1'], ['p7', 'Pass 7'], ['kl', 'Kingsland']];
   function norm(c) {
     if (c.cur || c.tgt) { c.v3 = c.v3 || { cur: c.cur || {}, tgt: c.tgt || {} }; delete c.cur; delete c.tgt; delete c.sel; }   // alter Stand (nur V3)
     ['v2', 'v3'].forEach((v) => {
@@ -289,6 +290,7 @@
       s.tgt = s.tgt && typeof s.tgt === 'object' ? s.tgt : {};
       if (!Array.isArray(s.goals)) s.goals = [['z5', 'Zone 5'], ['a1', 'Altar 1'], ['p7', 'Pass 7'], ['kl', 'Kingsland']].map(([id, name]) => ({ id, name, tgt: {}, day: 0 }));
       s.goals = s.goals.filter((g) => g && g.id && typeof g.name === 'string').map((g) => ({ id: String(g.id), name: g.name.slice(0, 30), tgt: g.tgt && typeof g.tgt === 'object' ? g.tgt : {}, day: Math.max(0, Math.round(+g.day || 0)) }));
+      PRESET.forEach(([id, name], i) => { if (!s.goals.some((g) => g.id === id)) s.goals.splice(i, 0, { id, name, tgt: {}, day: 0 }); });   // die vier festen Goals bleiben immer da
       s.goal = s.goals.some((g) => g.id === s.goal) ? s.goal : '';
       s.free = s.free && typeof s.free === 'object' ? s.free : {};
     });
@@ -373,7 +375,7 @@
     const { need, auto } = needs(cur, tgt);
     const lv = { ...cur }, steps = [];
     let rc = cl(o.rc || 25, 1, 25), rcCost = 0, rcRaw = 0;
-    const rc0 = rc, disc = () => discOf(lv) + RCR[rc];
+    const rc0 = rc, disc = () => (o.noCC ? 0 : discOf(lv)) + RCR[rc];
     const rcSteps = [];
     const upTo = (L) => { while (rc < L) { const d = disc(); rc++; const c = Math.round(RCC[rc] * (1 - d / 100)); rcRaw += RCC[rc]; rcCost += c; rcSteps.push({ lv: rc, cost: c, base: RCC[rc], at: steps.length }); } };
     if (o.rc25) upTo(25);
@@ -381,8 +383,8 @@
     for (let guard = 0; left > 0 && guard < 3000; guard++) {
       const ready = TECHS.filter((t) => (lv[t.id] || 0) < need[t.id] && reqOk(t.L[lv[t.id] || 0], lv));
       if (!ready.length) break;
-      let pick = ready.find((t) => CC.includes(t.id));
-      if (!pick) {
+      let pick = o.ccFirst === false ? null : ready.find((t) => CC.includes(t.id));
+      if (!pick && o.ccFirst !== false) {
         const want = {};
         for (const id of CC.filter((x) => (lv[x] || 0) < need[x])) {   // erst Cutting Corners I, dann II
           closure(id, (lv[id] || 0) + 1, lv, want);
@@ -422,7 +424,16 @@
     window.RokKvkCrystals().then((d) => { KX = d && !d.err ? { st: 'ok', data: d, err: '', t: Date.now() } : { st: 'err', data: null, err: (d && d.err) || 'x', t: Date.now() }; draw(); })
       .catch(() => { KX = { st: 'err', data: null, err: 'x', t: Date.now() }; draw(); });
   }
-  const OPT = () => ({ rc: cl(ct.rc || 25, 1, 25), rc25: !!ct.rc25 });
+  const OPT = () => ({ rc: cl(ct.rc || 25, 1, 25), rc25: !!ct.rc25, ccFirst: ct.ccFirst !== 0 });
+  // Ziele + Schalter oben: Cutting Corners (beide) zuerst · Call to Arms auf Max · Cultural Exchange auf Max
+  function effT(tgt, cur) {
+    const t = { ...tgt }, any = TECHS.some((x) => !x.auto && (+t[x.id] || 0) > (cur[x.id] || 0));
+    const add = (pred) => TECHS.forEach((x) => { if (!x.auto && pred(x)) t[x.id] = x.max; });
+    if (ct.ctaMax) add((x) => x.c === 'cap');
+    if (ct.cultMax) add((x) => x.c === 'favor');
+    if (ct.ccFirst !== 0 && (any || ct.ctaMax || ct.cultMax)) add((x) => x.c === 'cc');
+    return t;
+  }
   function loadState() {
     ctKey = nsKey();
     try { ct = JSON.parse(localStorage.getItem(ctKey) || '{}') || {}; } catch (e) { ct = {}; }
@@ -609,7 +620,7 @@
       }
       const e = pts[pts.length - 1]; return d + ` L${e[0]} ${e[1]}`;
     };
-    const inCnt = {};
+    const inCnt = {}, EP = {};
     TECHS.forEach((t) => t.L[0][5].forEach(([rid, rl]) => {
       const k = rid + '>' + t.id; if (seen[k]) return; seen[k] = 1; inCnt[t.id] = (inCnt[t.id] || 0) + 1;
       const a = POS[rid], b = POS[t.id], ok = BY[rid].auto ? awOk(rid, cur) : (cur[rid] || 0) >= rl;
@@ -621,6 +632,8 @@
         const gapTop = b.y - GY / 2, gapBot = b.y + NH + GY / 2, lane = Math.abs(gapTop - y1) <= Math.abs(gapBot - y1) ? gapTop : gapBot;
         pts = [[x1, y1], [xa, y1], [xa, lane], [cx, lane], [cx, y2], [b.x, y2]];
       }
+      pts[0][0] -= 4; pts[pts.length - 1][0] += 4;   // Röhre läuft bündig unter die Felder (kein runder Abschluss davor)
+      EP[k] = pts;
       const flow = HL && inHL(rid) && inHL(t.id), hot = flow || (!HL && sel && (sel === rid || sel === t.id)), dim = (HL || sel) && !hot;
       const stroke = ok ? '#34d399' : plan ? '#f5c542' : hot ? '#cbd5e1' : '#94a3b8';
       const op = dim ? 0.12 : ok || plan || hot ? 0.9 : 0.3;
@@ -634,7 +647,7 @@
       let len = 0; for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
       const seg = (x, y) => `pathLength="1" stroke-dasharray="${Math.max(0.0001, y - x)} 2" stroke-dashoffset="${-x}"`;
       // Schichten: erst alle Glaswände, dann alle Innenräume, dann die Flüssigkeit → Kreuzungen verschmelzen ohne Rand
-      const A = `stroke-linejoin="round" stroke-linecap="round" fill="none" opacity="${o}"`;
+      const A = `stroke-linejoin="round" stroke-linecap="butt" fill="none" opacity="${o}"`;
       const g1 = `<path d="${d}" stroke="${hot ? '#7c8ba3' : fD ? '#3b5f8a' : fR ? '#34506e' : '#2a374d'}" stroke-width="13" ${A}/>`;
       const g2 = `<path d="${d}" stroke="#04070d" stroke-width="10" ${A}/>`;
       let lo = '', lr = '', ld = '', top = '';
@@ -693,15 +706,10 @@
     let zone = '';
     if (HL) {
       const ids = TECHS.filter((t) => t.id === HL.id || (HL.want[t.id] || 0) > (cur[t.id] || 0) || direct.has(t.id)).map((t) => t.id), inZ = new Set(ids);
-      const segs = []; TECHS.forEach((t) => { if (!inZ.has(t.id)) return; t.L.forEach((r) => r[5].forEach(([rid]) => { if (inZ.has(rid)) segs.push(rid + ',' + t.id); })); });
-      const bands = [...new Set(segs)].map((k) => k.split(',').map(Number)).map(([ra, rb]) => {
-        const a = POS[ra], b = POS[rb], ya = a.y + NH / 2, yb = b.y + NH / 2;
-        const [l, r] = a.col <= b.col ? [a, b] : [b, a];
-        if (r.col - l.col !== 1) return null;          // nur direkte Nachbarn verbinden – nie quer über fremde Felder
-        return [l.x + NW, Math.min(ya, yb), r.x, Math.max(ya, yb)];
-      }).filter(Boolean);
+      // Verbindungen im Rahmen folgen genau der Röhre (schmal), nie als Block über fremde Felder
+      const zp = Object.keys(EP).filter((k) => { const [ra, rb] = k.split('>').map(Number); return inZ.has(ra) && inZ.has(rb); }).map((k) => path(EP[k]));
       const shape = (pad, fill) => ids.map((id) => { const p = POS[id]; return `<rect x="${p.x - pad}" y="${p.y - pad}" width="${NW + pad * 2}" height="${NH + pad * 2}" rx="${16 + pad}" fill="${fill}"/>`; }).join('')
-        + bands.map(([x1, y1, x2, y2]) => { const h = pad + 6; return `<rect x="${x1 - 2}" y="${y1 - h}" width="${x2 - x1 + 4}" height="${y2 - y1 + h * 2}" rx="${h}" fill="${fill}"/>`; }).join('');
+        + zp.map((d) => `<path d="${d}" stroke="${fill}" stroke-width="${13 + pad * 2}" fill="none" stroke-linejoin="round" stroke-linecap="butt"/>`).join('');
       zone = `<g class="ct-zone">${shape(8, '#fb923c')}</g>${shape(6, '#120c08')}`;
     }
     const nMiss = HL ? Object.keys(HL.want).filter((k) => HL.want[k] > (cur[k] || 0)).length : 0;
@@ -857,7 +865,7 @@
   }
 
   function view() {
-    const L = T(), cur = curMap(), P = plan(cur, S().tgt, OPT()), rc = cl(ct.rc || 25, 1, 25), spd = Math.max(0, +ct.spd || 0);
+    const L = T(), cur = curMap(), P = plan(cur, effT(S().tgt, cur), OPT()), rc = cl(ct.rc || 25, 1, 25), spd = Math.max(0, +ct.spd || 0);
     const mode = ct.mode === 'list' ? 'list' : 'tree';
     // ---- Kristall-Konto ----
     const W = ct.w = ct.w && typeof ct.w === 'object' ? ct.w : {};
@@ -884,7 +892,7 @@
       spentR += s.cost; reachLv[s.id] = Math.max(reachLv[s.id] || 0, s.lv); reachN++;
     }
     // 🎯 Goals: Kosten und Lage je Goal
-    const GS = S().goals.map((g) => { const tg = g.id === S().goal ? S().tgt : g.tgt, Pg = g.id === S().goal ? P : plan(cur, tg, OPT()); return { g, tgt: tg, cost: Pg.cost + Pg.rcCost, end: Pg.end, n: Pg.steps.length }; });
+    const GS = S().goals.map((g) => { const tg = g.id === S().goal ? S().tgt : g.tgt, Pg = g.id === S().goal ? P : plan(cur, effT(tg, cur), OPT()); return { g, tgt: tg, cost: Pg.cost + Pg.rcCost, end: Pg.end, n: Pg.steps.length }; });
     const actG = S().goals.find((g) => g.id === S().goal);
     const SPz = spentOf(cur);
     const chipG = (id, label, sub, on, ok) => `<button type="button" data-ct-act="goalPick" data-id="${id}" class="rounded-xl border px-3 py-1.5 text-left leading-tight ${on ? 'border-orange-400 bg-orange-500/15' : 'border-ink-600 bg-ink-950/60 hover:border-orange-400/60'}"><span class="block text-xs font-semibold ${on ? 'text-orange-200' : 'text-slate-200'}">${label}</span><span class="block text-[10px] tabular-nums ${ok ? 'text-emerald-300' : 'text-slate-400'}">${sub}</span></button>`;
@@ -894,18 +902,42 @@
           <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-[11px] leading-tight"><div class="text-emerald-300 font-semibold">✂️ ${L.discNow} ${fmt(P.discNow, 1)} %${P.discEnd > P.discNow ? ` → ${fmt(P.discEnd, 1)} %` : ''}</div><div class="text-slate-400 tabular-nums">${L.savedSoFar}: ${short(Math.max(0, SPz.base - SPz.res))} 💎${P.base > P.cost ? ` · ${L.planSave}: ${short(P.base - P.cost)} 💎` : ''}</div></div>
           <div class="rounded-xl border border-ink-600 bg-ink-950/60 px-2 py-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">🎯 ${L.focus}</div><div class="flex gap-1">${L.troops.map((n, i) => `<button type="button" data-ct-act="focusT" data-i="${i}" title="${n}" class="flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${ct.focus && PREF === i ? 'border-gold-500 bg-gold-500/15 text-gold-300' : 'border-ink-600 text-slate-300 hover:border-gold-500/60'}">${troopSvg(i, 14)}<span class="hidden sm:inline">${n}</span></button>`).join('')}<button type="button" data-ct-act="focus" class="rounded-lg border px-2 py-1 text-[11px] ${ct.focus ? 'border-ink-600 text-slate-400' : 'border-sky-500/60 text-sky-200'}">${L.focusAll}</button></div></div>
         </div>
+        ${(() => {
+          const pill = (k, on, label) => `<label class="flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs cursor-pointer ${on ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200' : 'border-ink-600 bg-ink-950/60 text-slate-300'}"><input type="checkbox" data-ct-opt="${k}" ${on ? 'checked' : ''} class="w-4 h-4 accent-emerald-400">${label}</label>`;
+          // „ohne“: gleiche Forschungen, kein Cutting-Corners-Rabatt, Cutting Corners selbst nicht bezahlt
+          const sumNo = (Pl) => Pl.steps.reduce((a, x) => a + (CC.includes(x.id) ? 0 : x.cost), 0);
+          const tNo = effT(S().tgt, cur); CC.forEach((id) => { delete tNo[id]; });
+          const noA = sumNo(plan({}, cur, { rc: 1, ccFirst: false, noCC: true })), noB = sumNo(plan(cur, tNo, { ...OPT(), ccFirst: false, noCC: true }));
+          const withA = SPz.res, withB = P.cost, diff = noA + noB - (withA + withB);
+          const cell = (lab, a, b) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wider text-slate-500">${lab}</div><div class="tabular-nums"><b class="text-emerald-300">${short(a)}</b> <span class="text-slate-500">${L.ccWith}</span></div><div class="tabular-nums"><b class="text-slate-200">${short(b)}</b> <span class="text-slate-500">${L.ccWithout}</span></div></div>`;
+          return `<div class="flex flex-wrap items-stretch gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">${pill('ccFirst', ct.ccFirst !== 0, '✂️ ' + L.optCC)}${pill('ctaMax', !!ct.ctaMax, '👥 ' + L.optCta)}${pill('cultMax', !!ct.cultMax, '🤝 ' + L.optCult)}</div>
+            <div class="flex-1 min-w-[18rem] rounded-xl border ${diff > 0 ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-ink-600 bg-ink-950/60'} px-3 py-2 text-[11px]">
+              <div class="font-semibold text-slate-100 mb-1">✂️ ${L.ccWhatIf}</div>
+              <div class="grid grid-cols-4 gap-2 items-end">${cell(L.ccSoFar, withA, noA)}${cell(L.ccPlan, withB, noB)}${cell(L.ccTotal, withA + withB, noA + noB)}
+                <div><div class="text-[10px] uppercase tracking-wider text-slate-500">${diff >= 0 ? L.ccSaves : L.ccCostsMore}</div><div class="text-lg font-extrabold tabular-nums ${diff >= 0 ? 'text-emerald-300' : 'text-red-300'}">${short(Math.abs(diff))}</div></div></div>
+              <div class="mt-1 text-[10px] text-slate-500">${L.ccWhatIfHint}</div>
+            </div></div>`; })()}
         <div class="flex flex-wrap items-stretch gap-1.5">
           <span class="self-center text-[11px] uppercase tracking-wider text-orange-300/80 mr-1">🎯 Goals</span>
           ${chipG('', L.goalFree, L.goalFreeSub, !actG, false)}
           ${GS.map((x) => chipG(x.g.id, esc(x.g.name) + (x.g.day ? ` <span class="font-normal text-slate-400">· ${L.dayS} ${x.g.day}</span>` : ''), x.n ? `${short(x.cost)} 💎 ${x.cost <= have ? '✔' : '· ' + L.wMiss + ' ' + short(x.cost - have)}` : Object.keys(x.tgt).length ? '✔ ' + L.goalDone : L.goalEmpty, x.g.id === S().goal, x.n > 0 && x.cost <= have)).join('')}
           <span class="flex items-center gap-1"><input type="text" data-ct-gname maxlength="30" placeholder="${L.goalName}" class="${INPUT} !text-left !w-32"><button type="button" data-ct-act="goalAdd" class="rounded-lg border border-orange-400/60 text-orange-200 text-xs font-semibold px-2.5 py-1.5 whitespace-nowrap">+ Goal</button></span>
         </div>
-        ${actG ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/40 bg-orange-500/5 px-3 py-2 text-[11px] text-orange-100">
-            <span>✏️</span><input type="text" data-ct-grename maxlength="30" value="${esc(actG.name)}" class="${INPUT} !text-left !w-36">
-            <label class="flex items-center gap-1">${L.goalDay}<input type="text" inputmode="numeric" data-ct-gday value="${actG.day || ''}" placeholder="–" class="${INPUT} !w-14 !text-center"></label>
-            <span class="flex-1 min-w-[10rem] text-slate-300">${L.goalHint}</span>
-            ${btn('goalClear', '🧹 ' + L.goalClear)}${btn('goalDel', '🗑 ' + L.goalDel, '', 'hover:!border-red-400 hover:!text-red-300')}
-          </div>` : ''}
+        ${ct._gmsg ? `<div class="ct-toast rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">${ct._gmsg}</div>` : ''}
+        ${actG ? (() => { const items = TECHS.filter((t) => !t.auto && (+S().tgt[t.id] || 0) > cur[t.id]), ga = GS.find((x) => x.g.id === actG.id);
+          return `<div class="rounded-xl border-2 ${ct.gEdit ? 'border-orange-400 bg-orange-500/10' : 'border-orange-400/40 bg-orange-500/5'} px-3 py-2.5 flex flex-col gap-2 text-[11px] text-orange-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <span>✏️</span><input type="text" data-ct-grename maxlength="30" value="${esc(actG.name)}" class="${INPUT} !text-left !w-36">
+              <label class="flex items-center gap-1">${L.goalDay}<input type="text" inputmode="numeric" data-ct-gday value="${actG.day || ''}" placeholder="–" class="${INPUT} !w-14 !text-center"></label>
+              <span class="ml-auto flex flex-wrap gap-1.5">${ct.gEdit ? `<button type="button" data-ct-act="goalSave" class="rounded-lg bg-emerald-500 text-emerald-950 font-bold text-xs px-3 py-1.5">✔ ${L.goalSave}</button>` : `<button type="button" data-ct-act="goalEdit" class="rounded-lg bg-orange-400 text-orange-950 font-bold text-xs px-3 py-1.5">👆 ${L.goalEdit}</button>`}${btn('goalClear', '🧹 ' + L.goalClear)}${PRESET.some((p) => p[0] === actG.id) ? '' : btn('goalDel', '🗑 ' + L.goalDel, '', 'hover:!border-red-400 hover:!text-red-300')}</span>
+            </div>
+            <div class="text-xs ${ct.gEdit ? 'text-orange-100 font-semibold' : 'text-slate-300'}">${ct.gEdit ? '👆 ' + L.goalEditOn : L.goalHint2}</div>
+            ${items.length ? `<div class="flex flex-wrap gap-1.5">${items.map((t) => `<span class="inline-flex items-center gap-1 rounded-lg border border-orange-400/40 bg-ink-950/70 pl-2 pr-1 py-1"><button type="button" data-ct-jump="${t.id}" class="text-slate-100 font-semibold">${icon(t)} ${esc(nm(t))}</button>
+                <button type="button" data-ct-act="goalLv" data-id="${t.id}" data-d="-1" class="w-6 h-6 rounded border border-ink-600 text-slate-200">−</button><b class="tabular-nums text-orange-200 w-9 text-center">${S().tgt[t.id]}/${t.max}</b><button type="button" data-ct-act="goalLv" data-id="${t.id}" data-d="1" class="w-6 h-6 rounded border border-ink-600 text-slate-200">+</button>
+                <button type="button" data-ct-act="goalRm" data-id="${t.id}" class="w-6 h-6 rounded text-slate-400 hover:text-red-300">✕</button></span>`).join('')}</div>
+              <div class="text-xs text-slate-200">${L.goalSum.replace('{n}', items.length)} <b class="tabular-nums text-orange-200">${short(ga ? ga.cost : 0)} 💎</b> ${L.goalSumInc} · ${ga && ga.cost <= have ? `<span class="text-emerald-300">✔ ${L.enough}</span>` : `<span class="text-orange-300">${L.wMiss} ${short((ga ? ga.cost : 0) - have)}</span>`}</div>` : `<div class="text-xs text-slate-400">${L.goalNone}</div>`}
+          </div>`; })() : ''}
         ${ct.focus ? (() => { const tf = {}; TECHS.forEach((t) => { if (t.tr === PREF && !t.auto) tf[t.id] = t.max; }); const Pf = plan(cur, tf, OPT()), cf = Pf.cost + Pf.rcCost;
           return `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-gold-500/40 bg-gold-500/5 px-3 py-2 text-[11px] text-slate-200">
             <span class="text-gold-300 font-semibold">${troopSvg(PREF, 14)} ${L.troops[PREF]}</span>
@@ -1120,29 +1152,36 @@
       </details>` : '';
 
     const seg = (m, label) => `<button type="button" data-ct-mode="${m}" aria-pressed="${mode === m}" class="seg-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-ink-600">${label}</button>`;
+    const page = ct.page === 'bundle' && window.KvKCalc && window.KvKCalc.mountBundles ? 'bundle' : 'tech';
+    const tubeHTML = progTube(cur, reachLv, P, GS, { SRC, have, SHOP, daily, perH, supDay, prem });
     return `<section class="panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-3">
           <div><h2 class="font-display text-2xl text-gold-300">🔬 ${L.title}</h2>
             <span class="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">${L.badge}</span></div>
         </div>
-        <div class="grid grid-cols-2 gap-2">${['v2', 'v3'].map((v) => `<button type="button" data-ct-ver="${v}" aria-pressed="${VER === v}" class="seg-btn rounded-xl px-3 py-2.5 text-sm font-semibold border border-ink-600">${L[v]}</button>`).join('')}</div>
+        <div class="grid grid-cols-2 gap-2">${[['tech', '🔬 Crystal Tech'], ['bundle', '🛒 ' + L.bundles]].map(([k, lab]) => `<button type="button" data-ct-page="${k}" aria-pressed="${page === k}" class="seg-btn rounded-xl px-3 py-2.5 text-sm font-semibold border border-ink-600">${lab}</button>`).join('')}</div>
+        <label class="flex flex-wrap items-center gap-2 text-xs text-slate-400"><span>${L.verSel}</span><select data-ct-versel class="${INPUT} !text-left !w-auto !pr-8">${['v2', 'v3'].map((v) => `<option value="${v}" ${VER === v ? 'selected' : ''}>${L[v]}</option>`).join('')}</select></label>
         <p class="text-[11px] text-amber-200/80">${L[VER + 'Hint']} <span class="text-emerald-300/80">✔ ${L.checked} (${DATA_INFO.date} · ${DATA_INFO[VER]})</span></p>
-        <p class="text-xs text-slate-400">${L.intro}</p>
+        ${page === 'tech' ? `<p class="text-xs text-slate-400">${L.intro}</p>
         ${inputs}
-        ${sums}
+        ${sums}` : `<p class="text-xs text-slate-400">${L.bundlesHint}</p>`}
       </section>
+      ${page === 'bundle' ? `<section class="panel rounded-2xl p-3 sm:p-4">
+          <div class="flex flex-wrap items-end gap-2 mb-1"><label class="flex flex-col gap-1 text-[11px] text-sky-200 w-44"><span>💎 ${L.ownCry}</span><input type="text" inputmode="decimal" autocomplete="off" data-ct-w="have" value="${num(W.have) ? fmt(num(W.have)) : ''}" placeholder="0" class="${INPUT} !text-base !py-2 !border-sky-500/50 font-bold text-sky-100"></label>
+            <span class="ml-auto text-xs tabular-nums text-slate-200">${SHOP && SHOP.items ? `$${fmt(SHOP.usd, 2)} · <b class="text-gold-300">${short(SHOP.crNow)} 💎</b>${SHOP.supplyPerDay ? ` + ${short(SHOP.supplyPerDay)}/${L.dayS}` : ''}` : L.bundlesNone}</span></div>
+          ${tubeHTML}</section>
+        <section class="panel rounded-2xl p-4"><div data-ct-bhost></div></section>` : `
       <section class="panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-2">
           ${seg('tree', '🌳 ' + L.tree)}${seg('list', '📋 ' + L.list)}
           <span class="ml-auto flex flex-wrap gap-1.5">${btn('allMax', '⬆️ ' + L.allMax)}${btn('clearTgt', '🧹 ' + L.clearTgt)}${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
         </div>
         ${goalBar}
-        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + progTube(cur, reachLv, P, GS, { SRC, have, SHOP, daily, perH, supDay, prem }) + mileBox + priceBox : listHTML(cur, P)}
+        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + tubeHTML + mileBox + priceBox : listHTML(cur, P)}
       </section>
       ${wallet}
-      ${bundleBox}
       ${gainBox}
-      ${ccBox || road ? `<section class="panel rounded-2xl p-4 flex flex-col gap-3">${ccBox}${road}</section>` : ''}
+      ${ccBox || road ? `<section class="panel rounded-2xl p-4 flex flex-col gap-3">${ccBox}${road}</section>` : ''}`}
       ${sheetHTML(cur, P, rc, spd)}`;
   }
 
@@ -1158,9 +1197,9 @@
     setVer(ct.ver); PREF = cl(ct.troop, 0, 3);
     if (bHost && bHost.parentNode) bHost.parentNode.removeChild(bHost);
     const lq0 = {}; rootEl.querySelectorAll('[data-lq]').forEach((x) => { lq0[x.dataset.lq] = x.style.height || x.style.width; });
-    rootEl.innerHTML = view(); ct._toast = '';
+    rootEl.innerHTML = view(); ct._toast = ''; ct._gmsg = '';
     const slot = rootEl.querySelector('[data-ct-bhost]');
-    if (slot && ct.buOpen && window.KvKCalc && window.KvKCalc.mountBundles) {
+    if (slot && window.KvKCalc && window.KvKCalc.mountBundles) {
       const fresh = !bHost; if (fresh) bHost = document.createElement('div');
       slot.appendChild(bHost);
       if (fresh || ct._bRemount) { try { window.KvKCalc.mountBundles(bHost, bChanged); } catch (e) { /* egal */ } ct._bRemount = 0; }
@@ -1200,8 +1239,10 @@
     el.addEventListener('click', (e) => {
       const jump = e.target.closest('[data-ct-jump]'); if (jump) { S().sel = +jump.dataset.ctJump; commit(); return; }
       const node = e.target.closest('[data-ct-node]');
-      if (node) { if (moved) return; const nid = +node.dataset.ctNode; if (+S().sel === nid || (!S().sel && +ct.hl === nid)) { S().sel = 0; ct.hl = 0; } else S().sel = nid; commit(); return; }
+      if (node) { if (moved) return; const nid = +node.dataset.ctNode;
+        if (ct.gEdit && S().goal && BY[nid] && !BY[nid].auto) { const c0 = curOf(nid); if ((+S().tgt[nid] || 0) > c0) delete S().tgt[nid]; else if (c0 < BY[nid].max) S().tgt[nid] = BY[nid].max; S().sel = 0; commit(); return; } if (+S().sel === nid || (!S().sel && +ct.hl === nid)) { S().sel = 0; ct.hl = 0; } else S().sel = nid; commit(); return; }
       if (e.target.matches('[data-ct-sheet-bg]')) { S().sel = 0; commit(); return; }
+      const pg = e.target.closest('[data-ct-page]'); if (pg) { ct.page = pg.dataset.ctPage; S().sel = 0; ct._bRemount = 1; saveState(); draw(); return; }
       const mode = e.target.closest('[data-ct-mode]'); if (mode) { ct.mode = mode.dataset.ctMode; commit(); return; }
       const ver = e.target.closest('[data-ct-ver]'); if (ver) { ct.ver = ver.dataset.ctVer; const p = el.querySelector('[data-ct-pan]'); if (p) { p.scrollLeft = 0; p.scrollTop = 0; } commit(); return; }
       const step = e.target.closest('[data-ct-step]');
@@ -1216,9 +1257,13 @@
       const b = e.target.closest('[data-ct-act]'); if (!b) return;
       const a = b.dataset.ctAct, id = +S().sel;
       if (a === 'close') S().sel = 0;
-      if (a === 'goalPick') { pickGoal(b.dataset.id === S().goal ? '' : b.dataset.id); saveState(); draw(); return; }
-      if (a === 'goalAdd') { const inp = el.querySelector('[data-ct-gname]'), name = ((inp && inp.value) || '').trim().slice(0, 30) || 'Goal ' + (S().goals.length + 1); const id = 'g' + Date.now().toString(36); const keep = S().goal ? {} : { ...S().tgt }; pickGoal(''); S().goals.push({ id, name, tgt: keep, day: 0 }); if (Object.keys(keep).length) S().free = {}; S().goal = id; S().tgt = { ...keep }; saveState(); draw(); return; }
-      if (a === 'goalDel') { const gid = S().goal; S().goals = S().goals.filter((g) => g.id !== gid); S().goal = ''; S().tgt = { ...S().free }; saveState(); draw(); return; }
+      if (a === 'goalPick') { pickGoal(b.dataset.id === S().goal ? '' : b.dataset.id); ct.gEdit = S().goal && !Object.keys(S().tgt).length ? 1 : 0; S().sel = 0; saveState(); draw(); return; }
+      if (a === 'goalEdit') ct.gEdit = 1;
+      if (a === 'goalSave') { ct.gEdit = 0; const g0 = S().goals.find((x) => x.id === S().goal); ct._gmsg = g0 ? '✅ ' + T().goalSaved.replace('{n}', esc(g0.name)) : ''; }
+      if (a === 'goalRm') delete S().tgt[+b.dataset.id];
+      if (a === 'goalLv') { const gi = +b.dataset.id, t0 = BY[gi]; if (t0) { const v = cl((+S().tgt[gi] || 0) + (+b.dataset.d), curOf(gi), t0.max); if (v > curOf(gi)) S().tgt[gi] = v; else delete S().tgt[gi]; } }
+      if (a === 'goalAdd') { const inp = el.querySelector('[data-ct-gname]'), name = ((inp && inp.value) || '').trim().slice(0, 30) || 'Goal ' + (S().goals.length + 1); const id = 'g' + Date.now().toString(36); const keep = S().goal ? {} : { ...S().tgt }; pickGoal(''); S().goals.push({ id, name, tgt: keep, day: 0 }); if (Object.keys(keep).length) S().free = {}; S().goal = id; S().tgt = { ...keep }; ct.gEdit = 1; S().sel = 0; saveState(); draw(); return; }
+      if (a === 'goalDel') { const gid = S().goal; if (PRESET.some((p) => p[0] === gid)) return; ct.gEdit = 0; S().goals = S().goals.filter((g) => g.id !== gid); S().goal = ''; S().tgt = { ...S().free }; saveState(); draw(); return; }
       if (a === 'goalClear') S().tgt = {};
       if (a === 'focus') ct.focus = 0;
       if (a === 'focusT') { const i = +b.dataset.i; if (ct.focus && cl(ct.troop, 0, 3) === i) ct.focus = 0; else { ct.troop = i; ct.focus = 1; } }
@@ -1234,7 +1279,7 @@
       if (a === 'allMax') TECHS.forEach((t) => { if (!t.auto) S().tgt[t.id] = t.max; });
       if (a === 'clearTgt') S().tgt = {};
       if (a === 'curZero') S().cur = {};
-      if (a === 'curToTgt') { const P = plan(curMap(), S().tgt, OPT()); TECHS.forEach((t) => { if (!t.auto) S().cur[t.id] = P.need[t.id]; }); }
+      if (a === 'curToTgt') { const P = plan(curMap(), effT(S().tgt, curMap()), OPT()); TECHS.forEach((t) => { if (!t.auto) S().cur[t.id] = P.need[t.id]; }); }
       if (a === 'ccAdd') CC.forEach((x) => { S().tgt[x] = BY[x].max; });
       if (a === 'kxReload') { kxFetch(true); draw(); return; }
       if (a === 'wImport') {
@@ -1262,6 +1307,8 @@
         else S().tgt[id] = cl(x.value, curOf(id), t.max);
         commit();
       } else if (d.ctBuy) { try { window.KvKCalc.setBuy(d.ctBuy, x.type === 'checkbox' ? (x.checked ? 1 : 0) : parseInt(x.value, 10) || 0); } catch (er) { /* egal */ } draw(); }
+      else if (x.hasAttribute('data-ct-versel')) { ct.ver = x.value === 'v3' ? 'v3' : 'v2'; const p0 = el.querySelector('[data-ct-pan]'); if (p0) { p0.scrollLeft = 0; p0.scrollTop = 0; } commit(); }
+      else if (d.ctOpt) { ct[d.ctOpt] = x.checked ? 1 : 0; commit(); }
       else if (d.ctWflag) { ct.w = ct.w || {}; ct.w[d.ctWflag] = (d.inv ? !x.checked : x.checked) ? 1 : 0; commit(); }
       else if (x.hasAttribute('data-ct-grename')) { const g = S().goals.find((q) => q.id === S().goal); if (g) { g.name = x.value.trim().slice(0, 30) || g.name; commit(); } }
       else if (x.hasAttribute('data-ct-gday')) { const g = S().goals.find((q) => q.id === S().goal); if (g) { g.day = Math.max(0, Math.min(200, parseInt(x.value, 10) || 0)); commit(); } }
