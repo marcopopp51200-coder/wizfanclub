@@ -174,7 +174,7 @@
       levels: 'Alle Stufen', effect: 'Wirkung', req: 'Voraussetzung', newTag: 'NEU',
       unlocked: 'freigeschaltet', notYet: 'noch nicht frei', inPlan: 'im Plan',
       thisCost: 'Diese Forschung', soloCost: 'Nur dieses Ziel inkl. Voraussetzungen', close: 'Schließen',
-      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'],
+      legend: ['erforscht', 'im Plan', 'erforschbar', 'gesperrt'], tubeT: 'Wie weit du bist', tubeDone: 'erforscht', tubeReach: 'reicht mit deinen 💎', tubeGoal: 'Ziel', tubeLeg: ['Röhre blau = erforscht', 'fließt hell = reicht mit deinen Kristallen', 'orange = fehlt noch bis zum Ziel'],
       d: 'T', h: 'Std', m: 'Min', mio: 'Mio.',
       wTitle: 'Kristall-Konto', wHint: 'Trag ein, was du hast und was pro Tag reinkommt – die Seite zeigt, was du dir leisten kannst und wann dein Ziel erreicht ist.',
       wHave: 'Kristalle jetzt', wChests: 'Crystal Chests', wChestNote: 'je 100.000', wExtra: 'Einmalig (Bundles, Events)', wMine: 'Kristallmine Stufe', wNone: 'keine',
@@ -192,7 +192,7 @@
       lCome: 'kommen noch ca. {x} dazu', lReach: 'Dein Plan ist bis KvK-Ende bezahlbar ✔', lShort: 'Bis KvK-Ende fehlen ca. {x}', lAfter: 'nach KvK', lKvkDay: 'KvK-Tag {d}',
       lChart: 'Kristalle pro Tag im KvK',
       hlTitle: 'Was du für Stufe {l} brauchst', hlShow: 'Im Baum zeigen', hlHave: 'Hast du', hlMissT: 'Fehlt', hlCost: 'Kosten', hlDirect: 'direkt nötig', hlIndirect: 'davor nötig',
-      hlNone: 'Keine Voraussetzungen – kannst du direkt forschen.', hlFoot: 'Fehlende Voraussetzungen ≈ {a} 💎 + diese Forschung bis Stufe {l} ≈ {b} 💎 (mit deinem Rabatt).',
+      hlTitleAw: 'Gratis freischalten – das brauchst du', hlFootAw: 'Kostet selbst nichts: sobald alles oben fertig ist, schaltet es sich automatisch frei. Fehlende Voraussetzungen ≈ {a} 💎 (mit deinem Rabatt).', awPlan: 'Alles dafür in den Plan', freeTag: 'GRATIS', hlNone: 'Keine Voraussetzungen – kannst du direkt forschen.', hlFoot: 'Fehlende Voraussetzungen ≈ {a} 💎 + diese Forschung bis Stufe {l} ≈ {b} 💎 (mit deinem Rabatt).',
       hlFor: 'Voraussetzungen für', hlMiss: '{n} fehlen – blinken orange', hlOk: 'alles erfüllt ✔', hlList: 'Liste'
     },
     en: {
@@ -220,7 +220,7 @@
       levels: 'All levels', effect: 'Effect', req: 'Requirement', newTag: 'NEW',
       unlocked: 'unlocked', notYet: 'not unlocked yet', inPlan: 'in plan',
       thisCost: 'This research', soloCost: 'Only this goal incl. requirements', close: 'Close',
-      legend: ['researched', 'in plan', 'researchable', 'locked'],
+      legend: ['researched', 'in plan', 'researchable', 'locked'], tubeT: 'How far you are', tubeDone: 'researched', tubeReach: 'covered by your 💎', tubeGoal: 'goal', tubeLeg: ['tube blue = researched', 'light flow = covered by your crystals', 'orange = still missing to the goal'],
       d: 'd', h: 'h', m: 'm', mio: 'M',
       wTitle: 'Crystal account', wHint: 'Enter what you have and what comes in per day – the page shows what you can afford and when your goal is reached.',
       wHave: 'Crystals now', wChests: 'Crystal Chests', wChestNote: '100,000 each', wExtra: 'One-time (bundles, events)', wMine: 'Crystal mine level', wNone: 'none',
@@ -238,7 +238,7 @@
       lCome: 'about {x} more will come in', lReach: 'Your plan is affordable before KvK ends ✔', lShort: 'About {x} missing at KvK end', lAfter: 'after KvK', lKvkDay: 'KvK day {d}',
       lChart: 'Crystals per day in KvK',
       hlTitle: 'What you need for level {l}', hlShow: 'Show in tree', hlHave: 'You have', hlMissT: 'Missing', hlCost: 'Cost', hlDirect: 'needed directly', hlIndirect: 'needed before',
-      hlNone: 'No requirements – you can research it right away.', hlFoot: 'Missing requirements ≈ {a} 💎 + this research up to level {l} ≈ {b} 💎 (with your discount).',
+      hlTitleAw: 'Unlock for free – what you need', hlFootAw: 'Costs nothing itself: as soon as everything above is done it unlocks automatically. Missing requirements ≈ {a} 💎 (with your discount).', awPlan: 'Put all of it in the plan', freeTag: 'FREE', hlNone: 'No requirements – you can research it right away.', hlFoot: 'Missing requirements ≈ {a} 💎 + this research up to level {l} ≈ {b} 💎 (with your discount).',
       hlFor: 'Requirements for', hlMiss: '{n} missing – blinking orange', hlOk: 'all done ✔', hlList: 'List'
     }
   };
@@ -262,7 +262,16 @@
   const LI = () => (lang() === 'en' ? 1 : 0);
   const nm = (t) => t.n[LI()];
   const etName = (t) => t.e[LI()];
-  const icon = (t) => (CATS[t.c] || ['•'])[0];
+  // Truppen-Symbole (statt Männchen): 0 Infanterie · 1 Kavallerie · 2 Bogen · 3 Belagerung
+  const TROOP_SVG = [
+    '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 7v10M9 10h6"/>',
+    '<path d="M7 20V12a5 5 0 0 1 10 0v8"/><path d="M5 20h4M15 20h4M7 14h2M15 14h2"/>',
+    '<path d="M6 3c7 3 7 15 0 18"/><path d="M6 3v18"/><path d="M4 12h15M16 9l3 3-3 3"/>',
+    '<circle cx="8" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="M8 17h9M11 16L19 5"/><path d="M17 4h4v3"/>'];
+  const troopSvg = (tr, sz = 17) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-3px">${TROOP_SVG[tr]}</svg>`;
+  const icon = (t) => (t.c === 'spd' && t.tr != null ? `<span style="color:#5eead4">${troopSvg(t.tr)}</span>`
+    : t.tr != null && /^(atk|def|hp|exp)$/.test(t.c) ? `<span class="relative inline-block">${(CATS[t.c] || ['•'])[0]}<span class="ct-trb">${troopSvg(t.tr, 10)}</span></span>`
+    : (CATS[t.c] || ['•'])[0]);
   const col = (t) => (CATS[t.c] || ['', '#64748b'])[1];
   const effNum = (s) => parseFloat(String(s)) || 0;
   const effAt = (t, lv) => (lv > 0 ? t.L[lv - 1][3] : '0' + (String(t.L[0][3]).endsWith('%') ? '%' : ''));
@@ -410,8 +419,42 @@
       for (let c = 1; c < cols.length; c++) cols[c] = cols[c].map((id, i) => [id, bary(par[id] || [], id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]), reIdx();
       for (let c = cols.length - 2; c >= 0; c--) cols[c] = cols[c].map((id, i) => [id, bary(kid[id] || [], id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]), reIdx();
     }
-    const rows = Math.max(...cols.map((c) => c.length)), pos = {};
-    cols.forEach((c, x) => { const off = Math.floor((rows - c.length) / 2); c.forEach((id, i) => { pos[id] = { x: PAD + x * CW, y: PAD + (i + off) * RH, col: x, row: i + off }; }); });
+    // Gleich gute Plätze: die Forschung mit den meisten Verbindungen in die Mitte, die anderen drüber/drunter
+    const deg = (id) => (par[id] || []).length + (kid[id] || []).length;
+    for (let c = 1; c < cols.length; c++) {
+      const out = [], col = cols[c]; let i = 0;
+      while (i < col.length) {
+        let j = i + 1; const b0 = bary(par[col[i]] || [], col[i]);
+        while (j < col.length && Math.abs(bary(par[col[j]] || [], col[j]) - b0) < 1e-6 && (par[col[j]] || []).length) j++;
+        const g = col.slice(i, j);
+        if (g.length >= 3) { const hub = g.reduce((a, x) => (deg(x) > deg(a) ? x : a), g[0]), rest = g.filter((x) => x !== hub), up = Math.floor(rest.length / 2); out.push(...rest.slice(0, up), hub, ...rest.slice(up)); }
+        else out.push(...g);
+        i = j;
+      }
+      cols[c] = out;
+    }
+    // Höhen: jede Forschung möglichst auf der Linie ihrer Nachbarn (Mitte der Voraussetzungen), Abstand mind. 1 Reihe
+    const Y = {}; const tall = Math.max(...cols.map((c) => c.length));
+    cols.forEach((c) => c.forEach((id, i) => { Y[id] = i + (tall - c.length) / 2; }));
+    const fit = (want) => {   // isotone Regression: y_i - i nicht fallend, so nah wie möglich an want
+      const z = want.map((w, i) => w - i), blocks = [];
+      z.forEach((v) => { blocks.push({ s: v, n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n > blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) { const b = blocks.pop(); blocks[blocks.length - 1].s += b.s; blocks[blocks.length - 1].n += b.n; } });
+      const r = []; blocks.forEach((b) => { for (let k = 0; k < b.n; k++) r.push(b.s / b.n); }); return r.map((v, i) => v + i);
+    };
+    const avg = (L) => L.reduce((a, x) => a + Y[x], 0) / L.length;
+    for (let it = 0; it < 24; it++) {
+      const order = it % 2 ? cols.map((_, i) => i).reverse() : cols.map((_, i) => i);
+      order.forEach((c) => {
+        const want = cols[c].map((id) => { const p = par[id] || [], k = kid[id] || [];
+          if (p.length && k.length) return (avg(p) * 2 + avg(k)) / 3;
+          return p.length ? avg(p) : k.length ? avg(k) : Y[id]; });
+        fit(want).forEach((y, i) => { Y[cols[c][i]] = y; });
+      });
+    }
+    let mn = Infinity; Object.values(Y).forEach((v) => { mn = Math.min(mn, v); });
+    cols.forEach((c) => { let last = -Infinity; c.forEach((id) => { let y = Math.round((Y[id] - mn) * 2) / 2; if (y < last + 1) y = last + 1; Y[id] = last = y; }); });
+    const pos = {}; let rows = 0;
+    cols.forEach((c, x) => c.forEach((id) => { pos[id] = { x: PAD + x * CW, y: PAD + Y[id] * RH, col: x, row: Y[id] }; rows = Math.max(rows, Y[id] + 1); }));
     pos._w = PAD * 2 + (cols.length - 1) * CW + NW; pos._h = PAD * 2 + (rows - 1) * RH + NH;
     return pos;
   }
@@ -419,7 +462,8 @@
   // Was fehlt für Forschung id bis Stufe lv (rekursiv, mit Truppenart bei „eine von vier“)
   function needFor(id, lv, cur) {
     const t = BY[id], c = cur[id] || 0, to = Math.max(c + 1, Math.min(t.max, lv || 0));
-    if (t.auto) { const want = {}; reqList(t.L[0], (rid, rl) => (cur[rid] || 0) >= rl).forEach(([rid, rl]) => closure(rid, rl, cur, want)); return { id, to: 1, want, rc: 0 }; }
+    const rcOf = (want, base) => { let rc = base; Object.keys(want).forEach((k) => { const T0 = BY[k]; for (let l = (cur[k] || 0) + 1; l <= want[k]; l++) rc = Math.max(rc, T0.L[l - 1][4]); }); return rc; };
+    if (t.auto) { const want = {}; reqList(t.L[0], (rid, rl) => (cur[rid] || 0) >= rl).forEach(([rid, rl]) => closure(rid, rl, cur, want)); return { id, to: 1, want, rc: rcOf(want, t.L[0][4]) }; }
     if (c >= t.max) return null;
     const want = {}; closure(id, to, cur, want); delete want[id];
     let rc = 0; Object.keys(want).concat([id]).forEach((k) => { const T0 = BY[k], a = cur[k] || 0, b = k == id ? to : want[k]; for (let l = a + 1; l <= b; l++) rc = Math.max(rc, T0.L[l - 1][4]); });
@@ -447,8 +491,28 @@
     return `${rcPart}<span class="${okAny ? 'text-emerald-300' : 'text-red-300'} font-semibold mr-1">${okAny ? '✔' : '✘'} ${L.oneOf}</span>${parts.map(span).join('')}`;
   }
 
+  // ---- 🧪 Fortschritts-Röhre unter dem Baum: erforscht · reicht mit deinen Kristallen · Ziel ----
+  function progTube(cur, reach, P) {
+    const L = T(), raw = (lv) => TECHS.reduce((a, t) => { let x = 0; for (let l = 1; l <= Math.min(t.max, lv[t.id] || 0); l++) x += t.L[l - 1][0]; return a + x; }, 0);
+    const all = raw(Object.fromEntries(TECHS.map((t) => [t.id, t.max]))) || 1, d = raw(cur) / all, r = Math.max(d, raw(reach) / all), p = Math.max(r, raw(P.end) / all);
+    const pc = (x) => (x * 100).toFixed(x < 0.1 && x > 0 ? 1 : 0).replace('.', ',') + '%';
+    return `<div class="mt-3 rounded-2xl border border-sky-500/20 bg-ink-950/60 p-3">
+      <div class="flex items-center justify-between text-xs mb-2"><span class="font-semibold text-sky-200">🧪 ${L.tubeT}</span><span class="tabular-nums text-slate-400">${short(raw(cur))} / ${short(all)} 💎</span></div>
+      <div class="ct-tube relative h-6 rounded-full overflow-hidden">
+        <div class="absolute inset-y-0 left-0 rounded-full" style="width:${p * 100}%;background:linear-gradient(180deg,#fdba74,#f97316 60%,#c2410c);opacity:.85"></div>
+        <div class="absolute inset-y-0 left-0 rounded-full ct-tube-reach" style="width:${r * 100}%"></div>
+        <div class="absolute inset-y-0 left-0 rounded-full ct-tube-done" style="width:${d * 100}%"></div>
+        <div class="absolute inset-0 rounded-full pointer-events-none" style="box-shadow:inset 0 2px 3px rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.6)"></div>
+      </div>
+      <div class="mt-2 grid grid-cols-3 gap-2 text-[11px]">
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 mr-1"></span>${L.tubeDone} <b class="tabular-nums text-sky-200">${pc(d)}</b></span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-200/60 mr-1"></span>${L.tubeReach} <b class="tabular-nums text-sky-100">${pc(r)}</b></span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 mr-1"></span>${L.tubeGoal} <b class="tabular-nums text-orange-300">${pc(p)}</b></span>
+      </div></div>`;
+  }
   // ---- Baum ----
-  function treeHTML(cur, P, rc) {
+  function treeHTML(cur, P, rc, reach) {
+    reach = reach || cur;
     const L = T(), edges = [], dots = [], seen = {}, sel = +S().sel || 0;
     const hlId = +ct.hl || sel, HL = hlId && BY[hlId] ? needFor(hlId, Math.max((cur[hlId] || 0) + 1, +S().tgt[hlId] || 0), cur) : null;
     const inHL = (id) => HL && (id === HL.id || (HL.want[id] || 0) > (cur[id] || 0));
@@ -479,9 +543,20 @@
       const flow = HL && inHL(rid) && inHL(t.id), hot = flow || (!HL && sel && (sel === rid || sel === t.id)), dim = (HL || sel) && !hot;
       const stroke = ok ? '#34d399' : plan ? '#f5c542' : hot ? '#cbd5e1' : '#94a3b8';
       const op = dim ? 0.12 : ok || plan || hot ? 0.9 : 0.3;
-      edges.push({ z: flow ? 4 : hot ? 3 : ok || plan ? 2 : 1, s: flow
-        ? `<path d="${path(pts)}" stroke="#fb923c" stroke-width="3" fill="none" stroke-linejoin="round" class="ct-flow"/>`
-        : `<path d="${path(pts)}" stroke="${stroke}" stroke-opacity="${op}" stroke-width="${hot ? 2.6 : ok || plan ? 2.2 : 1.6}" fill="none" stroke-linejoin="round" ${plan && !ok ? 'stroke-dasharray="6 5"' : ''}/>` });
+      // 🧪 Röhre: blau = erforscht, hellblau fließend = reicht mit deinen Kristallen, gold = im Plan, leer = noch nichts
+      const fr = (lv) => (BY[rid].auto ? (awOk(rid, lv) ? 1 : 0) : Math.min(1, (lv[rid] || 0) / rl));
+      const fD = fr(cur), fR = Math.max(fD, fr(reach)), fP = Math.max(fR, BY[rid].auto ? (awOk(rid, P.end) ? 1 : 0) : Math.min(1, (P.need[rid] || 0) / rl));
+      const d = path(pts), o = dim ? 0.18 : 1, seg = (a, b) => `stroke-dasharray="0 ${a} ${Math.max(0, b - a)} 2" pathLength="1"`;
+      let tube = `<g opacity="${o}"><path d="${d}" stroke="${hot ? '#64748b' : '#283447'}" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="${d}" stroke="#070b13" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (fP > fR) tube += `<path d="${d}" stroke="#fb923c" stroke-opacity=".9" stroke-width="5" fill="none" stroke-linejoin="round" ${seg(fR, fP)}/>`;
+      if (fR > fD) tube += `<path d="${d}" stroke="#7dd3fc" stroke-opacity=".5" stroke-width="5" fill="none" stroke-linejoin="round" ${seg(fD, fR)}/>`;
+      if (fD > 0) tube += `<path d="${d}" stroke="url(#ctCry)" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round" ${seg(0, fD)}/>
+        <path d="${d}" stroke="#e0f2fe" stroke-opacity=".55" stroke-width="1.3" fill="none" stroke-linejoin="round" ${seg(0, fD)}/>`;
+      if (fR > 0) tube += `<path d="${d}" stroke="#f0f9ff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-dasharray=".012 .05" pathLength="1" class="ct-bubble" style="--e:${fR}" mask="url(#ctM${rid}_${t.id})"/>
+        <mask id="ctM${rid}_${t.id}" maskUnits="userSpaceOnUse"><path d="${d}" stroke="#fff" stroke-width="8" fill="none" ${seg(0, fR)}/></mask>`;
+      tube += '</g>';
+      edges.push({ z: flow ? 4 : hot ? 3 : fD || fR ? 2 : 1, s: tube + (flow ? `<path d="${d}" stroke="#fb923c" stroke-width="2.4" fill="none" stroke-linejoin="round" class="ct-flow"/>` : '') });
     }));
     edges.sort((x, y) => x.z - y.z);
     TECHS.forEach((t) => {   // Sammelpunkt vor einer Forschung mit mehreren Voraussetzungen (◆ = eine davon reicht)
@@ -494,12 +569,12 @@
       const p = POS[t.id], c0 = col(t), isSel = sel === t.id || (HL && HL.id === t.id), rel = sel && !isSel && (t.L[0][5].some((r) => r[0] === sel) || (BY[sel] && BY[sel].L[0][5].some((r) => r[0] === t.id)));
       const needLv = HL && t.id !== HL.id && (HL.want[t.id] || 0) > (cur[t.id] || 0) ? HL.want[t.id] : 0, have = HL && !needLv && direct.has(t.id);
       const fade = HL ? (isSel || needLv || have ? '' : 'opacity:.28;filter:saturate(.2);') : sel && !isSel && !rel ? 'opacity:.45;' : '';
-      const mark = needLv ? `<span class="ct-badge ct-badge-need">${L.lvShort} ${needLv}</span>` : have ? '<span class="ct-badge ct-badge-have">✔</span>' : HL && HL.id === t.id ? `<span class="ct-badge ct-badge-goal">🎯 ${L.lvShort} ${HL.to}</span>` : '';
+      const mark = needLv ? `<span class="ct-badge ct-badge-need">${L.lvShort} ${needLv}</span>` : have ? '<span class="ct-badge ct-badge-have">✔</span>' : HL && HL.id === t.id ? `<span class="ct-badge ct-badge-goal">🎯 ${t.auto ? '🎁 ' + L.freeTag : L.lvShort + ' ' + HL.to}</span>` : '';
       if (t.auto) {
         const on = awOk(t.id, cur), onEnd = awOk(t.id, P.end), bc = on ? '#34d399' : onEnd ? '#f5c542' : '#334155';
         return `<button type="button" data-ct-node="${t.id}" class="ct-node ct-aw absolute flex flex-col items-center justify-center text-center px-2 ${on || onEnd ? '' : 'ct-off'} ${needLv ? 'ct-need' : ''} ${isSel ? 'ct-sel' : ''}"
           style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--c:${bc};${fade}">
-          ${mark}<span class="ct-ico !w-9 !h-9 text-lg" style="--c:${bc}">🛡️</span>
+          ${mark || `<span class="ct-badge ${on ? 'ct-badge-have' : 'ct-badge-free'}">${on ? '✔' : '🎁 ' + L.freeTag}</span>`}<span class="ct-ico !w-9 !h-9 text-lg" style="--c:${bc}">🛡️</span>
           <span class="text-[10.5px] font-semibold leading-tight text-slate-100 mt-1">${esc(nm(t))}</span>
           <span class="text-[10px] tabular-nums ${on ? 'text-emerald-300' : onEnd ? 'text-gold-300' : 'text-slate-500'}">−${esc(t.L[0][3])} · ${on ? '✔' : onEnd ? L.inPlan : '🔒'}</span>
         </button>`;
@@ -511,28 +586,46 @@
         : maxed ? '<span class="ct-chip ct-chip-max">MAX</span>' : ready ? '<span class="ct-chip ct-chip-ready">🔓</span>' : '<span class="ct-chip">🔒</span>';
       return `<button type="button" data-ct-node="${t.id}" class="ct-node ct-${st} ${isSel ? 'ct-sel' : ''} ${needLv ? 'ct-need' : ''} ${have ? 'ct-have' : ''} ${HL && HL.id === t.id ? 'ct-goal' : ''} absolute text-left flex flex-col"
         style="left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;--c:${c0};${fade}">
-        ${mark}<span class="flex items-start gap-2 min-w-0">
+        <span class="ct-liq"><span class="ct-liq-goal" style="bottom:${((reach[t.id] || 0) / t.max) * 100}%;height:${(Math.max(0, n - (reach[t.id] || 0)) / t.max) * 100}%"></span><span class="ct-liq-reach" style="height:${((reach[t.id] || 0) / t.max) * 100}%"></span><span class="ct-liq-done" style="height:${(c / t.max) * 100}%"></span></span>
+        ${mark}<span class="relative flex items-start gap-2 min-w-0">
           <span class="ct-ico" style="--c:${c0}">${icon(t)}</span>
           <span class="text-[11px] font-semibold leading-tight text-slate-100 ct-clamp pt-0.5">${esc(nm(t))}${t.nw ? ' <span class="text-[9px] text-gold-300">★</span>' : ''}</span>
         </span>
-        <span class="mt-auto flex items-center justify-between">
+        <span class="relative mt-auto flex items-center justify-between">
           <span class="ct-lv tabular-nums"><b>${c}</b><span class="text-slate-500">/${t.max}</span></span>${chip}
         </span>
-        <span class="ct-bar"><span style="width:${(c / t.max) * 100}%;background:#34d399"></span><span style="width:${((n - c) / t.max) * 100}%;background:#f5c542"></span></span>
       </button>`;
     }).join('');
+    // 🟧 Rahmen um alles, was für das Ziel gebraucht wird (eine zusammenhängende Fläche)
+    let zone = '';
+    if (HL) {
+      const ids = TECHS.filter((t) => t.id === HL.id || (HL.want[t.id] || 0) > (cur[t.id] || 0) || direct.has(t.id)).map((t) => t.id), inZ = new Set(ids);
+      const segs = []; TECHS.forEach((t) => { if (!inZ.has(t.id)) return; t.L.forEach((r) => r[5].forEach(([rid]) => { if (inZ.has(rid)) segs.push(rid + ',' + t.id); })); });
+      const bands = [...new Set(segs)].map((k) => k.split(',').map(Number)).map(([ra, rb]) => {
+        const a = POS[ra], b = POS[rb], ya = a.y + NH / 2, yb = b.y + NH / 2;
+        const [l, r] = a.col <= b.col ? [a, b] : [b, a];
+        if (r.col === l.col || (r.col - l.col > 1 && Math.abs(ya - yb) > 1)) return null;          // lange Sprünge nicht einrahmen
+        return [l.x + NW, Math.min(ya, yb), r.x, Math.max(ya, yb)];
+      }).filter(Boolean);
+      const shape = (pad, fill) => ids.map((id) => { const p = POS[id]; return `<rect x="${p.x - pad}" y="${p.y - pad}" width="${NW + pad * 2}" height="${NH + pad * 2}" rx="${16 + pad}" fill="${fill}"/>`; }).join('')
+        + bands.map(([x1, y1, x2, y2]) => { const h = pad + 2; return `<rect x="${x1 - 2}" y="${y1 - h}" width="${x2 - x1 + 4}" height="${y2 - y1 + h * 2}" rx="${h}" fill="${fill}"/>`; }).join('');
+      zone = `<g class="ct-zone">${shape(18, '#fb923c')}</g>${shape(15, '#160e08')}`;
+    }
     const nMiss = HL ? Object.keys(HL.want).filter((k) => HL.want[k] > (cur[k] || 0)).length : 0;
     const banner = ct.hl && HL ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 mb-2 text-sm">
         <span class="text-orange-200">🔎 ${L.hlFor} <b>${icon(BY[HL.id])} ${esc(nm(BY[HL.id]))} ${L.lvShort} ${HL.to}</b> · ${nMiss ? `<span class="text-orange-300 font-semibold">${L.hlMiss.replace('{n}', nMiss)}</span>` : `<span class="text-emerald-300 font-semibold">${L.hlOk}</span>`}</span>
         <span class="ml-auto flex gap-1.5">${btn('hlOpen', '📋 ' + L.hlList)}${btn('hlOff', '✕ ' + L.close)}</span></div>` : '';
     return `${banner}<div data-ct-pan class="ct-pan relative overflow-auto rounded-2xl border border-gold-500/20" style="height:min(62vh,${POS._h + 28}px)">
         <div class="relative" style="width:${POS._w}px;height:${POS._h}px">
-          <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}">${edges.map((e) => e.s).join('')}${dots.join('')}</svg>
+          <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}"><defs><linearGradient id="ctCry" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>${zone}${edges.map((e) => e.s).join('')}${dots.join('')}</svg>
           ${nodes}
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 mt-1.5">
         <span>${L.dragHint}</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-5 h-1.5 rounded-full bg-sky-400"></span>${L.tubeLeg[0]}</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-5 h-1.5 rounded-full bg-sky-200/50"></span>${L.tubeLeg[1]}</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-5 h-1.5 rounded-full bg-orange-400"></span>${L.tubeLeg[2]}</span>
         ${[['bg-gold-400', 0], ['bg-gold-500/40 border border-gold-500', 1], ['border border-emerald-500', 2], ['border border-ink-600', 3]].map(([c, i]) => `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm ${c}"></span>${L.legend[i]}</span>`).join('')}
       </div>`;
   }
@@ -540,7 +633,7 @@
   // ---- Fenster zum Einstellen (unten, wie ein Sheet) ----
   // 🧩 Checkliste: was du für die gewählte Stufe brauchst – was du schon hast und was fehlt
   function needBox(t, cur, rc, P) {
-    const L = T(), c = cur[t.id] || 0; if (c >= t.max) return '';
+    const L = T(), c = t.auto ? 0 : cur[t.id] || 0; if (!t.auto && c >= t.max) return '';
     const N = needFor(t.id, Math.max(c + 1, +S().tgt[t.id] || 0), cur); if (!N) return '';
     const disc = P.discNow, price = (id, a, b) => { let x = 0; for (let l = a + 1; l <= b; l++) x += BY[id].L[l - 1][0]; return Math.round(x * (1 - disc / 100)); };
     const direct = new Map(); BY[t.id].L.slice(c, N.to).forEach((r) => r[5].forEach(([rid, rl]) => direct.set(rid, Math.max(direct.get(rid) || 0, rl))));
@@ -561,7 +654,7 @@
         </span></button>`; };
     return `<div class="rounded-2xl border border-orange-400/30 bg-gradient-to-b from-orange-500/10 to-transparent p-3 flex flex-col gap-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-sm font-semibold text-orange-100">🧩 ${L.hlTitle.replace('{l}', N.to)}</div>
+        <div class="text-sm font-semibold text-orange-100">🧩 ${t.auto ? L.hlTitleAw : L.hlTitle.replace('{l}', N.to)}</div>
         ${btn('hlShow', '👁️ ' + L.hlShow, `data-id="${t.id}"`)}
       </div>
       <div class="grid grid-cols-3 gap-2 text-center">
@@ -573,7 +666,8 @@
         <span class="ct-ico" style="--c:#94a3b8">🏛️</span><span class="flex-1 text-[12px] font-semibold text-slate-100">${L.rc}</span>
         <span class="text-[11px] tabular-nums ${rcOk ? 'text-emerald-300' : 'text-orange-300'}">${rc} / ${N.rc} ${rcOk ? '✔' : ''}</span></div>
       ${rows.length ? `<div class="flex flex-col gap-1.5">${rows.map(line).join('')}</div>` : `<div class="text-xs text-emerald-300">✔ ${L.hlNone}</div>`}
-      <div class="text-[11px] text-slate-400">${L.hlFoot.replace('{a}', short(mCost)).replace('{b}', short(own)).replace('{l}', N.to)}</div>
+      <div class="text-[11px] text-slate-400">${t.auto ? L.hlFootAw.replace('{a}', short(mCost)) : L.hlFoot.replace('{a}', short(mCost)).replace('{b}', short(own)).replace('{l}', N.to)}</div>
+      ${t.auto && miss.length ? btn('awPlan', '🎯 ' + L.awPlan, `data-id="${t.id}"`, 'self-start border-gold-500/60 text-gold-300') : ''}
     </div>`;
   }
   function sheetHTML(cur, P, rc, spd) {
@@ -589,7 +683,8 @@
       const on = awOk(t.id, cur), onEnd = awOk(t.id, P.end);
       body = `<div class="text-sm text-slate-300">−${esc(t.L[0][3])} · ${L.free}</div>
         <div class="text-sm ${on ? 'text-emerald-300' : onEnd ? 'text-gold-300' : 'text-slate-400'}">${on ? '✔ ' + L.unlocked : onEnd ? '→ ' + L.unlocked + ' (' + L.inPlan + ')' : L.notYet}</div>
-        <div class="text-xs">${reqText(t.L[0], cur, rc, 0)}</div>`;
+        <div class="text-xs">${reqText(t.L[0], cur, rc, 0)}</div>
+        ${needBox(t, cur, rc, P)}`;
     } else {
       const c = cur[t.id], n = P.need[t.id], tg = Math.max(c, cl(S().tgt[t.id], 0, t.max));
       const st = P.steps.filter((s) => s.id === t.id), cost = st.reduce((a, s) => a + s.cost, 0), base = st.reduce((a, s) => a + s.base, 0);
@@ -640,7 +735,7 @@
             <tbody>${lvRows}</tbody></table></div>
         </details>`;
     }
-    return `<div data-ct-sheet-bg class="fixed inset-0 z-[60] bg-black/50"></div>
+    return `<div data-ct-sheet-bg class="fixed inset-0 z-[60] pointer-events-none"></div>
       <div data-ct-sheet data-id="${t.id}" class="fixed z-[61] inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[30rem] max-h-[78vh] overflow-y-auto panel rounded-t-2xl sm:rounded-2xl p-4 flex flex-col gap-3 shadow-2xl">
         <div class="mx-auto -mt-1 mb-0.5 h-1 w-10 rounded-full bg-ink-600 sm:hidden"></div>
         ${head}${body}
@@ -673,6 +768,13 @@
     const kvkDay = KD ? Math.max(1, KD.day) : 0, kvkLeft = KD ? Math.max(0, KVK_DAYS - kvkDay) : 0;
     const have = num(W.have) + num(W.chests) * 100000 + num(W.extra);
     P.steps.forEach((s, i) => { s.i = i; });
+    // Wie weit reichen deine Kristalle? (Plan-Reihenfolge inkl. Forschungszentrum)
+    const reachLv = { ...cur }; let spentR = 0, reachN = 0;
+    for (let i = 0, stop = false; i < P.steps.length && !stop; i++) {
+      for (const r of P.rcSteps) if (r.at === i) spentR += r.cost;
+      const s = P.steps[i]; if (spentR + s.cost > have) { stop = true; break; }
+      spentR += s.cost; reachLv[s.id] = Math.max(reachLv[s.id] || 0, s.lv); reachN++;
+    }
 
     let rcOpts = ''; for (let l = 25; l >= 1; l--) rcOpts += `<option value="${l}" ${l === rc ? 'selected' : ''}>${l}</option>`;
     const inputs = `
@@ -873,7 +975,7 @@
           ${seg('tree', '🌳 ' + L.tree)}${seg('list', '📋 ' + L.list)}
           <span class="ml-auto flex flex-wrap gap-1.5">${btn('allMax', '⬆️ ' + L.allMax)}${btn('clearTgt', '🧹 ' + L.clearTgt)}${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
         </div>
-        ${mode === 'tree' ? treeHTML(cur, P, rc) : listHTML(cur, P)}
+        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv) + progTube(cur, reachLv, P) : listHTML(cur, P)}
       </section>
       ${wallet}
       ${gainBox}
@@ -933,6 +1035,7 @@
       const b = e.target.closest('[data-ct-act]'); if (!b) return;
       const a = b.dataset.ctAct, id = +S().sel;
       if (a === 'close') S().sel = 0;
+      if (a === 'awPlan') { const N = needFor(+b.dataset.id, 1, curMap()); if (N) Object.keys(N.want).forEach((k) => { S().tgt[k] = Math.max(+S().tgt[k] || 0, N.want[k]); }); commit(); return; }
       if (a === 'hlShow') { ct.hl = +b.dataset.id; S().sel = 0; ct.mode = 'tree'; ct._focus = ct.hl; }
       if (a === 'hlOff') ct.hl = 0;
       if (a === 'hlOpen') { S().sel = +ct.hl; }
@@ -1021,9 +1124,24 @@
       .ct-node.ct-goal{animation:ctGlow 1.8s ease-in-out infinite}
       .ct-node.ct-have{border-color:rgba(52,211,153,.8)!important;box-shadow:0 0 0 1px rgba(52,211,153,.35),0 0 16px -2px rgba(52,211,153,.45)}
       .ct-badge{position:absolute;top:-9px;right:-6px;z-index:2;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;box-shadow:0 4px 10px -4px rgba(0,0,0,.8)}
-      .ct-badge-need{background:#fb923c;color:#1a0d00}.ct-badge-have{background:#34d399;color:#03200f}.ct-badge-goal{background:#f5c542;color:#1c1300}
+      .ct-badge-need{background:#fb923c;color:#1a0d00}.ct-badge-have{background:#34d399;color:#03200f}.ct-badge-goal{background:#f5c542;color:#1c1300}.ct-badge-free{background:#a78bfa;color:#160b33}
+      .ct-zone{animation:ctZone 2.4s ease-in-out infinite}
+      .ct-liq{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+      .ct-liq>span{position:absolute;left:0;right:0;bottom:0;transition:height .5s}
+      .ct-liq-goal{background:linear-gradient(180deg,rgba(251,146,60,.5),rgba(234,88,12,.38));border-top:2px dashed #fb923c}
+      .ct-liq-reach{background:linear-gradient(180deg,rgba(125,211,252,.4),rgba(14,165,233,.3));border-top:1.5px solid rgba(186,230,253,.55)}
+      .ct-liq-done{background:linear-gradient(180deg,rgba(56,189,248,.55),rgba(3,105,161,.55));box-shadow:inset 0 2px 0 rgba(224,242,254,.6)}
+      .ct-liq-done::before{content:'';position:absolute;left:-50%;width:200%;top:-5px;height:10px;background:radial-gradient(ellipse at 25% 100%,rgba(125,211,252,.65) 45%,transparent 50%) 0 0/40px 10px repeat-x;animation:ctWave 3s linear infinite}
+      @keyframes ctWave{to{transform:translateX(40px)}}
+      .ct-trb{position:absolute;right:-7px;bottom:-6px;width:14px;height:14px;border-radius:5px;background:#0b1220;color:#e2e8f0;display:grid;place-items:center;box-shadow:0 0 0 1px rgba(148,163,184,.4)}
+      .ct-trb svg{vertical-align:0!important}
+      .ct-bubble{animation:ctBub 2.2s linear infinite}@keyframes ctBub{to{stroke-dashoffset:-.124}}
+      .ct-tube{background:#060a12;border:1px solid rgba(56,189,248,.25)}
+      .ct-tube-done{background:linear-gradient(180deg,#7dd3fc,#0ea5e9 55%,#0369a1);box-shadow:0 0 12px rgba(56,189,248,.5)}
+      .ct-tube-reach{background:linear-gradient(90deg,rgba(125,211,252,.25),rgba(125,211,252,.45));background-size:28px 100%;animation:ctFlow 1.2s linear infinite}
+      @keyframes ctFlow{to{background-position:28px 0}}@keyframes ctZone{50%{opacity:.55}}
       .ct-flow{stroke-dasharray:8 6;animation:ctDash .9s linear infinite;filter:drop-shadow(0 0 4px rgba(251,146,60,.7))}
-      @media (prefers-reduced-motion:reduce){.ct-node.ct-need,.ct-node.ct-goal,.ct-flow{animation:none}}
+      @media (prefers-reduced-motion:reduce){.ct-node.ct-need,.ct-node.ct-goal,.ct-flow,.ct-bubble,.ct-tube-reach,.ct-zone,.ct-liq-done::before{animation:none}}
       .ct-pan.ct-grab{cursor:grabbing;user-select:none}
       .ct-node{transition:transform .12s,box-shadow .12s}.ct-node:active{transform:scale(.97)}
       .ct-node:hover{transform:translateY(-1px);filter:brightness(1.12)}
