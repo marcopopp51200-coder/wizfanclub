@@ -57,7 +57,9 @@ window.RokAuth = (() => {
     $('authLoadingText').textContent = text;
     $('authRetry').classList.toggle('hidden', !retry);
     $('authRetry').onclick = retry || null;
+    if (window.WizSplash) { if (retry) WizSplash.card(); else WizSplash.show(); }   // reines Laden → Ladebildschirm; Fehler/Hinweis mit Knopf → Fenster
   }
+  const splash = (p) => { if (window.WizSplash) WizSplash.step(p); };               // Fortschritt 0–1
   function setTab(tab) {
     document.querySelectorAll('.auth-tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
     $('loginForm').classList.toggle('hidden', tab !== 'login');
@@ -68,9 +70,10 @@ window.RokAuth = (() => {
   function showLogin(tab = 'login') {
     $('authOverlay').classList.remove('hidden'); document.body.style.overflow = 'hidden';
     $('authLoading').classList.add('hidden'); $('authForms').classList.remove('hidden');
+    if (window.WizSplash) WizSplash.card();
     setTab(tab);
   }
-  function hideOverlay() { $('authOverlay').classList.add('hidden'); document.body.style.overflow = ''; }
+  function hideOverlay() { if (window.WizSplash) WizSplash.hide(); else $('authOverlay').classList.add('hidden'); document.body.style.overflow = ''; }
 
   // ---------- Sync-Anzeige ----------
   function status(kind, text) {
@@ -251,14 +254,14 @@ window.RokAuth = (() => {
   async function enter(u) {
     user = u; profile = { id: u.id, name: displayName(u), email: u.email };
     NS = nsOf(u.id); PENDING = 'rok_cloud_pending_' + u.id;
-    showLoading('Lade deine Daten aus der Cloud …');
+    showLoading('Wird geladen …'); splash(.4);
     try {
       if (lsGet(PENDING)) {                                      // offline gespeicherte Änderungen zuerst hochladen
         showLoading('Lade ungespeicherte Änderungen hoch …');
         synced = new Map(); lastState = '';
         await pushChanges(true); lsDel(PENDING);
       }
-      await loadCloud();
+      await loadCloud(); splash(.7);
       await offerLegacyImport();
       try { await loadOwnRank(); } catch (e) { console.warn('Rangliste nicht erreichbar', e); }
     } catch (e) {
@@ -270,6 +273,7 @@ window.RokAuth = (() => {
       }
     }
     // Freigaben (Tabelle user_access): ohne Freigabe nur Hinweis „Wartet auf Freigabe“
+    splash(.85);
     await loadAccess();
     if (!access.admin && !access.ark && !access.battles && !access.rest) return showPending();
     hideOverlay();

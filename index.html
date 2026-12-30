@@ -57,6 +57,26 @@
   #mainNav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (min-width: 640px) { #mainNav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
   .seg-btn[aria-pressed="true"] { background: linear-gradient(180deg,#f5c542,#b7830f); color:#07090f; box-shadow: 0 0 18px rgba(245,197,66,.35); }
+  /* ---------- Ladebildschirm (Burg, Figur loader.webp, Balken = echter Fortschritt) ---------- */
+  #wizSplash { display:none; position:fixed; inset:0; z-index:2; overflow:hidden; place-items:center; color:#fde68a; --p:0;
+    background: radial-gradient(60vmax 46vmax at 50% 46%, rgba(224,169,27,.20), transparent 70%), linear-gradient(180deg,#07090f 0%,#0c1019 55%,#161e2f 100%); }
+  #authOverlay.is-splash { overflow:hidden; }
+  #authOverlay.is-splash #wizSplash { display:grid; }
+  #authOverlay.is-splash > :not(#wizSplash) { visibility:hidden; }
+  #authOverlay.splash-out { opacity:0; pointer-events:none; transition:opacity .45s ease; }
+  #authOverlay.splash-out .ws-mid { transform:scale(1.06); transition:transform .45s ease; }
+  .ws-castle { position:absolute; left:50%; bottom:-1px; width:max(100%,960px); overflow:visible; height:min(27vh,260px); transform:translateX(-50%); }
+  .ws-mid { position:relative; display:flex; flex-direction:column; align-items:center; padding:0 1.25rem 25vh; text-align:center; }
+  .ws-pal { width:min(230px,56vw,30vh); border-radius:50%; background:radial-gradient(closest-side, rgba(253,230,138,.42), rgba(245,197,66,.16) 62%, transparent); padding:0; animation:wsFloat 4.5s ease-in-out infinite; will-change:transform; }
+  .ws-pal img { display:block; width:100%; height:auto; }
+  .ws-title { margin-top:1.4rem; font-size:clamp(2rem,7vw,3.25rem); line-height:1.1; font-weight:800; letter-spacing:.06em; }
+  .ws-bar { width:min(280px,70vw); height:4px; margin-top:1.35rem; border-radius:4px; background:rgba(245,197,66,.16); overflow:hidden; }
+  .ws-bar > i { display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,#b7830f,#fde68a); transform-origin:0 50%; transform:scaleX(var(--p)); transition:transform .9s cubic-bezier(.3,.7,.2,1); }
+  .ws-line { min-height:1.5rem; margin-top:.9rem; font-size:.95rem; color:#cbd5e1; transition:opacity .25s; }
+  .ws-ember { position:absolute; bottom:-12px; border-radius:50%; background:#f5c542; opacity:0; animation:wsRise linear infinite; will-change:transform,opacity; }
+  @keyframes wsFloat { 0%,100% { transform:translateY(-5px) rotate(-1.5deg) } 50% { transform:translateY(6px) rotate(2deg) } }
+  @keyframes wsRise { 0% { opacity:0; transform:translate3d(0,0,0) } 12% { opacity:.85 } 70% { opacity:.45 } 100% { opacity:0; transform:translate3d(var(--dx),-78vh,0) scale(.4) } }
+  @media (prefers-reduced-motion: reduce) { .ws-pal { animation:none } .ws-ember { display:none } }
 </style>
 <!-- site.css = alle Tailwind-Klassen der Seite, fertig gebaut (vorher hat jeder Browser sie bei jedem Klick neu berechnet) -->
 <link rel="stylesheet" href="site.css">
@@ -81,7 +101,48 @@
 <body class="min-h-screen text-slate-200 font-sans antialiased">
 
 <!-- Login / Registrierung (Supabase) -->
-<div id="authOverlay" class="fixed inset-0 z-50 overflow-y-auto bg-ink-950/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+<div id="authOverlay" class="is-splash fixed inset-0 z-50 overflow-y-auto bg-ink-950/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <!-- Ladebildschirm: sichtbar, solange #authOverlay die Klasse is-splash hat (gesteuert von auth.js) -->
+  <div id="wizSplash" translate="no" role="status" aria-live="off" aria-label="Wiz fan Club">
+    <div id="wsEmbers" aria-hidden="true"></div>
+    <svg class="ws-castle" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <path d="M-420 340L-250 236L-120 276L0 236L130 176l120 48 150-92 130 70 90-44 150 66 140-84 130 72 160-46 170 70 140 34z" fill="#111725"/>
+      <path d="M0 340 L0 262 L0 262 L0.0 252 L14.7 252 L14.7 262 L29.4 262 L29.4 252 L44.1 252 L44.1 262 L58.8 262 L58.8 252 L73.5 252 L73.5 262 L88.2 262 L88.2 252 L102.9 252 L102.9 262 L117.6 262 L117.6 252 L132.4 252 L132.4 262 L147.1 262 L147.1 252 L161.8 252 L161.8 262 L176.5 262 L176.5 252 L191.2 252 L191.2 262 L205.9 262 L205.9 252 L220.6 252 L220.6 262 L235.3 262 L235.3 252 L250.0 252 L250 262 L250 205  L250.0 195 L261.6 195 L261.6 205 L273.2 205 L273.2 195 L284.8 195 L284.8 205 L296.4 205 L296.4 195 L308.0 195 L308 205 L308 246 L308.0 236 L320.9 236 L320.9 246 L333.7 246 L333.7 236 L346.6 236 L346.6 246 L359.4 246 L359.4 236 L372.3 236 L372.3 246 L385.1 246 L385.1 236 L398.0 236 L398 246 L398 150 L392 150 L420 92 L448 150 L442 150 L442 150 L442 214 L442.0 204 L454.0 204 L454.0 214 L466.0 214 L466.0 204 L478.0 204 L478.0 214 L490.0 214 L490.0 204 L502.0 204 L502 214 L502 128  L502.0 118 L517.2 118 L517.2 128 L532.4 128 L532.4 118 L547.6 118 L547.6 128 L562.8 128 L562.8 118 L578.0 118 L578 128 L578 96 L572 96 L600 22 L628 96 L622 96 L622 96 L622 128  L622.0 118 L637.2 118 L637.2 128 L652.4 128 L652.4 118 L667.6 118 L667.6 128 L682.8 128 L682.8 118 L698.0 118 L698 128 L698 214 L698.0 204 L710.0 204 L710.0 214 L722.0 214 L722.0 204 L734.0 204 L734.0 214 L746.0 214 L746.0 204 L758.0 204 L758 214 L758 150 L752 150 L780 92 L808 150 L802 150 L802 150 L802 246 L802.0 236 L814.9 236 L814.9 246 L827.7 246 L827.7 236 L840.6 236 L840.6 246 L853.4 246 L853.4 236 L866.3 236 L866.3 246 L879.1 246 L879.1 236 L892.0 236 L892 246 L892 205  L892.0 195 L903.6 195 L903.6 205 L915.2 205 L915.2 195 L926.8 195 L926.8 205 L938.4 205 L938.4 195 L950.0 195 L950 205 L950 262 L950.0 252 L964.7 252 L964.7 262 L979.4 262 L979.4 252 L994.1 252 L994.1 262 L1008.8 262 L1008.8 252 L1023.5 252 L1023.5 262 L1038.2 262 L1038.2 252 L1052.9 252 L1052.9 262 L1067.6 262 L1067.6 252 L1082.4 252 L1082.4 262 L1097.1 262 L1097.1 252 L1111.8 252 L1111.8 262 L1126.5 262 L1126.5 252 L1141.2 252 L1141.2 262 L1155.9 262 L1155.9 252 L1170.6 252 L1170.6 262 L1185.3 262 L1185.3 252 L1200.0 252 L1200 262 L1200 340 Z" fill="#07090f"/><path d="M0 262 L0 262 L0.0 252 L14.7 252 L14.7 262 L29.4 262 L29.4 252 L44.1 252 L44.1 262 L58.8 262 L58.8 252 L73.5 252 L73.5 262 L88.2 262 L88.2 252 L102.9 252 L102.9 262 L117.6 262 L117.6 252 L132.4 252 L132.4 262 L147.1 262 L147.1 252 L161.8 252 L161.8 262 L176.5 262 L176.5 252 L191.2 252 L191.2 262 L205.9 262 L205.9 252 L220.6 252 L220.6 262 L235.3 262 L235.3 252 L250.0 252 L250 262 L250 205  L250.0 195 L261.6 195 L261.6 205 L273.2 205 L273.2 195 L284.8 195 L284.8 205 L296.4 205 L296.4 195 L308.0 195 L308 205 L308 246 L308.0 236 L320.9 236 L320.9 246 L333.7 246 L333.7 236 L346.6 236 L346.6 246 L359.4 246 L359.4 236 L372.3 236 L372.3 246 L385.1 246 L385.1 236 L398.0 236 L398 246 L398 150 L392 150 L420 92 L448 150 L442 150 L442 150 L442 214 L442.0 204 L454.0 204 L454.0 214 L466.0 214 L466.0 204 L478.0 204 L478.0 214 L490.0 214 L490.0 204 L502.0 204 L502 214 L502 128  L502.0 118 L517.2 118 L517.2 128 L532.4 128 L532.4 118 L547.6 118 L547.6 128 L562.8 128 L562.8 118 L578.0 118 L578 128 L578 96 L572 96 L600 22 L628 96 L622 96 L622 96 L622 128  L622.0 118 L637.2 118 L637.2 128 L652.4 128 L652.4 118 L667.6 118 L667.6 128 L682.8 128 L682.8 118 L698.0 118 L698 128 L698 214 L698.0 204 L710.0 204 L710.0 214 L722.0 214 L722.0 204 L734.0 204 L734.0 214 L746.0 214 L746.0 204 L758.0 204 L758 214 L758 150 L752 150 L780 92 L808 150 L802 150 L802 150 L802 246 L802.0 236 L814.9 236 L814.9 246 L827.7 246 L827.7 236 L840.6 236 L840.6 246 L853.4 246 L853.4 236 L866.3 236 L866.3 246 L879.1 246 L879.1 236 L892.0 236 L892 246 L892 205  L892.0 195 L903.6 195 L903.6 205 L915.2 205 L915.2 195 L926.8 195 L926.8 205 L938.4 205 L938.4 195 L950.0 195 L950 205 L950 262 L950.0 252 L964.7 252 L964.7 262 L979.4 262 L979.4 252 L994.1 252 L994.1 262 L1008.8 262 L1008.8 252 L1023.5 252 L1023.5 262 L1038.2 262 L1038.2 252 L1052.9 252 L1052.9 262 L1067.6 262 L1067.6 252 L1082.4 252 L1082.4 262 L1097.1 262 L1097.1 252 L1111.8 252 L1111.8 262 L1126.5 262 L1126.5 252 L1141.2 252 L1141.2 262 L1155.9 262 L1155.9 252 L1170.6 252 L1170.6 262 L1185.3 262 L1185.3 252 L1200.0 252 L1200 262" fill="none" stroke="#b7830f" stroke-opacity=".55" stroke-width="1.5"/>
+      <defs><pattern id="wsWall" width="28" height="90" patternUnits="userSpaceOnUse" y="251"><path d="M0 90V1h14v10h14v79z" fill="#07090f"/><path d="M0 11V1h14v10h14" fill="none" stroke="#b7830f" stroke-opacity=".55" stroke-width="1.5"/></pattern></defs>
+      <rect x="-2799" y="251" width="2800" height="89" fill="url(#wsWall)"/><rect x="1199" y="251" width="2800" height="89" fill="url(#wsWall)"/>
+      <g fill="#f5c542" fill-opacity=".8"><rect x="275" y="226" width="8" height="18" rx="4"/><rect x="416" y="170" width="8" height="18" rx="4"/><rect x="526" y="156" width="8" height="20" rx="4"/><rect x="546" y="156" width="8" height="20" rx="4"/><rect x="596" y="116" width="8" height="20" rx="4"/><rect x="646" y="156" width="8" height="20" rx="4"/><rect x="666" y="156" width="8" height="20" rx="4"/><rect x="776" y="170" width="8" height="18" rx="4"/><rect x="917" y="226" width="8" height="18" rx="4"/></g>
+      <path d="M572 340v-58a28 28 0 0156 0v58z" fill="#e0a91b" fill-opacity=".32" stroke="#e0a91b" stroke-opacity=".6"/>
+      <path d="M600 22V-6M600 -4l26 8-26 9z" transform="translate(0 4)" fill="#e0a91b" stroke="#e0a91b" stroke-width="2"/>
+    </svg>
+    <div class="ws-mid">
+      <div class="ws-pal" aria-hidden="true"><img src="loader.webp" width="397" height="400" alt="" fetchpriority="high"></div>
+      <div class="ws-title wiz-title font-display">Wiz fan Club</div>
+      <div class="ws-bar" aria-hidden="true"><i></i></div>
+      <div id="wsLine" class="ws-line"></div>
+    </div>
+  </div>
+  <script>
+  // Ladebildschirm: läuft sofort mit der Seite, noch bevor die anderen Dateien da sind
+  window.WizSplash = (function () {
+    const S = document.getElementById('wizSplash'), L = document.getElementById('wsLine'), O = S.parentNode; let en = false, i = 0, t = 0, p = 0, out = 0;
+    try { en = localStorage.getItem('lang') === 'en'; } catch (e) {}
+    const T = en ? ['Opening the gates …', 'Gathering the armies …', 'Scouts are on their way …', 'Raising the banners …', 'Waking the commanders …', 'Counting the crystals …']
+      : ['Die Tore öffnen sich …', 'Die Armeen sammeln sich …', 'Späher sind unterwegs …', 'Die Banner werden gehisst …', 'Die Kommandanten erwachen …', 'Die Kristalle werden gezählt …'];
+    const say = (x) => { L.style.opacity = 0; setTimeout(() => { L.textContent = x; L.style.opacity = 1; }, 220); };
+    const run = () => { if (!t) t = setInterval(() => say(T[++i % T.length]), 2200); }, stop = () => { clearInterval(t); t = 0; };
+    const step = (v) => { p = Math.max(p, v); S.style.setProperty('--p', p); };
+    L.textContent = T[0];
+    document.getElementById('wsEmbers').innerHTML = Array.from({ length: 18 }, (_, k) => { const r = Math.random, z = 2 + r() * 4;
+      return `<span class="ws-ember" style="left:${(k + r()) / 18 * 100}%;width:${z}px;height:${z}px;--dx:${(r() * 120 - 60) | 0}px;animation-duration:${5 + r() * 6}s;animation-delay:${-r() * 10}s"></span>`; }).join('');
+    run(); requestAnimationFrame(() => requestAnimationFrame(() => step(.22)));
+    return {
+      step,
+      show() { clearTimeout(out); O.classList.remove('splash-out', 'hidden'); if (!O.classList.contains('is-splash')) { p = 0; step(.22); } O.classList.add('is-splash'); run(); },
+      card() { clearTimeout(out); O.classList.remove('splash-out', 'is-splash'); stop(); },                  // Login-Fenster, Fehler, „Wartet auf Freigabe“
+      hide() { step(1); O.classList.add('splash-out'); clearTimeout(out); out = setTimeout(() => { O.classList.add('hidden'); O.classList.remove('splash-out', 'is-splash'); stop(); }, 460); },
+    };
+  })();
+  </script>
   <div class="min-h-full grid place-items-center px-4 py-10">
     <div class="panel w-full max-w-md rounded-2xl p-6">
       <div class="flex items-center gap-3">
