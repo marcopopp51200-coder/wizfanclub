@@ -40,7 +40,7 @@
     '🌾 Der Ressourcen-Magnat': '🌾 The Resource Tycoon', 'Deine Lager sind nie leer.': 'Your storehouses are never empty.',
     '🛡️ Der Allrounder': '🛡️ The All-Rounder', 'Kämpfen, farmen, sammeln – du machst alles.': 'Fight, farm, gather – you do it all.',
     '🦉 Der Dauerbrenner': '🦉 The Night Shift', 'Wenn andere schlafen, bist du noch online.': 'When others sleep, you are still online.',
-    'Online': 'Online', 'Wiz fan Club · Jahresrückblick': 'Wiz fan Club · Year in review', 'Rohdaten': 'Raw data', 'Kampf': 'Combat', 'Märsche & Gegner': 'Marches & enemies', 'Spielzeit': 'Play time', 'Start': 'Start', 'Bester Tag': 'Best day', 'Champion': 'Champion', 'Top-Märsche': 'Top marches', 'Karte': 'Map', 'Ressourcen': 'Resources', 'Spielertyp': 'Player type', 'Fazit': 'Summary', 'Jahrbuch': 'Yearbook', 'Ark': 'Ark', 'Größter Einzelkampf': 'Biggest single battle', 'Gesammelt': 'Gathered', 'Top-Marsch': 'Top march', 'Mrd.': 'B', 'Mio.': 'M', 'Tsd.': 'K', 'Tage': 'days', 'h': 'h', 'Min.': 'min',
+    'Online': 'Online', 'Barbaren + Forts': 'Barbarians + forts', 'Rivalen': 'Rivals', 'besiegt': 'defeated', 'Forts': 'Forts', 'Barbaren-Tage': 'Barbarian days', 'ohne Ark of Osiris': 'without Ark of Osiris', 'KvK': 'KvK', 'Heimat-Königreich': 'Home kingdom', 'KvK / Heimat-Königreich': 'KvK / home kingdom', 'Wiz fan Club · Jahresrückblick': 'Wiz fan Club · Year in review', 'Rohdaten': 'Raw data', 'Kampf': 'Combat', 'Märsche & Gegner': 'Marches & enemies', 'Spielzeit': 'Play time', 'Start': 'Start', 'Bester Tag': 'Best day', 'Champion': 'Champion', 'Top-Märsche': 'Top marches', 'Karte': 'Map', 'Ressourcen': 'Resources', 'Spielertyp': 'Player type', 'Fazit': 'Summary', 'Jahrbuch': 'Yearbook', 'Ark': 'Ark', 'Größter Einzelkampf': 'Biggest single battle', 'Gesammelt': 'Gathered', 'Top-Marsch': 'Top march', 'Mrd.': 'B', 'Mio.': 'M', 'Tsd.': 'K', 'Tage': 'days', 'h': 'h', 'Min.': 'min',
     'mal': 'times', 'Kämpfe gegen ihn': 'battles against them', 'Königreich': 'Kingdom', 'Auf der KvK-Karte': 'On the KvK map', 'verschiedene Gegner': 'different enemies', 'Wiz fan Club': 'Wiz fan Club',
   };
   function hookI18n() { try { const t = window.I18N?.translations?.en?.texts; if (t) Object.keys(EN).forEach(k => { if (t[k] == null) t[k] = EN[k]; }); } catch {} }
@@ -102,6 +102,21 @@
 #memoryView .mw2-pill select option{background:#0c1019;color:#e2e8f0}
 #memoryView .mw2-raw{padding:0 18px;background:linear-gradient(180deg,rgba(245,197,66,.18),rgba(245,197,66,.06));border-color:rgba(245,197,66,.35);color:#fde68a}
 #memoryView .mw2-center{display:flex;flex-direction:column;align-items:center;width:100%}
+#memoryView .mw2-tap{display:flex;align-items:stretch;justify-content:center;width:100%}
+#memoryView .mw2-tap #mw2Stage{flex:0 1 430px;margin:0}
+#memoryView .mw2-side{flex:1 1 0;min-width:0;max-width:260px;display:flex;align-items:center;background:transparent;border:0;cursor:pointer;color:#fff;padding:0 22px;-webkit-tap-highlight-color:transparent}
+#memoryView .mw2-side.l{justify-content:flex-end}
+#memoryView .mw2-side.r{justify-content:flex-start}
+#memoryView .mw2-side span{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2rem;line-height:1;padding-bottom:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);opacity:.55;transition:all .25s}
+#memoryView .mw2-side:hover span{opacity:1;background:rgba(255,255,255,.14);border-color:rgba(245,197,66,.55);transform:scale(1.08);box-shadow:0 0 30px -6px rgba(245,197,66,.6)}
+@media(max-width:620px){#memoryView .mw2-side{padding:0 4px;flex-basis:0;max-width:44px}#memoryView .mw2-side span{width:34px;height:34px;font-size:1.4rem}}
+#mw2Stage.mw2-snap *{animation:none!important;transition:none!important}
+#mw2Stage.mw2-snap .in,#mw2Stage.mw2-snap .pop,#mw2Stage.mw2-snap .slideL{opacity:1!important;transform:none!important}
+#mw2Stage.mw2-snap .barT>i{width:var(--w)!important}
+#mw2Stage.mw2-snap svg .draw{stroke-dashoffset:0!important}
+#mw2Stage.mw2-snap svg path[opacity="0"],#mw2Stage.mw2-snap svg circle[opacity="0"]{opacity:1!important}
+#mw2Stage.mw2-snap .mw2-bg{transform:none!important;inset:0!important}
+#mw2Stage .tw{padding:12px;border-radius:18px;background:rgba(10,12,20,.32);border:1px solid rgba(255,255,255,.08)}
 #memoryView .mw2-ctl{display:flex;align-items:center;gap:8px;margin-top:20px;padding:7px;border-radius:999px;background:rgba(10,13,22,.6);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #memoryView .mw2-cb{height:42px;min-width:42px;padding:0 14px;white-space:nowrap;border-radius:999px;border:1px solid transparent;background:transparent;color:#e2e8f0;font-size:.95rem;font-weight:700;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 #memoryView .mw2-cb:hover{background:rgba(255,255,255,.08)}
@@ -205,27 +220,35 @@
 
   // ---------- Daten laden ----------
   async function pages(mk, max = 20000) { const out = []; for (let f = 0; f < max; f += 1000) { const { data, error } = await mk().range(f, f + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; }
-  async function loadData(db, gid, year, own) {
+  async function loadData(db, gid, year) {
+    const RokAuth = window.RokAuth;
     const a = year + '-01-01', b = year + '-12-31', A = a + 'T00:00:00Z', B = (year + 1) + '-01-01T00:00:00Z', W = { gid, year };
     const safe = (p) => p.then(x => x, e => { console.warn('Memory', e?.message || e); return null; });
-    const [lb, ov, barb, res, play, pil1, pil2, mem, set] = await Promise.all([
+    const [lb, ov, barb, res, play, pil1, pil2, mem, set, forts, kIds, kMaps] = await Promise.all([
       safe(db.from('leaderboard').select('user_id,username,alliance_tag,avatar,prof_bg,vip_level,kvk_map').eq('governor_id', String(gid)).maybeSingle().then(r => r.data)),
       safe(db.rpc('rok_overall', { p_player: gid, p_a: a, p_b: b }).then(r => { if (r.error) throw r.error; return r.data; })),
       safe(pages(() => db.from('rok_barb_daily').select('day,march,hero1,hero2,n,chains').eq('player_id', gid).gte('day', a).lte('day', b).order('day'))),
       safe(pages(() => db.from('rok_res_daily').select('day,res_type,total,cnt').eq('player_id', gid).gte('day', a).lte('day', b).order('day'))),
       safe(pages(() => db.from('rok_play').select('start_at,minutes,marches').eq('player_id', gid).gte('start_at', A).lt('start_at', B).order('start_at'))),
-      safe(pages(() => db.from('rok_pilot_sess').select('player_id,pilot_name,self_name,n_pvp,kp,acc,a').eq('pilot_gov', gid).gte('a', A).lt('a', B))),
-      safe(pages(() => db.from('rok_pilot_sess').select('pilot_gov,pilot_name,self_name,n_pvp,kp,acc,a').eq('player_id', gid).gte('a', A).lt('a', B))),
+      safe(pages(() => db.from('rok_pilot_sess').select('player_id,pilot_name,self_name,n_pvp,kp,acc,a,server_id,map_role').eq('pilot_gov', gid).gte('a', A).lt('a', B))),
+      safe(pages(() => db.from('rok_pilot_sess').select('pilot_gov,pilot_name,self_name,n_pvp,kp,acc,a,server_id,map_role').eq('player_id', gid).gte('a', A).lt('a', B))),
       safe(db.from('rok_memory').select('data').eq('governor_id', gid).eq('year', year).maybeSingle().then(r => r.data?.data || null)),
-      own ? safe(db.from('rok_mydata_settings').select('settings').maybeSingle().then(r => r.data?.settings || null)) : Promise.resolve(null),
+      safe(db.from('rok_mydata_settings').select('settings').eq('user_id', RokAuth?.userId?.() || '').maybeSingle().then(r => r.data?.settings || null)),   // Einstellungen des Betrachters (Admin: Karten seiner Spieler)
+      safe(db.from('rok_battles').select('mail_id', { count: 'exact', head: true }).eq('player_id', gid).eq('npc_btype', 2).gte('npc_type', 101).lte('npc_type', 110).gte('battle_start', A).lt('battle_start', B).then(r => { if (r.error) throw r.error; return r.count || 0; })),
+      safe(db.from('rok_kvk_ids').select('kvk,map').eq('governor_id', gid).then(r => r.data || [])),
+      safe(db.from('rok_kvk_maps').select('c_code,map').then(r => r.data || [])),
     ]);
-    Object.assign(W, { lb, ov, barb: barb || [], res: res || [], play: play || [], pil1: (pil1 || []).filter(r => String(r.player_id) !== String(gid)), pil2: (pil2 || []).filter(r => String(r.pilot_gov) !== String(gid)), mem });
+    Object.assign(W, { forts: forts || 0, lb, ov, barb: barb || [], res: res || [], play: play || [], pil1: (pil1 || []).filter(r => String(r.player_id) !== String(gid)), pil2: (pil2 || []).filter(r => String(r.pilot_gov) !== String(gid)), mem });
     // Karte des Haupt-KvKs: Kartenart aus den My-Data-Einstellungen oder dem Profil, sonst Heroic Anthem
     const hp = (ov?.hp || []).filter(h => +h[0] >= 10000 && +h[1] === 1).sort((x, y) => y[2] - x[2])[0];
     if (hp) {
-      const k1 = set?.accKvk?.[String(gid)]?.map, k2 = typeof lb?.kvk_map === 'string' ? lb.kvk_map : lb?.kvk_map?.map;
-      W.heat = { srv: +hp[0], n: +hp[2], map: MAPS[k1] ? k1 : MAPS[k2] ? k2 : 'heroic_anthem', pts: null };
-      W.heat.pts = await safe(db.rpc('rok_heat_kvk', { p_player: gid, p_srv: W.heat.srv, p_a: a, p_b: b }).then(r => { if (r.error) throw r.error; return r.data; }));
+      // Karte wie im Battles-Bereich: C-Nummer (Server − 2804) → gemeinsame Karten-Tabelle, Eintrag des Accounts, Einstellungen des Betrachters, Profil
+      const srv = +hp[0], C = 'C' + (srv - 2804), ok = (m) => (MAPS[m] ? m : '');
+      const ids = kIds || [], idC = ids.find(x => String(x.kvk || '').toUpperCase() === C), mp = (kMaps || []).find(x => String(x.c_code || '').toUpperCase() === C) || (kMaps || []).find(x => String(x.c_code || '').toUpperCase() === 'C' + srv);
+      const k2 = typeof lb?.kvk_map === 'string' ? lb.kvk_map : lb?.kvk_map?.map;
+      const map = ok(mp?.map) || ok(idC?.map) || ok(set?.accKvk?.[String(gid)]?.map) || ok(ids[0]?.map) || ok(k2) || 'heroic_anthem';
+      W.heat = { srv, n: +hp[2], map, c: C, pts: null };
+      W.heat.pts = await safe(db.rpc('rok_heat_kvk', { p_player: gid, p_srv: srv, p_a: a, p_b: b }).then(r => { if (r.error) throw r.error; return r.data; }));
     }
     return W;
   }
@@ -271,8 +294,9 @@
         (ch || []).forEach(c => { const L = Array.isArray(c?.[1]) ? c[1] : []; cnt++; if (L.length > maxC) maxC = L.length; L.forEach(l => { l = +l; if (l > maxL) maxL = l; lvS += l; lvN++; }); }); });
       const fav = [...BM.entries()].sort((a, b) => b[1] - a[1])[0];
       S.barb = { n: sum(W.barb, r => r.n), maxL, maxC, chains: cnt, avg: lvN ? lvS / lvN : 0, days: new Set(W.barb.map(r => r.day)).size, fav: fav ? { k: fav[0], n: fav[1] } : null };
-      if (!S.barb.n) delete S.barb;
     }
+    if (W.forts) S.barb = { n: 0, maxC: 0, ...(S.barb || {}), forts: W.forts };
+    if (S.barb && !S.barb.n && !S.barb.forts) delete S.barb;
     // Ressourcen
     if (W.res.length) { const T = {}; W.res.forEach(r => { T[+r.res_type] = (T[+r.res_type] || 0) + num(r.total); }); const tot = [1, 2, 3, 4].reduce((s, k) => s + (T[k] || 0), 0);
       if (tot || T[5]) S.res = { T, tot, gems: T[5] || 0, top: [1, 2, 3, 4].sort((a, b) => (T[b] || 0) - (T[a] || 0))[0], trips: sum(W.res.filter(r => +r.res_type !== 5), r => r.cnt) }; }
@@ -280,9 +304,12 @@
     if (W.play.length && sum(W.play, r => r.minutes) >= 120) { const HM = new Array(24).fill(0); W.play.forEach(r => { HM[new Date(r.start_at).getHours()] += num(r.minutes); });
       S.play = { min: sum(W.play, r => r.minutes), ses: W.play.length, longest: Math.max(...W.play.map(r => num(r.minutes))), marches: sum(W.play, r => r.marches), H: HM, days: new Set(W.play.map(r => String(r.start_at).slice(0, 10))).size }; }
     // Pilot
-    const grp = (L, key) => { const G = new Map(); L.forEach(r => { const k = r[key] || '?', o = G.get(k) || G.set(k, { nm: k, kp: 0, n: 0, ses: 0 }).get(k); o.kp += num(r.kp); o.n += num(r.n_pvp); o.ses++; }); return [...G.values()].sort((a, b) => b.kp - a.kp); };
-    if (W.pil1.length) S.pilotFor = grp(W.pil1, 'self_name');
-    if (W.pil2.length) S.pilotBy = grp(W.pil2, 'pilot_name');
+    // Pilot: Ark-Kämpfe (Kartenart „dungeon“) zählen nicht; KP getrennt nach KvK (Server ab 10000) und Heimat-Königreich
+    const grp = (L, key) => { const R0 = L.filter(r => r.map_role !== 'dungeon'); if (!R0.length) return null; const G = new Map();
+      R0.forEach(r => { const k = r[key] || '?', o = G.get(k) || G.set(k, { nm: k, kp: 0, kvk: 0, home: 0, n: 0, ses: 0 }).get(k), v = num(r.kp); o.kp += v; if (+r.server_id >= 10000) o.kvk += v; else o.home += v; o.n += num(r.n_pvp); o.ses++; });
+      const P = [...G.values()].filter(x => x.kp > 0).sort((a, b) => b.kp - a.kp); return P.length ? { list: P, kp: sum(P, x => x.kp), kvk: sum(P, x => x.kvk), home: sum(P, x => x.home) } : null; };
+    S.pilotFor = grp(W.pil1, 'self_name'); S.pilotBy = grp(W.pil2, 'pilot_name');
+    if (!S.pilotFor) delete S.pilotFor; if (!S.pilotBy) delete S.pilotBy;
     // Jahrbuch aus dem Spiel
     if (W.mem) S.mem = W.mem;
     S.type = archetype(S);
@@ -292,7 +319,7 @@
   function archetype(S) {
     const sc = [
       ['⚔️ Der Kriegsherr', 'Wo gekämpft wird, bist du nicht weit.', (S.pvp?.kp || 0) / 3e8],
-      ['🪓 Der Barbarenjäger', 'Kein Barbar ist vor dir sicher.', (S.barb?.n || 0) / 1500],
+      ['🪓 Der Barbarenjäger', 'Kein Barbar ist vor dir sicher.', ((S.barb?.n || 0) + (S.barb?.forts || 0) * 3) / 1500],
       ['🌾 Der Ressourcen-Magnat', 'Deine Lager sind nie leer.', (S.res?.tot || 0) / 6e8],
     ].sort((a, b) => b[2] - a[2]);
     if (!sc[0][2]) return null;
@@ -377,7 +404,7 @@
     }
     // 6 · Gegner
     if (S.foe || S.nem) {
-      add({ ic: '🎯', t: 'Gegner', acc: '#fda4af', glow: 'rgba(244,63,94,.4)', img: BG.winter, sh: shade('rgba(60,0,20,.55)', 'rgba(20,0,8,.97)', .86), fx: orbs('rgba(244,63,94,.45)', 'rgba(59,130,246,.35)'), html: `
+      add({ ic: '🎯', t: 'Rivalen', acc: '#fda4af', glow: 'rgba(244,63,94,.4)', img: BG.winter, sh: shade('rgba(60,0,20,.55)', 'rgba(20,0,8,.97)', .86), fx: orbs('rgba(244,63,94,.45)', 'rgba(59,130,246,.35)'), html: `
         ${S.foe ? `<div class="kick in" style="${dl(0)}"><span>Dein Lieblingsgegner</span></div>
           <div class="ttl pop" style="${dl(1)};margin-top:8px" translate="no">${esc(S.foe.nm)}</div>
           <div class="note in" style="${dl(2)};margin-top:4px">${S.foe.kd ? `<span>Königreich</span> <span translate="no">#${S.foe.kd}</span> · ` : ''}${de(S.foe.n)} <span>Kämpfe gegen ihn</span></div>
@@ -408,14 +435,15 @@
           <div class="note in" style="${dl(7)};text-align:center;margin-top:8px"><span>Die meisten KP um</span> <b>${pk}–${pk + 1}</b></div>` : ''}`,
         on: (el) => S.hours && clock(el.querySelector('[data-clock]'), S.hours, '#86efac') });
     }
-    // 9 · Barbaren
+    // 9 · Barbaren + Forts
     if (S.barb) {
       const B = S.barb, fh = B.fav ? B.fav.k.split(' / ') : [];
       add({ ic: '🪓', t: 'Barbaren', acc: '#bef264', glow: 'rgba(132,204,22,.38)', img: BG.wald, sh: shade('rgba(20,50,5,.55)', 'rgba(5,15,3,.97)'), fx: orbs('rgba(132,204,22,.45)', 'rgba(234,179,8,.4)') + sparks(10), html: `
-        <div class="kick in" style="${dl(0)}"><span>Die Barbaren zittern</span></div>
-        <div class="big pop" style="${dl(1)};margin-top:8px">${cnt(B.n)}</div><div class="sub in" style="${dl(2)}"><span>Barbaren besiegt</span></div>
-        <div class="grid3" style="margin-top:18px">${chip('Lv ' + de(B.maxL), 'Höchstes Level', 3)}${chip(de(B.maxC) + '×', 'Längste Kette', 4)}${chip('Lv ' + de(B.avg, 1), 'Ø Level', 5)}</div>
-        ${B.fav ? `<div class="row in" style="${dl(6)};margin-top:14px"><span style="display:flex">${portrait(fh[0], 46)}${fh[1] ? portrait(fh[1], 46, 'margin-left:-14px') : ''}</span><span style="flex:1;min-width:0"><span class="note"><span>Dein Barbaren-Marsch</span></span><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" translate="no">${esc(B.fav.k)}</b><span class="note">${de(B.fav.n)} <span>Barbaren</span></span></span></div>` : ''}` });
+        <div class="kick in" style="${dl(0)}"><span>Barbaren + Forts</span></div>
+        <div class="big pop" style="${dl(1)};margin-top:8px">${cnt(B.n + (B.forts || 0))}</div><div class="sub in" style="${dl(2)}"><span>besiegt</span></div>
+        <div class="grid2" style="margin-top:18px">${chip('🪓 ' + de(B.n), 'Barbaren', 3)}${chip('🏰 ' + de(B.forts || 0), 'Forts', 4)}</div>
+        ${B.maxC ? `<div class="grid2" style="margin-top:8px">${chip(de(B.maxC) + '×', 'Längste Kette', 5)}${B.days ? chip(de(B.days), 'Barbaren-Tage', 6) : ''}</div>` : ''}
+        ${B.fav ? `<div class="row in" style="${dl(7)};margin-top:14px"><span style="display:flex">${portrait(fh[0], 46)}${fh[1] ? portrait(fh[1], 46, 'margin-left:-14px') : ''}</span><span style="flex:1;min-width:0"><span class="note"><span>Dein Barbaren-Marsch</span></span><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" translate="no">${esc(B.fav.k)}</b><span class="note">${de(B.fav.n)} <span>Barbaren</span></span></span></div>` : ''}` });
     }
     // 10 · Ressourcen (Icons regnen herunter)
     if (S.res?.tot) {
@@ -428,14 +456,17 @@
         ${R.gems ? `<div class="chip in" style="${dl(8)};margin-top:12px;display:flex;align-items:center;gap:10px"><img src="icons/ressourcen/gems.png" alt="" style="width:30px;height:30px"><span style="margin:0;font-size:.85rem;text-transform:none;letter-spacing:0;opacity:1"><b style="display:inline;font-size:1.1rem">${de(R.gems)}</b> <span style="display:inline">${tr('Edelsteine')}</span></span></div>` : ''}`,
         on: (el) => rain(el.querySelector('[data-rain]'), [1, 2, 3, 4, 5].filter(k => R.T[k]).map(k => 'icons/' + RES[k][0])) });
     }
-    // 11 · Teamwork / Pilot
+    // 11 · Teamwork / Pilot (ohne Ark, KP nach KvK und Heimat)
     if (S.pilotFor || S.pilotBy) {
-      const A = S.pilotFor || [], Bp = S.pilotBy || [];
+      const side = (P, title, line, i0) => `<div class="tw in" style="${dl(i0)}"><div class="note" style="font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:.68rem"><span>${title}</span></div>
+          <div style="display:flex;align-items:baseline;gap:8px;margin-top:2px"><b style="font-size:1.9rem;font-weight:900;letter-spacing:-.03em">${short(P.kp)}</b><span class="note">KP</span></div>
+          <div class="note" style="margin-top:4px;display:flex;gap:14px;flex-wrap:wrap"><span>⚔️ <span>KvK</span> <b>${short(P.kvk)}</b></span><span>🏠 <span>Heimat-Königreich</span> <b>${short(P.home)}</b></span></div>
+          <div style="display:grid;gap:6px;margin-top:10px">${P.list.slice(0, line).map((x, i) => `<div class="row in" style="${dl(i0 + 3 + i)};padding:6px 12px"><span translate="no" style="flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.nm)}</span><b style="font-size:.85rem">${short(x.kp)}</b></div>`).join('')}</div></div>`;
+      const two = S.pilotFor && S.pilotBy;
       add({ ic: '🤝', t: 'Teamwork', acc: '#7dd3fc', glow: 'rgba(14,165,233,.38)', img: BG.wasser, sh: shade('rgba(0,30,60,.55)', 'rgba(0,8,20,.97)', .86), fx: orbs('rgba(14,165,233,.45)', 'rgba(168,85,247,.35)'), html: `
-        <div class="kick in" style="${dl(0)}"><span>Teamwork</span></div>
-        ${A.length ? `<div class="sub in" style="${dl(1)};margin-top:6px"><span>Du hast für andere gesteuert</span></div><div class="big pop" style="${dl(2)};margin-top:6px;font-size:clamp(2.6rem,12vw,3.6rem)">${cnt(sum(A, x => x.kp), 'short')}</div><div class="note in" style="${dl(2)}"><span>KP für Freunde</span></div>
-          <div style="display:grid;gap:7px;margin-top:12px">${A.slice(0, 4).map((x, i) => `<div class="row in" style="${dl(3 + i)};padding:7px 12px"><span translate="no" style="flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.nm)}</span><b>${short(x.kp)} KP</b></div>`).join('')}</div>` : ''}
-        ${Bp.length ? `<div class="note in" style="${dl(7)};margin-top:16px;font-weight:700"><span>Andere haben für dich gesteuert</span></div><div style="display:grid;gap:7px;margin-top:8px">${Bp.slice(0, 3).map((x, i) => `<div class="row in" style="${dl(8 + i)};padding:7px 12px"><span translate="no" style="flex:1;font-weight:700">${esc(x.nm)}</span><b>${short(x.kp)} KP</b></div>`).join('')}</div>` : ''}` });
+        <div class="kick in" style="${dl(0)}"><span>Teamwork</span></div><div class="note in" style="${dl(0)};margin-bottom:10px"><span>ohne Ark of Osiris</span></div>
+        ${S.pilotFor ? side(S.pilotFor, 'Du hast für andere gesteuert', two ? 2 : 4, 1) : ''}
+        ${S.pilotBy ? `<div style="margin-top:${two ? 14 : 0}px">${side(S.pilotBy, 'Andere haben für dich gesteuert', two ? 2 : 4, 7)}</div>` : ''}` });
     }
     // 12 · Ark
     if (S.ark) {
@@ -473,7 +504,7 @@
     return L;
   }
   function summaryTiles(S) {
-    return [S.pvp?.kp && [short(S.pvp.kp), 'Kill Points'], S.pvp?.n && [de(S.pvp.n), 'Kämpfe'], S.pvp?.trade != null && [de(S.pvp.trade, 1) + ' : 1', 'Trade'], S.barb && [de(S.barb.n), 'Barbaren'],
+    return [S.pvp?.kp && [short(S.pvp.kp), 'Kill Points'], S.pvp?.n && [de(S.pvp.n), 'Kämpfe'], S.pvp?.trade != null && [de(S.pvp.trade, 1) + ' : 1', 'Trade'], S.barb && [de(S.barb.n + (S.barb.forts || 0)), 'Barbaren + Forts'],
       S.res?.tot && [short(S.res.tot), 'Gesammelt'], S.play && [hrsTxt(S.play.min), 'Online'], S.pvp?.ac && [short(S.pvp.ac), 'Acclaim'], S.heat && [de(S.heat.total), 'Kampfpunkte auf der Karte']].filter(Boolean).slice(0, 6);
   }
 
@@ -520,7 +551,19 @@
     setTimeout(one, 300);
   }
 
-  // ---------- Als Bild speichern (1080 × 1920) ----------
+  // ---------- Aktuelle Folie als Bild speichern ----------
+  async function loadH2I() { if (window.htmlToImage) return; await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'; s.onload = ok; s.onerror = () => no(new Error('html-to-image')); document.head.appendChild(s); }); }
+  async function saveSlide(stg, S, i, t) {
+    await loadH2I(); try { await document.fonts?.ready; } catch {}
+    stg.classList.add('mw2-snap'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try {
+      const skip = ['mw2-bars', 'mw2-hint', 'mw2-pos', 'fall', 'spark', 'mw2-grain'];
+      const url = await window.htmlToImage.toPng(stg, { pixelRatio: Math.max(2, 1080 / (stg.clientWidth || 430)), backgroundColor: '#07090f', filter: (n) => !(n.classList && skip.some(c => n.classList.contains(c))) });
+      const a = document.createElement('a'); a.download = `memory-${S.year}-${(S.name || 'rok').replace(/[^\w-]+/g, '')}-${String(i + 1).padStart(2, '0')}-${String(t || '').replace(/[^\w-]+/g, '').toLowerCase() || 'folie'}.png`; a.href = url; document.body.appendChild(a); a.click(); a.remove();
+    } finally { stg.classList.remove('mw2-snap'); }
+  }
+
+  // ---------- Fallback: Zusammenfassung als Bild (1080 × 1920), falls html-to-image nicht lädt ----------
   const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   async function saveImage(S) {
     try { await document.fonts?.ready; } catch {}
@@ -556,12 +599,8 @@
     hookI18n(); css();
     R.VIEW_EL.memory = 'memoryView'; if (!R.MAIN_VIEWS.includes('memory')) R.MAIN_VIEWS.push('memory');
     const RokAuth = window.RokAuth, db = () => RokAuth?.db?.();
-    { // vorerst nur für Admins sichtbar
-      const tab = document.querySelector('.main-tab[data-view="memory"]'); if (tab) tab.classList.add('hidden');
-      Promise.resolve(RokAuth?.isAdmin?.()).then(a => { if (a) { tab?.classList.remove('hidden'); return; } if (R.view === 'memory') { R.view = 'battles'; R.applyView?.(); } }).catch(() => {});
-    }
     const ownGid = () => +(RokAuth?.ownMeta?.()?.governor_id || 0) || 0;
-    const nowY = new Date().getFullYear(), defY = new Date().getMonth() === 0 && new Date().getDate() < 15 ? nowY - 1 : nowY;
+    const FIRST_Y = 2026, nowY = Math.max(FIRST_Y, new Date().getFullYear()), defY = Math.max(FIRST_Y, new Date().getMonth() === 0 && new Date().getDate() < 15 ? new Date().getFullYear() - 1 : new Date().getFullYear());
     let st = { gid: 0, year: defY, players: null, admin: false, S: null, loading: false, err: '' }, cache = new Map();
     let idx = 0, timer = 0, t0 = 0, elapsed = 0, paused = false, holdT = 0, SL = [];
     const DUR = 7500;
@@ -575,7 +614,7 @@
       const gid = st.gid || ownGid(); if (!gid) { st.err = 'gid'; render(); return; } st.gid = gid;
       const key = gid + '|' + st.year; if (cache.has(key)) { st.S = cache.get(key); idx = 0; paused = false; render(); return; }
       st.loading = true; st.S = null; render();
-      try { const W = await loadData(db(), gid, st.year, gid === ownGid()); st.S = compute(W); cache.set(key, st.S); st.err = ''; }
+      try { const W = await loadData(db(), gid, st.year); st.S = compute(W); cache.set(key, st.S); st.err = ''; }
       catch (e) { st.err = e?.message || String(e); }
       st.loading = false; idx = 0; paused = false; render();
     }
@@ -604,12 +643,12 @@
 
     // --- Darstellung ---
     function head() {
-      const P = st.players || [], yrs = []; for (let y = nowY; y >= 2024; y--) yrs.push(y);
+      const P = st.admin ? (st.players || []) : [], yrs = []; for (let y = nowY; y >= FIRST_Y; y--) yrs.push(y);
       return `<div class="mw2-hero"><div class="mw2-eye"><span>Wiz fan Club · Jahresrückblick</span></div>
         <div class="mw2-h"><span class="mw2-gift">🎁</span> Memory <span class="mw2-yr">${st.year}</span></div>
         <div class="mw2-sub"><span>Nur du und der Admin sehen deinen Rückblick.</span></div></div>
         <div class="mw2-bar0">${P.length ? `<label class="mw2-pill"><span class="mw2-pl"><span>Spieler</span></span><select id="mw2P">${P.map(p => `<option value="${esc(p.governor_id)}" ${+p.governor_id === st.gid ? 'selected' : ''}>${esc(p.username)}</option>`).join('')}</select></label>` : ''}
-          <label class="mw2-pill"><span class="mw2-pl"><span>Jahr</span></span><select id="mw2Y">${yrs.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+          ${yrs.length > 1 ? `<label class="mw2-pill"><span class="mw2-pl"><span>Jahr</span></span><select id="mw2Y">${yrs.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>` : ''}
           ${st.S && !st.S.empty && !st.loading ? '<button class="mw2-pill mw2-raw" id="mw2Raw" type="button">📊 <span>Rohdaten</span></button>' : ''}</div>`;
     }
     const shell = (inner) => `<div class="mw2-page"><div class="mw2-amb" id="mw2Amb"></div><div class="mw2-amb2" id="mw2Amb2"></div><div class="mw2-inner">${head()}${inner}</div></div>`;
@@ -619,9 +658,11 @@
       if (S.empty) { view.innerHTML = shell(`<div class="mw2-empty"><div style="font-size:3.2rem">🎁</div><div class="mw2-et"><span>Für dieses Jahr gibt es noch keine Daten.</span></div><p><span>Die Memory füllt sich, sobald die App oder der Uploader Kampfberichte, Sammel-Mails oder Spielzeit hochlädt.</span></p></div>`); bind(); return; }
       SL = slides(S); if (idx >= SL.length) idx = 0;
       view.innerHTML = shell(`<div class="mw2-center">
+          <div class="mw2-tap"><button type="button" class="mw2-side l" id="mw2SL" aria-label="Zurück"><span>‹</span></button>
           <div id="mw2Stage"><div class="mw2-bars">${SL.map((_, i) => `<div class="mw2-bar" data-i="${i}"><i></i></div>`).join('')}</div>
             <div class="mw2-head"><span>${S.avatar ? `<img src="${esc(S.avatar)}" alt="">` : ''}<span translate="no">${esc(S.name)} · ${S.year}</span></span><span class="mw2-pos" translate="no"></span></div>
             <div class="mw2-s"></div><div class="mw2-hint"><span>Tippen: rechts weiter · links zurück · gedrückt halten = Pause</span></div></div>
+          <button type="button" class="mw2-side r" id="mw2SR" aria-label="Weiter"><span>›</span></button></div>
           <div class="mw2-ctl"><button class="mw2-cb" id="mw2Prev" aria-label="Zurück" type="button">◀</button><button class="mw2-cb mw2-play" id="mw2Pause" type="button" aria-label="Pause">${paused ? '▶' : '❚❚'}</button><button class="mw2-cb" id="mw2Next" aria-label="Weiter" type="button">▶</button>
             <span class="mw2-sep"></span><button class="mw2-cb" id="mw2Re" type="button" title="Von vorn">↺</button><button class="mw2-cb mw2-save" id="mw2Img" type="button">🖼️ <span>Als Bild speichern</span></button></div>
           <div class="mw2-chap">${SL.map((x, i) => `<button type="button" class="mw2-ch" data-go="${i}" title="${esc(tr(x.t || ''))}"><span class="mw2-chi">${x.ic || '•'}</span><span class="mw2-cht"><span>${x.t || ''}</span></span></button>`).join('')}</div>
@@ -633,8 +674,10 @@
       stg.addEventListener('pointerup', (ev) => { if (holdT === -1) { holdT = 0; setPause(false); return; } clearTimeout(holdT); holdT = 0; const r = stg.getBoundingClientRect(); go(ev.clientX - r.left < r.width * .33 ? idx - 1 : idx + 1); });
       stg.addEventListener('pointerleave', () => { if (holdT === -1) { holdT = 0; setPause(false); } else clearTimeout(holdT); });
       view.querySelector('#mw2Prev').onclick = () => go(idx - 1); view.querySelector('#mw2Next').onclick = () => go(idx + 1);
+      view.querySelector('#mw2SL').onclick = () => go(idx - 1); view.querySelector('#mw2SR').onclick = () => go(idx + 1);
       view.querySelector('#mw2Pause').onclick = () => setPause(!paused); view.querySelector('#mw2Re').onclick = () => { paused = false; syncBtn(); go(0); };
-      view.querySelector('#mw2Img').onclick = (ev) => { const b = ev.currentTarget; b.disabled = true; saveImage(S).catch(e => console.warn(e)).finally(() => { b.disabled = false; }); };
+      view.querySelector('#mw2Img').onclick = (ev) => { const b = ev.currentTarget, was = paused; b.disabled = true; setPause(true);
+        saveSlide(stg, S, idx, SL[idx]?.t).catch(e => { console.warn('Memory Bild', e); return saveImage(S); }).catch(e => console.warn(e)).finally(() => { b.disabled = false; if (!was) setPause(false); }); };
       view.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(+b.dataset.go); });
       const md = view.querySelector('#mw2Modal'), open = (on) => { md.hidden = !on; if (on) { wasPaused = paused; setPause(true); requestAnimationFrame(() => md.classList.add('on')); } else { md.classList.remove('on'); if (!wasPaused) setPause(false); } };
       view.querySelector('#mw2Raw').onclick = () => open(true); view.querySelector('#mw2X').onclick = () => open(false);
@@ -652,8 +695,10 @@
           S.pvp?.trade != null && [de(S.pvp.trade, 2) + ' : 1', 'Trade'], S.pvp?.best && [short(S.pvp.best.kp), 'Dein stärkster Tag'], S.pvp?.big && [short(S.pvp.big.kp), 'Größter Einzelkampf'],
           S.pvp && [de(S.pvp.foes), 'verschiedene Gegner'], S.heat && [de(S.heat.total), 'Kampfpunkte auf der Karte'], S.ark?.n && [short(S.ark.kp), 'Ark of Osiris']]],
         ['👥', 'Märsche & Gegner', [S.marches?.[0] && [`<span translate="no">${esc(S.marches[0].h.join(' / '))}</span>`, 'Top-Marsch'], S.marches?.[0] && [short(S.marches[0].kp), 'Kill Points mit diesem Marsch'],
-          S.foe && [`<span translate="no">${esc(S.foe.nm)}</span>`, 'Dein Lieblingsgegner'], S.nem && [`<span translate="no">${esc(S.nem.nm)}</span>`, 'Deine Nemesis'], S.pilotFor && [short(sum(S.pilotFor, x => x.kp)), 'KP für Freunde']]],
-        ['🪓', 'Barbaren', [S.barb && [de(S.barb.n), 'Barbaren besiegt'], S.barb && ['Lv ' + de(S.barb.maxL), 'Höchstes Level'], S.barb && [de(S.barb.maxC) + '×', 'Längste Kette'], S.barb && ['Lv ' + de(S.barb.avg, 1), 'Ø Level']]],
+          S.foe && [`<span translate="no">${esc(S.foe.nm)}</span>`, 'Dein Lieblingsgegner'], S.nem && [`<span translate="no">${esc(S.nem.nm)}</span>`, 'Deine Nemesis'],
+          S.pilotFor && [short(S.pilotFor.kp), 'Du hast für andere gesteuert'], S.pilotFor && [short(S.pilotFor.kvk) + ' / ' + short(S.pilotFor.home), 'KvK / Heimat-Königreich'],
+          S.pilotBy && [short(S.pilotBy.kp), 'Andere haben für dich gesteuert']]],
+        ['🪓', 'Barbaren + Forts', [S.barb && [de(S.barb.n), 'Barbaren besiegt'], S.barb && [de(S.barb.forts || 0), 'Forts'], S.barb?.maxC && [de(S.barb.maxC) + '×', 'Längste Kette'], S.barb?.days && [de(S.barb.days), 'Barbaren-Tage']]],
         ['🌾', 'Ressourcen', [S.res?.tot && [short(S.res.tot), 'Ressourcen gesammelt'], ...[1, 2, 3, 4, 5].filter(k => S.res?.T?.[k]).map(k => [`<img src="icons/${RES[k][0]}" alt="" onerror="${imgErr}">${short(S.res.T[k])}`, RES[k][1]])]],
         ['⏳', 'Spielzeit', [S.play && [hrsTxt(S.play.min), 'Stunden mit der App erfasst'], S.play && [de(S.play.ses), 'Sitzungen'], S.play && [hrsTxt(S.play.longest), 'Längste Sitzung'], S.play && [de(S.play.marches), 'Märsche losgeschickt'],
           S.mem?.online?.hours && [de(S.mem.online.hours) + ' h', 'Stunden online'], S.type && [`<span>${S.type[0]}</span>`, 'Dein Spielertyp']]],
