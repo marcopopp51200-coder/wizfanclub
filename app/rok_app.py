@@ -26,7 +26,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog, simpledialog
 import tkinter.font as tkfont
 
-APP_VERSION = "2.7"
+APP_VERSION = "2.7.1"
 FROZEN = getattr(sys, "frozen", False)          # als .exe gebaut (PyInstaller)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 DATA = os.path.join(os.environ.get("APPDATA", HERE), "WizFanClub") if FROZEN else HERE   # Einstellungen/Cache der .exe
@@ -7604,7 +7604,7 @@ TXT["de"].update({
     "off_je_h": "pro Stunde",
     # v2.7
     "sc_vip_items": "VIP-Items (Anzahl anklicken zum Korrigieren)", "sc_vip_n": "{n} VIP-Punkte", "sc_vip_ed": "korrigiert", "sc_vip_add": "Sorte fehlt?",
-    "sc_web_alt": "{n} Tage alt", "sc_web_sum": "Alle zusammen", "sc_web_apbar": "Die AP-Leiste wurde noch nicht gescannt, deshalb ist „AP gesamt“ gleich „AP in Tränken“.",
+    "kvk_diff": "Unterschied", "sc_web_alt": "{n} Tage alt", "sc_web_sum": "Alle zusammen", "sc_web_apbar": "Die AP-Leiste wurde noch nicht gescannt, deshalb ist „AP gesamt“ gleich „AP in Tränken“.",
     "kb_title": "Kingdom-Buffs und Allianz-Skills", "kb_info": "Kommt die Mail „Kingdom Buff Activated“ oder „Alliance Skill Activated“, steht der Buff mit Namen und Restzeit im Overlay unter „50 % aktiv“. Die Restzeit zählt ab der Uhrzeit in der Mail, auch wenn du später einloggst. Heal-Buff nicht erkannt: hier von Hand starten.",
     "bf_wahl": "Diese anzeigen:", "bf_train": "Training +10 %", "bf_gold": "Gold sammeln +50 %", "bf_books": "Angriff +10 %, EXP +30 %", "bf_counter": "Schild 6 Min, Verteidigung +10 %", "bf_nature": "50 Rohstoffpunkte Lvl 8", "bf_march": "Marsch +10 %, Barbaren-Schaden +30 %", "bf_heal": "Heilung schneller",
     "pp_kbuff": "Kingdom-Buff / Allianz-Skill aktiviert",
@@ -7669,7 +7669,7 @@ TXT["en"].update({
     "off_je_h": "per hour",
     # v2.7
     "sc_vip_items": "VIP items (click a count to correct it)", "sc_vip_n": "{n} VIP points", "sc_vip_ed": "corrected", "sc_vip_add": "Missing one?",
-    "sc_web_alt": "{n} days old", "sc_web_sum": "All together", "sc_web_apbar": "The AP bar has not been scanned yet, so “AP total” equals “AP in potions”.",
+    "kvk_diff": "Difference", "sc_web_alt": "{n} days old", "sc_web_sum": "All together", "sc_web_apbar": "The AP bar has not been scanned yet, so “AP total” equals “AP in potions”.",
     "kb_title": "Kingdom buffs and alliance skills", "kb_info": "When the mail “Kingdom Buff Activated” or “Alliance Skill Activated” arrives, the buff shows with its name and time left in the overlay below “50 % active”. The time counts from the time in the mail, even if you log in later. Heal buff not detected: start it here by hand.",
     "bf_wahl": "Show these:", "bf_train": "Training +10 %", "bf_gold": "Gold gathering +50 %", "bf_books": "Attack +10 %, EXP +30 %", "bf_counter": "Shield 6 min, defense +10 %", "bf_nature": "50 resource points lvl 8", "bf_march": "March +10 %, barbarian damage +30 %", "bf_heal": "Faster healing",
     "pp_kbuff": "Kingdom buff / alliance skill activated",
@@ -12514,11 +12514,11 @@ class App:
             vv = tk.BooleanVar(value=ac.get("edge_" + k_, True))
             Toggle(g, T(lab), vv, lambda k_=k_, vv=vv: (ac.__setitem__("edge_" + k_, vv.get()), save_cfg(self.cfg))).grid(row=n_ // 2, column=n_ % 2, sticky="w", padx=(0, px(24)), pady=px(2))
         self.chips_row_cfg(c, "⏱ " + T("edge_secs"), ac, "edge_secs", [3, 5, 10], lambda v: "%d s" % v, 5)
+        self.chips_row_cfg(c, "▭ " + T("edge_px"), ac, "edge_px", [6, 10, 16, 24], lambda v: "%d px" % v, 10)
+        Btn(c, "🧪 " + T("edge_test"), lambda: self.edge.flash(int(ac.get("edge_secs", 5)), int(ac.get("edge_px", 10))), "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
         tk.Label(c, text="✨ " + T("blink_t"), bg=C["card"], fg=C["gold"], font=(FONT, 10, "bold")).pack(anchor="w", pady=(px(14), px(2)))
         tk.Label(c, text=T("blink_info"), bg=C["card"], fg=C["dim"], font=(FONT, 9), wraplength=px(640), justify="left").pack(anchor="w")
         self.chips_row_cfg(c, "⏱ " + T("edge_secs"), ac, "blink_s", [0, 5, 10, 30, 60], lambda v: ("%d s" % v) if v else T("off"), 10)
-        self.chips_row_cfg(c, "▭ " + T("edge_px"), ac, "edge_px", [6, 10, 16, 24], lambda v: "%d px" % v, 10)
-        Btn(c, "🧪 " + T("edge_test"), lambda: self.edge.flash(int(ac.get("edge_secs", 5)), int(ac.get("edge_px", 10))), "ghost", small=True).pack(anchor="w", pady=(px(8), 0))
 
     def sound_master(self, parent):
         """Haupt-Schalter (Ton an/aus) + Haupt-Lautstaerke fuer ALLE Toene."""
@@ -16885,17 +16885,14 @@ class App:
         R_ = [r_ for r_ in ("food", "wood", "stone", "gold") if ("city_" + r_) in cur or ("item_" + r_) in cur]
         if R_:
             kopf("🌾 " + T("sc_v_res"), ["city_" + r_ for r_ in R_] + ["item_" + r_ for r_ in R_])
-            tb = tk.Frame(c, bg=C["card2"], padx=px(8), pady=px(6)); tb.pack(fill="x", padx=px(3))
-            for i in range(4):
-                tb.grid_columnconfigure(i, weight=1 if i else 0, uniform=None if not i else "rw")
-            for j, h in enumerate(("", T("sc_res_city"), T("sc_res_bag"), T("sc_res_tot"))):
-                tk.Label(tb, text=h, bg=C["card2"], fg=C["muted"], font=(FONT, 8, "bold"), anchor="e" if j else "w").grid(row=0, column=j, sticky="ew", padx=px(6))
+            # je Rohstoff ein Kaestchen (eine Tabelle zerfaellt im schmalen Fenster): gross die Summe, klein Stadt und Rucksack
             ICO = {"food": "🌾", "wood": "🪵", "stone": "🪨", "gold": "🪙"}
-            for i, r_ in enumerate(R_):
-                tk.Label(tb, text="%s %s" % (ICO[r_], T("sc_r_" + r_)), bg=C["card2"], fg=C["text"], font=(FONT, 10, "bold"), anchor="w").grid(row=i + 1, column=0, sticky="w", padx=px(6), pady=px(3))
+            L = []
+            for r_ in R_:
                 a_, b_ = cur.get("city_" + r_), cur.get("item_" + r_)
-                for j, x in enumerate((a_, b_, (a_ or 0) + (b_ or 0))):
-                    tk.Label(tb, text=fmt_num(x, lang) if x is not None else "–", bg=C["card2"], fg=C["gold"] if j == 2 else C["text"], font=(FONT, 10, "bold" if j == 2 else "normal"), anchor="e").grid(row=i + 1, column=j + 1, sticky="ew", padx=px(6), pady=px(3))
+                teil = "  ·  ".join("%s %s" % (T(lab), fmt_num(x, lang)) for lab, x in (("sc_res_city", a_), ("sc_res_bag", b_)) if x is not None)
+                L.append(("%s %s" % (ICO[r_], T("sc_r_" + r_)), fmt_num((a_ or 0) + (b_ or 0), lang), teil, True))
+            kacheln(L)
 
     # ----- Anlernen: unbekannte Symbole benennen -----
     def scan_teach_catalog(self):

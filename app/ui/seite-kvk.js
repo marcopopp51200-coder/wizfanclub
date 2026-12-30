@@ -19,7 +19,7 @@ const KVK = (() => {
   const termine = (k) => (k.none ? [] : [...(k.ev || []).map((e) => [e[0], e[1], e[2], 0]), ...(k.kk || []).map((d, i) => (d >= 1 && d <= k.D ? [k.start + (d - 1) * DAY, 'kk', i, 1] : null)).filter(Boolean)].sort((a, b) => a[0] - b[0]));
   /* nächster Pass und nächster Altar für Kalender-Seite und Listen */
   const bald = () => { const k = K(), now = Date.now(), da = new Set(), out = []; if (k.none || now > k.start + k.D * DAY) return out;
-    for (const e of termine(k)) { if ((e[1] !== 'pass' && e[1] !== 'altar') || e[0] + 36e5 <= now || da.has(e[1])) continue; da.add(e[1]); out.push({ k: 'kvk', name: name(e), a: e[0], b: e[0] + 36e5, uhr: 1 }); }
+    for (const e of termine(k)) { if ((e[1] !== 'pass' && e[1] !== 'altar') || e[0] + 36e5 <= now || da.has(e[1])) continue; da.add(e[1]); out.push({ k: 'kvk', ico: 'kvkev', name: name(e), a: e[0], b: e[0] + 36e5, uhr: 1 }); }
     return out; };
   return { K, tag, zahl, name, kurz, termine, bald, FARBE, DAY };
 })();
@@ -51,7 +51,7 @@ UI.page('kvk', (body, extra) => {
   };
   const fC = feld('cur', T('kvk_cur')), fS = feld('spent', T('kvk_spent'));
   const dd = (lab) => { const d = h('dd'), e = h('div', {}, h('dt', {}, lab), d); e.d = d; return e; };
-  const sI = dd(T('kvk_ist')), sP = dd(''), sD = dd(''), st = h('dl', { class: 'stat' }, sI, sP, sD);
+  const sI = dd(T('kvk_ist')), sP = dd(''), sD = dd(T('kvk_diff')), st = h('dl', { class: 'stat' }, sI, sP, sD);
   const bI = h('input', { class: 'in zahl', type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': T('kvk_barb') }), bZ = h('span', { class: 'note' }), bOk = btn(T('kvk_barb_ok'), 'ok', () => barb(null, true));
   const bBox = h('div', { class: 'kvkb' }, h('label', {}, h('span', {}, T('kvk_barb')), bI), bOk, bZ);
   let bZiel = 0, bTag = 0;
@@ -101,7 +101,7 @@ UI.page('kvk', (body, extra) => {
     const ist = (k.adj.cur || 0) + (k.adj.spent || 0), aTag = vor ? 0 : Math.max(1, Math.min(D, d - 1)), plan = aTag ? (k.plan || [])[aTag - 1] : null;
     show(st, ist > 0); text(sI.d, fmt.num(ist));
     show(sP, plan != null); show(sD, plan != null && ist > 0);
-    if (plan != null) { text(sP.firstChild, T('kvk_plan', { d: aTag })); text(sP.d, fmt.num(plan)); const df = ist - plan; attr(sD, 'data-tone', df >= 0 ? 'good' : 'bad'); text(sD.firstChild, ''); text(sD.d, !df ? T('kvk_genau') : T(df > 0 ? 'kvk_mehr' : 'kvk_weniger', { n: fmt.num(Math.abs(df)) })); }
+    if (plan != null) { text(sP.firstChild, T('kvk_plan', { d: aTag })); text(sP.d, fmt.num(plan)); const df = ist - plan; attr(sD, 'data-tone', df >= 0 ? 'good' : 'bad'); text(sD.d, !df ? T('kvk_genau') : T(df > 0 ? 'kvk_mehr' : 'kvk_weniger', { n: fmt.num(Math.abs(df)) })); }
     /* Barbaren heute */
     const b = k.barb || {}; bTag = vor || aus ? 0 : d;
     const zuT = Math.max(1, (b.to || 0) - d);

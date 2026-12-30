@@ -113,7 +113,7 @@ UI.page('cal', (body, extra) => {
     const now = Date.now(), cd = new Set(get('sync', 'cd') || []), G = get('sync', 'gems'), left = new Map((G && G.list || []).map((x) => [x.k + '|' + x.date, x.left]));
     const weg = (e) => h('button', { class: 'ib', type: 'button', 'aria-label': T('cal_hide_b', { n: T('cal_k_' + e.k) }), title: T('cal_hide_b', { n: T('cal_k_' + e.k) }), onclick: () => aus(e.k, true) }, icon('e_eye_off'));
     const L = evs().filter((e) => e.b > now).concat(mehr()).sort((x, y) => x.a - y.a).slice(0, 8).map((e) => {
-      if (e.uhr) return h('div', { class: 'li' }, ic(e.k, P.color(e.k)), h('div', {}, h('b', {}, e.name), h('small', {}, fmt.dayz(e.a, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmt.uhr(e.a))), h('div', { class: 'r' }, e.a > now ? T('u_in_z', { t: fmt.left(e.a - now) }) : T('cal_runs')), h('span'), weg(e));
+      if (e.uhr) return h('div', { class: 'li' }, ic(e.ico || e.k, P.color(e.k)), h('div', {}, h('b', {}, e.name), h('small', {}, fmt.dayz(e.a, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmt.uhr(e.a))), h('div', { class: 'r' }, e.a > now ? T('u_in_z', { t: fmt.left(e.a - now) }) : T('cal_runs')), h('span'), weg(e));
       const n = Math.round((e.a - fmt.ms(fmt.today())) / D), id = e.k + '|' + e.date, on = cd.has(id), lf = left.get(id);
       return h('div', { class: 'li' }, ic(e.k, P.color(e.k)),
         h('div', {}, h('b', {}, e.name), h('small', {}, [fmt.day(e.date) + ' – ' + fmt.day(fmt.iso(e.b - D)), P.tr(e.rot)].filter(Boolean).join(' · '))),

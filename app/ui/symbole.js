@@ -43,6 +43,7 @@ window.ICONS = {
   buy: "<path d='M16 10a4 4 0 0 1-8 0' /><path d='M3.103 6.034h17.794' /><path d='M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z' />",
   look: "<path d='M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z' /><circle cx='13.5' cy='6.5' r='.5' fill='currentColor' /><circle cx='17.5' cy='10.5' r='.5' fill='currentColor' /><circle cx='6.5' cy='12.5' r='.5' fill='currentColor' /><circle cx='8.5' cy='7.5' r='.5' fill='currentColor' />",
   plan: "<path d='M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15' /><circle cx='18' cy='19' r='3' /><circle cx='6' cy='5' r='3' />",
+  kvkev: "<path d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z' /><path d='M4 22v-7' />",
   kvk: "<path d='M6 3h12l4 6-10 13L2 9Z' /><path d='M11 3 8 9l4 13 4-13-3-6' /><path d='M2 9h20' />",
   baul: "<path d='m14.5 17.5L3 6V3h3l11.5 11.5' /><path d='m13 19 6-6' /><path d='m16 16 4 4' /><path d='m19 21 2-2' /><path d='M15 5l2-2h4v4l-2 2' /><path d='m5 14 4 4' /><path d='m7 17-3 3' /><path d='m3 19 2 2' />",
   add: "<path d='M5 12h14' /><path d='M12 5v14' />",
