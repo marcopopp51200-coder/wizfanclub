@@ -173,32 +173,29 @@ window.RokMods.battles = (R) => {
   // Seite steht schon (letzter Stand oder die neuesten Tage), der Rest kommt leise nach → nur ein schmaler Streifen
   function kbPartHtml() { if (!kbLoading || !kbRows || !kbPart.size) return ''; const boot = [...kbPart.values()].includes('boot');
     return `<div id="kbPartBar" class="max-w-6xl mx-auto mt-2 flex items-center gap-2 rounded-xl border border-ink-700 bg-ink-950/70 px-3 py-1.5 text-[11px] text-slate-400"><span class="shrink-0">⏳ <span>${boot ? 'Letzter Stand – neue Kämpfe werden geholt' : 'Neueste Tage sind da – ältere Kämpfe kommen noch'}</span></span><span class="flex-1 h-1.5 rounded-full bg-ink-800 overflow-hidden"><i class="block h-full rounded-full bg-gold-400" style="width:${kbTotal > 0 ? Math.min(100, kbProg / kbTotal * 100).toFixed(1) : 0}%"></i></span><b class="tabular-nums text-slate-300" translate="no">${kbTotal ? fmt(Math.min(kbProg, kbTotal)) + ' / ' + fmt(kbTotal) : ''}</b></div>`; }
-  // ===== ⏳ Ladebild: der Bär (loader-bear.gif) läuft mit dem echten Fortschritt über den Balken =====
-  var kbLd = { t0: 0, p: 0, n: 0, raf: 0, seen: 0 };
+  // ===== ⏳ Ladebild: die Katze (loader-bear.png, 13 Bilder nebeneinander) hüpft in der Mitte, darunter füllt sich der Balken.
+  // Bewegung und Balken laufen rein über CSS – sie bleiben flüssig, auch wenn die Seite gerade Daten auspackt. =====
+  var kbLd = { von: 0, fin: 0, tm: 0, t0: new Map() }; try { new Image().src = 'loader-bear.png'; } catch {}   // gleich beim Start der Website holen, damit sie beim ersten Öffnen sofort da ist
   function kbLoaderCss() { if (document.getElementById('kbLoadCss')) return; const c = document.createElement('style'); c.id = 'kbLoadCss';
-    c.textContent = `.kbldr{max-width:380px;margin:0 auto;padding:10px 0 18px;text-align:center}
-      .kbldr .weg{position:relative;height:112px;margin:0 46px}.kbldr .tier{position:absolute;bottom:-4px;left:50%;width:120px;height:112px;margin-left:-60px;overflow:hidden}
-      .kbldr .tier img{display:block;width:246px;max-width:none;height:246px;margin:-41px 0 0 -63px}
-      .kbldr .bar{position:relative;height:18px;border-radius:10px;border:2px solid #7a3b1d;background:#fff8ea;overflow:hidden}
-      .kbldr .bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:8px 0 0 8px;background:#fad16c}
-      .kbldr .txt{margin-top:10px;font-size:17px;font-weight:700;letter-spacing:.06em;color:#fad16c}.kbldr .txt b{display:inline-block;min-width:1.6em;text-align:left}`; document.head.appendChild(c); }
-  function kbLdHalt() { if (!kbLd.von) return false; const rest = 1400 - (Date.now() - kbLd.von); if ((rest <= 0 && kbLd.p > .97) || rest < -8000) { kbLd.von = 0; return false; } if (!kbLd.tm) kbLd.tm = setTimeout(() => { kbLd.tm = 0; if (R.view === 'battles') renderKampf(); }, Math.max(120, rest)); return true; }   // noch kurz stehen lassen, bis der Balken voll ist
-  function kbLoaderHtml(what) {
-    kbLoaderCss(); const now = Date.now(); if (now - kbLd.seen > 1500) { kbLd.t0 = now; kbLd.p = 0; kbLd.n = 0; kbLd.von = now; } kbLd.seen = now;   // wird das Ladebild neu gezeichnet, läuft er an derselben Stelle weiter
-    if (!kbLd.raf) kbLd.raf = requestAnimationFrame(kbLoaderTick);
-    return `<div class="kbldr" role="status"><div class="weg" id="kbMarch" style="--p:${kbLd.p.toFixed(3)}"><div class="tier"><img src="loader-bear.gif" alt="" onerror="this.parentNode.parentNode.style.display='none'"></div></div>
-      <div class="bar"><i id="kbLoadBar" style="width:${(kbLd.p * 100).toFixed(1)}%"></i></div>
-      <div class="txt" translate="no">Loading <span id="kbLoadPct" class="tabular-nums">${Math.round(kbLd.p * 100)} %</span></div>
-      <div class="text-xs text-slate-400 mt-1"><span>${what || 'Lade Kampfberichte'}</span> <span id="kbProg" class="tabular-nums" translate="no"></span></div></div>`;
-  }
-  function kbLoaderTick() {   // Balken, Reiter und Zahl gleiten weich zum echten Stand
-    const b = $('kbLoadBar'); if (!b) { if (Date.now() - kbLd.seen < 400) { kbLd.raf = requestAnimationFrame(kbLoaderTick); return; } kbLd.raf = 0; return; }
-    kbLd.seen = Date.now(); const own = kbLoading && kbTotal > 0, fertig = !kbLoading && !!kbRows, z = fertig ? 1 : own ? Math.min(.96, kbProg / kbTotal) : .82 * (1 - Math.exp(-(Date.now() - kbLd.t0) / 2600));
-    if (z > kbLd.p) kbLd.p = Math.min(1, kbLd.p + Math.max(.004, (z - kbLd.p) * (fertig ? .16 : .09))); if (own && kbProg > kbLd.n) kbLd.n += Math.max(1, (kbProg - kbLd.n) * .14);
-    b.style.width = (kbLd.p * 100).toFixed(1) + '%'; const t = $('kbLoadPct'), n = $('kbProg'), m = $('kbMarch'); if (t) t.textContent = Math.round(kbLd.p * 100) + ' %';
-    if (n) n.textContent = own ? fmt(Math.min(kbLd.n, kbProg)) + ' / ' + fmt(kbTotal) : ''; if (m) m.style.setProperty('--p', kbLd.p.toFixed(3));
-    kbLd.raf = requestAnimationFrame(kbLoaderTick);
-  }
+    c.textContent = `.kbldr{max-width:340px;margin:0 auto;padding:14px 0 20px;text-align:center}.kbldr.kl{max-width:240px;padding:4px 0 8px}
+      .kbldr .tier{width:114px;height:140px;margin:0 auto -8px;overflow:hidden}.kbldr .tier i{display:block;width:1482px;height:140px;background:url(loader-bear.png) 0 0/1482px 140px no-repeat;animation:kbKatze 1.04s steps(13) infinite;will-change:transform}
+      .kbldr.kl .tier{width:76px;height:93px;margin-bottom:-5px}.kbldr.kl .tier i{width:988px;height:93px;background-size:988px 93px;animation-name:kbKatzeK}
+      .kbldr .bar{position:relative;height:16px;border-radius:9px;border:2px solid #7a3b1d;background:#fff8ea;overflow:hidden}.kbldr.kl .bar{height:11px}
+      .kbldr .bar i{position:absolute;inset:0;border-radius:7px;background:#fad16c;transform-origin:0 50%;transform:scaleX(0);animation:kbBalken 9s cubic-bezier(.12,.72,.2,1) forwards;will-change:transform}
+      .kbldr.voll .bar i{animation:none;transform:scaleX(1);transition:transform .3s ease-out}
+      .kbldr .txt{margin-top:10px;font-size:16px;font-weight:700;letter-spacing:.06em;color:#fad16c}.kbldr.kl .txt{margin-top:6px;font-size:13px}.kbldr .was{margin-top:2px;font-size:12px;color:#94a3b8}
+      @keyframes kbKatze{to{transform:translateX(-1482px)}}@keyframes kbKatzeK{to{transform:translateX(-988px)}}@keyframes kbBalken{to{transform:scaleX(.93)}}
+      @media (prefers-reduced-motion:reduce){.kbldr .tier i{animation:none}}`; document.head.appendChild(c); }
+  function kbLoaderHtml(what, key, klein) {   // key: jedes Ladebild merkt sich seinen Start – wird es neu gezeichnet, läuft der Balken an derselben Stelle weiter
+    kbLoaderCss(); key = key || 'main'; const now = Date.now(), o = kbLd.t0.get(key); let t0 = o && now - o[1] < 1500 ? o[0] : now; kbLd.t0.set(key, [t0, now]); if (key === 'main' && t0 === now) { kbLd.von = now; kbLd.fin = 0; }
+    return `<div class="kbldr${klein ? ' kl' : ''}" role="status" data-ld="${key}"><div class="tier"><i></i></div><div class="bar"><i style="animation-delay:-${((now - t0) / 1000).toFixed(2)}s"></i></div>
+      <div class="txt" translate="no">Loading …</div><div class="was"><span>${what || (klein ? 'Lade Daten' : 'Lade Kampfberichte')}</span></div></div>`; }
+  // Erst die Katze, die Seite baut sich dahinter auf: sie bleibt, bis alles geladen ist (mindestens gut 1 Sekunde, höchstens rund 10), dann läuft der Balken voll und die Seite erscheint
+  function kbLdHalt() { if (!kbLd.von) return false; const now = Date.now(), fertig = !kbLoading && !!kbRows, wieder = (ms) => { clearTimeout(kbLd.tm); kbLd.tm = setTimeout(() => { if (R.view === 'battles') renderKampf(); }, ms); };
+    if (!fertig) { if (now - kbLd.von > 10000) { kbLd.von = 0; return false; } wieder(250); return true; }
+    if (!kbLd.fin) kbLd.fin = Math.max(now, kbLd.von + 1100);
+    if (now >= kbLd.fin + 330) { kbLd.von = 0; kbLd.fin = 0; return false; }
+    if (now >= kbLd.fin) document.querySelector('#battlesView .kbldr[data-ld="main"]')?.classList.add('voll'); wieder(now >= kbLd.fin ? kbLd.fin + 335 - now : kbLd.fin - now + 5); return true; }
   // ===== ✨ Nur beim ERSTEN Öffnen einer Seite zählen die Zahlen hoch und die Balken füllen sich – danach stehen die Werte sofort da, bis die Website neu geladen wird =====
   var kbFxS = { key: '', t0: -1e9, raf: 0, L: [], seen: new Set() };
   const KB_FX_N = 1100, KB_FX_B = 1400, KB_FX_OFF = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -825,7 +822,9 @@ window.RokMods.battles = (R) => {
     const head = (txt) => `<section id="kampfBox" class="panel rounded-2xl p-5"><h2 class="font-display text-lg text-gold-300">${(kbSt().page || 'battles') === 'loot' ? '🎁 Loot' : '⚔️ Battles'}</h2>
       <p class="text-xs text-slate-400 mb-3">Deine Kampfberichte aus dem Mailcache des Spiels – der Uploader auf deinem PC lädt sie automatisch hoch. Nur Berichte, die noch im Postfach sind, kommen an.</p>${txt}`;
     let msg = '';
-    if ((st.page || 'battles') !== 'res' && (kbLoading && !kbRows || (kbRows && !kbErr && kbLdHalt()))) { el.innerHTML = wip + kbSubTabs() + kbAccBar() + `<section class="panel rounded-2xl p-5">${kbLoaderHtml()}</section>`; kbBind(el); return; }
+    if ((st.page || 'battles') !== 'res' && (kbLoading && !kbRows || (kbRows && !kbErr && kbLdHalt()))) { if (el.querySelector('.kbldr[data-ld="main"]') && el.dataset.ldpg === (st.page || 'battles')) { kbLd.t0.set('main', [kbLd.t0.get('main')?.[0] || Date.now(), Date.now()]); return; }
+      el.dataset.ldpg = st.page || 'battles'; el.innerHTML = wip + kbSubTabs() + kbAccBar() + `<section class="panel rounded-2xl p-5">${kbLoaderHtml()}</section>`; kbBind(el); return; }
+    el.dataset.ldpg = '';
     if (msg) { el.innerHTML = wip + head(msg + (!kbLoading ? '<button type="button" id="kbReload" class="mt-2 px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">↻ Neu laden</button>' : '')) + '</section>'; kbBind(el); return; }
 
     // Ohne Daten sieht die Seite genauso aus – nur leer (für Spieler ohne Uploader)
@@ -1101,7 +1100,7 @@ window.RokMods.battles = (R) => {
       [['barb', '🪓', 'Barbaren &amp; Ketten'], ['fort', '🏯', 'Forts'], ['baulur', '🐗', 'Baulurs'], ['kahar', '👹', 'Kahar']].forEach(([c, i, l]) => { if ((!st.cat || st.cat === c) && cc(c)) B.push([c, i, l, () => kbBarbHtml({ ...st, cat: c })]); });
       if (khHeal > 0) B.push(['heal', '💰', 'Heilkosten', () => kbHealHtml(st, rows, R0.n)]);
       B.push(['mat', '🧱', 'Materialien', () => pvMatHtml(st, LO, R0.n)], ['spd', '⏩', 'Beschleuniger', () => pvSpdHtml(st, LO, R0.n)], ['rew', '🎁', 'Belohnungen', () => kxSections('loot')]); if (d1Html) B.push(['d1', '📜', 'Letzte 24 Stunden', d1Html]);
-      const on = B.find(x => x[0] === st.lootTab) || B[0], leer = '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-500">' + (!kxLoot ? 'Lädt …' : on[0] === 'mat' ? 'Keine Materialien in dieser Auswahl.' : on[0] === 'spd' ? 'Keine Beschleuniger in dieser Auswahl.' : 'Keine Beute in diesem Zeitraum.') + '</section>'; let h = ''; try { h = on[3](); } catch (e) { console.warn('Loot', on[0], e); }
+      const on = B.find(x => x[0] === st.lootTab) || B[0], leer = '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-500">' + (!kxLoot ? kbLoaderHtml('', 'loot', 1) : on[0] === 'mat' ? 'Keine Materialien in dieser Auswahl.' : on[0] === 'spd' ? 'Keine Beschleuniger in dieser Auswahl.' : 'Keine Beute in diesem Zeitraum.') + '</section>'; let h = ''; try { h = on[3](); } catch (e) { console.warn('Loot', on[0], e); }
       return kbTabRow('data-loottab', on[0], B) + (h || leer); };
     if (pvp && !rows.length && !rallyPvp.length && kbRows.some(kbIsPvp)) {   // nichts zu zeigen → ein Hinweis statt lauter Nullen
       const k = kbKvkPlanShown()[0], dd = (x) => x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(2, 4), knopf = (a, i, l, gold) => `<button type="button" ${a} class="rounded-xl ${gold ? 'bg-gold-500 hover:bg-gold-400 text-ink-950' : 'border border-ink-600 hover:border-gold-500/60 text-slate-200'} px-4 py-2 text-sm font-semibold">${i} ${l}</button>`;
@@ -1292,7 +1291,7 @@ window.RokMods.battles = (R) => {
       const { error } = await db.from('rok_scans').delete().eq('id', +b.dataset.scdel); if (error) { UI.alert(error.message, { title: UI.t('Nicht gelöscht', 'Not deleted') }); return; } scRows = null; renderKampf(); });
   }
   function rsHtml(timeBar) {
-    if (!rsRows) return '<section class="panel rounded-2xl p-6 text-center text-sm text-slate-400">Lade Sammel-Mails …</section>';
+    if (!rsRows) return `<section class="panel rounded-2xl p-6">${kbLoaderHtml('Lade Sammel-Mails …', 'res')}</section>`;
     const st = kbSt(), rows = rsFiltered(), by = {};
     rows.forEach(r => { const o = by[r.type] || (by[r.type] = { val: 0, n: 0, talent: 0 }); o.val += r.val; o.n += r.cnt || 1; o.talent += r.talent; });
     const types = Object.keys(by).map(Number).sort((a, b) => a - b), tot = rows.reduce((a, r) => a + r.val, 0), cry = rows.reduce((a, r) => a + r.crystal, 0);
@@ -1879,7 +1878,7 @@ window.RokMods.battles = (R) => {
         <div class="flex gap-1 p-1 rounded-xl bg-ink-950 border border-ink-700 text-xs">${seg('data-kbfeedf', 0, '<span>Alle Spieler</span>', !f)}${seg('data-kbfeedf', 1, '<span>Meine</span>', !!f)}</div></div></div>
       <p class="text-xs text-slate-400 mb-3">Neue Abzeichen-Stufen werden hier automatisch gepostet (ohne Pilot-Kämpfe). Oben wählst du, ab welcher Stufe Einträge angezeigt werden.</p>
       ${miss ? '<div class="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-100 mb-3">⚠️ <span>Die Tabelle rok_feed fehlt noch – SQL v30 aus dem Chat ausführen.</span></div>' : ''}
-      ${G.length ? G.map(g => `<div class="mb-3"><div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-1"><span>${g.d}</span> <span class="text-slate-600">· ${g.L.length}</span></div><div class="rounded-xl border border-ink-700 bg-ink-950/60 px-3">${g.L.map(row).join('')}</div></div>`).join('') : `<div class="text-sm text-slate-500 py-6 text-center">${kbFeed.loading ? 'Lädt …' : 'Noch keine Einträge.'}</div>`}</section>`; }
+      ${G.length ? G.map(g => `<div class="mb-3"><div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-1"><span>${g.d}</span> <span class="text-slate-600">· ${g.L.length}</span></div><div class="rounded-xl border border-ink-700 bg-ink-950/60 px-3">${g.L.map(row).join('')}</div></div>`).join('') : `<div class="text-sm text-slate-500 py-6 text-center">${kbFeed.loading ? kbLoaderHtml('', 'feed', 1) : 'Noch keine Einträge.'}</div>`}</section>`; }
   function kbCmdGrid(B) {   // 🎯 Kommandanten: je Stufe 5 Kommandanten – einmal dagegen gekämpft = geschafft
     const C = B.filter(b => b.cat === 'cmd'); if (!C.length) return '';
     return `<div class="text-[11px] text-slate-500 mb-1.5">Einzel-Erfolge: Triff jeden dieser Kommandanten bei einem echten Gegner (mehrere Berichte gegen denselben Spieler). Seltene Kommandanten geben eine höhere Stufe.</div><div class="space-y-1.5">${[1, 2, 3, 4, 5].map(tier => { const L = C.filter(b => b.ctier === tier); if (!L.length) return ''; const t = KB_TIER5[tier - 1], got = L.filter(b => b.lv).length;
@@ -2065,7 +2064,9 @@ window.RokMods.battles = (R) => {
     const CR = kbKvkCry(rows, loot), D = new Map(), day = (ts) => new Date(ts).toLocaleDateString('sv-SE'), get = (d) => D.get(d) || D.set(d, { d, cry: 0 }).get(d);
     rows.forEach(r => { if (kbCatOf(r.npc_btype, r.group_size) === 'kahar' && kbDefeated(r)) get(day(r.battle_start)).cry += KB_KAHAR_CRY; });
     loot.forEach(r => { const c = kxLootCat(r); if (c !== 'barb' && c !== 'ckaruak' && c !== 'fort') return; const v = kbCrystal(r); if (v) get(day(r.got_at)).cry += v; });
-    return { c: k.c, n: k.n, from: k.from, to: k.to, live: !!k.live, days, day: Math.floor((now - a) / 864e5) + 1,
+    // ⏱️ KvK-Zeitplan (Zone 5, Altar, Pass 7, Kingsland) als KvK-Tag – für die Goals in Crystal Tech
+    const phDay = {}; try { kbKvkMapsLoad(); const ph = kbKvkPh.get(String(k.c).toUpperCase()); if (ph) KB_PH.forEach(([key]) => { const t = Date.parse(ph[key] || ''); if (t) phDay[key] = Math.floor((t - a) / 864e5) + 1; }); } catch (e) { /* egal */ }
+    return { phDay, c: k.c, n: k.n, from: k.from, to: k.to, live: !!k.live, days, day: Math.floor((now - a) / 864e5) + 1,
       tot: CR.tot, barb: CR.barb, fort: CR.fort, kahar: CR.kahar, perDay: Math.round(CR.tot / days),
       cnt: { barb: kbTargets(rows, 'barb'), ckaruak: kbTargets(rows, 'ckaruak'), kahar: kbTargets(rows, 'kahar'), fort: kbTargets(rows, 'fort') },   // besiegte Ziele je Art
       byDay: [...D.values()].sort((x, y) => x.d.localeCompare(y.d)) };
@@ -2091,7 +2092,7 @@ window.RokMods.battles = (R) => {
     return `<section class="panel rounded-2xl p-4 sm:p-5 mt-4"><div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">💎 <span>KvK-PvE</span></h2>
         <span class="text-xs text-slate-400" translate="no">${k ? `🏁 ${esc(k.n || k.c)} · ${k.from.slice(8, 10)}.${k.from.slice(5, 7)}. – ${k.live ? kbTr('läuft') : k.to.slice(8, 10) + '.' + k.to.slice(5, 7) + '. · ' + kbTr('letztes KvK')}` : '<span>Kein laufendes KvK – letzte 30 Tage</span>'}</span></div>
       <p class="text-xs text-slate-400 mb-3">Barbaren und Kahar im KvK und wie viele Kristalle sie gebracht haben (Barbaren aus der Beute, jeder Kahar = 45.000 Kristalle).</p>
-      ${!kxLoot ? `<div class="text-xs text-slate-500">Lädt …</div>` : `<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      ${!kxLoot ? kbLoaderHtml('', 'kx1', 1) : `<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
         ${kbPveTile('💎', 'Kristalle gesamt', fmt(tot), `Ø ${fmt(Math.round(tot / days))} <span>pro Tag</span>`, '#38bdf8')}
         ${C.map(x => kbPveTile(x.i, x.l, fmt(x.n), `${fmt(x.cry)} <span>Kristalle</span>${x.n ? ` · Ø ${fmt(Math.round(x.cry / x.n))} <span>je Kill</span>` : ''}`, x.col)).join('')}
         ${kbPveTile('📅', k ? 'KvK-Tage' : 'Tage', fmt(days), `Ø ${fmt(Math.round(C[0].n / days))} <span>Barbaren pro Tag</span>`)}</div>${extra}${pvKvkPlusHtml(st, acc, k, a, b, days, rows, loot)}${chart}
@@ -2640,7 +2641,7 @@ window.RokMods.battles = (R) => {
     const stickyTop = kbStk(st, timeRowHtml, strip);
     return `${stickyTop}${kxLoot ? pvViewBar(st) : ''}<section class="panel rounded-2xl p-4 sm:p-5 mt-2"><h2 class="font-display text-lg text-gold-300 mb-1">⚡ <span>Schnellüberblick</span></h2>
       <p class="text-xs text-slate-400 mb-3"><span>Im gewählten Zeitraum</span> (${fmt(days)} <span>Tage</span>) – <span>Ø pro Tag und hochgerechnet. Kachel antippen → Details auf der Beute-Seite.</span></p>
-      ${!kxLoot ? '<div class="text-xs text-slate-500">Lädt …</div>' : `<div class="grid grid-cols-3 gap-2">${qt('barb', '🪓', 'Barbaren', nC('barb'), '#34d399')}${qt('fort', '🏯', 'Forts', nC('fort'), '#facc15')}${qt('baulur', '🐗', 'Baulurs', nC('baulur'), '#f97316')}</div>
+      ${!kxLoot ? kbLoaderHtml('', 'kx2', 1) : `<div class="grid grid-cols-3 gap-2">${qt('barb', '🪓', 'Barbaren', nC('barb'), '#34d399')}${qt('fort', '🏯', 'Forts', nC('fort'), '#facc15')}${qt('baulur', '🐗', 'Baulurs', nC('baulur'), '#f97316')}</div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
         ${kbPveTile('💠', 'Edelsteine', fmt(gem), `Ø ${fmt(Math.round(per(gem)))} <span>pro Tag</span> · ${proj(gem)}`, '#f472b6')}
         ${(() => { let sp = 0, lg = 0; loot.forEach(r => { if (kxGroupOf(+r.item_type, +r.item_id) === 'speed') { const x = pvSpeed(kxItemName(+r.item_type, +r.item_id)); if (x) sp += x.min * (+r.amount || 0); } const mi = pvMatInfo(+r.item_type, +r.item_id); if (mi) lg += (+r.amount || 0) * Math.pow(4, mi.g) / 256; });
@@ -2682,7 +2683,7 @@ window.RokMods.battles = (R) => {
         <input data-kblinkid inputmode="numeric" placeholder="+ ID" maxlength="12" class="bg-ink-950 border border-ink-600 rounded-xl px-2.5 py-1.5 text-xs w-24 text-slate-100 focus:outline-none focus:border-gold-500"></div></section>`; }
   function kbPilotHtml(st) {
     const psum = (rows) => { const o = anaSum(rows); o.n = rows.reduce((a, r) => a + (r._n || 1), 0); return o; };   // Sitzungs-Summen zählen mit Gewicht
-    kbPilotLoad(); if (kbPilot.loading && !kbPilot.mine) return `<section class="panel rounded-2xl p-8 mt-4 text-center">${kbLoaderHtml('Lade Pilot-Daten')}</section>`;
+    kbPilotLoad(); if (kbPilot.loading && !kbPilot.mine) return `<section class="panel rounded-2xl p-8 mt-4 text-center">${kbLoaderHtml('Lade Pilot-Daten', 'pilot')}</section>`;
     const miss = /pilot_gov|pilot_name|column/i.test(kbPilot.err || '');
     const sess = (rows) => { const S = [], last = new Map(); rows.map(r => [Date.parse(r.battle_start), r]).sort((a, b) => a[0] - b[0]).forEach(([t, r]) => { const k = String(r.player_id) + '|' + (r.pilot_gov || ''), c = last.get(k); if (c && t - c.b <= 45 * 6e4) { c.b = Math.max(c.b, r._b || t); c.rows.push(r); } else { const n = { k, a: t, b: r._b || t, rows: [r], r }; S.push(n); last.set(k, n); } }); return S.sort((a, b) => b.a - a.a); };
     const grp = (rows, keyF, nameF) => { const M = new Map(); rows.forEach(r => { const k = keyF(r), o = M.get(k) || { k, name: nameF(r), rows: [] }; o.rows.push(r); M.set(k, o); }); return [...M.values()].map(o => ({ ...o, w: psum(o.rows.filter(r => r.is_pvp)), pve: o.rows.filter(r => !r.is_pvp).reduce((a, r) => a + (r._n || 1), 0), acc: o.rows.reduce((a, r) => a + (+r.acclaim || 0), 0), first: o.rows.reduce((m, r) => Math.min(m, Date.parse(r.battle_start)), Infinity), last: o.rows.reduce((m, r) => Math.max(m, r._b || Date.parse(r.battle_start)), 0), ses: sess(o.rows).length })).sort((a, b) => b.last - a.last); };
@@ -2800,7 +2801,7 @@ window.RokMods.battles = (R) => {
     return `<section class="panel rounded-2xl p-5 mt-3"><div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">📚 <span>KvK-History</span></h2><button type="button" data-kbhistsave class="ml-auto px-2.5 py-1 rounded-lg border border-gold-500/60 bg-gold-500/10 text-gold-200 text-xs">💾 <span>Laufendes KvK jetzt sichern</span></button></div>
       <p class="text-xs text-slate-400 mb-3">Ist ein KvK vorbei, wird es automatisch gespeichert – jeder Account mit seiner eigenen Karte und C-Nummer. „Laufendes KvK jetzt sichern“ speichert einen Zwischenstand, ohne etwas zurückzusetzen. Fehlt etwas, kannst du es per ✏️ verbessern.</p>
       ${miss ? `<div class="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-100 mb-3">⚠️ <span>Die Tabelle rok_kvk_history fehlt noch – SQL v29 aus dem Chat ausführen.</span></div>` : kbHist.err ? `<div class="text-xs text-red-300 mb-2">${esc(kbHist.err)}</div>` : ''}${kbHist.msg ? `<div class="text-xs text-emerald-300 mb-2">✔ ${esc(kbHist.msg)}</div>` : ''}${kbHist.want || kbHist.saving ? `<div class="text-xs text-gold-200 mb-2">🔄 <span>KvK wird neu aufgebaut …</span></div>` : ''}
-      ${kbHist.loading && !kbHist.rows ? '<div class="text-xs text-slate-500">Lädt …</div>' : L.length ? `<div class="space-y-2">${L.map(card).join('')}</div>` : '<div class="text-sm text-slate-500 py-4 text-center">Noch kein KvK gespeichert.</div>'}${nDup ? `<button type="button" data-kbhistdup class="mt-3 text-[11px] text-slate-500 hover:text-slate-300 underline">${st.histDup ? '<span>Doppelte Einträge ausblenden</span>' : `${fmt(nDup)} <span>doppelte Einträge ausgeblendet – anzeigen</span>`}</button>` : ''}</section>`;
+      ${kbHist.loading && !kbHist.rows ? kbLoaderHtml('', 'hist', 1) : L.length ? `<div class="space-y-2">${L.map(card).join('')}</div>` : '<div class="text-sm text-slate-500 py-4 text-center">Noch kein KvK gespeichert.</div>'}${nDup ? `<button type="button" data-kbhistdup class="mt-3 text-[11px] text-slate-500 hover:text-slate-300 underline">${st.histDup ? '<span>Doppelte Einträge ausblenden</span>' : `${fmt(nDup)} <span>doppelte Einträge ausgeblendet – anzeigen</span>`}</button>` : ''}</section>`;
   }
   function kbHistForm(h) { const d = h.data || {}, t = d.tot || {}, zk = d.zk || {}, man = d.man || {};
     const f = (k, l, v, ty) => `<label class="flex flex-col gap-1"><span class="text-[11px] text-slate-400">${l}</span><input data-he="${k}" ${ty === 'date' ? 'type="date"' : 'inputmode="numeric"'} value="${esc(v ?? '')}" class="w-36 bg-ink-950 border ${man[k.replace('zk_', '')] != null ? 'border-amber-500/70' : 'border-ink-600'} rounded-lg px-2 py-1 text-slate-100 text-xs"></label>`;
@@ -2873,7 +2874,7 @@ window.RokMods.battles = (R) => {
     G.forEach((L, srv) => { L.sort((a, b) => a.day < b.day ? -1 : 1); let cur = []; const S = [cur]; L.forEach(r => { const l = cur[cur.length - 1]; if (l && Date.parse(r.day) - Date.parse(l.day) > 45 * 864e5) { cur = []; S.push(cur); } cur.push(r); }); S.forEach(x => out.push({ srv, w: kbOvSum(x) })); });
     d.hp.filter(h => h.srv >= 10000 && h.pv && !G.has(h.srv)).forEach(h => out.push({ srv: h.srv, w: null, a: h.a, b: h.b }));
     const H = kbHistShow(), KV = kbAccKvks(acc); out.forEach(o => { o.c = kbCOf(o.srv); const k = KV.find(x => x.srv === o.srv), h = H.find(x => !x.dup && String(x.governor_id) === acc && x.code === o.c), n = k?.n || h?.name || ''; o.n = n && !/^C\d+$/i.test(n) ? n : ''; o.map = kbOvMapOf(acc, o.c) || h?.data?.map || ''; o.pts = d.hp.filter(x => x.srv === o.srv).reduce((s, x) => s + x.n, 0); o.a = o.w ? o.w.a : o.a; o.b = o.w ? o.w.b : o.b; });
-    return out.sort((a, b) => a.a < b.a ? 1 : -1); }
+    return out.filter(o => String(o.b || '').slice(0, 10) >= '2026-09-01').sort((a, b) => a.a < b.a ? 1 : -1); }
   // PvE über alle Zeiten (die normalen Seiten laden nur den gewählten Zeitraum)
   function kbPveAllLoad(acc) {
     const c = kbPveAll.get(acc); if (c && (c.loading || Date.now() - c.t < 10 * 6e4)) return c; const o = { loading: true, t: Date.now(), rows: c?.rows || null }; kbPveAll.set(acc, o);
@@ -2890,8 +2891,8 @@ window.RokMods.battles = (R) => {
   const kbOvRange = (yr) => yr === 'all' ? [0, 9e15] : [new Date(+yr, 0, 1).getTime(), new Date(+yr + 1, 0, 1).getTime()];
   function kbOvNeed(st, acc) { if (!rsRows && !rsLoading) loadRes().then(kbOvRe); kbPlayLoad([acc]); return kbPveAllLoad(acc); }
   const kbOvSec = (s) => s >= 36e5 ? fmt(s / 36e5) + ' h' : fmt(s / 6e4) + ' min';
-  function kbOvMiss(o) { return /rok_overall|schema cache|could not find|does not exist/i.test(o.err || '') ? '<div class="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-100">⚠️ <span>Dafür fehlt noch das neue SQL aus dem Chat (Teil 1).</span></div>' : o.err ? `<div class="text-sm text-red-300">${esc(o.err)}</div>` : '<div class="text-sm text-slate-400 py-8 text-center animate-pulse">Lädt …</div>'; }
-  function kbOvPveTiles(P) { if (!P) return '<div class="text-xs text-slate-500 py-3">Lädt …</div>';
+  function kbOvMiss(o) { return /rok_overall|schema cache|could not find|does not exist/i.test(o.err || '') ? '<div class="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-100">⚠️ <span>Dafür fehlt noch das neue SQL aus dem Chat (Teil 1).</span></div>' : o.err ? `<div class="text-sm text-red-300">${esc(o.err)}</div>` : kbLoaderHtml('', 'ov'); }
+  function kbOvPveTiles(P) { if (!P) return kbLoaderHtml('', 'ovp', 1);
     const T = [['🪓', 'Barbaren', P.barb, fmt, '#34d399'], ['🏯', 'Forts', P.fort, fmt, '#facc15'], ['🐗', 'Baulurs', P.baulur, fmt, '#f97316'], ['👹', 'Kahar', P.kahar, fmt, '#c084fc'], ['💠', 'Edelsteine (Beute)', P.gem, fmt, '#f472b6'], ['💎', 'Kristalle', P.cry, short, '#38bdf8'], ['⏩', 'Beschleuniger', P.sp, pvZeit, '#a78bfa'], ['🧱', 'Materialien (legendär)', P.mt, (v) => dec(v, 1), '#f5c542'], ['⚡', 'AP ausgegeben', P.ap, short, '#facc15', P.sv ? `${short(P.sv)} <span>durch Ketten gespart</span>` : ''], ['🌾', 'Ressourcen gesammelt', P.res, short, '#4ade80'], ['💠', 'Edelsteine gesammelt', P.rgem, fmt, '#f472b6'], ['🖥️', 'Online-Zeit (PC)', P.on * 6e4, kbOvSec, '#93c5fd']].filter(x => x[2] > 0);
     return T.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${T.map(([i, l, v, f, c, s]) => kbPveTile(i, l, f(v), s || '', c)).join('')}</div>` : '<div class="text-xs text-slate-500 py-2">In diesem Zeitraum nichts gespeichert.</div>'; }
   function kbOvChart(own) {   // KP pro Tag (kurze Zeit) oder pro Monat
@@ -4079,7 +4080,7 @@ window.RokMods.battles = (R) => {
       @media (max-width:639px){.rephd{padding:14px}.rephd .gr>div:last-child{text-align:left!important}.repcal .d{min-height:42px;padding:3px 4px}.repcal .d b{font-size:11px;letter-spacing:-.03em}.repbar{gap:5px;height:160px}}`; document.head.append(e); }
   function kbRepHtml(st) {
     kbRepCss(); kbStkCss(); const acc = kbAccNow(); if (kxNeed()) loadKampfExtra(); if (!rsRows && !rsLoading) loadRes(); kbPlayLoad([acc]);
-    if (!acc || !kbRows || !kxLoot || !rsRows) return kbStk(st) + '<section class="panel rounded-2xl p-6 mt-3 text-center text-sm text-slate-400">Lädt …</section>';
+    if (!acc || !kbRows || !kxLoot || !rsRows) return kbStk(st) + `<section class="panel rounded-2xl p-6 mt-3">${kbLoaderHtml('', 'rep')}</section>`;
     const X = kbRepData(st, acc), { A, B, P, mon, off, lauf } = X, M = kbRepMet(st, X), l = kbRepLoc(), was = mon ? 'zum Vormonat' : 'zur Vorwoche', gl = lauf ? ' <span class="text-slate-500">(<span>gleich viele Tage</span>)</span>' : '';
     if (mon) st.monSeen = kbRepPer(true, kbMonDef()).a; else st.weekSeen = kbWeekStart(kbWeekDef());
     const nav = `<span class="tabs" style="flex-wrap:nowrap">${[['w', '📅', 'Woche'], ['m', '🗓️', 'Monat']].map(([k, i, t]) => `<button type="button" data-repmode="${k}" aria-pressed="${(k === 'm') === mon}" class="seg-btn rounded-xl px-3 py-1.5 text-xs font-semibold">${i} <span>${t}</span></button>`).join('')}</span>
@@ -4198,7 +4199,7 @@ window.RokMods.battles = (R) => {
     if (!kbIsAdm) return '<section class="panel rounded-2xl p-5 mt-4 text-sm text-slate-400">Nur für Admins.</section>'; if (!kbDC.d && !kbDC.err) kbDcLoad(); const D = kbDC.d, snap = st.dcSnap || {}, head = `<div class="flex flex-wrap items-center gap-2 mb-1"><h2 class="font-display text-lg text-gold-300">🩺 <span>Datencheck</span></h2><button type="button" data-dcre class="ml-auto px-3 py-1 rounded-lg border border-ink-600 hover:border-gold-500/60 text-xs">↻ Neu laden</button></div>`;
     const bak = `<section class="panel rounded-2xl p-5 mt-3"><h3 class="font-display text-base text-gold-300">💾 <span>Sicherung auf deinen PC</span></h3><p class="text-xs text-slate-400 mt-1 mb-3">Lädt alle Kämpfe, Heatmap-Punkte, Beute, Rallys, Tages-Summen, KvK-History und Einstellungen als eine Datei herunter. Dauert ein paar Minuten – Seite offen lassen.</p><button type="button" data-dcbak ${kbDC.bakRun ? 'disabled' : ''} class="rounded-xl bg-gold-500 hover:bg-gold-400 disabled:opacity-50 text-ink-950 font-bold px-4 py-2 text-sm">⬇️ <span>Sicherung herunterladen</span></button> <span data-dcbakmsg class="text-xs text-slate-300 ml-2">${kbDC.bak}</span></section>`;
     if (kbDC.err) return `<section class="panel rounded-2xl p-5 mt-4">${head}<div class="text-sm text-amber-200">⚠️ ${/rok_datacheck|schema cache|could not find/i.test(kbDC.err) ? '<span>Dafür fehlt noch das neue SQL aus dem Chat (Teil 1).</span>' : esc(kbDC.err)}</div></section>${bak}`;
-    if (!D) return `<section class="panel rounded-2xl p-5 mt-4">${head}<div class="text-sm text-slate-400">Lädt …</div></section>`;
+    if (!D) return `<section class="panel rounded-2xl p-5 mt-4">${head}${kbLoaderHtml('', 'chk', 1)}</section>`;
     const mb = D.db / 1048576, pct = mb / 500 * 100, col = pct >= 90 ? '#f87171' : pct >= 75 ? '#facc15' : '#34d399', C = [['f', '⚔️', 'Kämpfe'], ['h', '🔥', 'Heatmap'], ['l', '🎁', 'Beute']], A = (D.acc || []).slice().sort((a, b) => b.f - a.f), warn = [];
     A.forEach(a => { const o = snap[a.id]; if (!o) return; C.forEach(([k, i, l]) => { if (o[k] != null && a[k] < o[k]) warn.push([a, i, l, a[k] - o[k], o.t]); }); });
     if (!warn.length) { const n = {}; A.forEach(a => { n[a.id] = { f: a.f, h: a.h, l: a.l, t: Date.now() }; }); if (JSON.stringify(Object.values(n).map(x => [x.f, x.h, x.l])) !== JSON.stringify(Object.values(snap).map(x => [x.f, x.h, x.l]))) { st.dcSnap = n; setTimeout(savePassive, 0); } }
