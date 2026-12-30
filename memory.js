@@ -40,7 +40,7 @@
     '🌾 Der Ressourcen-Magnat': '🌾 The Resource Tycoon', 'Deine Lager sind nie leer.': 'Your storehouses are never empty.',
     '🛡️ Der Allrounder': '🛡️ The All-Rounder', 'Kämpfen, farmen, sammeln – du machst alles.': 'Fight, farm, gather – you do it all.',
     '🦉 Der Dauerbrenner': '🦉 The Night Shift', 'Wenn andere schlafen, bist du noch online.': 'When others sleep, you are still online.',
-    'Online': 'Online', 'Gesammelt': 'Gathered', 'Top-Marsch': 'Top march', 'Mrd.': 'B', 'Mio.': 'M', 'Tsd.': 'K', 'Tage': 'days', 'h': 'h', 'Min.': 'min',
+    'Online': 'Online', 'Wiz fan Club · Jahresrückblick': 'Wiz fan Club · Year in review', 'Rohdaten': 'Raw data', 'Kampf': 'Combat', 'Märsche & Gegner': 'Marches & enemies', 'Spielzeit': 'Play time', 'Start': 'Start', 'Bester Tag': 'Best day', 'Champion': 'Champion', 'Top-Märsche': 'Top marches', 'Karte': 'Map', 'Ressourcen': 'Resources', 'Spielertyp': 'Player type', 'Fazit': 'Summary', 'Jahrbuch': 'Yearbook', 'Ark': 'Ark', 'Größter Einzelkampf': 'Biggest single battle', 'Gesammelt': 'Gathered', 'Top-Marsch': 'Top march', 'Mrd.': 'B', 'Mio.': 'M', 'Tsd.': 'K', 'Tage': 'days', 'h': 'h', 'Min.': 'min',
     'mal': 'times', 'Kämpfe gegen ihn': 'battles against them', 'Königreich': 'Kingdom', 'Auf der KvK-Karte': 'On the KvK map', 'verschiedene Gegner': 'different enemies', 'Wiz fan Club': 'Wiz fan Club',
   };
   function hookI18n() { try { const t = window.I18N?.translations?.en?.texts; if (t) Object.keys(EN).forEach(k => { if (t[k] == null) t[k] = EN[k]; }); } catch {} }
@@ -80,17 +80,68 @@
     if (document.getElementById('mw2Style')) return;
     const st = document.createElement('style'); st.id = 'mw2Style';
     st.textContent = `
-#memoryView .mw2-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
-#memoryView .mw2-h{font-family:Cinzel,serif;font-weight:800;font-size:1.6rem;background:linear-gradient(180deg,#fde68a,#e0a91b 60%,#b7830f);-webkit-background-clip:text;background-clip:text;color:transparent}
-#memoryView .mw2-sub{color:#94a3b8;font-size:.85rem;margin-top:2px}
-#memoryView .mw2-sel{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#memoryView .mw2-sel select{background:#0c1019;border:1px solid #2e3a55;border-radius:10px;color:#e2e8f0;padding:7px 10px;font-size:.85rem}
-#memoryView .mw2-btn{background:rgba(255,255,255,.04);border:1px solid #2e3a55;border-radius:12px;color:#e2e8f0;padding:8px 13px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s}
-#memoryView .mw2-btn:hover{border-color:rgba(224,169,27,.7);color:#fde68a}
-#memoryView .mw2-btn.gold{background:linear-gradient(180deg,#f5c542,#e0a91b);color:#1a1205;border-color:transparent}
-#memoryView .mw2-wrap{display:grid;gap:28px;grid-template-columns:minmax(0,440px) 1fr;align-items:start;margin-top:18px}
-@media(max-width:1000px){#memoryView .mw2-wrap{grid-template-columns:1fr}}
-#mw2Stage{position:relative;width:100%;max-width:440px;aspect-ratio:9/16;max-height:84vh;min-height:560px;margin:0 auto;border-radius:30px;overflow:hidden;background:#07090f;color:#fff;
+#memoryView .mw2-page{position:relative;border-radius:32px;overflow:hidden;isolation:isolate;min-height:calc(100vh - 140px);background:#05070d;border:1px solid rgba(255,255,255,.06)}
+#memoryView .mw2-amb{position:absolute;inset:-12%;z-index:-2;background-size:cover;background-position:center;filter:blur(70px) saturate(1.6) brightness(.55);transform:scale(1.1)}
+#memoryView .mw2-amb.fade{animation:mw2AmbIn 1.4s ease forwards}
+@keyframes mw2AmbIn{from{opacity:.15}to{opacity:1}}
+#memoryView .mw2-amb2{position:absolute;inset:0;z-index:-1;transition:background 1s ease}
+#memoryView .mw2-page::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 0%,transparent 40%,rgba(5,7,13,.85) 100%),linear-gradient(180deg,rgba(5,7,13,.25),rgba(5,7,13,.7))}
+#memoryView .mw2-inner{position:relative;padding:34px 20px 40px;display:flex;flex-direction:column;align-items:center}
+#memoryView .mw2-hero{text-align:center}
+#memoryView .mw2-eye{font-size:.7rem;font-weight:800;letter-spacing:.32em;text-transform:uppercase;color:rgba(253,230,138,.8)}
+#memoryView .mw2-h{font-family:Cinzel,serif;font-weight:800;font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin-top:6px;background:linear-gradient(180deg,#fff7d6,#f5c542 55%,#b7830f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 20px rgba(245,197,66,.25))}
+#memoryView .mw2-gift{-webkit-text-fill-color:initial;font-size:.8em;display:inline-block;animation:mw2Bob 3s ease-in-out infinite}
+@keyframes mw2Bob{50%{transform:translateY(-5px) rotate(-6deg)}}
+#memoryView .mw2-yr{font-family:Inter,sans-serif;font-weight:900;letter-spacing:-.03em}
+#memoryView .mw2-sub{color:rgba(226,232,240,.6);font-size:.85rem;margin-top:6px}
+#memoryView .mw2-bar0{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:22px 0 18px;padding:7px;border-radius:26px;background:rgba(10,13,22,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 40px -18px rgba(0,0,0,.8)}
+#memoryView .mw2-pill{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 16px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#e2e8f0;font-size:.86rem;font-weight:600;cursor:pointer;transition:all .2s}
+#memoryView .mw2-pill:hover{border-color:rgba(245,197,66,.55);background:rgba(245,197,66,.08)}
+#memoryView .mw2-pl{color:rgba(226,232,240,.55);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+#memoryView .mw2-pill select{appearance:none;-webkit-appearance:none;background:transparent;border:0;color:#fff;font-weight:700;font-size:.9rem;padding:0 28px 0 4px;height:100%;cursor:pointer;outline:none;background-image:linear-gradient(45deg,transparent 50%,#f5c542 50%),linear-gradient(135deg,#f5c542 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+#memoryView .mw2-pill select option{background:#0c1019;color:#e2e8f0}
+#memoryView .mw2-raw{padding:0 18px;background:linear-gradient(180deg,rgba(245,197,66,.18),rgba(245,197,66,.06));border-color:rgba(245,197,66,.35);color:#fde68a}
+#memoryView .mw2-center{display:flex;flex-direction:column;align-items:center;width:100%}
+#memoryView .mw2-ctl{display:flex;align-items:center;gap:8px;margin-top:20px;padding:7px;border-radius:999px;background:rgba(10,13,22,.6);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#memoryView .mw2-cb{height:42px;min-width:42px;padding:0 14px;white-space:nowrap;border-radius:999px;border:1px solid transparent;background:transparent;color:#e2e8f0;font-size:.95rem;font-weight:700;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#memoryView .mw2-cb:hover{background:rgba(255,255,255,.08)}
+#memoryView .mw2-play{width:52px;height:52px;min-width:52px;padding:0;background:#fff;color:#07090f;font-size:.85rem;letter-spacing:-.1em;box-shadow:0 0 30px -4px rgba(255,255,255,.5)}
+#memoryView .mw2-play:hover{background:#fde68a;transform:scale(1.06)}
+#memoryView .mw2-play.paused{letter-spacing:0;font-size:1rem}
+#memoryView .mw2-sep{width:1px;height:26px;background:rgba(255,255,255,.12);margin:0 4px}
+#memoryView .mw2-save{background:linear-gradient(180deg,#f8d260,#e0a91b);color:#1a1205;font-size:.85rem}
+#memoryView .mw2-save:hover{background:linear-gradient(180deg,#fde68a,#f5c542);transform:translateY(-1px)}
+#memoryView .mw2-save:disabled{opacity:.6;cursor:wait}
+#memoryView .mw2-chap{display:flex;gap:6px;margin-top:16px;max-width:min(760px,100%);overflow-x:auto;padding:4px 24px 8px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+#memoryView .mw2-chap::-webkit-scrollbar{display:none}
+#memoryView .mw2-ch{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;padding:8px 4px;border-radius:16px;border:1px solid transparent;background:transparent;color:rgba(226,232,240,.55);cursor:pointer;transition:all .25s}
+#memoryView .mw2-ch:hover{background:rgba(255,255,255,.06);color:#fff}
+#memoryView .mw2-chi{font-size:1.25rem;line-height:1;filter:grayscale(.7);opacity:.75;transition:all .25s}
+#memoryView .mw2-cht{font-size:.6rem;font-weight:700;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px}
+#memoryView .mw2-ch.on{background:rgba(255,255,255,.09);border-color:rgba(245,197,66,.45);color:#fde68a;box-shadow:0 6px 20px -8px rgba(245,197,66,.5)}
+#memoryView .mw2-ch.on .mw2-chi{filter:none;opacity:1;transform:scale(1.15)}
+#memoryView .mw2-empty{margin-top:30px;max-width:460px;text-align:center;padding:50px 26px;border-radius:28px;background:rgba(10,13,22,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px);color:#cbd5e1}
+#memoryView .mw2-et{font-family:Cinzel,serif;font-weight:800;font-size:1.3rem;color:#fde68a;margin-top:10px}
+#memoryView .mw2-empty p{color:#94a3b8;font-size:.88rem;margin-top:8px}
+#memoryView .mw2-spin{width:42px;height:42px;margin:0 auto 14px;border-radius:50%;border:3px solid rgba(245,197,66,.2);border-top-color:#f5c542;animation:mw2Spin 1s linear infinite}
+#memoryView .mw2-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,5,10,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity .25s}
+#memoryView .mw2-modal[hidden]{display:none}
+#memoryView .mw2-modal.on{opacity:1}
+#memoryView .mw2-sheet{width:min(860px,100%);max-height:86vh;overflow:auto;border-radius:28px;padding:24px;background:linear-gradient(180deg,rgba(20,26,42,.97),rgba(9,12,20,.98));border:1px solid rgba(245,197,66,.18);box-shadow:0 40px 100px -30px rgba(0,0,0,.9);transform:translateY(16px) scale(.98);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#memoryView .mw2-modal.on .mw2-sheet{transform:none}
+#memoryView .mw2-sh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
+#memoryView .mw2-st{font-family:Cinzel,serif;font-weight:800;font-size:1.4rem;color:#fff;margin-top:4px}
+#memoryView .mw2-x{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e2e8f0;font-size:1rem;cursor:pointer}
+#memoryView .mw2-x:hover{border-color:rgba(245,197,66,.6);color:#fde68a}
+#memoryView .mw2-grp{margin-top:18px}
+#memoryView .mw2-gt{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(253,230,138,.75);margin-bottom:9px}
+#memoryView .mw2-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+@media(max-width:520px){#memoryView .mw2-tiles{grid-template-columns:1fr 1fr}#memoryView .mw2-save>span{display:none}#memoryView .mw2-inner{padding:24px 10px 30px}#memoryView .mw2-sheet{padding:18px}#memoryView .mw2-tile b{font-size:1rem}}
+#memoryView .mw2-tile{border-radius:16px;padding:12px 14px;background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08)}
+#memoryView .mw2-tile b{display:flex;align-items:center;gap:7px;font-size:1.12rem;font-weight:800;color:#fff;line-height:1.25}
+#memoryView .mw2-tile b img{width:22px;height:22px;object-fit:contain}
+#memoryView .mw2-tile>span{display:block;margin-top:3px;font-size:.66rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+#mw2Stage{position:relative;width:100%;max-width:430px;aspect-ratio:9/16;max-height:80vh;min-height:560px;margin:0 auto;border-radius:32px;overflow:hidden;background:#07090f;color:#fff;
   box-shadow:0 40px 80px -30px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.07),0 0 60px -10px var(--glow,rgba(224,169,27,.25));user-select:none;-webkit-user-select:none;cursor:pointer;touch-action:manipulation;transition:box-shadow .8s;font-family:Inter,system-ui,sans-serif}
 #mw2Stage .mw2-s{position:absolute;inset:0;overflow:hidden}
 #mw2Stage .mw2-bg{position:absolute;inset:-6%;background-size:cover;background-position:center;animation:mw2Ken 14s ease-out forwards;filter:saturate(1.15)}
@@ -147,12 +198,6 @@
 #mw2Stage .mapBox img{filter:brightness(.55) saturate(.8)}
 #mw2Stage .shine{background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;animation:mw2Shine 3.5s 1s ease-in-out infinite}
 @keyframes mw2Shine{from{background-position:150% 0}to{background-position:-50% 0}}
-#memoryView .mw2-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-#memoryView .mw2-tile{border-radius:16px;padding:12px 14px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08)}
-#memoryView .mw2-tile b{display:block;font-size:1.2rem;font-weight:800;color:#fff}
-#memoryView .mw2-tile>span{font-size:.7rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
-#memoryView .mw2-panel{border-radius:22px;padding:20px;background:linear-gradient(180deg,rgba(22,30,47,.92),rgba(12,16,25,.92));border:1px solid rgba(245,197,66,.14)}
-#memoryView .mw2-ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
 @media (prefers-reduced-motion:reduce){#mw2Stage *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;
     document.head.appendChild(st);
@@ -270,7 +315,7 @@
     const L = [], add = (o) => L.push(o);
     const tdays = (m) => m >= 1440 ? de(m / 1440, 1) + ' ' + tr('Tage') : hrsTxt(m);
     // 1 · Intro
-    add({ acc: '#fde68a', glow: 'rgba(245,197,66,.35)', img: S.bg || BG.thron, sh: shade('rgba(30,20,60,.55)', 'rgba(60,30,10,.95)', .7), fx: orbs('rgba(245,197,66,.55)', 'rgba(147,51,234,.55)') + sparks(18), html: `
+    add({ ic: '👑', t: 'Start', acc: '#fde68a', glow: 'rgba(245,197,66,.35)', img: S.bg || BG.thron, sh: shade('rgba(30,20,60,.55)', 'rgba(60,30,10,.95)', .7), fx: orbs('rgba(245,197,66,.55)', 'rgba(147,51,234,.55)') + sparks(18), html: `
       <div class="in" style="${dl(0)};display:flex;justify-content:center"><div class="ava">${S.avatar ? `<img src="${esc(S.avatar)}" alt="">` : '<span>👑</span>'}</div></div>
       <div class="ttl in" style="${dl(1)};text-align:center;margin-top:18px" translate="no">${esc(S.name)}</div>
       ${S.tag ? `<div class="note in" style="${dl(2)};text-align:center;margin-top:4px" translate="no">[${esc(S.tag)}] · ID ${esc(S.gid)}</div>` : ''}
@@ -281,7 +326,7 @@
     if (S.play || S.mem?.online?.hours) {
       const p = S.play, g = S.mem?.online;
       const peak = p ? p.H.indexOf(Math.max(...p.H)) : -1, who = peak < 0 ? '' : peak < 5 ? 'Nachteule' : peak < 10 ? 'Frühaufsteher' : peak < 15 ? 'Mittagspausen-Held' : peak < 20 ? 'Feierabend-Krieger' : 'Nachteule';
-      add({ acc: '#a5f3fc', glow: 'rgba(56,189,248,.35)', img: BG.nacht, sh: shade('rgba(8,30,60,.6)', 'rgba(5,10,30,.97)'), fx: orbs('rgba(56,189,248,.45)', 'rgba(99,102,241,.5)') + sparks(10), html: `
+      add({ ic: '⏳', t: 'Spielzeit', acc: '#a5f3fc', glow: 'rgba(56,189,248,.35)', img: BG.nacht, sh: shade('rgba(8,30,60,.6)', 'rgba(5,10,30,.97)'), fx: orbs('rgba(56,189,248,.45)', 'rgba(99,102,241,.5)') + sparks(10), html: `
         <div class="kick in" style="${dl(0)}"><span>Zeit im Spiel</span></div>
         ${p ? `<div class="big pop" style="${dl(1)};margin-top:8px">${cnt(p.min / 60)}<small> h</small></div><div class="sub in" style="${dl(2)}"><span>Stunden mit der App erfasst</span></div>` : ''}
         ${g?.hours ? `<div class="chip in" style="${dl(3)};margin-top:14px"><b>${de(g.hours)} h · ${de(g.days || 0)} <span style="display:inline;font-size:.9rem;text-transform:none;letter-spacing:0;opacity:.9">${tr('Login-Tage')}</span></b><span>laut Jahrbuch im Spiel</span></div>` : ''}
@@ -293,13 +338,13 @@
     // 3 · Schlachtfeld
     if (S.pvp?.kp) {
       const P = S.pvp;
-      add({ acc: '#fca5a5', glow: 'rgba(239,68,68,.4)', img: BG.schlacht, sh: shade('rgba(80,10,10,.55)', 'rgba(25,5,5,.97)'), fx: orbs('rgba(239,68,68,.5)', 'rgba(249,115,22,.5)') + sparks(16), html: `
+      add({ ic: '⚔️', t: 'Kill Points', acc: '#fca5a5', glow: 'rgba(239,68,68,.4)', img: BG.schlacht, sh: shade('rgba(80,10,10,.55)', 'rgba(25,5,5,.97)'), fx: orbs('rgba(239,68,68,.5)', 'rgba(249,115,22,.5)') + sparks(16), html: `
         <div class="kick in" style="${dl(0)}"><span>Auf dem Schlachtfeld</span></div>
         <div class="big pop" style="${dl(1)};margin-top:8px">${cnt(P.kp, 'short')}</div><div class="sub in" style="${dl(2)}"><span>Kill Points</span></div>
         <div class="in" style="${dl(3)};margin-top:16px" data-spark></div>
         <div class="grid2" style="margin-top:14px">${chip(de(P.n), 'Kämpfe', 4)}${chip(short(P.ac), 'Acclaim', 5)}${chip(de(P.days), 'Kampftage', 6)}${chip(de(P.foes), 'verschiedene Gegner', 7)}</div>`,
         on: (el) => spark(el.querySelector('[data-spark]'), P.ser, '#fca5a5', P.week) });
-      if (P.best) add({ acc: '#fde047', glow: 'rgba(250,204,21,.35)', img: BG.lava, sh: shade('rgba(60,20,0,.5)', 'rgba(20,6,0,.97)'), fx: orbs('rgba(250,204,21,.45)', 'rgba(239,68,68,.45)') + sparks(20), html: `
+      if (P.best) add({ ic: '🔥', t: 'Bester Tag', acc: '#fde047', glow: 'rgba(250,204,21,.35)', img: BG.lava, sh: shade('rgba(60,20,0,.5)', 'rgba(20,6,0,.97)'), fx: orbs('rgba(250,204,21,.45)', 'rgba(239,68,68,.45)') + sparks(20), html: `
         <div class="kick in" style="${dl(0)}"><span>Dein stärkster Tag</span></div>
         <div class="ttl pop" style="${dl(1)};margin-top:10px;font-size:clamp(2.4rem,12vw,3.4rem)">${dDe(P.best.day)}</div>
         <div class="big in" style="${dl(2)};margin-top:14px">+${cnt(P.best.kp, 'short')}</div><div class="sub in" style="${dl(3)}"><span>Kill Points</span> <span>an einem einzigen Tag</span></div>
@@ -309,7 +354,7 @@
     const top = S.marches?.[0];
     if (top) {
       const id1 = top.ids[0], art = CHAR_ART[id1] || CHAR_ART[top.ids[1]], other = CHAR_ART[id1] ? top.h[1] : top.h[0];
-      add({ acc: '#fde68a', glow: 'rgba(245,197,66,.45)', img: BG.burg, sh: 'linear-gradient(90deg,rgba(7,9,15,.95) 0%,rgba(7,9,15,.7) 55%,rgba(7,9,15,.35) 100%),linear-gradient(180deg,rgba(7,9,15,.4),rgba(7,9,15,.9))', fx: orbs('rgba(245,197,66,.45)', 'rgba(234,88,12,.4)') + sparks(12) + (art ? `<img class="art slideL" src="icons/chars/${art}.webp" alt="" onerror="${imgErr}" style="${dl(1)}">` : ''), html: `
+      add({ ic: '🦸', t: 'Champion', acc: '#fde68a', glow: 'rgba(245,197,66,.45)', img: BG.burg, sh: 'linear-gradient(90deg,rgba(7,9,15,.95) 0%,rgba(7,9,15,.7) 55%,rgba(7,9,15,.35) 100%),linear-gradient(180deg,rgba(7,9,15,.4),rgba(7,9,15,.9))', fx: orbs('rgba(245,197,66,.45)', 'rgba(234,88,12,.4)') + sparks(12) + (art ? `<img class="art slideL" src="icons/chars/${art}.webp" alt="" onerror="${imgErr}" style="${dl(1)}">` : ''), html: `
         <div style="position:relative;z-index:3;max-width:${art ? '62%' : '100%'}">
           <div class="kick in" style="${dl(0)}"><span>Dein Champion</span></div>
           ${art ? '' : `<div class="pop" style="${dl(1)};margin:14px 0 6px">${portrait(top.h[0], 128, '')}</div>`}
@@ -322,7 +367,7 @@
     // 5 · Top-Märsche
     if (S.marches?.length > 1) {
       const T = S.marches.slice(0, 5), mx = T[0].kp;
-      add({ acc: '#c4b5fd', glow: 'rgba(139,92,246,.4)', img: BG.pagode, sh: shade('rgba(40,10,80,.6)', 'rgba(15,5,35,.97)', .88), fx: orbs('rgba(139,92,246,.5)', 'rgba(236,72,153,.45)'), html: `
+      add({ ic: '🏆', t: 'Top-Märsche', acc: '#c4b5fd', glow: 'rgba(139,92,246,.4)', img: BG.pagode, sh: shade('rgba(40,10,80,.6)', 'rgba(15,5,35,.97)', .88), fx: orbs('rgba(139,92,246,.5)', 'rgba(236,72,153,.45)'), html: `
         <div class="kick in" style="${dl(0)}"><span>Deine Top-Märsche</span></div>
         <div class="note in" style="${dl(0)};margin-bottom:12px"><span>nach Kill Points</span></div>
         <div style="display:grid;gap:8px">${T.map((m, i) => `<div class="row in" style="${dl(i + 1)}"><span class="rk">${i + 1}</span>
@@ -332,7 +377,7 @@
     }
     // 6 · Gegner
     if (S.foe || S.nem) {
-      add({ acc: '#fda4af', glow: 'rgba(244,63,94,.4)', img: BG.winter, sh: shade('rgba(60,0,20,.55)', 'rgba(20,0,8,.97)', .86), fx: orbs('rgba(244,63,94,.45)', 'rgba(59,130,246,.35)'), html: `
+      add({ ic: '🎯', t: 'Gegner', acc: '#fda4af', glow: 'rgba(244,63,94,.4)', img: BG.winter, sh: shade('rgba(60,0,20,.55)', 'rgba(20,0,8,.97)', .86), fx: orbs('rgba(244,63,94,.45)', 'rgba(59,130,246,.35)'), html: `
         ${S.foe ? `<div class="kick in" style="${dl(0)}"><span>Dein Lieblingsgegner</span></div>
           <div class="ttl pop" style="${dl(1)};margin-top:8px" translate="no">${esc(S.foe.nm)}</div>
           <div class="note in" style="${dl(2)};margin-top:4px">${S.foe.kd ? `<span>Königreich</span> <span translate="no">#${S.foe.kd}</span> · ` : ''}${de(S.foe.n)} <span>Kämpfe gegen ihn</span></div>
@@ -343,7 +388,7 @@
     // 7 · Heatmap
     if (S.heat) {
       const m = MAPS[S.heat.map];
-      add({ acc: '#fdba74', glow: 'rgba(249,115,22,.45)', img: '', sh: 'radial-gradient(circle at 50% 30%,#2a1606,#07090f 70%)', fx: orbs('rgba(249,115,22,.4)', 'rgba(239,68,68,.35)'), html: `
+      add({ ic: '🗺️', t: 'Karte', acc: '#fdba74', glow: 'rgba(249,115,22,.45)', img: '', sh: 'radial-gradient(circle at 50% 30%,#2a1606,#07090f 70%)', fx: orbs('rgba(249,115,22,.4)', 'rgba(239,68,68,.35)'), html: `
         <div class="kick in" style="${dl(0)}"><span>Hier hast du gekämpft</span></div>
         <div class="note in" style="${dl(0)};margin-bottom:12px"><span>Auf der KvK-Karte</span> ${esc(m.n)} · C${S.heat.srv}</div>
         <div class="mapBox pop" style="${dl(1)}"><img src="${m.img}" alt=""><canvas data-heat></canvas></div>
@@ -353,7 +398,7 @@
     // 8 · Trade + Uhrzeit
     if (S.pvp && (S.pvp.ed + S.pvp.es) > 0) {
       const en = S.pvp.ed + S.pvp.es, own = S.pvp.sd + S.pvp.ss, mx = Math.max(en, own, 1), pk = S.hours ? S.hours.indexOf(Math.max(...S.hours)) : -1;
-      add({ acc: '#86efac', glow: 'rgba(34,197,94,.35)', img: BG.wolken, sh: shade('rgba(5,40,20,.6)', 'rgba(3,15,8,.97)', .88), fx: orbs('rgba(34,197,94,.4)', 'rgba(20,184,166,.4)'), html: `
+      add({ ic: '⚖️', t: 'Trade', acc: '#86efac', glow: 'rgba(34,197,94,.35)', img: BG.wolken, sh: shade('rgba(5,40,20,.6)', 'rgba(3,15,8,.97)', .88), fx: orbs('rgba(34,197,94,.4)', 'rgba(20,184,166,.4)'), html: `
         <div class="kick in" style="${dl(0)}"><span>Der Trade</span></div>
         ${S.pvp.trade != null ? `<div class="big pop" style="${dl(1)};margin-top:8px">${de(S.pvp.trade, S.pvp.trade >= 10 ? 0 : 1)}<small> : 1</small></div><div class="sub in" style="${dl(2)}"><span>für jeden eigenen Verlust</span></div>` : ''}
         <div style="margin-top:16px;display:grid;gap:10px">
@@ -366,7 +411,7 @@
     // 9 · Barbaren
     if (S.barb) {
       const B = S.barb, fh = B.fav ? B.fav.k.split(' / ') : [];
-      add({ acc: '#bef264', glow: 'rgba(132,204,22,.38)', img: BG.wald, sh: shade('rgba(20,50,5,.55)', 'rgba(5,15,3,.97)'), fx: orbs('rgba(132,204,22,.45)', 'rgba(234,179,8,.4)') + sparks(10), html: `
+      add({ ic: '🪓', t: 'Barbaren', acc: '#bef264', glow: 'rgba(132,204,22,.38)', img: BG.wald, sh: shade('rgba(20,50,5,.55)', 'rgba(5,15,3,.97)'), fx: orbs('rgba(132,204,22,.45)', 'rgba(234,179,8,.4)') + sparks(10), html: `
         <div class="kick in" style="${dl(0)}"><span>Die Barbaren zittern</span></div>
         <div class="big pop" style="${dl(1)};margin-top:8px">${cnt(B.n)}</div><div class="sub in" style="${dl(2)}"><span>Barbaren besiegt</span></div>
         <div class="grid3" style="margin-top:18px">${chip('Lv ' + de(B.maxL), 'Höchstes Level', 3)}${chip(de(B.maxC) + '×', 'Längste Kette', 4)}${chip('Lv ' + de(B.avg, 1), 'Ø Level', 5)}</div>
@@ -375,7 +420,7 @@
     // 10 · Ressourcen (Icons regnen herunter)
     if (S.res?.tot) {
       const R = S.res, mx = Math.max(...[1, 2, 3, 4].map(k => R.T[k] || 0), 1);
-      add({ acc: '#fde68a', glow: 'rgba(250,204,21,.38)', img: BG.wueste, sh: shade('rgba(60,40,0,.5)', 'rgba(20,12,0,.97)', .85), fx: orbs('rgba(250,204,21,.4)', 'rgba(74,222,128,.35)') + '<div data-rain style="position:absolute;inset:0;overflow:hidden"></div>', html: `
+      add({ ic: '🌾', t: 'Ressourcen', acc: '#fde68a', glow: 'rgba(250,204,21,.38)', img: BG.wueste, sh: shade('rgba(60,40,0,.5)', 'rgba(20,12,0,.97)', .85), fx: orbs('rgba(250,204,21,.4)', 'rgba(74,222,128,.35)') + '<div data-rain style="position:absolute;inset:0;overflow:hidden"></div>', html: `
         <div class="kick in" style="${dl(0)}"><span>Deine Sammeltrupps</span></div>
         <div class="big pop" style="${dl(1)};margin-top:8px">${cnt(R.tot, 'short')}</div><div class="sub in" style="${dl(2)}"><span>Ressourcen gesammelt</span></div>
         <div style="display:grid;gap:9px;margin-top:18px">${[1, 2, 3, 4].filter(k => R.T[k]).map((k, i) => `<div class="row in" style="${dl(3 + i)};padding:7px 10px"><img src="icons/${RES[k][0]}" alt="" style="width:30px;height:30px;object-fit:contain" onerror="${imgErr}">
@@ -386,7 +431,7 @@
     // 11 · Teamwork / Pilot
     if (S.pilotFor || S.pilotBy) {
       const A = S.pilotFor || [], Bp = S.pilotBy || [];
-      add({ acc: '#7dd3fc', glow: 'rgba(14,165,233,.38)', img: BG.wasser, sh: shade('rgba(0,30,60,.55)', 'rgba(0,8,20,.97)', .86), fx: orbs('rgba(14,165,233,.45)', 'rgba(168,85,247,.35)'), html: `
+      add({ ic: '🤝', t: 'Teamwork', acc: '#7dd3fc', glow: 'rgba(14,165,233,.38)', img: BG.wasser, sh: shade('rgba(0,30,60,.55)', 'rgba(0,8,20,.97)', .86), fx: orbs('rgba(14,165,233,.45)', 'rgba(168,85,247,.35)'), html: `
         <div class="kick in" style="${dl(0)}"><span>Teamwork</span></div>
         ${A.length ? `<div class="sub in" style="${dl(1)};margin-top:6px"><span>Du hast für andere gesteuert</span></div><div class="big pop" style="${dl(2)};margin-top:6px;font-size:clamp(2.6rem,12vw,3.6rem)">${cnt(sum(A, x => x.kp), 'short')}</div><div class="note in" style="${dl(2)}"><span>KP für Freunde</span></div>
           <div style="display:grid;gap:7px;margin-top:12px">${A.slice(0, 4).map((x, i) => `<div class="row in" style="${dl(3 + i)};padding:7px 12px"><span translate="no" style="flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.nm)}</span><b>${short(x.kp)} KP</b></div>`).join('')}</div>` : ''}
@@ -395,7 +440,7 @@
     // 12 · Ark
     if (S.ark) {
       const K2 = S.ark;
-      add({ acc: '#fcd34d', glow: 'rgba(245,158,11,.4)', img: BG.wueste, sh: shade('rgba(70,40,0,.45)', 'rgba(25,12,0,.97)'), fx: orbs('rgba(245,158,11,.45)', 'rgba(14,165,233,.35)') + sparks(10), html: `
+      add({ ic: '🏛️', t: 'Ark', acc: '#fcd34d', glow: 'rgba(245,158,11,.4)', img: BG.wueste, sh: shade('rgba(70,40,0,.45)', 'rgba(25,12,0,.97)'), fx: orbs('rgba(245,158,11,.45)', 'rgba(14,165,233,.35)') + sparks(10), html: `
         <div class="kick in" style="${dl(0)}"><span>Ark of Osiris</span></div>
         ${K2.n ? `<div class="big pop" style="${dl(1)};margin-top:8px">${cnt(K2.kp, 'short')}</div><div class="sub in" style="${dl(2)}"><span>Kill Points</span> · ${de(K2.n)} <span>Kämpfe in der Arche</span></div>` : ''}
         ${K2.games ? `<div class="grid3" style="margin-top:18px">${chip(de(K2.games), 'Spiele', 3)}${chip(de(K2.wins), 'Siege', 4)}${K2.best ? chip(short(K2.best), 'Bestwert', 5) : ''}</div>` : ''}` });
@@ -404,21 +449,21 @@
     if (S.mem) {
       const m = S.mem, tops = [['killDiff', '⚔️', 'Kill Points'], ['gather', '🌾', 'Gesammelt'], ['chat', '💬', 'Chatnachrichten']].filter(t => m.top?.[t[0]] > 0);
       const topTxt = (v) => { const p = v * 100; return 'Top ' + de(p, p < .1 ? 3 : p < 1 ? 2 : 1) + ' %'; };
-      add({ acc: '#f0abfc', glow: 'rgba(217,70,239,.38)', img: BG.thron, sh: shade('rgba(60,0,60,.55)', 'rgba(20,0,20,.97)', .86), fx: orbs('rgba(217,70,239,.45)', 'rgba(245,197,66,.35)') + sparks(12), html: `
+      add({ ic: '📖', t: 'Jahrbuch', acc: '#f0abfc', glow: 'rgba(217,70,239,.38)', img: BG.thron, sh: shade('rgba(60,0,60,.55)', 'rgba(20,0,20,.97)', .86), fx: orbs('rgba(217,70,239,.45)', 'rgba(245,197,66,.35)') + sparks(12), html: `
         <div class="kick in" style="${dl(0)}"><span>Dein Jahrbuch</span></div>
         ${m.cmd?.name ? `<div class="in" style="${dl(1)};display:flex;align-items:center;gap:12px;margin-top:12px">${portrait(m.cmd.name, 64)}<span><span class="note">⭐</span> <b class="sub" translate="no">${esc(isEn() && m.cmd.name_en ? m.cmd.name_en : m.cmd.name)}</b></span></div>` : ''}
         <div class="grid2" style="margin-top:14px">${m.online?.hours ? chip(de(m.online.hours) + ' h', 'Online', 2) : ''}${m.online?.days ? chip(de(m.online.days), 'Login-Tage', 3) : ''}${m.barb?.kills ? chip(de(m.barb.kills), 'Barbaren', 4) : ''}${m.online?.chat ? chip(de(m.online.chat), 'Chatnachrichten', 5) : ''}</div>
         ${tops.length ? `<div style="display:grid;gap:7px;margin-top:12px">${tops.map((t, i) => `<div class="row in" style="${dl(6 + i)};padding:8px 12px"><span style="flex:1">${t[1]} <span>${t[2]}</span></span><b>${topTxt(m.top[t[0]])}</b></div>`).join('')}<div class="note in" style="${dl(9)};text-align:right"><span>aller Statthalter</span></div></div>` : ''}` });
     }
     // 14 · Spielertyp
-    if (S.type) add({ acc: '#fde68a', glow: 'rgba(245,197,66,.5)', img: BG.lava, sh: 'radial-gradient(circle at 50% 45%,rgba(60,30,0,.35),rgba(7,9,15,.96) 72%)', fx: orbs('rgba(245,197,66,.5)', 'rgba(236,72,153,.45)') + sparks(24), html: `
+    if (S.type) add({ ic: '🎭', t: 'Spielertyp', acc: '#fde68a', glow: 'rgba(245,197,66,.5)', img: BG.lava, sh: 'radial-gradient(circle at 50% 45%,rgba(60,30,0,.35),rgba(7,9,15,.96) 72%)', fx: orbs('rgba(245,197,66,.5)', 'rgba(236,72,153,.45)') + sparks(24), html: `
       <div class="kick in" style="${dl(0)};text-align:center"><span>Dein Spielertyp</span></div>
       <div class="pop" style="${dl(1)};text-align:center;font-size:6.5rem;line-height:1;margin-top:20px;filter:drop-shadow(0 0 30px rgba(245,197,66,.7))">${S.type[0].split(' ')[0]}</div>
       <div class="ttl in" style="${dl(2)};text-align:center;margin-top:18px"><span>${S.type[0]}</span></div>
       <div class="sub in" style="${dl(3)};text-align:center;margin-top:10px;opacity:.85"><span>${S.type[1]}</span></div>` });
     // 15 · Zusammenfassung
     const tiles = summaryTiles(S);
-    add({ acc: '#fde68a', glow: 'rgba(245,197,66,.45)', img: S.bg || BG.thron, sh: 'linear-gradient(180deg,rgba(7,9,15,.55),rgba(7,9,15,.93) 45%,rgba(7,9,15,.98))', fx: orbs('rgba(245,197,66,.45)', 'rgba(147,51,234,.45)'), html: `
+    add({ ic: '✨', t: 'Fazit', acc: '#fde68a', glow: 'rgba(245,197,66,.45)', img: S.bg || BG.thron, sh: 'linear-gradient(180deg,rgba(7,9,15,.55),rgba(7,9,15,.93) 45%,rgba(7,9,15,.98))', fx: orbs('rgba(245,197,66,.45)', 'rgba(147,51,234,.45)'), html: `
       <div class="in" style="${dl(0)};display:flex;align-items:center;gap:12px">
         <div class="ava" style="width:74px;height:74px;padding:3px">${S.avatar ? `<img src="${esc(S.avatar)}" alt="">` : '<span style="font-size:1.8rem">👑</span>'}</div>
         <div style="min-width:0"><div class="kick"><span>Dein Jahr in einem Bild</span></div><div class="ttl" style="font-size:1.5rem" translate="no">${esc(S.name)}</div>${S.type ? `<div class="note" style="color:#fde68a;font-weight:700"><span>${S.type[0]}</span></div>` : ''}</div></div>
@@ -548,30 +593,40 @@
       const box = stg.querySelector('.mw2-s'); box.innerHTML = `${s.img ? `<div class="mw2-bg" style="background-image:url('${s.img.replace(/'/g, '%27')}')"></div>` : ''}<div class="mw2-shade" style="background:${s.sh}"></div><div style="position:absolute;inset:0;overflow:hidden">${s.fx || ''}</div><div class="mw2-grain"></div><div class="mw2-c">${s.html}</div>`;
       countUp(box); try { s.on && s.on(box); } catch (e) { console.warn(e); }
       stg.querySelector('.mw2-pos').textContent = `${idx + 1} / ${SL.length}`;
+      const am = view.querySelector('#mw2Amb'), am2 = view.querySelector('#mw2Amb2'); if (am) { am.style.backgroundImage = s.img ? `url('${s.img.replace(/'/g, '%27')}')` : 'none'; am.classList.remove('fade'); void am.offsetWidth; am.classList.add('fade'); }
+      if (am2) am2.style.background = `radial-gradient(60% 50% at 50% 38%, ${s.glow}, transparent 70%)`;
+      view.querySelectorAll('.mw2-ch').forEach(b => b.classList.toggle('on', +b.dataset.go === idx));
+      const ac = view.querySelector('.mw2-ch.on'); if (ac && ac.parentElement.scrollWidth > ac.parentElement.clientWidth) ac.parentElement.scrollTo({ left: ac.offsetLeft - ac.parentElement.clientWidth / 2 + ac.clientWidth / 2, behavior: 'smooth' });
       if (!paused) play();
     }
-    const syncBtn = () => { const b = view.querySelector('#mw2Pause'); if (b) b.textContent = paused ? tr('▶ Weiter') : tr('⏸ Pause'); };
+    const syncBtn = () => { const b = view.querySelector('#mw2Pause'); if (b) { b.textContent = paused ? '▶' : '❚❚'; b.classList.toggle('paused', paused); } };
     function setPause(on) { if (on === paused) return; if (on) { elapsed += performance.now() - t0; paused = true; stop(); } else { paused = false; if (idx === SL.length - 1 && elapsed >= DUR) go(0); else play(); } syncBtn(); }
 
     // --- Darstellung ---
     function head() {
       const P = st.players || [], yrs = []; for (let y = nowY; y >= 2024; y--) yrs.push(y);
-      return `<div class="mw2-top"><div><div class="mw2-h">🎁 Memory</div><div class="mw2-sub"><span>Nur du und der Admin sehen deinen Rückblick.</span></div></div>
-        <div class="mw2-sel">${P.length ? `<label class="mw2-sub"><span>Spieler</span> <select id="mw2P">${P.map(p => `<option value="${esc(p.governor_id)}" ${+p.governor_id === st.gid ? 'selected' : ''}>${esc(p.username)}</option>`).join('')}</select></label>` : ''}
-        <label class="mw2-sub"><span>Jahr</span> <select id="mw2Y">${yrs.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div></div>`;
+      return `<div class="mw2-hero"><div class="mw2-eye"><span>Wiz fan Club · Jahresrückblick</span></div>
+        <div class="mw2-h"><span class="mw2-gift">🎁</span> Memory <span class="mw2-yr">${st.year}</span></div>
+        <div class="mw2-sub"><span>Nur du und der Admin sehen deinen Rückblick.</span></div></div>
+        <div class="mw2-bar0">${P.length ? `<label class="mw2-pill"><span class="mw2-pl"><span>Spieler</span></span><select id="mw2P">${P.map(p => `<option value="${esc(p.governor_id)}" ${+p.governor_id === st.gid ? 'selected' : ''}>${esc(p.username)}</option>`).join('')}</select></label>` : ''}
+          <label class="mw2-pill"><span class="mw2-pl"><span>Jahr</span></span><select id="mw2Y">${yrs.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+          ${st.S && !st.S.empty && !st.loading ? '<button class="mw2-pill mw2-raw" id="mw2Raw" type="button">📊 <span>Rohdaten</span></button>' : ''}</div>`;
     }
+    const shell = (inner) => `<div class="mw2-page"><div class="mw2-amb" id="mw2Amb"></div><div class="mw2-amb2" id="mw2Amb2"></div><div class="mw2-inner">${head()}${inner}</div></div>`;
     function render() {
       stop(); const S = st.S;
-      if (st.loading || !S) { view.innerHTML = head() + `<div class="mw2-panel" style="margin-top:18px;text-align:center;color:#94a3b8;padding:60px 20px">${st.err === 'gid' ? '<span>Für dieses Jahr gibt es noch keine Daten.</span>' : st.err ? esc(st.err) : '<span>Lade deinen Rückblick …</span>'}</div>`; bind(); return; }
-      if (S.empty) { view.innerHTML = head() + `<div class="mw2-panel" style="margin-top:18px;text-align:center;padding:50px 20px"><div style="font-size:3rem">🎁</div><div class="mw2-h" style="font-size:1.3rem;margin-top:8px"><span>Für dieses Jahr gibt es noch keine Daten.</span></div><p class="mw2-sub" style="max-width:440px;margin:8px auto 0"><span>Die Memory füllt sich, sobald die App oder der Uploader Kampfberichte, Sammel-Mails oder Spielzeit hochlädt.</span></p></div>`; bind(); return; }
+      if (st.loading || !S) { view.innerHTML = shell(`<div class="mw2-empty">${st.err === 'gid' ? '<span>Für dieses Jahr gibt es noch keine Daten.</span>' : st.err ? esc(st.err) : '<div class="mw2-spin"></div><span>Lade deinen Rückblick …</span>'}</div>`); bind(); return; }
+      if (S.empty) { view.innerHTML = shell(`<div class="mw2-empty"><div style="font-size:3.2rem">🎁</div><div class="mw2-et"><span>Für dieses Jahr gibt es noch keine Daten.</span></div><p><span>Die Memory füllt sich, sobald die App oder der Uploader Kampfberichte, Sammel-Mails oder Spielzeit hochlädt.</span></p></div>`); bind(); return; }
       SL = slides(S); if (idx >= SL.length) idx = 0;
-      view.innerHTML = head() + `<div class="mw2-wrap"><div>
+      view.innerHTML = shell(`<div class="mw2-center">
           <div id="mw2Stage"><div class="mw2-bars">${SL.map((_, i) => `<div class="mw2-bar" data-i="${i}"><i></i></div>`).join('')}</div>
             <div class="mw2-head"><span>${S.avatar ? `<img src="${esc(S.avatar)}" alt="">` : ''}<span translate="no">${esc(S.name)} · ${S.year}</span></span><span class="mw2-pos" translate="no"></span></div>
             <div class="mw2-s"></div><div class="mw2-hint"><span>Tippen: rechts weiter · links zurück · gedrückt halten = Pause</span></div></div>
-          <div class="mw2-ctl"><button class="mw2-btn" id="mw2Prev" aria-label="Zurück">◀</button><button class="mw2-btn" id="mw2Pause" style="min-width:7rem">${paused ? '▶ Weiter' : '⏸ Pause'}</button><button class="mw2-btn" id="mw2Next" aria-label="Weiter">▶</button>
-            <button class="mw2-btn" id="mw2Re">↺ Von vorn</button><button class="mw2-btn gold" id="mw2Img">🖼️ Als Bild speichern</button></div></div>
-        <div class="mw2-panel"><div class="mw2-h" style="font-size:1.15rem;margin-bottom:12px">📋 Alle Zahlen</div>${allTiles(S)}</div></div>`;
+          <div class="mw2-ctl"><button class="mw2-cb" id="mw2Prev" aria-label="Zurück" type="button">◀</button><button class="mw2-cb mw2-play" id="mw2Pause" type="button" aria-label="Pause">${paused ? '▶' : '❚❚'}</button><button class="mw2-cb" id="mw2Next" aria-label="Weiter" type="button">▶</button>
+            <span class="mw2-sep"></span><button class="mw2-cb" id="mw2Re" type="button" title="Von vorn">↺</button><button class="mw2-cb mw2-save" id="mw2Img" type="button">🖼️ <span>Als Bild speichern</span></button></div>
+          <div class="mw2-chap">${SL.map((x, i) => `<button type="button" class="mw2-ch" data-go="${i}" title="${esc(tr(x.t || ''))}"><span class="mw2-chi">${x.ic || '•'}</span><span class="mw2-cht"><span>${x.t || ''}</span></span></button>`).join('')}</div>
+        </div>
+        <div class="mw2-modal" id="mw2Modal" hidden><div class="mw2-sheet"><div class="mw2-sh"><div><div class="mw2-eye"><span>Rohdaten</span></div><div class="mw2-st" translate="no">${esc(S.name)} · ${S.year}</div></div><button class="mw2-x" id="mw2X" type="button" aria-label="Schließen">✕</button></div>${allTiles(S)}</div></div>`);
       bind();
       const stg = view.querySelector('#mw2Stage');
       stg.addEventListener('pointerdown', () => { holdT = setTimeout(() => { holdT = -1; setPause(true); }, 280); });
@@ -580,24 +635,32 @@
       view.querySelector('#mw2Prev').onclick = () => go(idx - 1); view.querySelector('#mw2Next').onclick = () => go(idx + 1);
       view.querySelector('#mw2Pause').onclick = () => setPause(!paused); view.querySelector('#mw2Re').onclick = () => { paused = false; syncBtn(); go(0); };
       view.querySelector('#mw2Img').onclick = (ev) => { const b = ev.currentTarget; b.disabled = true; saveImage(S).catch(e => console.warn(e)).finally(() => { b.disabled = false; }); };
+      view.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(+b.dataset.go); });
+      const md = view.querySelector('#mw2Modal'), open = (on) => { md.hidden = !on; if (on) { wasPaused = paused; setPause(true); requestAnimationFrame(() => md.classList.add('on')); } else { md.classList.remove('on'); if (!wasPaused) setPause(false); } };
+      view.querySelector('#mw2Raw').onclick = () => open(true); view.querySelector('#mw2X').onclick = () => open(false);
+      md.addEventListener('click', (ev) => { if (ev.target === md) open(false); });
       go(idx);
     }
+    let wasPaused = false;
     function bind() {
       const p = view.querySelector('#mw2P'); if (p) p.onchange = () => { st.gid = +p.value; load(); };
       const y = view.querySelector('#mw2Y'); if (y) y.onchange = () => { st.year = +y.value; load(); };
     }
     function allTiles(S) {
-      const T = [S.pvp && [short(S.pvp.kp), 'Kill Points'], S.pvp && [de(S.pvp.n), 'Kämpfe'], S.pvp?.ac && [short(S.pvp.ac), 'Acclaim'], S.pvp && [de(S.pvp.days), 'Kampftage'],
-        S.pvp?.trade != null && [de(S.pvp.trade, 2) + ' : 1', 'Trade'], S.pvp?.best && [short(S.pvp.best.kp), 'Dein stärkster Tag'], S.marches?.[0] && [`<span translate="no" style="font-size:.9rem">${esc(S.marches[0].h.join(' / '))}</span>`, 'Top-Marsch'],
-        S.foe && [`<span translate="no">${esc(S.foe.nm)}</span>`, 'Dein Lieblingsgegner'], S.nem && [`<span translate="no">${esc(S.nem.nm)}</span>`, 'Deine Nemesis'],
-        S.heat && [de(S.heat.total), 'Kampfpunkte auf der Karte'], S.barb && [de(S.barb.n), 'Barbaren besiegt'], S.barb && ['Lv ' + de(S.barb.maxL), 'Höchstes Level'], S.barb && [de(S.barb.maxC) + '×', 'Längste Kette'],
-        S.res?.tot && [short(S.res.tot), 'Ressourcen gesammelt'], ...[1, 2, 3, 4, 5].filter(k => S.res?.T?.[k]).map(k => [short(S.res.T[k]), RES[k][1]]),
-        S.play && [hrsTxt(S.play.min), 'Stunden mit der App erfasst'], S.play && [de(S.play.ses), 'Sitzungen'], S.play && [hrsTxt(S.play.longest), 'Längste Sitzung'],
-        S.pilotFor && [short(sum(S.pilotFor, x => x.kp)), 'KP für Freunde'], S.ark?.n && [short(S.ark.kp), 'Ark of Osiris'], S.type && [`<span>${S.type[0]}</span>`, 'Dein Spielertyp']].filter(Boolean);
-      return `<div class="mw2-tiles">${T.map(t => `<div class="mw2-tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div>`;
+      const G = [
+        ['⚔️', 'Kampf', [S.pvp && [short(S.pvp.kp), 'Kill Points'], S.pvp && [de(S.pvp.n), 'Kämpfe'], S.pvp?.ac && [short(S.pvp.ac), 'Acclaim'], S.pvp && [de(S.pvp.days), 'Kampftage'],
+          S.pvp?.trade != null && [de(S.pvp.trade, 2) + ' : 1', 'Trade'], S.pvp?.best && [short(S.pvp.best.kp), 'Dein stärkster Tag'], S.pvp?.big && [short(S.pvp.big.kp), 'Größter Einzelkampf'],
+          S.pvp && [de(S.pvp.foes), 'verschiedene Gegner'], S.heat && [de(S.heat.total), 'Kampfpunkte auf der Karte'], S.ark?.n && [short(S.ark.kp), 'Ark of Osiris']]],
+        ['👥', 'Märsche & Gegner', [S.marches?.[0] && [`<span translate="no">${esc(S.marches[0].h.join(' / '))}</span>`, 'Top-Marsch'], S.marches?.[0] && [short(S.marches[0].kp), 'Kill Points mit diesem Marsch'],
+          S.foe && [`<span translate="no">${esc(S.foe.nm)}</span>`, 'Dein Lieblingsgegner'], S.nem && [`<span translate="no">${esc(S.nem.nm)}</span>`, 'Deine Nemesis'], S.pilotFor && [short(sum(S.pilotFor, x => x.kp)), 'KP für Freunde']]],
+        ['🪓', 'Barbaren', [S.barb && [de(S.barb.n), 'Barbaren besiegt'], S.barb && ['Lv ' + de(S.barb.maxL), 'Höchstes Level'], S.barb && [de(S.barb.maxC) + '×', 'Längste Kette'], S.barb && ['Lv ' + de(S.barb.avg, 1), 'Ø Level']]],
+        ['🌾', 'Ressourcen', [S.res?.tot && [short(S.res.tot), 'Ressourcen gesammelt'], ...[1, 2, 3, 4, 5].filter(k => S.res?.T?.[k]).map(k => [`<img src="icons/${RES[k][0]}" alt="" onerror="${imgErr}">${short(S.res.T[k])}`, RES[k][1]])]],
+        ['⏳', 'Spielzeit', [S.play && [hrsTxt(S.play.min), 'Stunden mit der App erfasst'], S.play && [de(S.play.ses), 'Sitzungen'], S.play && [hrsTxt(S.play.longest), 'Längste Sitzung'], S.play && [de(S.play.marches), 'Märsche losgeschickt'],
+          S.mem?.online?.hours && [de(S.mem.online.hours) + ' h', 'Stunden online'], S.type && [`<span>${S.type[0]}</span>`, 'Dein Spielertyp']]],
+      ].map(g => [g[0], g[1], g[2].filter(Boolean)]).filter(g => g[2].length);
+      return G.map(g => `<div class="mw2-grp"><div class="mw2-gt">${g[0]} <span>${g[1]}</span></div><div class="mw2-tiles">${g[2].map(t => `<div class="mw2-tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div></div>`).join('');
     }
-
-    document.addEventListener('keydown', (ev) => { if (R.view !== 'memory' || !SL.length || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+    document.addEventListener('keydown', (ev) => { const md = view.querySelector('#mw2Modal'); if (md && !md.hidden) { if (ev.key === 'Escape') view.querySelector('#mw2X')?.click(); return; } if (R.view !== 'memory' || !SL.length || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
       if (ev.key === 'ArrowRight') { go(idx + 1); ev.preventDefault(); } else if (ev.key === 'ArrowLeft') { go(idx - 1); ev.preventDefault(); } else if (ev.key === ' ') { setPause(!paused); ev.preventDefault(); } });
     document.addEventListener('rok:view', (ev) => { if (ev.detail !== 'memory') stop(); });
     window.addEventListener('langchange', () => { if (R.view === 'memory') render(); });
