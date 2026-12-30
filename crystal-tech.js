@@ -440,9 +440,10 @@
     if (typeof ct !== 'object' || Array.isArray(ct)) ct = {};
     return norm(ct);
   }
+  const UI = { fs: 0 };   // Vollbild gilt nur für den Moment – wird nie gespeichert
   function saveState() {
     if (nsKey() !== ctKey) { loadState(); return; }          // Konto gewechselt → nie fremden Stand speichern
-    try { localStorage.setItem(ctKey, JSON.stringify(ct)); } catch (e) { /* voll */ }
+    try { localStorage.setItem(ctKey, JSON.stringify(ct, (k, v) => (k === 'fs' || k.charAt(0) === '_' ? undefined : v))); } catch (e) { /* voll */ }
     clearTimeout(notifyT);
     notifyT = setTimeout(() => { try { if (window.RokAuth && window.RokAuth.changed && ctKey !== 'ctech.v1') window.RokAuth.changed(); } catch (e) { /* egal */ } }, 400);
   }
@@ -580,9 +581,9 @@
           let ri = rows.findIndex((r0) => r0.every(([a, b]) => hi < a || lo > b)); if (ri < 0) { ri = rows.length; rows.push([]); } rows[ri].push([lo - 1, hi + 1]); m.row = ri; });
         const H = 25, n = Math.max(1, rows.length), top = n * H + 4;
         const marks = ms.map((m) => { const ok = m.pos <= d + 1e-9, can = m.pos <= r + 1e-9, c = m.st ? '#c4b5fd' : ok ? '#7dd3fc' : can ? '#bae6fd' : '#60a5fa', y = (n - 1 - m.row) * H;
-          return `<div class="absolute w-px" style="left:${m.pos * 100}%;top:${y + 11}px;height:${top - y - 11 + 36}px;background:${c};opacity:.9;z-index:5"></div>
-            <div class="absolute whitespace-nowrap rounded-md px-2 text-[13px] font-bold leading-[21px]" style="${m.right ? `right:${(1 - m.pos) * 100}%` : `left:${m.pos * 100}%`};top:${y}px;height:22px;z-index:6;background:#0b1220;border:1px solid ${c};color:${c}">${m.st ? '🏁' : ok ? '✔' : '🎯'} ${esc(m.name)}${m.cost ? ` · ${m.cost}` : ''}</div>`; }).join('');
-        return `<div class="relative" style="padding-top:${ms.length ? top : 0}px">${marks}
+          return `<div data-ct-mkl class="absolute w-px" style="left:${m.pos * 100}%;top:${y + 11}px;height:${top - y - 11 + 36}px;background:${c};opacity:.9;z-index:5"></div>
+            <div data-ct-mk="${m.pos}" class="absolute whitespace-nowrap rounded-md px-2 text-[11px] sm:text-[13px] font-bold leading-[21px]" style="${m.right ? `right:${(1 - m.pos) * 100}%` : `left:${m.pos * 100}%`};top:${y}px;height:22px;z-index:6;background:#0b1220;border:1px solid ${c};color:${c}">${m.st ? '🏁' : ok ? '✔' : '🎯'} ${esc(m.name)}${m.cost ? ` · ${m.cost}` : ''}</div>`; }).join('');
+        return `<div data-ct-mkbox class="relative" style="padding-top:${ms.length ? top : 0}px">${marks}
       <div data-ct-act="srcToggle" role="button" tabindex="0" title="${L.srcTap}" class="ct-tube relative h-9 rounded-full overflow-hidden cursor-pointer">
         ${p > r ? `<div class="absolute inset-y-0 ct-tube-goal" data-lq="tg" style="left:${r * 100}%;width:${(p - r) * 100}%"></div>` : ''}
         ${(() => { let off = d; return X && X.have ? X.SRC.filter((q) => q.v > 0).map((q) => { const w = Math.min(1 - off, q.v / all), o0 = off; off += w; return w > 0 ? `<div class="absolute inset-y-0 ct-tube-src" title="${esc(q.name)}" data-lq="s${q.k}" style="left:${o0 * 100}%;width:${w * 100}%;background-color:#7dd3fc"></div>` : ''; }).join('') : ''; })()}
@@ -595,11 +596,11 @@
       ${ct.srcOpen && X ? `<div class="mt-2 rounded-xl border border-sky-500/30 bg-ink-950/70 p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between text-xs"><span class="font-semibold text-sky-200">💧 ${L.srcT}</span><span class="tabular-nums font-extrabold text-sky-100">${short(X.have)} 💎</span></div>
           ${(() => { let acc = 0; return X.SRC.map((q) => { const sh = X.have ? (q.v / X.have) * 100 : 0, off = acc; acc += sh;
-            return `<div class="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-2 text-xs ${q.v ? '' : 'opacity-45'}">
+            return `<div class="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,14rem)_1fr_auto] items-center gap-x-2 gap-y-1 text-xs ${q.v ? '' : 'opacity-45'}">
               <span class="truncate text-slate-200">${q.ic} ${q.name}</span>
-              <span class="relative h-5 rounded-md bg-ink-800/70 overflow-hidden">${off ? `<span class="absolute inset-y-0 left-0 border-r border-dashed border-slate-500/60" style="width:${off}%"></span>` : ''}<span class="absolute inset-y-0 rounded-md ct-tube-src" style="left:${off}%;width:${sh}%;background-color:${q.c};opacity:1"></span>${q.v ? `<span class="absolute inset-y-0 flex items-center text-[10px] font-bold text-white tabular-nums" style="${off + sh > 85 ? `right:${100 - off}%;padding-right:4px` : `left:${off + sh}%;padding-left:4px`};text-shadow:0 1px 2px #000">${fmt(sh, 0)} %</span>` : ''}</span>
+              <span class="relative h-5 rounded-md bg-ink-800/70 overflow-hidden order-last col-span-2 sm:order-none sm:col-span-1">${off ? `<span class="absolute inset-y-0 left-0 border-r border-dashed border-slate-500/60" style="width:${off}%"></span>` : ''}<span class="absolute inset-y-0 rounded-md ct-tube-src" style="left:${off}%;width:${sh}%;background-color:${q.c};opacity:1"></span>${q.v ? `<span class="absolute inset-y-0 flex items-center text-[10px] font-bold text-white tabular-nums" style="${off + sh > 85 ? `right:${100 - off}%;padding-right:4px` : `left:${off + sh}%;padding-left:4px`};text-shadow:0 1px 2px #000">${fmt(sh, 0)} %</span>` : ''}</span>
               <b class="tabular-nums w-16 text-right text-slate-100">${short(q.v)}</b></div>`; }).join('')
-            + `<div class="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-2 text-xs border-t border-ink-700 pt-1.5"><span class="font-semibold text-sky-200">Σ ${L.srcSum}</span><span class="relative h-5 rounded-md overflow-hidden flex">${X.SRC.filter((q) => q.v > 0).map((q) => `<span class="ct-tube-src" style="flex:${q.v} 1 0;background-color:${q.c};opacity:1"></span>`).join('')}</span><b class="tabular-nums w-16 text-right text-sky-100">${short(X.have)}</b></div>`; })()}
+            + `<div class="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,14rem)_1fr_auto] items-center gap-x-2 gap-y-1 text-xs border-t border-ink-700 pt-1.5"><span class="font-semibold text-sky-200">Σ ${L.srcSum}</span><span class="relative h-5 rounded-md overflow-hidden flex order-last col-span-2 sm:order-none sm:col-span-1">${X.SRC.filter((q) => q.v > 0).map((q) => `<span class="ct-tube-src" style="flex:${q.v} 1 0;background-color:${q.c};opacity:1"></span>`).join('')}</span><b class="tabular-nums w-16 text-right text-sky-100">${short(X.have)}</b></div>`; })()}
           ${X.SHOP ? `<div class="flex flex-wrap gap-x-4 gap-y-1 border-t border-ink-700 pt-2 text-[11px] text-slate-300">
               <label class="flex items-center gap-1.5">📦 ${L.chestTot} <input type="text" inputmode="decimal" data-ct-w="chestTot" value="${fmt(ct.w.chestTot == null || ct.w.chestTot === '' ? 4800000 : +String(ct.w.chestTot).replace(/[^0-9]/g, '') || 0)}" class="${INPUT} !w-28 !py-1"></label>
               <label class="flex items-center gap-1.5"><input type="checkbox" data-ct-wflag="noB" data-inv="1" ${ct.w.noB ? '' : 'checked'} class="w-4 h-4 accent-yellow-500">${L.srcUseB} (${short(X.SHOP.crNow)})</label>
@@ -614,14 +615,14 @@
         if (!gl.length) return '';
         const mx = Math.max(...gl.map((g) => g.cost), X.have, 1); let prev = 0, lastOk = null;
         const rowsG = gl.map((g) => { const ok = g.cost <= X.have, add = Math.max(0, g.cost - prev), from = Math.min(prev, g.cost) / mx * 100, w = add / mx * 100; if (ok) lastOk = g; const p0 = prev; prev = Math.max(prev, g.cost);
-          return `<div class="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs">
+          return `<div class="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-x-2 gap-y-1 text-xs">
             <span class="truncate font-semibold ${g.st ? 'text-violet-300' : ok ? 'text-emerald-300' : 'text-orange-200'}">${g.st ? '🏁' : ok ? '✔' : '🎯'} ${esc(g.name)}${g.day ? ` <span class="font-normal text-slate-500">${L.dayS} ${g.day}</span>` : ''}</span>
-            <span class="relative h-5 rounded-md bg-ink-800/70 overflow-hidden">
+            <span class="relative h-5 rounded-md bg-ink-800/70 overflow-hidden order-last col-span-2 sm:order-none sm:col-span-1">
               <span class="absolute inset-y-0 left-0" style="width:${from}%;background:rgba(148,163,184,.22)"></span>
               <span class="absolute inset-y-0 rounded-sm" style="left:${from}%;width:${w}%;background:${g.st ? '#8b5cf6' : ok ? '#34d399' : '#f97316'}"></span>
               <span class="absolute inset-y-0 w-0.5 bg-sky-300" style="left:${Math.min(100, X.have / mx * 100)}%"></span>
-              <span class="absolute inset-y-0 flex items-center text-[10px] font-bold text-white tabular-nums" style="${from + w > 80 ? `right:${100 - from}%;padding-right:4px` : `left:${from + w}%;padding-left:4px`};text-shadow:0 1px 2px #000">${p0 && add ? '+' + short(add) : ''}</span></span>
-            <span class="text-right tabular-nums w-36"><b class="text-slate-100">${short(g.cost)}</b> <span class="${ok ? 'text-emerald-300' : 'text-orange-300'}">${ok ? '✔ ' + L.enough : L.wMiss + ' ' + short(g.cost - X.have)}</span></span></div>`; }).join('');
+              <span class="absolute inset-y-0 flex items-center text-[10px] font-bold text-white tabular-nums whitespace-nowrap" style="${from + w > 80 ? `right:${100 - from}%;padding-right:4px` : `left:${from + w}%;padding-left:4px`};text-shadow:0 1px 2px #000">${p0 && add ? '+' + short(add) : ''}</span></span>
+            <span class="text-right tabular-nums whitespace-nowrap sm:w-48"><b class="text-slate-100">${short(g.cost)}</b> <span class="${ok ? 'text-emerald-300' : 'text-orange-300'}">${ok ? '✔ ' + L.enough : L.wMiss + ' ' + short(g.cost - X.have)}</span></span></div>`; }).join('');
         return `<div class="mt-2 rounded-xl border border-orange-400/30 bg-ink-950/70 p-3 flex flex-col gap-1.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs"><span class="font-semibold text-orange-200">🪜 ${L.stairT}</span><span class="text-slate-300">${lastOk ? L.stairUpTo.replace('{g}', `<b class="text-emerald-300">${esc(lastOk.name)}</b>`) : L.stairNone} · <span class="text-sky-300">┃ ${L.stairYou} ${short(X.have)}</span></span></div>
           ${rowsG}
@@ -782,8 +783,8 @@
         <span class="ml-auto flex gap-1.5">${btn('hlOpen', '📋 ' + L.hlList)}${btn('hlOff', '✕ ' + L.close)}</span></div>` : '';
     const Z = zc(+ct.zoom || 1,);
     const zb = (act, lab, tip) => `<button type="button" data-ct-act="${act}" title="${tip}" class="rounded-lg border border-ink-600 bg-ink-950/80 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-gold-500/60">${lab}</button>`;
-    return `${banner}<div class="flex flex-wrap items-center gap-1.5 mb-1.5">${zb('zoomOut', '−', L.zOut)}<span class="w-12 text-center text-xs tabular-nums text-slate-400" data-ct-zlabel>${Math.round(Z * 100)} %</span>${zb('zoomIn', '+', L.zIn)}${zb('zoomFit', '🗺️ ' + L.zFit, L.zFit)}${zb('zoom100', '100 %', '100 %')}<span class="ml-auto">${zb('fs', ct.fs ? '✕ ' + L.fsOff : '⛶ ' + L.fsOn, 'Esc')}</span></div>
-      <div data-ct-pan class="ct-pan relative shrink-0 overflow-auto rounded-2xl border border-gold-500/20" style="height:${ct.fs ? 'calc(100vh - 7.5rem)' : `min(62vh,${Math.round(POS._h * Z) + 28}px)`}">
+    return `${banner}<div class="flex flex-wrap items-center gap-1.5 mb-1.5">${zb('zoomOut', '−', L.zOut)}<span class="w-12 text-center text-xs tabular-nums text-slate-400" data-ct-zlabel>${Math.round(Z * 100)} %</span>${zb('zoomIn', '+', L.zIn)}${zb('zoomFit', '🗺️ ' + L.zFit, L.zFit)}${zb('zoom100', '100 %', '100 %')}<span class="ml-auto">${zb('fs', UI.fs ? '✕ ' + L.fsOff : '⛶ ' + L.fsOn, 'Esc')}</span></div>
+      <div data-ct-pan class="ct-pan relative shrink-0 overflow-auto rounded-2xl border border-gold-500/20" style="height:${UI.fs ? 'calc(100vh - 7.5rem)' : `min(62vh,${Math.round(POS._h * Z) + 28}px)`}">
         <div data-ct-zoom data-w="${POS._w}" class="relative" style="width:${POS._w}px;height:${POS._h}px;zoom:${Z}">
           <svg class="absolute inset-0 pointer-events-none" width="${POS._w}" height="${POS._h}"><defs><linearGradient id="ctCry" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#38bdf8"/><stop offset=".33" stop-color="#60a5fa"/><stop offset=".66" stop-color="#22d3ee"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
       <linearGradient id="ctOra" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${POS._w}" y2="${POS._h}"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient>
@@ -1254,13 +1255,13 @@
             <span class="ml-auto text-xs tabular-nums text-slate-200">${SHOP && SHOP.items ? `$${fmt(SHOP.usd, 2)} · <b class="text-gold-300">${short(SHOP.crNow)} 💎</b>${SHOP.supplyPerDay ? ` + ${short(SHOP.supplyPerDay)}/${L.dayS}` : ''}` : L.bundlesNone}</span></div>
           ${tubeHTML}</section>
         <section class="panel rounded-2xl p-4"><div data-ct-bhost></div></section>` : `
-      <section class="panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2 ${ct.fs ? 'ct-fs' : ''}">
+      <section class="panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2 ${UI.fs && mode === 'tree' ? 'ct-fs' : ''}">
         <div class="flex flex-wrap items-center gap-2">
           ${seg('tree', '🌳 ' + L.tree)}${seg('goals', '🪜 ' + L.byGoal)}${seg('list', '📋 ' + L.list)}
           <span class="ml-auto flex flex-wrap gap-1.5">${btn('curToTgt', '✅ ' + L.curToTgt)}${btn('curZero', '↺ ' + L.curZero)}</span>
         </div>
-        ${ct.fs && mode === 'tree' ? '' : goalBar}
-        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + (ct.fs ? goalBar : '') + tubeHTML + mileBox + priceBox : mode === 'goals' ? goalList(cur, GS, have) : listHTML(cur, P)}
+        ${UI.fs && mode === 'tree' ? '' : goalBar}
+        ${mode === 'tree' ? treeHTML(cur, P, rc, reachLv, have, GS) + (UI.fs ? goalBar : '') + tubeHTML + mileBox + priceBox : mode === 'goals' ? goalList(cur, GS, have) : listHTML(cur, P)}
       </section>
       ${wallet}
       ${gainBox}
@@ -1281,6 +1282,7 @@
     if (bHost && bHost.parentNode) bHost.parentNode.removeChild(bHost);
     const lq0 = {}; rootEl.querySelectorAll('[data-lq]').forEach((x) => { lq0[x.dataset.lq] = x.style.height || x.style.width; });
     rootEl.innerHTML = view(); ct._toast = ''; ct._gmsg = '';
+    layoutMarks();
     const slot = rootEl.querySelector('[data-ct-bhost]');
     if (slot && window.KvKCalc && window.KvKCalc.mountBundles) {
       const fresh = !bHost; if (fresh) bHost = document.createElement('div');
@@ -1305,6 +1307,16 @@
   }
 
   const zc = (v) => Math.min(1.6, Math.max(0.25, +v || 1));
+  // Goal-Schilder über dem Balken nach echter Breite setzen (auch am Handy ohne Überlappen)
+  function layoutMarks() {
+    if (!rootEl) return; const box = rootEl.querySelector('[data-ct-mkbox]'); if (!box) return;
+    const mk = [...box.querySelectorAll('[data-ct-mk]')], ln = [...box.querySelectorAll('[data-ct-mkl]')]; if (!mk.length) return;
+    const W = box.clientWidth, H = 25, rows = [], put = [];
+    mk.forEach((el, i) => { const pos = +el.dataset.ctMk, w = el.offsetWidth; let lo = pos * W; if (lo + w > W) lo = Math.max(0, pos * W - w); lo = Math.max(0, Math.min(W - w, lo));
+      let ri = rows.findIndex((r0) => r0.every(([a, b]) => lo + w + 4 < a || lo - 4 > b)); if (ri < 0) { ri = rows.length; rows.push([]); } rows[ri].push([lo, lo + w]); put.push([el, ln[i], lo, ri]); });
+    const n = rows.length, top = n * H + 4; box.style.paddingTop = top + 'px';
+    put.forEach(([el, l, lo, ri]) => { const y = (n - 1 - ri) * H; el.style.left = lo + 'px'; el.style.right = 'auto'; el.style.top = y + 'px'; if (l) { l.style.top = y + 11 + 'px'; l.style.height = top - y - 11 + 36 + 'px'; } });
+  }
   function liveZoom(el, z, cx, cy) {   // Zoom ohne Neuzeichnen (Mausrad / zwei Finger), Punkt unter dem Zeiger bleibt stehen
     const pn = el.querySelector('[data-ct-pan]'), zw = el.querySelector('[data-ct-zoom]'); if (!pn || !zw) return;
     const z0 = zc(+ct.zoom || 1,); z = zc(z,); if (Math.abs(z - z0) < 0.001) return;
@@ -1319,7 +1331,8 @@
     el.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && e.target.closest('[data-ct-pan]')) pinch = { d: dist(e.touches), z: +ct.zoom || 1 }; }, { passive: true });
     el.addEventListener('touchmove', (e) => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); liveZoom(el, pinch.z * dist(e.touches) / pinch.d, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); }, { passive: false });
     el.addEventListener('touchend', () => { if (pinch) { pinch = null; zSave(); } });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ct.fs && rootEl && rootEl.offsetParent !== null) { ct.fs = 0; draw(); } });
+    window.addEventListener('resize', () => { try { layoutMarks(); } catch (e) { /* egal */ } });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && UI.fs && rootEl && rootEl.offsetParent !== null) { UI.fs = 0; draw(); } });
     // Ziehen mit der Maus (am Handy scrollt der Finger von selbst)
     let drag = null, moved = false;
     el.addEventListener('pointerdown', (e) => {
@@ -1341,7 +1354,7 @@
         if (ct.gEdit && S().goal && BY[nid] && !BY[nid].auto) { const c0 = curOf(nid); if ((+S().tgt[nid] || 0) > c0) delete S().tgt[nid]; else if (c0 < BY[nid].max) S().tgt[nid] = BY[nid].max; S().sel = 0; commit(); return; } if (+S().sel === nid || (!S().sel && +ct.hl === nid)) { S().sel = 0; ct.hl = 0; } else S().sel = nid; commit(); return; }
       if (e.target.matches('[data-ct-sheet-bg]')) { S().sel = 0; commit(); return; }
       const pg = e.target.closest('[data-ct-page]'); if (pg) { ct.page = pg.dataset.ctPage; S().sel = 0; ct._bRemount = 1; saveState(); draw(); return; }
-      const mode = e.target.closest('[data-ct-mode]'); if (mode) { ct.mode = mode.dataset.ctMode; commit(); return; }
+      const mode = e.target.closest('[data-ct-mode]'); if (mode) { UI.fs = 0; ct.mode = mode.dataset.ctMode; commit(); return; }
       const ver = e.target.closest('[data-ct-ver]'); if (ver) { ct.ver = ver.dataset.ctVer; const p = el.querySelector('[data-ct-pan]'); if (p) { p.scrollLeft = 0; p.scrollTop = 0; } commit(); return; }
       const step = e.target.closest('[data-ct-step]');
       if (step) {
@@ -1365,7 +1378,7 @@
       if (a === 'goalClear') S().tgt = {};
       if (a === 'focus') ct.focusSet = [];
       if (a === 'focusT') { const i = +b.dataset.i, f = FOC(); ct.focusSet = f.includes(i) ? f.filter((x) => x !== i) : f.concat(i); if (ct.focusSet.length) ct.troop = ct.focusSet[0]; }
-      if (a === 'fs') { ct.fs = ct.fs ? 0 : 1; draw(); return; }
+      if (a === 'fs') { UI.fs = UI.fs ? 0 : 1; draw(); return; }
       if (a === 'zoomIn' || a === 'zoomOut' || a === 'zoom100' || a === 'zoomFit') {
         const pn = el.querySelector('[data-ct-pan]'), zw = el.querySelector('[data-ct-zoom]'), z0 = zc(+ct.zoom || 1,);
         ct.zoom = a === 'zoom100' ? 1 : a === 'zoomFit' && pn && zw ? zc((pn.clientWidth - 6) / +zw.dataset.w,) : zc(Math.round((z0 + (a === 'zoomIn' ? 0.1 : -0.1)) * 10) / 10,);
@@ -1486,8 +1499,8 @@
       .ct-toast{animation:ctToast .35s ease-out}@keyframes ctToast{from{opacity:0;transform:translateY(-4px)}}
       .ct-liq{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
       .ct-liq>span{position:absolute;left:0;right:0;bottom:0;transition:height .5s}
-      .ct-liq-goal{background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 5px,transparent 5px 18px),linear-gradient(180deg,rgba(251,146,60,.34),rgba(234,88,12,.2));border-top:2px dashed rgba(253,186,116,.95)}
-      .ct-liq-reach{background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 5px,transparent 5px 18px),linear-gradient(180deg,rgba(125,211,252,.26),rgba(56,189,248,.14));border-top:2px dashed rgba(186,230,253,.8)}
+      .ct-liq-goal{background:linear-gradient(180deg,rgba(251,146,60,.16),rgba(234,88,12,.08));border-top:1px dashed rgba(253,186,116,.55)}
+      .ct-liq-reach{background:linear-gradient(180deg,rgba(125,211,252,.16),rgba(56,189,248,.07));border-top:1px dashed rgba(186,230,253,.5)}
       .ct-liq-done{background:repeating-linear-gradient(115deg,rgba(255,255,255,.09) 0 5px,transparent 5px 19px),linear-gradient(180deg,rgba(34,211,238,.82),rgba(37,99,235,.8) 55%,rgba(30,58,138,.85));box-shadow:0 0 14px rgba(56,189,248,.35)}
       .ct-liq-done::before{content:'';position:absolute;left:0;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath d='M0 6 Q12 3.5 24 6 T48 6 V8 H0z' fill='%2322d3ee' fill-opacity='.8'/%3E%3Cpath d='M0 6 Q12 3.5 24 6 T48 6' fill='none' stroke='%23e0f2fe' stroke-opacity='.4' stroke-width='1'/%3E%3C/svg%3E") 0 0/48px 8px repeat-x;animation:ctWave 5s linear infinite}
       .ct-liq-full::before{display:none}
@@ -1543,7 +1556,7 @@
     if (!R.MAIN_VIEWS.includes('ctech')) R.MAIN_VIEWS.push('ctech');
     rootEl = sec; rootEl.setAttribute('translate', 'no');
     bind(rootEl);
-    R.viewHooks.ctech = () => { loadState(); ct._bRemount = 1; draw(); };
+    R.viewHooks.ctech = () => { loadState(); UI.fs = 0; ct._bRemount = 1; draw(); };
     window.addEventListener('langchange', () => { const s = document.querySelector('[data-ct-tab]'); if (s) s.textContent = T().tab; if (R.view === 'ctech') draw(); });
     if (R.view === 'ctech') R.viewHooks.ctech();
   }
