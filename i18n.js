@@ -1392,6 +1392,7 @@ window.I18N = (() => {
         "Alles": "Everything",
         "Jahresrückblick": "Year in review",
         "Dein Jahresrückblick ist da": "Your year in review is here",
+        "Beschleuniger-Rechnung": "Speedup calculation", "Mit diesem Filter gibt es keine Kämpfe.": "No fights match this filter.", "In diesem Zeitraum gibt es keine Kämpfe.": "There are no fights in this period.", "Filter zurücksetzen": "Reset filters", "Laufendes KvK anzeigen": "Show current KvK", "Letztes KvK anzeigen": "Show last KvK", "Alles anzeigen": "Show everything", "Stunden": "hours", "zusammen besiegt": "defeated together", "⏩ Beschleuniger": "⏩ Speedups", "❤️ Heilen": "❤️ Healing", "⏩ Universal": "⏩ Universal", "⚔️ Training": "⚔️ Training", "🔨 Bauen": "🔨 Building", "🔬 Forschung": "🔬 Research", "Beschleuniger Heilen": "Healing speedups", "Beschleuniger Training": "Training speedups", "Beschleuniger Universal": "Universal speedups", "Beschleuniger Bauen": "Building speedups", "Beschleuniger Forschung": "Research speedups", "Monat für Monat – unabhängig vom gewählten Zeitraum. Beschleuniger ohne Bau und Forschung. Die Jahres-Summen stehen oben im Vergleich.": "Month by month – independent of the selected period. Speedups without building and research. The yearly totals are in the comparison above.",
         "In diesem Zeitraum nichts gespeichert.": "Nothing saved in this period.",
         "Stärkste Märsche": "Strongest marches",
         "Gegner mit den meisten KP für dich": "Enemies who gave you the most KP",
