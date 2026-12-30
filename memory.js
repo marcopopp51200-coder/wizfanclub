@@ -417,7 +417,7 @@
       const m = MAPS[S.heat.map];
       add({ ic: '🗺️', t: 'Karte', acc: '#fdba74', glow: 'rgba(249,115,22,.45)', img: '', sh: 'radial-gradient(circle at 50% 30%,#2a1606,#07090f 70%)', fx: orbs('rgba(249,115,22,.4)', 'rgba(239,68,68,.35)'), html: `
         <div class="kick in" style="${dl(0)}"><span>Hier hast du gekämpft</span></div>
-        <div class="note in" style="${dl(0)};margin-bottom:12px"><span>Auf der KvK-Karte</span> ${esc(m.n)} · C${S.heat.srv}</div>
+        <div class="note in" style="${dl(0)};margin-bottom:12px"><span>Auf der KvK-Karte</span> ${esc(m.n)} · C${S.heat.srv >= 10000 ? S.heat.srv - 2804 : S.heat.srv}</div>
         <div class="mapBox pop" style="${dl(1)}"><img src="${m.img}" alt=""><canvas data-heat></canvas></div>
         <div class="sub in" style="${dl(3)};margin-top:14px;text-align:center"><b>${de(S.heat.total)}</b> <span>Kampfpunkte auf der Karte</span></div>`,
         on: (el) => heat(el.querySelector('[data-heat]'), S.heat, m) });
