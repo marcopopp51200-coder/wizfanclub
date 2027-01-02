@@ -39,7 +39,7 @@
   let EQS = {}; const SLOTI = { 1: '⚔️', 2: '🪖', 3: '🦺', 4: '🧤', 5: '👖', 6: '👢', 7: '💍' };
   window.aooGearErr = (im) => { const T_ = ['_purple', '_blue', '_green'], k = +(im.dataset.f || 0); if (k < T_.length) { im.dataset.f = k + 1; im.src = im.src.replace(/(_purple|_blue|_green)?\.webp.*$/, T_[k] + '.webp'); return; } const b = document.createElement('span'); b.textContent = SLOTI[EQS[im.dataset.n]] || '•'; b.style.fontSize = '16px'; im.replaceWith(b); };
   // Excel hochladen: SheetJS + Umwandler laden, umrechnen, in Supabase speichern
-  const LIVE_JS = '/aoo/aoo-live.js?v=30';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
+  const LIVE_JS = '/aoo/aoo-live.js?v=48';   // Versionsnummer bei jedem Update erhöhen (gegen den Browser-Zwischenspeicher)
   const loadScript = (src) => new Promise((ok, no) => { if ([...document.scripts].some((x) => x.src.endsWith(src))) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   async function uploadMatch(file) {
     const X = MX();
@@ -296,7 +296,7 @@
     const lay = (k, l, on) => `<button type="button" data-aoo-mlay="${k}" aria-pressed="${on}" class="seg-btn rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap">${l}</button>`;
     const plNames = [...new Set([...Object.keys(M.rt || {}), ...Object.keys(M.st || {}), ...(M.x ? M.x.pl.map((p) => p[0]) : [])])].filter(Boolean).sort();
     const tool = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-slate-300">${X.layers}:</span>${lay('bld', X.lBld, mLay.bld)}${has.ff ? lay('ff', '⚔️ ' + X.lFF, mLay.ff) : ''}${has.bf ? lay('bf', '🏛️ ' + X.lBF, mLay.bf) : ''}${has.st ? lay('st', '📍 ' + X.lSt, mLay.st) : ''}${has.city ? lay('city', '🏠 ' + X.lCity, mLay.city) : ''}${M.x && arkCarry(M).length ? lay('ark', '🏺 ' + WX4().carry, mLay.ark) : ''}${lay('rss', '🌾 ' + (lang() === 'de' ? 'Ressourcen-Punkte' : 'Resource points'), mLay.rss)}${M.x || (M.gat || []).length ? lay('gath', WXG().gm, mLay.gath) : ''}${mLay.ark && M.x && arkCarry(M).length ? arkSelChips(M) : ''}</div>
-      ${has.ff || has.bf ? `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ <b class="tabular-nums text-white">${mT[0]}–${mT[1]} ${X.min}</b><input type="range" min="0" max="${mTmax(M)}" value="${mT[0]}" data-aoo-mt0 class="w-24 accent-amber-400"><input type="range" min="0" max="${mTmax(M)}" value="${mT[1]}" data-aoo-mt1 class="w-24 accent-amber-400"></div>` : ''}
+      ${has.ff || has.bf ? `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">⏱️ <b class="tabular-nums text-white">${mT[0]}–${mT[1]} ${X.min}</b><input type="range" min="0" max="${mTmax(M)}" value="${mT[0]}" data-aoo-mt0 aria-label="${EN() ? 'from minute' : 'von Minute'}" class="w-24 accent-amber-400"><input type="range" min="0" max="${mTmax(M)}" value="${mT[1]}" data-aoo-mt1 aria-label="${EN() ? 'to minute' : 'bis Minute'}" class="w-24 accent-amber-400"></div>` : ''}
       ${plNames.length ? `<div>${sel('data-aoo-mroutesel', [['', X.pickPl]].concat(plNames.map((n) => [n, n])), mRoute, false, 'max-w-[16rem]')}</div>` : ''}`;
     const heatL = (D, op) => Object.entries(D || {}).map(([tag, L]) => { const c = alCol(M, tag), cell = {};
       L.forEach(([x, y, m, n]) => { if (m < mT[0] || m > mT[1]) return; const k = Math.round(x / 16) + '|' + Math.round(y / 16); const o = (cell[k] = cell[k] || [0, 0, 0]); o[0] += x * n; o[1] += y * n; o[2] += n; });
@@ -1553,7 +1553,7 @@
     return `<div class="panel rounded-2xl p-3 sm:p-4 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><div class="font-display text-lg text-gold-300">📝 ${W.noteT}</div><div class="flex items-center gap-2"><span data-aoo-wnst class="text-xs text-slate-400"></span>
         <button type="button" data-aoo-wnsave class="px-2.5 py-1 rounded-md bg-gold-500/90 text-ink-950 text-xs font-semibold">${W.save}</button><button type="button" data-aoo-wncopy class="px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${W.copy}</button></div></div>
       <div class="text-[10px] text-slate-500">🔒 ${W.noteOnly}</div>
-      <textarea data-aoo-wnote rows="10" class="w-full rounded-lg bg-ink-950 border border-ink-700 px-3 py-2 text-sm">${esc(N.t || '')}</textarea>
+      <textarea data-aoo-wnote aria-label="${EN() ? 'Notes on this match' : 'Notizen zu diesem Match'}" rows="10" class="w-full rounded-lg bg-ink-950 border border-ink-700 px-3 py-2 text-sm">${esc(N.t || '')}</textarea>
       <div class="font-display text-gold-300 pt-1">👤 ${W.notePl}</div>
       <div>${plSelect('data-aoo-wnp', M, wNoteP, W.notePick, 'data-aoo-wnpclr')}</div>
       ${wNoteP ? `<textarea data-aoo-wnpt rows="3" class="w-full rounded-lg bg-ink-950 border border-ink-700 px-3 py-2 text-sm">${esc((N.p || {})[wNoteP] || '')}</textarea>` : ''}

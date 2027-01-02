@@ -296,7 +296,7 @@
     return `<div class="aoo-gf" style="--d:${D}px;width:${2 * D}px;height:${4 * D}px">${gear.map((x) => { const p = GPOS[x[0]] || [0, 0];
       const tier = x[5] || 0, spec = SPEC[x[6]];
       return `<div style="left:${(p[0] + 0.5) * D}px;top:${p[1] * D}px" title="${esc(de ? x[2] : x[1])}${tier ? ' · Iconic ' + ROMN[tier] : ''}${spec ? ' · ' + (de ? spec[1] : spec[2]) : ''}"><i>${x[3] ? `<img src="/icons/gear/${esc(x[3])}.webp" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${GSLOT[x[0] - 1] || '•'}'))">` : `<span>${GSLOT[x[0] - 1] || '•'}</span>`}</i>
-        ${tier ? `<b class="aoo-gt" style="font-size:${Math.max(8, D * 0.27)}px">${ROMN[tier]}</b>` : ''}${spec ? `<img class="aoo-gs" src="/icons/gear/${encodeURIComponent(spec[0])}" alt="" style="width:${D * 0.32}px;height:${D * 0.32}px">` : ''}</div>`; }).join('')}</div>`;
+        ${tier ? `<b class="aoo-gt" style="font-size:${Math.max(10, D * 0.27)}px">${ROMN[tier]}</b>` : ''}${spec ? `<img class="aoo-gs" src="/icons/gear/${encodeURIComponent(spec[0])}" alt="" style="width:${D * 0.32}px;height:${D * 0.32}px">` : ''}</div>`; }).join('')}</div>`;
   }
   const INSC_C = { y: ['linear-gradient(180deg,#fde68a,#f8b62c 55%,#e58a0e)', '#7a2e08', '#fff3c4'], b: ['linear-gradient(180deg,#e0e7ff,#aab6fb 55%,#7f8ef0)', '#1f2f80', '#f0f3ff'], g: ['linear-gradient(180deg,#f1f5f9,#cbd5e1 55%,#94a3b8)', '#1f2937', '#f8fafc'] };
   const HEX = 'clip-path:polygon(8% 0,92% 0,100% 50%,92% 100%,8% 100%,0 50%)';
@@ -329,7 +329,7 @@
       <div class="flex gap-3"><div class="flex flex-col gap-1">${cIcon(L.ic && L.ic[0])}${cIcon(L.ic && L.ic[1])}</div>
         <div class="grid grid-cols-[auto_auto] gap-x-3 text-[11px] content-start">${ks.map((k) => `<span class="text-slate-400">${X[k]}</span><b class="text-slate-100 tabular-nums">${fmtV(k, V[k])}</b>`).join('')}</div></div>
       <div class="mt-2 flex flex-wrap gap-4 items-start justify-center">${gearForm(L.gear, 32)}${(() => { const g = gearStats(L), ks = Object.keys(g.r).sort((a, b) => (g.r[b].abs ? 0 : g.r[b].v) - (g.r[a].abs ? 0 : g.r[a].v)).slice(0, 8);
-          return ks.length || g.tiers ? `<div class="text-[11px] leading-snug"><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.gear}</div><div class="text-slate-300">${X.gTiers}: <b class="text-amber-200">${g.tiers}</b> · ${X.gSpec}: <b class="text-white">${g.spec}</b></div>${ks.map((k) => `<div><span class="text-slate-100">${esc(g.r[k].l)}</span> <b class="text-emerald-400">${gfmt(g.r[k], g.r[k].v)}</b></div>`).join('')}<div class="text-[9px] text-slate-500 mt-0.5">${X.gNote}</div></div>` : ''; })()}${armList(L.arm, X)}</div></div>`;
+          return ks.length || g.tiers ? `<div class="text-[11px] leading-snug"><div class="text-[10px] uppercase tracking-wider text-slate-500">${X.gear}</div><div class="text-slate-300">${X.gTiers}: <b class="text-amber-200">${g.tiers}</b> · ${X.gSpec}: <b class="text-white">${g.spec}</b></div>${ks.map((k) => `<div><span class="text-slate-100">${esc(g.r[k].l)}</span> <b class="text-emerald-400">${gfmt(g.r[k], g.r[k].v)}</b></div>`).join('')}<div class="text-[10px] text-slate-500 mt-0.5">${X.gNote}</div></div>` : ''; })()}${armList(L.arm, X)}</div></div>`;
   }
   function vsGrid(rows, headL, headR) {   // 5 Spalten: Kopf links | Wert | Name + Unterschied | Wert | Kopf rechts
     const N = Math.max(1, rows.length);
@@ -338,7 +338,7 @@
       ${rows.map(([lbl, a, b, d, fmt], i) => { const col = d == null || Math.abs(d) < 1e-9 ? 'text-slate-500' : d > 0 ? 'text-emerald-300' : 'text-red-300';
         const ds = d == null ? '' : Math.abs(d) < 1e-9 ? '=' : (d > 0 ? '+' : '−') + fmt(Math.abs(d));
         return `<b class="text-right text-[11px] tabular-nums text-slate-100" style="grid-column:2;grid-row:${i + 1}">${a == null ? '–' : fmt(a)}</b>
-        <div class="text-center leading-none" style="grid-column:3;grid-row:${i + 1}"><div class="text-[9px] text-slate-500">${lbl}</div><div class="text-[11px] font-bold tabular-nums ${col}">${ds}</div></div>
+        <div class="text-center leading-none" style="grid-column:3;grid-row:${i + 1}"><div class="text-[10px] text-slate-500">${lbl}</div><div class="text-[11px] font-bold tabular-nums ${col}">${ds}</div></div>
         <b class="text-left text-[11px] tabular-nums text-red-100" style="grid-column:4;grid-row:${i + 1}">${b == null ? '–' : fmt(b)}</b>`; }).join('')}
       ${headR ? `<div style="grid-column:5;grid-row:1 / span ${N}" class="self-start">${headR}</div>` : ''}</div>`;
   }
@@ -354,7 +354,7 @@
     const gear = [[X.gTiers, ga.tiers, gb.tiers, (v) => String(v)], [X.gSpec, ga.spec, gb.spec, (v) => String(v)]].concat(gk.map((k) => { const o = ga.r[k] || gb.r[k]; return [o.l, ga.r[k]?.v || 0, gb.r[k]?.v || 0, (v) => gfmt(o, v).replace('+', '')]; }));
     const line = ([lbl, a, b, fmt]) => { const d = a - b, col = Math.abs(d) < 1e-9 ? 'text-slate-500' : d > 0 ? 'text-emerald-300' : 'text-red-300', ds = Math.abs(d) < 1e-9 ? '=' : (d > 0 ? '+' : '−') + fmt(Math.abs(d));
       return `<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 py-[2px] border-b border-ink-800/80 last:border-0"><b class="text-right text-[11px] tabular-nums text-slate-100">${fmt(a)}</b>
-        <div class="text-center leading-none min-w-[4rem] max-w-[7.5rem] mx-auto"><div class="text-[8.5px] text-slate-500 leading-tight">${lbl}</div><div class="text-[10.5px] font-bold tabular-nums ${col}">${ds}</div></div><b class="text-left text-[11px] tabular-nums text-red-100">${fmt(b)}</b></div>`; };
+        <div class="text-center leading-none min-w-[4rem] max-w-[7.5rem] mx-auto"><div class="text-[10px] text-slate-500 leading-tight">${lbl}</div><div class="text-[10.5px] font-bold tabular-nums ${col}">${ds}</div></div><b class="text-left text-[11px] tabular-nums text-red-100">${fmt(b)}</b></div>`; };
     const side = (L, right) => `<div class="flex flex-col items-center gap-1 min-w-0">
       <div class="flex gap-0.5">${cIcon(L.ic && L.ic[0])}${cIcon(L.ic && L.ic[1])}</div>
       <div class="text-[10px] leading-tight text-center font-semibold ${right ? 'text-red-200' : 'text-emerald-200'} break-words w-full" translate="no">${esc(L.name)}</div>
@@ -364,10 +364,10 @@
       <div class="flex justify-between text-[10px] font-bold uppercase tracking-wider mb-1"><span class="text-emerald-300">${X.us}</span><span class="text-gold-300">⚖️ ${X.cmp}</span><span class="text-red-300">${X.them}</span></div>
       <div class="grid grid-cols-[6rem_1fr_6rem] gap-1.5 items-start">${side(pr.us.L)}
         <div class="min-w-0">${main.map(line).join('')}
-          ${ga.tiers || gb.tiers || gk.length ? `<div class="mt-1 pt-1 text-center text-[9px] font-bold uppercase tracking-wider text-slate-400">${X.gear}</div>${gear.map(line).join('')}` : ''}
-          ${arm.length ? `<div class="mt-1 pt-1 text-center text-[9px] font-bold uppercase tracking-wider text-slate-400">${X.arm}</div>${arm.map(line).join('')}` : ''}</div>
+          ${ga.tiers || gb.tiers || gk.length ? `<div class="mt-1 pt-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">${X.gear}</div>${gear.map(line).join('')}` : ''}
+          ${arm.length ? `<div class="mt-1 pt-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">${X.arm}</div>${arm.map(line).join('')}` : ''}</div>
         ${side(pr.them.L, true)}</div>
-      <div class="mt-1 text-[9px] text-slate-500 text-center">${X.gNote}</div></div>`;
+      <div class="mt-1 text-[10px] text-slate-500 text-center">${X.gNote}</div></div>`;
   }
   const duo = (pr, d, X) => (pr && pr.us && pr.them && pr.us.L && pr.them.L ? vsCard(pr, X) : leaderHtml(d.L, X, '', d));
   // Füller: nur Namen, Anzahl Märsche, aufklappbar; bei eigenen mit Ankunft
@@ -785,8 +785,8 @@
       </div>
       <div class="flex flex-wrap items-center gap-2 rounded-xl bg-ink-950/60 border border-ink-700 px-3 py-2">
         <span class="text-xs text-slate-300">⏱️ ${X.time}: <b class="text-white tabular-nums" data-aoo-trange>${tFrom}–${tTo} ${X.min}</b></span>
-        <input type="range" min="0" max="60" value="${tFrom}" data-aoo-tfrom class="w-24 accent-amber-400">
-        <input type="range" min="0" max="60" value="${tTo}" data-aoo-tto class="w-24 accent-amber-400">
+        <input type="range" min="0" max="60" value="${tFrom}" data-aoo-tfrom aria-label="${EN() ? 'from minute' : 'von Minute'}" class="w-24 accent-amber-400">
+        <input type="range" min="0" max="60" value="${tTo}" data-aoo-tto aria-label="${EN() ? 'to minute' : 'bis Minute'}" class="w-24 accent-amber-400">
         <button type="button" data-aoo-play class="px-2.5 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${playT ? X.pause : X.play}</button>
         <button type="button" data-aoo-treset class="px-2 py-1 rounded-md border border-ink-600 text-xs hover:text-gold-300">${X.reset}</button>
         <div data-aoo-zt class="w-full">${zoneTl()}</div>

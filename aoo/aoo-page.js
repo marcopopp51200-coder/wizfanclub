@@ -393,6 +393,8 @@
       .aoo-fs:fullscreen .aoo-mapbox svg{max-height:calc(100vh - 80px);width:auto;max-width:100%;margin:0 auto}
       .aoo-bld:hover circle:first-child{fill-opacity:.3}
       .aoo-gf{position:relative;flex:none}
+      #aooView .text-slate-500{color:#8b9ab0}#aooView .text-slate-600{color:#7f8da3}
+      @media (pointer:coarse){#aooView [data-aoo-ijump],#aooView [data-aoo-mdel],#aooView [data-aoo-mcat],#aooView [data-aoo-wcardgo],#aooView [data-aoo-mal],#aooView [data-alc-go],#aooView [data-aoo-chs],#aooView [data-aoo-wfi],#aooView [data-aoo-wms],#aooView [data-aoo-arr],#aooView [data-aoo-mvm],#aooView [data-aoo-fopen],#aooView [data-aoo-mtab],#aooView [data-aoo-warki],#aooView [data-aoo-warksel],#aooView summary{min-height:30px;display:inline-flex;align-items:center;padding-top:.2rem;padding-bottom:.2rem}#aooView [data-aoo-col]{min-width:30px;min-height:30px;display:inline-grid;place-items:center}#aooView [data-aoo-mdel],#aooView [data-aoo-ijump]{min-width:34px;justify-content:center}#aooView select,#aooView [data-alp-more]{min-height:32px}}
       .aoo-gt{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);font-weight:900;line-height:1;color:#fde68a;text-shadow:0 0 3px #000,0 0 2px #000;pointer-events:none}
       .aoo-gs{position:absolute;top:8%;right:8%;pointer-events:none;filter:drop-shadow(0 0 2px #000)}
       .aoo-gf>div{position:absolute;width:var(--d);height:var(--d);display:grid;place-items:center}
